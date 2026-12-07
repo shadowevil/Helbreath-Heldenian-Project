@@ -1203,6 +1203,7 @@
 {"key": "ui.spectate.prev", "enUS": "<"}
 {"key": "ui.spectate.next", "enUS": ">"}
 {"key": "ui.spectate.leave", "enUS": "Leave"}
+{"key": "ui.spectate.auto_cycle", "enUS": "Auto-cycle"}
 {"key": "ui.spectate.side.traveller", "enUS": "Traveller"}
 {"key": "ui.spectate.side.aresden", "enUS": "Aresden"}
 {"key": "ui.spectate.side.elvine", "enUS": "Elvine"}

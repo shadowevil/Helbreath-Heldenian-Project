@@ -1,0 +1,25 @@
+{
+  "id": "HH-0722",
+  "summary": "Spectate: the server pushes the watched position and player count live",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    12,
+    9,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-07T20:56:42Z",
+  "updated": "2026-12-07T20:56:42Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0719"
+    ]
+  },
+  "body": "The user asked on 2026-12-07: \"And in spectate, the amount of player should update in real time not when I click next player\". The spectate bar shows \"Traveller - 55 of 200\", but the count changes only on `<` or `>`.\n\nThe cause (HH-0719 editor, 2026-12-07, verified by reading): the server sends `position` and `count` only in `PacketNotifySpectateBegin` (`sources/server/spectate.cpp`, `send_begin`). It rebuilds the watchable list on each `/spectate` call and orders it by client handle. The client has no handles to work it out itself.\n\n**Steps:**\n1. When the set of watchable players changes (a login, a logout, or a change in who is watchable), the server pushes the new position and count to each spectating admin. This is a new shared packet (d-081 struct rules) or an extension of an existing one. It is decided with protocol_version in mind: a new message the old client never handles may need a protocol bump. That is the user's call per CLAUDE.md, so ask first.\n2. The client handler updates `spectate::watched()` and the bar's text.\n3. Throttle the push, for example at most once a second, so 200 bots logging in don't flood it.\n\n**Done when:** in a live client spectating the side server, the count changes as bots log in and out without pressing `<` or `>`.\n\nSource: user request in chat, 2026-12-07; HH-0719 finding.\n"
+}

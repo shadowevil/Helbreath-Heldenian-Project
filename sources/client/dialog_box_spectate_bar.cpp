@@ -9,6 +9,7 @@
 #include "menu_tab_kit.h"
 #include "panel_kit.h"
 #include "ccontrols.h"
+#include "common_types.h"
 #include <array>
 #include <cmath>
 #include <string>
@@ -17,11 +18,12 @@
 namespace hb::client::spectate_bar
 {
 	constexpr int bar_w = 360;
-	constexpr int bar_h = 48;
+	constexpr int top_h = 48;           // the name, side and buttons row
+	constexpr int bar_h = top_h + 18;   // plus the auto-cycle row
 	constexpr int bar_margin = 4;   // above the chat input line
 	constexpr int arrow_w = 32;
 	constexpr int button_h = hb::client::regular_button.y;
-	constexpr int button_y = (bar_h - button_h) / 2;
+	constexpr int button_y = (top_h - button_h) / 2;
 	constexpr int edge = 14;
 	constexpr int gap = 6;
 	constexpr int prev_x = edge;
@@ -31,6 +33,14 @@ namespace hb::client::spectate_bar
 	constexpr int text_x2 = next_x - gap;
 	constexpr int name_y = 10;
 	constexpr int side_y = 25;
+	constexpr int check_size = 13;
+	constexpr int check_x = edge;
+	constexpr int check_y = top_h;
+	constexpr int check_text_x = check_x + check_size + gap;
+
+	/// <summary>How long the auto-cycle waits before it moves to the next player (HH-0719). Not a client setting: the
+	/// client's settings have no gameplay section.</summary>
+	constexpr std::uint32_t auto_cycle_interval_ms = 120000;
 
 	/// <summary>The kit buttons' click sound.</summary>
 	static void play_click()
@@ -74,11 +84,27 @@ DialogBox_SpectateBar::DialogBox_SpectateBar(CGame* game)
 	{
 		auto* button = m_frame->add<cc::button>(id, cc::rect{x, bar::button_y, w, bar::button_h});
 		button->set_render_handler(hb::client::kit_button_handler(kit, [key] { return hb::client::tr(key); }, nullptr, &m_alpha));
-		button->set_on_click([game, sub](int) { hb::client::spectate::send_command(game, sub); });
+		button->set_on_click([this, game, sub](int)
+		{
+			hb::client::spectate::send_command(game, sub);
+			restart_auto_cycle();
+		});
 	};
 	add_button(2, bar::prev_x, bar::arrow_w, "ui.spectate.prev", "prev");
 	add_button(3, bar::next_x, bar::arrow_w, "ui.spectate.next", "next");
 	add_button(4, bar::leave_x, hb::client::regular_button.x, "ui.spectate.leave", "leave");
+
+	m_auto_cycle = m_frame->add<cc::check_box>(5, cc::rect{bar::check_x, bar::check_y, bar::check_size, bar::check_size});
+	m_auto_cycle->set_on_change([this](int, bool checked)
+	{
+		if (checked) restart_auto_cycle();
+	});
+	hb::client::skin_check_box(*m_auto_cycle, kit);
+}
+
+void DialogBox_SpectateBar::restart_auto_cycle()
+{
+	m_auto_cycle_start_ms = GameClock::get_time_ms();
 }
 
 cc::input_state DialogBox_SpectateBar::controls_input()
@@ -116,7 +142,13 @@ void DialogBox_SpectateBar::on_update()
 	m_frame->set_local_bounds({m_x, m_y, bar::bar_w, bar::bar_h});
 	m_alpha = hb::client::dialog_alpha();
 	m_frame->walk([this](cc::control& c) { c.set_opacity(m_alpha); });
-	m_controls.update(controls_input(), GameClock::get_time_ms());
+	const std::uint32_t now = GameClock::get_time_ms();
+	m_controls.update(controls_input(), now);
+	if (m_auto_cycle->is_checked() && ((now - m_auto_cycle_start_ms) >= bar::auto_cycle_interval_ms))
+	{
+		hb::client::spectate::send_command(m_game, "next");
+		restart_auto_cycle();
+	}
 }
 
 void DialogBox_SpectateBar::on_draw()
@@ -127,6 +159,7 @@ void DialogBox_SpectateBar::on_draw()
 	put_aligned_string(m_x + bar::text_x1, m_x + bar::text_x2, m_y + bar::name_y, player.name, hb::client::dialog_text::role::heading);
 	put_aligned_string(m_x + bar::text_x1, m_x + bar::text_x2, m_y + bar::side_y, bar::side_line(player), hb::client::dialog_text::role::label);
 	clip_content(m_x, m_y, {0, 0, bar::bar_w, bar::bar_h});
+	put_string(m_x + bar::check_text_x, m_y + bar::check_y, hb::client::tr("ui.spectate.auto_cycle"), hb::client::dialog_text::role::label);
 	m_controls.render();
 }
 
@@ -144,6 +177,8 @@ PressResult DialogBox_SpectateBar::on_press()
 
 bool DialogBox_SpectateBar::on_enable(int, int64_t, int, std::string_view)
 {
+	// Auto-cycle starts off with every spectate
+	m_auto_cycle->set_checked(false);
 	// The click that was down when the bar came up is not a click on its buttons
 	m_controls.discard_pending_input(controls_input());
 	return true;

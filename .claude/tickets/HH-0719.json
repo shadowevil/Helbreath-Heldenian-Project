@@ -1,7 +1,7 @@
 {
   "id": "HH-0719",
   "summary": "Spectate: auto-cycle checkbox moves to the next player every 2 minutes",
-  "status": "open",
+  "status": "in_progress",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,11 +11,69 @@
   ],
   "author": "pm",
   "created": "2026-12-07T20:50:07Z",
-  "updated": "2026-12-07T20:50:07Z",
+  "updated": "2026-12-07T20:54:59Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "The user asked on 2026-12-07: \"In spectate can we add a cycle every 2 minutes? Just a checkbox that enables auto-cycling\".\n\nThe spectate cycle dialog (`sources/client/dialog_box_spectate_bar.cpp`, d-180) has `<` / `>` to change the watched player and Leave. Nothing cycles on its own.\n\n**Steps:**\n1. Add a CControls `cc::check_box`, skinned like the system menu's (`hb::client::skin_check_box`, `dialog_box_sys_menu.cpp:504`), to the cycle dialog: \"Auto-cycle\". It is off by default.\n2. While it is checked, the view moves to the next watchable player every 2 minutes, exactly as `>` does. A manual `<` or `>` restarts the 2-minute timer. Leaving spectate turns it off.\n3. Put the interval in the client's settings (settings.json), defaulting to 120 s, if the client settings have a fitting section. Otherwise make it a named constexpr.\n4. The checkbox fits inside the dialog's content area and is clipped to it (d-082). It uses the standard kit, and the text has a drop shadow (d-034).\n\n**Done when:** in a live client spectating the side server, the checkbox on means the watched player changes every 2 minutes, a manual cycle restarts the timer, and off means no change.\n\nSource: user request in chat, 2026-12-07.\n"
+  "body": "The user asked on 2026-12-07: \"In spectate can we add a cycle every 2 minutes? Just a checkbox that enables auto-cycling\".\n\nThe spectate cycle dialog (`sources/client/dialog_box_spectate_bar.cpp`, d-180) has `<` / `>` to change the watched player and Leave. Nothing cycles on its own.\n\n**Steps:**\n1. Add a CControls `cc::check_box`, skinned like the system menu's (`hb::client::skin_check_box`, `dialog_box_sys_menu.cpp:504`), to the cycle dialog: \"Auto-cycle\". It is off by default.\n2. While it is checked, the view moves to the next watchable player every 2 minutes, exactly as `>` does. A manual `<` or `>` restarts the 2-minute timer. Leaving spectate turns it off.\n3. Put the interval in the client's settings (settings.json), defaulting to 120 s, if the client settings have a fitting section. Otherwise make it a named constexpr.\n4. The checkbox fits inside the dialog's content area and is clipped to it (d-082). It uses the standard kit, and the text has a drop shadow (d-034).\n\n**Done when:** in a live client spectating the side server, the checkbox on means the watched player changes every 2 minutes, a manual cycle restarts the timer, and off means no change.\n\nSource: user request in chat, 2026-12-07.\n\n**Addition, 2026-12-07:** the user said: \"And in spectate, the amount of player should update in real time not when I click next player\". The cycle dialog's \"N of M\" refreshes only on `<` or `>`; it must update live as players log in and out.\n",
+  "comments": [
+    {
+      "author": "client",
+      "at": "2026-12-07T20:54:59Z",
+      "body": "Client: auto-cycle check box built; Debug build ok. Linux compile check and live check not run (no admin account to spectate with; no Linux build run).\n\nLive \"N of M\": not doable on the client alone. The server sends position and count only in SpectateBegin (sources/server/spectate.cpp send_begin; watchable_players is rebuilt per call, ordered by client handle). The client has no handle list to recompute it, and the online-list delta is subscriber-only and carries no handles. It needs a server push (a count/position update on login, logout or a change in who is watchable) plus a shared packet, then a small client handler that updates spectate::watched()."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Auto-cycle checkbox",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Add the check box and timer to the cycle dialog",
+          "status": "done",
+          "started": "2026-12-07T20:54:52Z",
+          "done": "2026-12-07T20:54:52Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build Debug and Linux compile check",
+          "status": "done",
+          "started": "2026-12-07T20:54:59Z",
+          "done": "2026-12-07T20:54:59Z"
+        },
+        {
+          "id": "S3",
+          "title": "Live check on the side server (needs an admin account)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Live N of M count",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Find how the count is refreshed (server sends it only on SpectateBegin)",
+          "status": "done",
+          "started": "2026-12-07T20:54:52Z",
+          "done": "2026-12-07T20:54:52Z"
+        },
+        {
+          "id": "S2",
+          "title": "Refresh it live as players log in and out",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

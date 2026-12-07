@@ -1,0 +1,25 @@
+{
+  "id": "HH-0721",
+  "summary": "Server tick and bot host loop run at ~31 ms instead of 20 ms on Windows (sleep granularity)",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T20:56:42Z",
+  "updated": "2026-12-07T20:56:42Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0716"
+    ]
+  },
+  "body": "The server's 20 ms game tick and the bot host's 20 ms loop both actually run at about 31 ms on Windows. Found by HH-0716's new perf lines on the side server, 2026-12-07 (measured):\n\n| | expected | measured |\n|---|---|---|\n| server ticks per 60 s | 3000 | 1923, 1928 |\n| bot host population update period (ms, min/avg/p95/max) | 20 | 25.5 / 31.2 / 32.2 / 47.1 |\n| bot step request-to-reply (ms) | - | 28 / 45 / 63 / 64 |\n\n- Server: `run_game_loop` (`sources/server/wmain.cpp`) sleeps 1 ms per pass and runs a tick when 20 ms have passed.\n- Bot host: `main.cpp` sleeps 20 ms after `population.update()`.\n\nOn Windows a short sleep rounds up to the system timer granularity (about 15.6 ms by default), so both loops overshoot, to about 31 ms (unverified as the exact cause; the numbers fit two 15.6 ms quanta).\n\nUnknown: which server systems count ticks rather than read the clock. Where they count ticks, game time runs about 35% slow on Windows. The round trip also carries up to a loop's delay on each side.\n\n**Steps:**\n1. Confirm the cause. For example, measure with `timeBeginPeriod(1)` in a scratch build, or with a high-resolution waitable timer. Note that d-089 forbids new Windows API in shared code, so a Windows-only call needs a cross-platform wrapper in one place.\n2. Find the tick-counting systems on the server.\n3. Fix the scheduling so ticks run on time: sleep until the next deadline, and catch up on a missed tick or count it as late. Linux must behave the same.\n4. Re-measure: 3000 ticks per 60 s, and a bot loop period of about 20 ms.\n\n**Done when:** the HH-0716 perf lines on the side server show about 3000 ticks a minute and a bot host loop period averaging about 20 ms.\n\nSource: side-server perf lines, 2026-12-07 14:54-14:55, game/bot_server log and `.claude/scratch/pm/side/bothost.log`.\n"
+}
