@@ -1,0 +1,21 @@
+{
+  "id": "HH-0746",
+  "summary": "Balance: aresden slimes pay 8.6x the median gold/h, arefarm scorpions 4.2x the median exp/h (bot reports)",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "database",
+  "target_patch": "next",
+  "tags": [
+    1,
+    11
+  ],
+  "author": "pm",
+  "created": "2026-12-07T23:07:37Z",
+  "updated": "2026-12-07T23:07:37Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The bots' first balance reports (bot server run, 2026-12-07) flag two spots that pay far above the level-band median. Both visits were long enough to count (measured from `bothost.log` visit lines).\n\n| Spot | Bot, level | Visit | Paid | Median of the band |\n|---|---|---|---|---|\n| aresden 132,235 (slimes) | bot-000003, warrior 26 | 25.6 min, 438 kills | 29,920 exp/h, **6,848 gold/h** (8.6x) | 795 gold/h (levels 21-30) |\n| arefarm 173,199 (giant scorpions) | bot-000081, warrior 20 | 8.9 min, 75 kills | **43,360 exp/h** (4.2x), 8,105 gold/h (4.1x) | 10,396 exp/h, 1,988 gold/h (levels 11-20) |\n\nReport files: `game/bot_server/bots/reports/balance-*.json`. Not checked: whether 2.20 has the same slime density, drops and exp in aresden's south and the arefarm scorpions (d-055 baseline), or whether the medians are low because most bots hunt badly (HH-0739, HH-0740).\n\n**Done when:** both are compared with the 2.20 spawn, exp and drop data, and are either confirmed as intended (closed with the evidence) or a data fix is proposed to the user.\n\nSource: 10-minute digest review, 2026-12-07 17:07.\n"
+}
