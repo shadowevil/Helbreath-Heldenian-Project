@@ -1,0 +1,53 @@
+{
+  "id": "HH-0684",
+  "summary": "Archive packing: hash-compare every entry and re-encode only changed ones",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T01:15:37Z",
+  "updated": "2026-12-07T01:34:05Z",
+  "links": {
+    "commits": [
+      "f2d0faef"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The user, 2026-12-06: \"Hash compare every entry, update where needed\". build_archives.py (sources/build_tools/hba/) already skips a whole archive whose manifest is unchanged, but one changed file repacks the whole archive (general.hba 32 MB, entities.hba 109 MB; measured file sizes). Make packing incremental per entry: hash each entry, reuse the compressed bytes of unchanged entries from the existing archive, re-encode only new or changed ones, drop removed ones. The output must load identically to a full pack of the same tree.\n\n**Done when:** after editing one file in staged/client/data, build_archives re-encodes only that entry; a full pack and an incremental pack of the same tree verify equal; timings before and after measured.\n\nSource: user request, 2026-12-06.\n\n**Closed, 2026-12-06:** review PASS (two rounds). Verified: incremental output byte-equal to a full pack on the real tree with one entry changed (1 encoded, 324 reused for general); selftest ok; unchanged tree packs 0 of 6. Timings measured: unchanged entities 0.4 s vs 3.7-4.2 s full.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Per-entry incremental archive packing",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Implement entry reuse",
+          "status": "done",
+          "started": "2026-12-07T01:15:42Z",
+          "done": "2026-12-07T01:30:27Z"
+        },
+        {
+          "id": "S2",
+          "title": "Verify full vs incremental, time it",
+          "status": "done",
+          "started": "2026-12-07T01:30:27Z",
+          "done": "2026-12-07T01:30:27Z"
+        },
+        {
+          "id": "S3",
+          "title": "Review and commit",
+          "status": "done",
+          "started": "2026-12-07T01:30:27Z",
+          "done": "2026-12-07T01:34:05Z"
+        }
+      ]
+    }
+  ]
+}
