@@ -1,0 +1,24 @@
+{
+  "id": "HH-0707",
+  "summary": "HH-0699 P3: spot choice reads shared knowledge, weighed by personality and intelligence",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T18:38:10Z",
+  "updated": "2026-12-07T18:38:10Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0699"
+    ]
+  },
+  "body": "Phase P3 of HH-0699; plan `.claude/design/plans/hh-0699-shared-learning.md`, sections 3 and 4. `rank_spots` blends the shared exp rate as a prior under the bot's own record, applies a mild shared danger factor and a crowd penalty; curiosity and caution weight trust. One extra `wits::slips` per choice yields the four shared mistakes (wrong band, lucky report, warning ignored, crowd follow); intelligence 1.0 draws nothing (d-182).\n\n**Done when:** brain-check shows own over shared, no double count, support, crowd, the four slips and no draw at 1.0; live, a danger seeded by one bot makes other bots of its faction rank that spot down before dying there (thought \"shared: avoids\").\n\nSource: HH-0699 plan, 2026-12-07."
+}

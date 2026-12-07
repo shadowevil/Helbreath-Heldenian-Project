@@ -1,0 +1,24 @@
+{
+  "id": "HH-0709",
+  "summary": "HH-0699 P5: A/B rerun with shared learning (intelligence 0 vs 1)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T18:38:11Z",
+  "updated": "2026-12-07T18:38:11Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0699"
+    ]
+  },
+  "body": "Phase P5 of HH-0699; plan `.claude/design/plans/hh-0699-shared-learning.md`, section 9. No code. Snapshot `shared/` and `brains/`; run 16 bots 20 min at intelligence [0,0], restore, run at [1,1]; repeat with `shared.enabled` false as a baseline.\n\n**Done when:** intelligence 0 shows clearly more deaths and fewer kills than 1 with sharing on, and the results are appended to HH-0699.\n\nSource: HH-0699 plan, 2026-12-07."
+}

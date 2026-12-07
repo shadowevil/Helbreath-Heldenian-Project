@@ -1,0 +1,24 @@
+{
+  "id": "HH-0708",
+  "summary": "HH-0699 P4: learned route costs from shared leg times",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T18:38:10Z",
+  "updated": "2026-12-07T18:38:10Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0699"
+    ]
+  },
+  "body": "Phase P4 of HH-0699; plan `.claude/design/plans/hh-0699-shared-learning.md`, section 5. `find_map_route` and `map_route_cost` take an optional edge-cost provider blending learned leg seconds with the static cost; no samples gives today's cost. Fresh hazard sightings add `hazard_map_cost`. Used by `rank_spots` (`reach_of`), `route_walker` and `william_route`.\n\n**Done when:** no samples gives identical routes (brain-check); live, one bot's slow leg changes another bot's route (thought \"shared: route\").\n\nSource: HH-0699 plan, 2026-12-07."
+}

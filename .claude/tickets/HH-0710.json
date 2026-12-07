@@ -1,0 +1,24 @@
+{
+  "id": "HH-0710",
+  "summary": "Bot constants still in code: death memory, door cost, monster map cost (d-167)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T18:38:11Z",
+  "updated": "2026-12-07T18:38:11Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0699"
+    ]
+  },
+  "body": "The HH-0699 design found constants that d-167 says belong in bots.json: `death_memory_seconds` (`bot_survival.cpp`, `death_weight`), `door_cost` 1 and `monster_map_cost` 10 (`bot_routes.cpp`), as of 2026-12-07 (located by the design agent, not re-verified). Move each to a bots.json key with its current value as the default and a range.\n\n**Done when:** each is a keyed constant with an unchanged default, brain-check passes, and a grep finds no other hard-coded bot behaviour constant in those files.\n\nSource: HH-0699 design, 2026-12-07."
+}

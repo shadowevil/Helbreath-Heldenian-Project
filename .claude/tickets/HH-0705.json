@@ -1,0 +1,24 @@
+{
+  "id": "HH-0705",
+  "summary": "HH-0699 P1: shared pool store and faction files",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T18:38:09Z",
+  "updated": "2026-12-07T18:38:09Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0699"
+    ]
+  },
+  "body": "Phase P1 of HH-0699 (d-186); the plan is `.claude/design/plans/hh-0699-shared-learning.md`, sections 1, 6 and 8. Add `bot_shared.h/.cpp` with one pool per faction (spot, death, hazard, box-in and leg records, fading on a saved pool clock, caps), the `shared` bots.json section (d-167), and load/save beside `brains/` (`.tmp` + rename, `.corrupt-<unix>` on a bad file, a lock file with a read-only fallback). `bot_population` owns it. No writes or reads by bots yet.\n\n**Done when:** brain-check covers load, save, fade, caps, corrupt and lock; a 4-bot 5-min live run writes both faction files, and after a restart the counts survive.\n\nSource: HH-0699 plan, 2026-12-07."
+}
