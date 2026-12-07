@@ -1,7 +1,7 @@
 {
   "id": "HH-0670",
   "summary": "Bot brain B8: party, trade and chat",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T08:45:34Z",
-  "updated": "2026-12-07T06:05:20Z",
+  "updated": "2026-12-07T06:34:35Z",
   "links": {
     "commits": [],
     "files": [
@@ -72,15 +72,15 @@
         {
           "id": "S4",
           "title": "Build, brain-check, review",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-07T05:59:58Z",
-          "done": null
+          "done": "2026-12-07T06:34:34Z"
         },
         {
           "id": "S5",
           "title": "Live check with a real player and bot pairs",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-07T06:34:34Z",
           "done": null
         }
       ]
