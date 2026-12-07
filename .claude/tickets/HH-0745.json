@@ -1,0 +1,24 @@
+{
+  "id": "HH-0745",
+  "summary": "Server: attack spell cast from a no-attack tile is refused silently (no MP, no fizzle, no notice)",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-07T23:01:38Z",
+  "updated": "2026-12-07T23:01:38Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0739"
+    ]
+  },
+  "body": "An attack spell (category 1) cast from a no-attack tile is dropped without a word: no MP spent, no fizzle, no notice, no log line (`magic_manager.cpp:614-615`, `player_magic_power`, as of 2026-12-07). The client cannot tell why its cast did nothing. The intelligence limit at `:415` does send a notice. Found by the bots' first game_bug report (`game/bot_server/bots/reports/game_bug-casts_unpaid-*.json`): six unpaid casts in a row from aresden (172,144), inside no-attack area 4 (derived, HH-0739 research).\n\nNot checked against the 2.20 baseline (d-055): if 2.20 is silent here too, adding a notice is a change for the user to approve, and it may need a client string. A server log line costs nothing either way.\n\n**Done when:** the user has decided; then the refusal sends a notice (an existing message if one fits, else a protocol decision) and logs a debug line.\n\nSource: HH-0739 research, 2026-12-07.\n"
+}

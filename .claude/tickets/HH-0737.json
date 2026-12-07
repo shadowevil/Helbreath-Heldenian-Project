@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:49:28Z",
-  "updated": "2026-12-07T22:55:14Z",
+  "updated": "2026-12-07T23:01:49Z",
   "links": {
     "commits": [],
     "files": [],
@@ -25,28 +25,28 @@
     {
       "id": "G1",
       "title": "Escapes with 0 potions and 0 scrolls fall to a small share on the bot server",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
           "title": "Urgent restock with short spacing when health potions are 0 and gold allows",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T23:00:09Z",
+          "done": "2026-12-07T23:00:09Z"
         },
         {
           "id": "S2",
           "title": "Recall scroll counted as a supply from a bots.json level",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T23:00:12Z",
+          "done": "2026-12-07T23:00:12Z"
         },
         {
           "id": "S3",
           "title": "Refuse dangerous spots while potions are 0",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T23:00:12Z",
+          "done": "2026-12-07T23:00:12Z"
         },
         {
           "id": "S4",
