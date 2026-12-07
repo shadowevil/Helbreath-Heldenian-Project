@@ -151,7 +151,9 @@ private:
 	/// escape's start, never an attacker tile noted legs ago (HH-0712 review).</summary>
 	leg_bounds leg_bounds_now(const navigator& nav, std::optional<tile_pos> attacker) const;
 	/// <summary>Whether the rest's goal is met: the HP share, and for a logout no poison.</summary>
-	bool rested(const task_context& context) const;
+	bool rested(const task_context& context, bot_time now) const;
+	mutable bot_time m_heal_check_ms = 0;     // heal_way_now is read at most every 2 s
+	mutable bool m_heal_shop = false;
 	void finish(task_context& context, bot_time now, std::string_view why);
 	/// <summary>An escape's rest that gave up (time up, HP not coming back) ends without the HP it fled for: asks the thought stream
 	/// whether it should have got away another way (HH-0698). Nothing for a rest that is not an escape's.</summary>

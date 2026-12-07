@@ -195,13 +195,16 @@ public:
 	/// <summary>Whether an urgent errand is due (HH-0667: the bag full, the weapon broken with no spare, starving), checked once every
 	/// errands.urgent_check_seconds: a hunt is asked to stop for it between fights. Never for a bot with no errand town.</summary>
 	bool errand_urgent(const bot_session& session, std::string_view home_town, bot_time now);
+	/// <summary>How a hurt bot out of a fight heals now (HH-0727, heal_way_for): the doors to its town's general shop by find_map_route,
+	/// whether it can pay for a potion and no errand failed within errands.failure_backoff_minutes.</summary>
+	heal_way heal_way_now(const bot_session& session, std::string_view home_town, bot_time now) const;
 	/// <summary>An errand ended (errand_task): its totals counted this session and in the brain file, which is saved; a failure backs
 	/// off errands for errands.failure_backoff_minutes.</summary>
 	void note_errand(bool ok, const errand_totals& totals, const bot_session& session, bot_time now);
 	/// <summary>The survival view of the character now: mage by build, the threat round it (threat_round), this tick's burst damage.</summary>
 	survival_view view_of(const bot_session& session, bool fighting) const;
 	/// <summary>The thresholds its caution sets.</summary>
-	survival_thresholds thresholds() const { return survival_thresholds_for(m_knowledge.traits().caution); }
+	survival_thresholds thresholds() const { return survival_thresholds_for(m_knowledge.traits().caution, m_config.escape); }
 	/// <summary>Its wits (HH-0688): its intelligence on the one mistake curve every behaviour rolls.</summary>
 	wits mind() const { return {m_knowledge.traits().intelligence, m_config.brain.intelligence}; }
 
@@ -372,6 +375,8 @@ private:
 	int m_cannot_carry_seen = 0;                  // the session's CannotCarryMoreItem count when the last errand ended
 	bot_time m_next_urgent_check_ms = 0;
 	bool m_urgent_errand = false;
+	bool m_heal_errand = false;   // the errand running is a heal trip: note_errand backs off when it bought no health potion
+	bool m_heal_trip = false;   // make_survival chose a trip to the shop to heal (HH-0727): make_errand starts it
 	bool m_food_run_failed = false;   // the last errand left it starving with no food bought (errand_state::food_run_failed)
 
 	// Magic (HH-0668); reset at each login

@@ -43,10 +43,18 @@ struct survival_thresholds
 	double mana = 0.3;
 	double stamina = 0.15;
 	int eat_hunger = 30;
+	// HH-0727 (d-192), from the escape settings: potions and the cure first, running and resting last
+	int drink_potions = 2;
+	double drink_flee_share = 1.0;
+	double drink_floor_share = 0.25;
+	bool drink_to_rest = true;
+	bool cure_quick = true;
+	double resume_margin = 0.05;
 };
 
-/// <summary>The thresholds of a bot with this caution (0..1, clamped): a cautious bot drinks, runs and rests sooner.</summary>
-survival_thresholds survival_thresholds_for(double caution);
+/// <summary>The thresholds of a bot with this caution (0..1, clamped): a cautious bot drinks, runs and rests sooner. The escape settings
+/// give the potion and resume keys.</summary>
+survival_thresholds survival_thresholds_for(double caution, const escape_settings& escape = {});
 
 /// <summary>What a bag item is used for.</summary>
 /// <tags>survival, items</tags>
@@ -193,7 +201,10 @@ struct use_timing
 bool use_due(item_use::type wanted, bot_time now, const use_timing& timing, int hp, int threat);
 
 /// <summary>Whether to break off and run (flee, then recall): attacked, foreseen_hp (HP less a burst's expected damage, HH-0702) below
-/// flee_hp, and no health potion to drink, or below half of flee_hp whatever it holds (the potions do not keep up).</summary>
+/// flee_hp, and no health potion to drink. With potions held it drinks first (HH-0727): it runs only when the foreseen HP, counting
+/// drink_potions of the smallest potion held (capped at the maximum HP), is still under drink_flee_share of flee_hp. Without a known
+/// potion effect, or with drink_potions 0, the foreseen HP alone against that share. Whatever it holds it still runs under
+/// drink_floor_share of flee_hp when the threat (the best hits at hand) exceeds its HP: a potion comes too late.</summary>
 /// <tags>survival, escape</tags>
 bool should_escape(const survival_view& view, const survival_thresholds& limits, bool attacked);
 
@@ -214,8 +225,29 @@ bool may_escape_again(bool task_is_escape, bool broke_contact, std::optional<bot
 	bot_time now);
 
 /// <summary>Whether to rest before anything else: HP below rest_below_hp, out of a fight. False at hunger 0, where nothing regenerates
-/// (regen_manager.cpp is_regen_suppressed): resting would not help.</summary>
+/// (regen_manager.cpp is_regen_suppressed): resting would not help. False too with health potions held and drink_to_rest (HH-0727): it
+/// drinks one (next_item_use) rather than wait to regenerate.</summary>
 bool wants_rest(const survival_view& view, const survival_thresholds& limits);
+
+/// <summary>How a hurt bot out of a fight heals (HH-0727, d-192): drink a potion it holds; else go to a shop it is near and buy one;
+/// else (out in the middle of nowhere) rest and regenerate.</summary>
+/// <tags>survival, rest, shop</tags>
+enum class heal_way : std::uint8_t
+{
+	drink,
+	shop,
+	rest,
+};
+
+/// <summary>The way to heal: drink with health potions held (drink_to_rest on); shop when it holds none, a shop is at most max_doors
+/// doors away (shop_doors, nullopt for no route) and it can buy (gold and no recent failure); else rest.</summary>
+/// <tags>survival, rest, shop</tags>
+heal_way heal_way_for(const survival_view& view, const survival_thresholds& limits, std::optional<int> shop_doors, int max_doors, bool can_buy);
+
+/// <summary>The HP share at which an escape's or a poisoned rest ends, so the hunt resumes (HH-0727): the rest line when it holds
+/// potions (it drinks up to it), else the rest line plus resume_margin; never above rest_until_hp.</summary>
+/// <tags>survival, rest</tags>
+double resume_share(const survival_view& view, const survival_thresholds& limits);
 
 /// <summary>Whether a logout should wait: HP below logout_hp, or poisoned (the client refuses a logout while poisoned and restarts its
 /// count on every HP drop, screen_on_game.cpp).</summary>
@@ -392,8 +424,8 @@ public:
 	/// line (bright) and its flee line (a new player), never while the threat next to it could kill it. burst_damage and burst_round are
 	/// the brain's burst read (HH-0702, 0 for none): a burst that foresees HP under the flee line takes the quick reaction, one round of it
 	/// that could kill counts as lethal, and a potion only the burst called for is a thought.</summary>
-	void update(bot_session& session, const game_data& data, const personality& traits, bool mage, bool fighting, int threat,
-		int burst_damage, int burst_round, std::mt19937& random, bot_time now, const wits& mind = {});
+	void update(bot_session& session, const game_data& data, const personality& traits, const escape_settings& escape, bool mage, bool fighting,
+		int threat, int burst_damage, int burst_round, std::mt19937& random, bot_time now, const wits& mind = {});
 	/// <summary>Reads a recall scroll now when one is held and no use is out; true when the request went out.</summary>
 	bool use_recall(bot_session& session, const game_data& data, bot_time now);
 	/// <summary>Reads the manual in a bag slot now when no use is out (on the potions' channel, so their pacing holds); true when the

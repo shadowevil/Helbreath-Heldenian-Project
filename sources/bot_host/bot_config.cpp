@@ -132,6 +132,9 @@ static void for_each_errand_key(settings_type& s, visitor&& visit)
 	visit("mana_per_caution", s.mana_per_caution, 0.0, 40.0);
 	visit("revitalizing_base", s.revitalizing_base, 0, 40);
 	visit("revitalizing_per_caution", s.revitalizing_per_caution, 0.0, 40.0);
+	visit("restock_health_below", s.restock_health_below, 0, 40);
+	visit("restock_cure_below", s.restock_cure_below, 0, 40);
+	visit("heal_shop_max_doors", s.heal_shop_max_doors, 0, 20);
 	visit("food_base", s.food_base, 0, 40);
 	visit("food_per_caution", s.food_per_caution, 0.0, 40.0);
 	visit("recall_min_caution", s.recall_min_caution, 0.0, 1.0);
@@ -330,6 +333,12 @@ static void for_each_escape_key(settings_type& s, visitor&& visit)
 	visit("burst_threat_weight", s.burst_threat_weight, 0.0, 2.0);
 	visit("burst_closing_weight", s.burst_closing_weight, 0.0, 2.0);
 	visit("cast_hit_radius_tiles", s.cast_hit_radius_tiles, 0, 3);
+	visit("drink_potions", s.drink_potions, 0, 5);
+	visit("drink_flee_share", s.drink_flee_share, 0.0, 1.0);
+	visit("drink_floor_share", s.drink_floor_share, 0.0, 1.0);
+	visit("cure_quick", s.cure_quick, false, true);
+	visit("drink_to_rest", s.drink_to_rest, false, true);
+	visit("resume_margin", s.resume_margin, 0.0, 0.5);
 }
 
 /// <summary>The hazard keys with their ranges (d-167, HH-0695), in one place for writing, reading and checking.</summary>

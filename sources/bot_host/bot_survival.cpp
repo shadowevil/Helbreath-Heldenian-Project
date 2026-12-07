@@ -26,7 +26,7 @@ namespace item_ids = hb::shared::item;
 constexpr int consumable_type = 1;    // items.item_type of potions, food and scrolls
 constexpr int recall_effect_value = 1;   // the Magic effect's value1 the server teleports for (item_manager.cpp use_item_handler)
 
-survival_thresholds survival_thresholds_for(double caution)
+survival_thresholds survival_thresholds_for(double caution, const escape_settings& escape)
 {
 	const double c = std::clamp(caution, 0.0, 1.0);
 	survival_thresholds limits;
@@ -38,6 +38,12 @@ survival_thresholds survival_thresholds_for(double caution)
 	limits.mana = 0.30;
 	limits.stamina = 0.15;
 	limits.eat_hunger = 25 + static_cast<int>(std::lround(15.0 * c));
+	limits.drink_potions = escape.drink_potions;
+	limits.drink_flee_share = escape.drink_flee_share;
+	limits.drink_floor_share = escape.drink_floor_share;
+	limits.drink_to_rest = escape.drink_to_rest;
+	limits.cure_quick = escape.cure_quick;
+	limits.resume_margin = escape.resume_margin;
 	return limits;
 }
 
@@ -161,7 +167,9 @@ std::optional<item_use::type> next_item_use(const survival_view& view, const sur
 	const bool wound = view.max_hp - view.hp >= view.smallest_health / 2.0;   // no potion for a scratch
 	const bool fight_wound = view.fighting && view.threat > 0 && view.hp < 2.5 * view.threat && wound;
 	const bool burst_wound = view.burst_damage > 0 && foreseen_hp(view) < view.max_hp * limits.potion_hp && wound;
-	const bool low_hp = view.hp < view.max_hp * limits.potion_hp || fight_wound || burst_wound;
+	// Hurt out of a fight: a potion, not a rest to regenerate (HH-0727)
+	const bool rest_wound = !view.fighting && limits.drink_to_rest && view.hp < view.max_hp * limits.rest_below_hp && wound;
+	const bool low_hp = view.hp < view.max_hp * limits.potion_hp || fight_wound || burst_wound || rest_wound;
 	if (open(item_use::health) && view.health_items > 0 && view.hp < view.max_hp && low_hp) return item_use::health;
 	if (open(item_use::cure) && view.poisoned && view.stamina_items > 0) return item_use::cure;
 	if (open(item_use::stamina) && view.fighting && view.stamina_items > 0 && view.max_sp > 0 && view.sp < view.max_sp * limits.stamina)
@@ -190,7 +198,18 @@ bool should_escape(const survival_view& view, const survival_thresholds& limits,
 	if (!attacked || view.hp <= 0) return false;
 	const double flee_at = view.max_hp * limits.flee_hp;
 	const int hp = foreseen_hp(view);
-	return hp < flee_at && (view.health_items == 0 || hp < flee_at / 2.0);
+	if (hp >= flee_at) return false;
+	if (view.health_items == 0) return true;
+	// The floor: nearly dead with a hit at hand that outweighs the HP, a potion's reaction and cooldown come too late
+	if (view.hp < flee_at * limits.drink_floor_share && view.threat > view.hp) return true;
+	// Potions held: it drinks first, so what it would have after drinking counts (HH-0727)
+	double after = hp;
+	if (limits.drink_potions > 0 && view.smallest_health > 0.0)
+	{
+		const int drunk = std::min(limits.drink_potions, view.health_items);
+		after = std::min<double>(view.hp + drunk * view.smallest_health, view.max_hp) - view.burst_damage;
+	}
+	return after < flee_at * limits.drink_flee_share;
 }
 
 /// <summary>The burst's size test alone: the rule on and the window's damage at least burst_min_share of the maximum.</summary>
@@ -262,7 +281,21 @@ bool may_escape_again(bool task_is_escape, bool broke_contact, std::optional<bot
 
 bool wants_rest(const survival_view& view, const survival_thresholds& limits)
 {
+	if (limits.drink_to_rest && view.health_items > 0) return false;   // it drinks (next_item_use) rather than wait to regenerate
 	return !view.fighting && view.hunger != 0 && view.hp > 0 && view.hp < view.max_hp * limits.rest_below_hp;
+}
+
+heal_way heal_way_for(const survival_view& view, const survival_thresholds& limits, std::optional<int> shop_doors, int max_doors, bool can_buy)
+{
+	if (limits.drink_to_rest && view.health_items > 0) return heal_way::drink;
+	if (can_buy && shop_doors && *shop_doors <= max_doors) return heal_way::shop;
+	return heal_way::rest;
+}
+
+double resume_share(const survival_view& view, const survival_thresholds& limits)
+{
+	const bool drinks = limits.drink_to_rest && view.health_items > 0;
+	return std::min(limits.rest_below_hp + (drinks ? 0.0 : limits.resume_margin), limits.rest_until_hp);
 }
 
 bool hurt_for_logout(const survival_view& view, const survival_thresholds& limits)
@@ -459,8 +492,8 @@ std::uint8_t survival_guard::blocked(bot_time now) const
 	return mask;
 }
 
-void survival_guard::update(bot_session& session, const game_data& data, const personality& traits, bool mage, bool fighting, int threat,
-	int burst_damage, int burst_round, std::mt19937& random, bot_time now, const wits& mind)
+void survival_guard::update(bot_session& session, const game_data& data, const personality& traits, const escape_settings& escape, bool mage,
+	bool fighting, int threat, int burst_damage, int burst_round, std::mt19937& random, bot_time now, const wits& mind)
 {
 	if (session.dead() || session.current_state() != bot_session::state::in_game)
 	{
@@ -477,14 +510,16 @@ void survival_guard::update(bot_session& session, const game_data& data, const p
 
 	const bot_character& character = session.character();
 	const survival_view view = survival_view_of(data, character, mage, fighting, threat, burst_damage, burst_round);
-	const survival_thresholds limits = survival_thresholds_for(traits.caution);
+	const survival_thresholds limits = survival_thresholds_for(traits.caution, escape);
 	const auto wanted = next_item_use(view, limits, blocked(now));
 	if (!wanted)
 	{
 		m_wanted.reset();
 		return;
 	}
+	// A poisoned bot reaches for its cure at once (HH-0727), a hurt one for its potion as the critical need does
 	const bool critical = foreseen_hp(view) < view.max_hp * limits.flee_hp;
+	const bool hurry = critical || (*wanted == item_use::cure && limits.cure_quick);
 	const auto quick_reaction = [&random] { return static_cast<bot_time>(std::uniform_int_distribution<int>(150, 450)(random)); };
 	if (m_wanted == wanted && *wanted == item_use::health && view.burst_damage > 0 && critical && !m_critical)
 	{
@@ -510,7 +545,7 @@ void survival_guard::update(bot_session& session, const game_data& data, const p
 		{
 			return static_cast<bot_time>(std::uniform_int_distribution<int>(300, 1200)(random) * pause_scale);
 		};
-		m_act_at_ms = now + (critical ? quick_reaction() : calm_reaction());
+		m_act_at_ms = now + (hurry ? quick_reaction() : calm_reaction());
 		m_prompt_at_ms = m_act_at_ms;
 		// A slip of mind (HH-0688): it notices the need late, one more ordinary reaction time later for a bright bot, up to three for a new
 		// player (critical or not); a health potion it also holds back, fighting on until its HP falls to a lower line: its potion line for

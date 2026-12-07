@@ -421,7 +421,7 @@ void bot_brain::update_survival(bot_session& session, bool fighting, bot_time no
 	const bool pressed = items_as_fighting(fighting, !fighting && under_attack(session, m_data, now, memory_ms));
 	const int threat = threat_round(session, m_data, now, memory_ms);
 	update_burst(session, threat, now);
-	m_survival.update(session, m_data, m_knowledge.traits(), m_knowledge.build() == build_kind::mage, pressed, threat, m_burst_damage, m_burst_round,
+	m_survival.update(session, m_data, m_knowledge.traits(), m_config.escape, m_knowledge.build() == build_kind::mage, pressed, threat, m_burst_damage, m_burst_round,
 		m_random, now, mind());
 }
 
@@ -789,6 +789,7 @@ std::unique_ptr<bot_task> bot_brain::make_survival(task_context& context, bool l
 {
 	const survival_view view = view_of(context.session, false);
 	const survival_thresholds limits = thresholds();
+	m_heal_trip = false;
 	if (leaving)
 	{
 		if (m_logout_rest_done || !hurt_for_logout(view, limits)) return nullptr;
@@ -799,6 +800,14 @@ std::unique_ptr<bot_task> bot_brain::make_survival(task_context& context, bool l
 	}
 	if (wants_rest(view, limits))
 	{
+		if (heal_way_now(context.session, context.home_town, now_ms()) == heal_way::shop)
+		{
+			// Hurt with no potion and a shop near: it buys one and heals there rather than wait to regenerate (HH-0727)
+			m_heal_trip = true;
+			log_decision(context, std::format("heal trip 1.00 (HP {}/{} under {:.0f}%, no health potion, shop within {} doors)", view.hp, view.max_hp,
+				limits.rest_below_hp * 100.0, m_config.errands.heal_shop_max_doors));
+			return nullptr;
+		}
 		const std::string reason = std::format("HP {}/{} under {:.0f}%", view.hp, view.max_hp, limits.rest_below_hp * 100.0);
 		log_decision(context, std::format("rest 1.00 ({})", reason));
 		return std::make_unique<survival_task>(context, survival_task::mode::rest, reason);
@@ -954,6 +963,13 @@ static bool has_errand_town(std::string_view home_town, const bot_session& sessi
 std::unique_ptr<bot_task> bot_brain::make_errand(task_context& context, std::string& note)
 {
 	if (!has_errand_town(context.home_town, context.session)) return nullptr;
+	if (m_heal_trip)
+	{
+		m_heal_trip = false;
+		m_urgent_errand = false;
+		m_heal_errand = true;
+		return std::make_unique<errand_task>(context, "heal at a shop");
+	}
 	errand_call call = assess_errand(context.session, context.home_town);
 	// A spell it can learn and pay for: a trip to the wizard tower, never urgent (HH-0668)
 	if (call.score < m_config.magic.score_learn_spell && spell_to_learn(context.session, context.home_town))
@@ -972,6 +988,39 @@ std::unique_ptr<bot_task> bot_brain::make_errand(task_context& context, std::str
 	return std::make_unique<errand_task>(context, std::string(call.reason));
 }
 
+heal_way bot_brain::heal_way_now(const bot_session& session, std::string_view home_town, bot_time now) const
+{
+	const survival_view view = view_of(session, false);
+	const survival_thresholds limits = thresholds();
+	if (view.health_items > 0) return heal_way_for(view, limits, std::nullopt, 0, false);
+	const bot_character& character = session.character();
+	std::optional<int> doors;
+	bool can_buy = false;
+	if (m_character_known && has_errand_town(home_town, session))
+	{
+		const std::string side = character.side();
+		const auto shops = errand_buildings(side != "none" ? std::string_view(side) : home_town, "gshop");
+		const std::string_view map = session.navigation().map_name();
+		for (const std::string& shop : shops)
+		{
+			if (map == shop)
+			{
+				doors = 0;
+				break;
+			}
+			if (const auto route = find_map_route(m_data.world(), map, shop, std::max(character.level, 1)))
+			{
+				const int count = static_cast<int>(route->size());
+				if (!doors || count < *doors) doors = count;
+			}
+		}
+		const int price = cheapest_price(m_data, character, item_use::health);
+		const bool backed_off = m_errand_failed_ms && !reached(now, *m_errand_failed_ms + static_cast<bot_time>(m_config.errands.failure_backoff_minutes) * 60000);
+		can_buy = price > 0 && static_cast<std::int64_t>(character.gold() + bank_gold(character)) >= price && !backed_off;
+	}
+	return heal_way_for(view, limits, doors, m_config.errands.heal_shop_max_doors, can_buy);
+}
+
 bool bot_brain::errand_urgent(const bot_session& session, std::string_view home_town, bot_time now)
 {
 	if (!m_character_known || !has_errand_town(home_town, session)) return false;
@@ -985,6 +1034,12 @@ bool bot_brain::errand_urgent(const bot_session& session, std::string_view home_
 void bot_brain::note_errand(bool ok, const errand_totals& totals, const bot_session& session, bot_time now)
 {
 	m_last_errand_ms = now;
+	if (m_heal_errand)
+	{
+		// A heal trip that bought no health potion (bag full, too heavy, no stock, no gold) backs off, so it is not started again at once
+		m_heal_errand = false;
+		if (count_for(m_data, session.character(), item_use::health) == 0) m_errand_failed_ms = now;
+	}
 	m_cannot_carry_seen = session.character().cannot_carry;
 	if (ok) ++m_counters.errands;
 	else

@@ -262,6 +262,9 @@ struct errand_call
 /// <tags>errands, trigger</tags>
 errand_call errand_due(const errand_settings& settings, const errand_state& state);
 
+/// <summary>The cheapest price at the general shop of what serves a use, at this character's charisma; 0 when it sells none (HH-0727).</summary>
+int cheapest_price(const game_data& data, const bot_character& character, item_use::type use);
+
 /// <summary>Whether an errand may start: its score reaches min_score, no errand failed within failure_backoff_minutes, and the last
 /// ended spacing_minutes ago (urgent_spacing_minutes for an urgent one, so an errand that could not fix its cause does not repeat at once).</summary>
 /// <tags>errands, trigger, back-off</tags>

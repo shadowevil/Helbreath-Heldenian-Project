@@ -609,12 +609,25 @@ leg_bounds survival_task::leg_bounds_now(const navigator& nav, std::optional<til
 	return flight_leg_bounds(m_flee_legs, escape_threat(attacker, start), start);
 }
 
-bool survival_task::rested(const task_context& context) const
+bool survival_task::rested(const task_context& context, bot_time now) const
 {
 	const bot_character& character = context.session.character();
 	const survival_thresholds limits = context.brain.thresholds();
 	const int max_hp = std::max(character.max_hp, 1);
 	if (m_mode == mode::logout_rest) return !character.poisoned && context.session.hp() >= max_hp * limits.logout_hp;
+	const survival_view view = context.brain.view_of(context.session, false);
+	// An escape's rest (or a poisoned one) ends over the fight threshold, not at a full rest (HH-0727)
+	if (m_mode == mode::escape || character.poisoned)
+	{
+		if (context.session.hp() >= std::min(max_hp * resume_share(view, limits), static_cast<double>(max_hp))) return true;
+		// Out of potions with a shop near it does not wait to regenerate: the planner sends it to buy one
+		if (reached(now, m_heal_check_ms))
+		{
+			m_heal_check_ms = now + 2000;
+			m_heal_shop = context.brain.heal_way_now(context.session, context.home_town, now) == heal_way::shop;
+		}
+		return m_heal_shop;
+	}
 	return context.session.hp() >= std::min(max_hp * limits.rest_until_hp, static_cast<double>(max_hp));
 }
 
@@ -629,7 +642,7 @@ void survival_task::update_rest(task_context& context, bot_time now)
 		return;
 	case hit_answer::result::none: break;
 	}
-	if (rested(context))
+	if (rested(context, now))
 	{
 		finish(context, now, "rested");
 		return;

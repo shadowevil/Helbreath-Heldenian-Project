@@ -1,7 +1,7 @@
 {
   "id": "HH-0727",
   "summary": "Bots: poisoned bots cure and drink health potions and keep fighting instead of running away (d-192)",
-  "status": "in_review",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:27:57Z",
-  "updated": "2026-12-07T21:42:17Z",
+  "updated": "2026-12-07T21:45:59Z",
   "links": {
     "commits": [],
     "files": [],

@@ -155,6 +155,12 @@ static const item_info* cheapest_supply(const game_data& data, const bot_charact
 	return cheapest;
 }
 
+int cheapest_price(const game_data& data, const bot_character& character, item_use::type use)
+{
+	const item_info* info = cheapest_supply(data, character, use);
+	return info ? buy_price(info->sell_price, character.stats.chr) : 0;
+}
+
 supply_targets errand_targets(const errand_settings& settings, const game_data& data, const bot_character& character, build_kind build,
 	double caution)
 {
@@ -621,9 +627,11 @@ errand_state errand_state_of(const errand_settings& settings, const game_data& d
 		state.fix_price = info ? repair_price(*info, slot.durability) : -1;
 		if (info && info->durability > 0 && slot.equipped) state.weapon_wear = static_cast<double>(slot.durability) / info->durability;
 	}
-	const bool no_health = targets.health > 0 && count_for(data, character, item_use::health) == 0;
+	// Short of potions (HH-0727): fewer than restock_health_below health potions or restock_cure_below cures while its targets want some
+	const bool no_health = targets.health > 0 && count_for(data, character, item_use::health) < std::max(settings.restock_health_below, 1);
+	const bool no_cure = targets.revitalizing > 0 && count_for(data, character, item_use::cure) < settings.restock_cure_below;
 	const bool no_food = targets.food > 0 && count_for(data, character, item_use::food) == 0;
-	state.out_of_supplies = no_health || no_food;
+	state.out_of_supplies = no_health || no_food || no_cure;
 	state.starving = no_food && character.hunger >= 0 && character.hunger <= settings.starving_hunger;
 	state.gold = static_cast<std::int64_t>(character.gold() + bank_gold(character));
 	// The cheapest of what it is out of at the general shop: the least a supply run costs
@@ -635,7 +643,12 @@ errand_state errand_state_of(const errand_settings& settings, const game_data& d
 	state.food_price = price_of(item_use::food);
 	const int health_price = no_health ? price_of(item_use::health) : 0;
 	const int food_price = no_food ? state.food_price : 0;
-	state.supply_price = health_price > 0 && food_price > 0 ? std::min(health_price, food_price) : std::max(health_price, food_price);
+	const int cure_price = no_cure ? price_of(item_use::cure) : 0;
+	state.supply_price = 0;
+	for (const int price : {health_price, food_price, cure_price})
+	{
+		if (price > 0 && (state.supply_price == 0 || price < state.supply_price)) state.supply_price = price;
+	}
 	state.upgrade = upgrade;
 	return state;
 }

@@ -1177,9 +1177,13 @@ static void check_survival_choices(check_list& checks)
 	checks.expect(should_escape(hurt, limits, true), "survival: attacked at 21% HP without a potion: it runs");
 	checks.expect(!should_escape(hurt, limits, false), "survival: not attacked: no flight (it rests)");
 	hurt.health_items = 2;
+	hurt.smallest_health = 23.0;
 	checks.expect(!should_escape(hurt, limits, true), "survival: at 21% with potions it drinks rather than run");
-	hurt.hp = 6;   // 12.5%, under half the flight share
-	checks.expect(should_escape(hurt, limits, true), "survival: under half the flight share it runs whatever it holds");
+	hurt.burst_damage = 60;
+	checks.expect(should_escape(hurt, limits, true), "survival: a burst of 60 at 10/48 with 2 potions (10 + 46 capped at 48, less 60) still kills: it runs");
+	hurt.burst_damage = 0;
+	hurt.smallest_health = 0.0;
+	hurt.health_items = 0;
 
 	hurt.hp = 20;
 	checks.expect(wants_rest(hurt, limits), "survival: 42% HP out of a fight: a rest");
@@ -1193,6 +1197,80 @@ static void check_survival_choices(check_list& checks)
 	checks.expect(!hurt_for_logout(hurt, limits), "survival: a healthy bot logs out at once");
 	hurt.poisoned = true;
 	checks.expect(hurt_for_logout(hurt, limits), "survival: a poisoned bot waits before its logout");
+}
+
+/// <summary>HH-0727 (d-192): a poisoned bot cures and drinks first, runs only when drinking will not save it, resumes the hunt over the
+/// fight line, heals by potion or at a shop rather than wait to regenerate, and restocks.</summary>
+static void check_poison_and_potions(check_list& checks)
+{
+	const escape_settings rules;
+	const survival_thresholds limits = survival_thresholds_for(0.5, rules);   // potion 50%, flee 30%, rest below 67.5%
+	survival_view view;
+	view.max_hp = 104;
+	view.hp = 42;
+	view.hunger = 80;
+	view.poisoned = true;
+	view.health_items = 3;
+	view.smallest_health = 23.0;
+	view.stamina_items = 1;
+	// bot-000025 (live, 2026-12-07): 42/104 poisoned, a burst of 40 foreseen, 3 health potions: it ran
+	view.burst_damage = 40;
+	checks.expect(!should_escape(view, limits, true) && next_item_use(view, limits) == item_use::health,
+		"poison: 42/104 with a burst of 40 foreseen and 3 potions drinks first (42 + 46 - 40 = 48 over the flee line 31) instead of running");
+	view.burst_damage = 120;
+	checks.expect(should_escape(view, limits, true), "poison: a burst that still kills after the potions (42 + 46 - 120) runs");
+	view.burst_damage = 40;
+	view.health_items = 0;
+	checks.expect(should_escape(view, limits, true), "poison: with no potion the same burst runs");
+	survival_thresholds old_rule = limits;
+	old_rule.drink_potions = 0;
+	view.health_items = 3;
+	checks.expect(should_escape(view, old_rule, true), "poison: drink_potions 0 is the old rule (the foreseen 2 alone runs)");
+
+	// The floor: nearly dead under a hit that outweighs the HP, it runs whatever it holds
+	survival_view dying = view;
+	dying.hp = 6;   // under 25% of the flee line 31
+	dying.burst_damage = 0;
+	dying.threat = 20;
+	checks.expect(should_escape(dying, limits, true), "poison: at 6/104 with 3 potions and a hit of 20 at hand it runs (a drink comes too late)");
+	dying.threat = 4;
+	checks.expect(!should_escape(dying, limits, true), "poison: ... but under a hit of 4 it drinks");
+
+	// The cure: poisoned with a revitalizing potion and a healthy HP drinks it, with the quick reaction
+	view.burst_damage = 0;
+	view.hp = 90;
+	checks.expect(next_item_use(view, limits) == item_use::cure && limits.cure_quick, "poison: poisoned at 90/104 with a revitalizing potion: the cure now");
+	view.poisoned = false;
+
+	// Heal by drinking, shop or rest
+	view.hp = 40;
+	checks.expect(!wants_rest(view, limits) && next_item_use(view, limits) == item_use::health && heal_way_for(view, limits, 1, 3, true) == heal_way::drink,
+		"heal: hurt out of a fight with potions held: it drinks (no rest to regenerate), whatever shop is near");
+	view.health_items = 0;
+	checks.expect(wants_rest(view, limits) && heal_way_for(view, limits, 2, 3, true) == heal_way::shop,
+		"heal: no potion, a shop 2 doors away (within 3) and gold: it goes to buy one");
+	checks.expect(heal_way_for(view, limits, 5, 3, true) == heal_way::rest && heal_way_for(view, limits, std::nullopt, 3, true) == heal_way::rest,
+		"heal: no potion and the shop too far (5 doors) or no route: the rest is allowed");
+	checks.expect(heal_way_for(view, limits, 1, 3, false) == heal_way::rest, "heal: no potion, a shop near but nothing to pay with: it rests");
+	survival_thresholds no_drink = limits;
+	no_drink.drink_to_rest = false;
+	view.health_items = 3;
+	checks.expect(wants_rest(view, no_drink) && heal_way_for(view, no_drink, 1, 3, true) == heal_way::shop,
+		"heal: drink_to_rest off is the old rest (a shop still beats it with no potions)");
+
+	// Resume the hunt over the fight line
+	view.health_items = 2;
+	const double with_potions = resume_share(view, limits);
+	view.health_items = 0;
+	const double without = resume_share(view, limits);
+	checks.expect(with_potions == limits.rest_below_hp && without == limits.rest_below_hp + limits.resume_margin && without < limits.rest_until_hp,
+		"resume: an escape's rest ends at the rest line with potions (it drinks up to it), 5% over it without, never a full rest");
+
+	// Restock
+	errand_settings errands;
+	checks.expect(errands.restock_health_below == 2 && errands.restock_cure_below == 1 && errands.revitalizing_base == 2 && errands.heal_shop_max_doors == 3,
+		"restock: defaults (health under 2, cure under 1, 2 cures carried at caution 0, a shop within 3 doors)");
+	checks.expect(supply_targets_for(errands, build_kind::warrior, 0.0).revitalizing == 2, "restock: a bold bot carries 2 revitalizing potions");
 }
 
 static void check_survival_items(check_list& checks, const game_data& data)
@@ -3783,6 +3861,7 @@ static void check_chasers(check_list& checks, const bot_config& config)
 	chased.smallest_health = 30.0;
 	walking.health_items = 1;
 	walking.smallest_health = 30.0;
+	walking.hp = 100;   // unhurried: over the rest line (hurt out of a fight, a bot with potions drinks, HH-0727)
 	const bool wound_ok = next_item_use(chased, limits) == item_use::health && next_item_use(walking, limits) != item_use::health;
 	checks.expect(sp_ok && wound_ok, "chaser: chased at 79/130 HP and 0 SP by a 35-damage helhound, it drinks a revitalizing potion for SP and "
 		"a health potion at the fight-wound line (HP under 2.5 hits); walking unhurried it does neither");
@@ -4174,6 +4253,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 	check_errand_config(checks, config_dir);
 	check_survival_thresholds(checks);
 	check_survival_choices(checks);
+	check_poison_and_potions(checks);
 	check_survival_burst(checks);
 	check_personalities(checks, config.brain);
 	check_creation(checks);

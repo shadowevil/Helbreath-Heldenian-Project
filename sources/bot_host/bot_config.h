@@ -190,10 +190,14 @@ struct errand_settings
 	double health_per_caution = 6.0;
 	int mana_base = 4;                     // mages only
 	double mana_per_caution = 4.0;
-	int revitalizing_base = 1;             // the poison cure
+	int revitalizing_base = 2;             // the poison cure (HH-0727: sized for scorpions and such, which poison)
 	double revitalizing_per_caution = 2.0;
 	int food_base = 2;
 	double food_per_caution = 2.0;
+	int restock_health_below = 2;          // fewer health potions than this: out of supplies, an errand restocks (1: only at none; HH-0727)
+	int restock_cure_below = 1;            // fewer revitalizing potions (the poison cure) than this: out of supplies (0: never for a cure)
+	int heal_shop_max_doors = 3;           // hurt with no health potion and a shop this many doors away or fewer: it goes to buy one and
+	                                       // heals there rather than waiting to regenerate; further, it rests (HH-0727, d-192)
 	double recall_min_caution = 0.3;       // a bot this cautious or more carries recall scrolls
 	int recall_count = 1;
 	double keep_supplies_factor = 2.0;     // supplies past this times the target are sold
@@ -453,6 +457,18 @@ struct escape_settings
 	double burst_closing_weight = 0.25;   // ... and of the best hits of monsters closing in (0..2)
 	int cast_hit_radius_tiles = 1;        // a monster's spell landing this near the bot hits it (HH-0703: world_view::on_npc_cast; the bot may
 	                                      // have stepped since the cast) (0..3)
+	// Poison and potions (HH-0727, d-192): drink and cure first, run last, back to the hunt at once
+	int drink_potions = 2;                // health potions the flight rule counts as drunk within the look-ahead before it runs; 0: it runs
+	                                      // on the foreseen HP alone, drinking or not (0..5)
+	double drink_flee_share = 1.0;        // of the flee line: the foreseen HP after those potions must still be under this share of it to run
+	                                      // (0..1)
+	bool drink_to_rest = true;            // hurt out of a fight with health potions held, it drinks one rather than rest to regenerate (a rest is
+	                                      // for a bot with none and no shop near)
+	double drink_floor_share = 0.25;      // of the flee line: under it with a hit that outweighs the HP at hand it runs whatever potions it
+	                                      // holds, a drink being paced by reaction and cooldown (0..1)
+	bool cure_quick = true;              // a poisoned bot reaches for its cure with the quick reaction (150-450 ms), not the calm one
+	double resume_margin = 0.05;          // an escape's rest (and a poisoned rest) ends this share of the maximum HP above the rest line, so the
+	                                      // hunt resumes as soon as it is over the fight threshold (0..0.5)
 };
 
 /// <summary>Hostile units it will not fight (HH-0695): a war unit or guard of the other town (of any town once it is a criminal) is a
