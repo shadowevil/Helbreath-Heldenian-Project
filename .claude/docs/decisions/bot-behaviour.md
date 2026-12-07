@@ -13,6 +13,7 @@
 - d-171 Bots run by default and walk only where a player would. Before changing bot movement.
 - d-172 Bots shout (sell, buy, party, help) with real intent, text from an editable bot-chat.json. Before building bot chat.
 - d-174 Opt-in exploit-hunting bots, 10 per side, probe gameplay and protocol and report. Before building or enabling exploit bots.
+- d-179 Bots take gifts and fair item deals in trades; parties are social, as players do. Before building bot trade or party.
 - d-175 Every player-facing feature gets a blocking bot-support sub-task. Before filing or closing a feature ticket.
 
 ## d-159 Bots behave like real players
@@ -84,3 +85,10 @@
 - Quote: "Yes, every feature (Recommended)" (asked whether every new player-facing feature gets a bot-support sub-task so bots learn to use it when it ships, after asking what happens to the bots when a new system is added).
 - Decided: every new player-facing feature or mechanic ticket gets a blocking sub-task for bot support (messages, task, planner score, bots.json tunables per d-167); the feature is not done until bots can use it. New content that bots read from world data (monsters, items, prices, maps) needs no sub-task unless it adds a mechanic.
 - Recorded in: HH-0676. Checked by hook P1 (log-only, server and shared features; .claude/hooks/hook-rules/p1-bot-support.md).
+
+## d-179 Bot trades and parties
+
+- Date: 2026-12-06.
+- Quotes: "Gifts and fair deals (Recommended)" (what a bot accepts when a player trades with it) and "Social, as players do (Recommended)" (what bot parties are for, given that party exp is an even split).
+- Decided: a bot takes free items and trades its own loot for items it needs at a fair value, so its sell and buy shouts (d-172) can end in real trades; no gold haggling. Bots ask to party with players and bots on the same spot, accept invites when not fighting, leave when they change spots; whoever accepts leads, as in 2.20.
+- Recorded in: HH-0670.
