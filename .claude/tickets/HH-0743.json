@@ -1,0 +1,21 @@
+{
+  "id": "HH-0743",
+  "summary": "O1 parity hook: trim four false-positive sources",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    2,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T22:34:03Z",
+  "updated": "2026-12-07T22:34:03Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The O1 OS-parity hook (d-194, installed log-only in 49fe07e2) passed review with four false-positive sources that add noise to its log.\n\n| Source | Example | Fix suggested by the review |\n|---|---|---|\n| WINTYPES matches plain identifiers | `std::string MSG`, a variable named HANDLE or SOCKET | drop MSG/HANDLE/SOCKET or require a declarator |\n| quoted includes hit the OS-header list | a project `io.h` or `process.h` | only angle-bracket includes, except windows.h/winsock2.h |\n| project declarations named like Win32 calls | `void Sleep(int ms);` | skip declarations with a return type |\n| generic POSIX words | a free function `kill` or `pipe` | narrow the list |\n\nAll measured by the reviewer probing classify() (2026-12-07). Log-only, so the cost is noise only.\n\n**Done when:** each case above is silent in the self-test, the change is reviewed and installed, and a replay shows no new misses.\n\nSource: O1 install review, 2026-12-07.\n"
+}
