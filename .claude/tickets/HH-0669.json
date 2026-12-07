@@ -1,7 +1,7 @@
 {
   "id": "HH-0669",
   "summary": "Bot brain B7: travel to level-appropriate hunting grounds and spot learning",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T08:45:33Z",
-  "updated": "2026-12-07T00:35:47Z",
+  "updated": "2026-12-07T00:56:21Z",
   "links": {
     "commits": [],
     "files": [
@@ -26,7 +26,7 @@
       "HH-0668"
     ]
   },
-  "body": "spot catalogue, exp/hour, danger and curiosity scoring loop, door chains, the William teleporter, level-band exits, deep-map leave path within the drain limits.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** the progress CSV shows fleet bots moving from the farms to aresdend1/elvined1 or the huntzones as they level, with per-spot exp/h rising over sessions, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n\n**Implementation, 2026-12-06:** built on Windows and Linux (0 errors); brain-check 288 of 288. Spot catalogue: 615 spots from server data (194 spawn areas, the rest 50-tile random-spawn cells), measured. All constants are in the bots.json `travel` section with defaults (d-167). The old spot-picking path is removed (d-049).\n\nNot shown offline: on estimates alone no bot picks aresdend1, elvined1 or a huntzone at any level 1-180. The town scorpions estimate 44,906 exp/h at level 30 against 27,091 for the best huntzone (measured from the estimator). Bots move there only once their measured rates at the earlier spots fall. The brain-check now requires the d1 maps and huntzones to be open at levels 20-60, not chosen; whether bots reach them is for the live run.\n\nOpen for the user: middleland, 2ndmiddle and the barracks are open to bots; casters are ranked by their weapon and stay in town until about level 103. In review now.\n\n**Live run 1, 2026-12-06 (16 bots, 30 min):** travel works - hunt picks 2ndmiddle 31, elvfarm 19, arefarm 8, elvine 4, aresden 2, arebrk21 1; measured 115k-181k exp/h on 2ndmiddle vs ~60k estimated (measured). Blocker: 13 deaths (was ~1 per 30 min after HH-0666), 11 on 2ndmiddle at levels 22-27 on spots rated danger 0%; escapes at depth 2 with 0 potions. William: 0 trips. Sent back to the editor.\n",
+  "body": "spot catalogue, exp/hour, danger and curiosity scoring loop, door chains, the William teleporter, level-band exits, deep-map leave path within the drain limits.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** the progress CSV shows fleet bots moving from the farms to aresdend1/elvined1 or the huntzones as they level, with per-spot exp/h rising over sessions, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n\n**Implementation, 2026-12-06:** built on Windows and Linux (0 errors); brain-check 288 of 288. Spot catalogue: 615 spots from server data (194 spawn areas, the rest 50-tile random-spawn cells), measured. All constants are in the bots.json `travel` section with defaults (d-167). The old spot-picking path is removed (d-049).\n\nNot shown offline: on estimates alone no bot picks aresdend1, elvined1 or a huntzone at any level 1-180. The town scorpions estimate 44,906 exp/h at level 30 against 27,091 for the best huntzone (measured from the estimator). Bots move there only once their measured rates at the earlier spots fall. The brain-check now requires the d1 maps and huntzones to be open at levels 20-60, not chosen; whether bots reach them is for the live run.\n\nOpen for the user: middleland, 2ndmiddle and the barracks are open to bots; casters are ranked by their weapon and stay in town until about level 103. In review now.\n\n**Live run 1, 2026-12-06 (16 bots, 30 min):** travel works - hunt picks 2ndmiddle 31, elvfarm 19, arefarm 8, elvine 4, aresden 2, arebrk21 1; measured 115k-181k exp/h on 2ndmiddle vs ~60k estimated (measured). Blocker: 13 deaths (was ~1 per 30 min after HH-0666), 11 on 2ndmiddle at levels 22-27 on spots rated danger 0%; escapes at depth 2 with 0 potions. William: 0 trips. Sent back to the editor.\n\n**Death fix, 2026-12-06:** root cause - danger counted only the spot's own kind (2ndmiddle's random generator keeps ~250 mixed monsters), depth 2 was free of supply checks, potions ran out mid-hunt, and escape deaths never charged the spot. Fix: nearby kinds count toward danger, a stronger 'too strong' test, deep_free_doors 1 with deep_fight_potions 4, bad ends cut a spot's score. 2ndmiddle 152,51 now reads 17% danger for a level-25 bot (derived). Brain-check 292/292; Windows and Linux build. William not firing is expected (rows go to dglv2, level 40+). Review round 3 running; live rerun next.\n",
   "comments": [
     {
       "author": "pm",
