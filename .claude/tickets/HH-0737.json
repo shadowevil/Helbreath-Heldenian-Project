@@ -1,7 +1,7 @@
 {
   "id": "HH-0737",
   "summary": "Bots: out-of-supplies restock is not urgent, so bots hunt with no potions or recall scroll",
-  "status": "open",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:49:28Z",
-  "updated": "2026-12-07T21:49:28Z",
+  "updated": "2026-12-07T22:55:14Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,49 @@
       "HH-0727"
     ]
   },
-  "body": "Of 359 escape plans, 204 (57%) had 0 health potions and 0 recall scrolls; 25 of 35 \"died during escape\" questions had both at zero; 159 of 632 hunt plans (25%) were made while `errand 0.70 waits (out of supplies)` (measured). Example: `bot-000016 plan: escape 1.00 (HP 6/124 under 30%, 0 health potions, 0 recall scrolls, threat 0) (level 18, warrior, elvfarm, gold 1269)`.\n\nCause (verified): `errand_due` treats out-of-supplies as non-urgent (score 0.7, 15-minute spacing, `bot_config.h:179,184`); `errand_state_of` (`bot_errands.cpp:~595`) ignores recall scrolls; bots with caution under `recall_min_caution` 0.3 never carry one. HH-0727 lowered the restock line; this ticket makes it urgent.\n\n**Steps:** urgent restock (short spacing) when health potions are 0 and gold allows; recall counted as a supply from a bots.json level; refuse dangerous spots while potions are 0; keys in bots.json (d-167).\n\n**Done when:** escapes with 0 potions and 0 scrolls fall to a small share in a side-server run.\n\nSource: researcher pass over the thought stream (37,647 lines), 256 questions and logs, side server 14:53-15:45, 2026-12-07 (`.claude/scratch/researcher/feeds/`); user asked to use the bots' live feeds to improve them (2026-12-07)."
+  "body": "Of 359 escape plans, 204 (57%) had 0 health potions and 0 recall scrolls; 25 of 35 \"died during escape\" questions had both at zero; 159 of 632 hunt plans (25%) were made while `errand 0.70 waits (out of supplies)` (measured). Example: `bot-000016 plan: escape 1.00 (HP 6/124 under 30%, 0 health potions, 0 recall scrolls, threat 0) (level 18, warrior, elvfarm, gold 1269)`.\n\nCause (verified): `errand_due` treats out-of-supplies as non-urgent (score 0.7, 15-minute spacing, `bot_config.h:179,184`); `errand_state_of` (`bot_errands.cpp:~595`) ignores recall scrolls; bots with caution under `recall_min_caution` 0.3 never carry one. HH-0727 lowered the restock line; this ticket makes it urgent.\n\n**Steps:** urgent restock (short spacing) when health potions are 0 and gold allows; recall counted as a supply from a bots.json level; refuse dangerous spots while potions are 0; keys in bots.json (d-167).\n\n**Done when:** escapes with 0 potions and 0 scrolls fall to a small share in a side-server run.\n\nSource: researcher pass over the thought stream (37,647 lines), 256 questions and logs, side server 14:53-15:45, 2026-12-07 (`.claude/scratch/researcher/feeds/`); user asked to use the bots' live feeds to improve them (2026-12-07).",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Escapes with 0 potions and 0 scrolls fall to a small share on the bot server",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Urgent restock with short spacing when health potions are 0 and gold allows",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Recall scroll counted as a supply from a bots.json level",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Refuse dangerous spots while potions are 0",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "bots.json keys (d-167), brain checks, build, review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Live check after the next recycle",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }
