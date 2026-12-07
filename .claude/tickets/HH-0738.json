@@ -1,7 +1,7 @@
 {
   "id": "HH-0738",
   "summary": "Bots: escapes with no recall rest where they fled on a monster map and get killed",
-  "status": "in_review",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:49:28Z",
-  "updated": "2026-12-07T23:31:31Z",
+  "updated": "2026-12-07T23:32:59Z",
   "links": {
     "commits": [],
     "files": [],
