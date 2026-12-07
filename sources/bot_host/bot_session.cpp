@@ -2,9 +2,11 @@
 
 #include "bot_session.h"
 #include "bot_clock.h"
+#include "bot_game_data.h"
 #include "bot_handshake.h"
 #include "bot_log_channels.h"
 #include "bot_planner.h"
+#include "bot_thoughts.h"
 #include "bot_wire.h"
 #include "entity/action_id.h"
 #include "entity/character_class.h"
@@ -130,6 +132,33 @@ static std::uint32_t mistake_seed_for(const bot_config& config, int number)
 {
 	// fixed: a seed mixer (the 32-bit golden ratio), not a behaviour
 	return static_cast<std::uint32_t>(number) * 2654435769u + static_cast<std::uint32_t>(config.brain.seed) * 40503u;
+}
+
+/// <summary>What a spell shown on the bot's map came to (HH-0703): a monster's cast that starts hitting it is a thought; one that landed on
+/// it with no caster found, or no sure one, a debug line (the "threat 0 while hit" question).</summary>
+static void note_cast(std::string_view account, const world_view& view, const game_data& data, const cast_attribution& seen)
+{
+	const cast_event& cast = seen.cast;
+	switch (seen.kind)
+	{
+	case cast_seen::attributed:
+		if (!seen.fresh) return;
+		if (const seen_entity* caster = view.find(seen.caster_id))
+		{
+			const npc_info* info = data.npc(caster->config_id);
+			think(thought_kind::fight, account, std::format("a spell from {} ({}) at ({},{}) lands on it: counts it as an attacker",
+				info ? info->name : std::format("npc config {}", caster->config_id), seen.caster_id, cast.caster.x, cast.caster.y));
+		}
+		return;
+	case cast_seen::no_caster:
+	case cast_seen::ambiguous:
+		hb::logger::debug<hb::log_channel::brain>("{}: a spell (effect {}) from ({},{}) landed at ({},{}); {} of owner type {} there", account,
+			cast.effect_type, cast.caster.x, cast.caster.y, cast.target.x, cast.target.y,
+			seen.kind == cast_seen::no_caster ? "no NPC" : "no one sure NPC", cast.caster_type);
+		return;
+	default:
+		return;
+	}
 }
 
 bot_session::bot_session(const session_context& context, int number, build_kind build)
@@ -974,7 +1003,10 @@ void bot_session::on_game_packet(const char* data, std::size_t size)
 		if (const auto war_mode = m_nav.view().take_own_war_mode()) on_own_war_mode(*war_mode);
 		return;
 	case net::MsgId::DynamicObject:       m_nav.view().apply_dynamic_object(data, size); return;
-	case net::MsgId::EventCommon:         m_nav.view().apply_ground_item_event(data, size); return;
+	case net::MsgId::EventCommon:
+		note_cast(m_account, m_nav.view(), m_context.data, m_nav.view().apply_common_event(data, size, m_context.data,
+			m_context.config.escape.cast_hit_radius_tiles, m_context.config.hunt.unbeatable_hit_window_ms));   // one thought an episode
+		return;
 	case net::MsgId::Notify:              on_notify(header->msg_type, data, size); return;
 	case net::MsgId::CommandChatMsg:      m_social.on_chat(data, size, m_nav.view().own_id()); return;
 	default:                              return;   // the rest of the world as a player sees it; bots need none of it yet

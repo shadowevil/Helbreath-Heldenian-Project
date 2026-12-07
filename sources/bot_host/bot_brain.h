@@ -161,10 +161,25 @@ public:
 	/// <summary>Whether to drop the task and run (should_escape): not while dead, while a health potion's answer is out, or when
 	/// may_escape_again says no (the cooldown; an escape that has not got away and rested). Attacked means a monster next to it swung
 	/// just now or any NPC hit it within escape.attacker_memory_ms from any range (under_attack), or its HP fell within attacked_window_ms while
-	/// not poisoned.</summary>
+	/// not poisoned. Attacked, a hunt's ask (ask_escape) is a yes.</summary>
 	bool wants_escape(const bot_session& session, const bot_task& task, bot_time now) const;
-	/// <summary>The escape task (flee, recall, rest), logged as a decision and counted.</summary>
+	/// <summary>The escape task (flee, recall, rest), logged as a decision and counted. One a hunt asked for (ask_escape) thinks why and
+	/// clears the ask.</summary>
 	std::unique_ptr<bot_task> escape_task(task_context& context);
+	/// <summary>Hits by monsters a hunt or a defence will not fight (HH-0703, note_unbeatable_hit): kept here, as each hit_answer builds
+	/// a new defence.</summary>
+	unbeatable_hits& unbeatable() { return m_unbeatable; }
+	/// <summary>A hunt asks for an escape from a monster hitting it that it cannot beat (HH-0703): wants_escape says yes while something
+	/// attacks it, for escape.attacker_memory_ms from now (an ask the cooldown holds lapses rather than fire with nothing hitting it). why is
+	/// the escape's reason and thought. route_spot: the spot a hunt was on its way to with no visit open; the escape, when it runs, books it
+	/// as fled (book_route_flee), so the next choice does not send the bot the same way again.</summary>
+	void ask_escape(bot_time now, std::string why, std::optional<hunting_spot> route_spot = std::nullopt);
+	/// <summary>A spot the bot was driven off the way to (HH-0703 review): folded into its record as a visit of travel.unreachable_seconds
+	/// with nothing and a bad end (learn_visit), and the brain file saved. Unlike note_spot_visit it leaves the last good spot and the last
+	/// closed visit alone: no visit was open.</summary>
+	void book_route_flee(const hunting_spot& spot);
+	/// <summary>Whether a hunt's ask (ask_escape) still stands at now.</summary>
+	bool escape_asked(bot_time now) const { return m_escape_asked_until_ms && !reached(now, *m_escape_asked_until_ms); }
 	/// <summary>Every tick in the game after wants_escape (HH-0672, d-168): a task to take over from task, or nullptr. Notes players'
 	/// attacks in their grudges (every attack_check_ms); answers a player hitting it (answer_attack) unless it fights or runs already; else,
 	/// every pvp.scan_ms at a safe point, may start a fight or leave a hunt for a grudge (start_fight). bots names the host's own bots.</summary>
@@ -346,6 +361,10 @@ private:
 	double m_burst_seen = 1.0;                    // the share of a burst it sees: below 1 after a slip, rolled once per episode
 	bool m_burst_episode = false;                 // a burst episode is open: armed, or disarmed for less than escape.burst_window_ms
 	std::optional<bot_time> m_burst_quiet_since_ms;   // when the burst last went unarmed; nullopt while armed
+	unbeatable_hits m_unbeatable;                 // hits by monsters a hunt or defence will not fight (HH-0703), across defences
+	std::optional<bot_time> m_escape_asked_until_ms;  // a hunt asked for an escape from such a hitter (ask_escape) until then
+	std::string m_escape_asked_why;
+	std::optional<hunting_spot> m_escape_route_spot;  // the ask's spot on the way (book_route_flee when the escape runs)
 
 	// Errands (HH-0667); reset at each login
 	std::optional<bot_time> m_last_errand_ms;     // the last errand's end

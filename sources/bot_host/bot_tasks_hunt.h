@@ -62,7 +62,8 @@ void fill_pack(const task_context& context, bot_time now, std::vector<pack_npc>&
 ///   travelling, pausing or approaching;
 ///   a fight or a loot run gets stop_grace_ms to finish, then is left. It turns combat mode off and finishes.
 /// - Defence (defend()): the logout task's answer to a hit (HH-0664). A short hunt round the bot that takes only a monster hitting
-///   it, when it can beat it, and else walks away from it; it ends once the attacker is dead or left behind.
+///   it, next to it or from range (HH-0703), when it can beat it, and else walks away from it (or runs: Hitters below); it ends once the
+///   attacker is dead or left behind.
 /// - Magic (HH-0668): a caster in casting mode (bot_brain::casting) scores prey by its best attack spell (choose_attack_spell: the
 ///   damage a cast after the cast and hit chances, the cast cycle as its swing time, spell_target_factor for its mana), closes to a
 ///   distance drawn from cast_distance_min..max inside the server's cast range (in_cast_reach), frees its hands
@@ -121,6 +122,17 @@ void fill_pack(const task_context& context, bot_time now, std::vector<pack_npc>&
 ///   target is neither dropped for the wrap-up nor for the stop's grace while it keeps hitting. A slip (d-182) answers chaser_late_ms
 ///   late, rolled once a wrap-up; intelligence 1 draws nothing. The item uses go by a fight while anything attacks it
 ///   (items_as_fighting, bot_brain::update_survival).
+/// - Hitters (HH-0703, bots.json hunt): a defence, a wrap-up and a hit answered on the way to the spot scan only what hits it, next to it or
+///   from range (scans_hitters_only; a monster's spell marks its caster, world_view::on_npc_cast). On the way (update_travel), a hit with a
+///   monster hitting it stops the route: the scan answers it, or it walks away off the route's map too, then the route starts again
+///   (resume_travel); an HP fall with no hitter in view within travel_hit_grace_ms walks on. An escape asked on the way, once it runs,
+///   books the spot as a fled visit of travel.unreachable_seconds (bot_brain::escape_task), so the next choice does not send it the same
+///   way again. A walk away from a hit ends hitter_walk_tiles off (defend_retreat_tiles, past the hitter's target search range). A hitter the scan judged and would not take (too risky, a kind too strong here, out of
+///   reach), and in a defence or on the way any while it cannot fight (too hurt, out of mana, a give-up: counts_as_unbeatable), counts in
+///   the brain's episode across defences (unbeatable_hit_window_ms);
+///   at unbeatable_hits_before_escape hits it asks the brain for an escape (unbeatable_hitter_escape), which runs unless an escape just
+///   ran (may_escape_again: the walk goes on and the next hit asks again). The scan's rejection is a debug line. A slip (d-182) runs late:
+///   one more hit for a bright bot, up to unbeatable_slip_max_hits for a new player, rolled once an episode; intelligence 1 draws nothing.
 /// </remarks>
 class hunt_task : public bot_task
 {
@@ -244,8 +256,20 @@ private:
 	bool waits_for_mana(task_context& context, bot_time now);
 	/// <summary>The time spent fighting the current target since each first swing, its earlier picks included (fight_overrun).</summary>
 	bot_time fought_ms(bot_time now) const;
-	/// <summary>Hit while not fighting: fights back when it can (scan favours its attacker), else walks on, away from it.</summary>
+	/// <summary>Hit while not fighting: fights back when it can (scan favours its attacker), else walks on, away from it, to
+	/// hitter_walk_tiles (hunt.defend_retreat_tiles, past the hitter's search range); a hitter the scan would not take, or any while it
+	/// cannot fight, is answer_unbeatable's (HH-0703).</summary>
 	void on_hit_idle(task_context& context, bot_time now);
+	/// <summary>The monster hitting the bot (hits_me): the last scan's rejected hitter while it still does, else the latest; nullptr for
+	/// none.</summary>
+	const seen_entity* hitter_in_view(const task_context& context, bot_time now) const;
+	/// <summary>A hit by a monster it will not fight (HH-0703): counted in the brain's episode (note_unbeatable_hit, its slip rolled at the
+	/// first hit); once unbeatable_escape_due, asks the brain for an escape (bot_brain::ask_escape), else thinks once an episode that it
+	/// walks away. why is the scan's reason.</summary>
+	void answer_unbeatable(task_context& context, const seen_entity& hitter, std::string_view why, int walk_tiles, bot_time now);
+	/// <summary>A hit on the way answered (m_travel_answer): the route to the spot's map starts again from where the bot is, or on that map
+	/// the hunt goes on.</summary>
+	void resume_travel(task_context& context, bot_time now);
 	/// <summary>Between fights (roam, pause): puts the weapon away once sheathe_now says so, so players and bots can party or trade.</summary>
 	void maybe_sheathe(task_context& context, bot_time now);
 	/// <summary>Stands for a moment (1-5 s, now and then up to 15, scaled by the pause trait), scanning for prey.</summary>
@@ -354,6 +378,14 @@ private:
 	std::optional<bot_time> m_wrap_since_ms;            // when it first saw it should wrap up
 	std::optional<bot_time> m_chaser_noticed_ms;        // wrapping up, when something first attacked it (notice_chaser)
 	bot_time m_chaser_late_ms = 0;                      // a slip's wait from then before it answers (0: on time)
+	// Hitters (HH-0703)
+	std::uint16_t m_rejected_hitter = 0;                // the last scan's hitter it would not take (0: none), and why
+	std::string_view m_rejected_why;
+	bool m_rejected_judged = false;                     // the rejection was of the hitter itself, not a give-up (counts_as_unbeatable)
+	std::string_view m_scan_held;                       // why the last scan took nothing at all (too hurt, out of mana); empty otherwise
+	bot_time m_next_hitter_log_ms = 0;
+	bool m_travel_answer = false;                       // a hit on the way to the spot is answered: hitters only, then the route again
+	std::optional<bot_time> m_travel_hit_since_ms;      // an HP fall on the way with no hitter in view yet: kept for hunt.travel_hit_grace_ms
 
 	// Travel (HH-0669)
 	int m_depth = 0;

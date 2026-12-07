@@ -1,6 +1,7 @@
 // bot_world_view.cpp: the bot's picture of who and what stands where. Notes: bot_world_view.h.
 
 #include "bot_world_view.h"
+#include "bot_game_data.h"
 #include "bot_wire.h"
 #include "entity/dynamic_object_id.h"
 #include "game/action/action_result.h"
@@ -396,6 +397,71 @@ void world_view::apply_ground_item_event(const char* data, std::size_t size)
 	default:
 		break;
 	}
+}
+
+cast_attribution world_view::apply_common_event(const char* data, std::size_t size, const game_data& game, int cast_radius,
+	bot_time episode_gap_ms)
+{
+	const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(data, size);
+	if (!header) return {};
+	if (header->msg_type != net::CommonEvent::Magic)
+	{
+		apply_ground_item_event(data, size);
+		return {};
+	}
+	const auto* event = hb::net::PacketCast<hb::net::PacketEventMagicEffect>(data, size);
+	if (!event) return {};
+	return on_npc_cast({{event->x, event->y}, {event->dest_x, event->dest_y}, event->effect_type, event->caster_type}, game, cast_radius,
+		episode_gap_ms, now_ms());
+}
+
+cast_attribution world_view::on_npc_cast(const cast_event& cast, const game_data& game, int cast_radius, bot_time episode_gap_ms, bot_time now)
+{
+	constexpr int first_spell_effect = 100;   // a magic id + 100; below it the scan visual (10), no spell
+	const auto steps = [](tile_pos a, tile_pos b) { return std::max(std::abs(a.x - b.x), std::abs(a.y - b.y)); };
+	const cast_attribution not_at_me{cast_seen::not_at_me, cast};
+	if (cast.effect_type < first_spell_effect || cast.target == cast.caster || steps(cast.target, m_self) > cast_radius) return not_at_me;
+	if (cast.caster == m_self) return not_at_me;   // its own cast (the bot is never in m_entities)
+	// Aimed a tile off at someone standing there (a guard's spell on a monster beside the bot): that one's, not the bot's
+	if (cast.target != m_self && m_occupied.contains(key(cast.target.x, cast.target.y))) return not_at_me;
+	// The caster: a player on its tile casts it; else the NPC of its type nearest the tile, at most a step off
+	seen_entity* caster = nullptr;
+	int caster_steps = 2;
+	bool tied = false;
+	bool player_near = false;   // a player a step off may be the caster a batch behind: only an NPC on the tile itself is sure then
+	for (auto& [id, entity] : m_entities)
+	{
+		const int off = steps(entity.tile, cast.caster);
+		if (off > 1) continue;
+		if (entity.is_player())
+		{
+			if (off == 0) return {cast_seen::by_player, cast, id};
+			player_near = true;
+			continue;
+		}
+		const npc_info* info = entity.config_id >= 0 ? game.npc(entity.config_id) : nullptr;
+		if (info && info->type != cast.caster_type) continue;
+		if (off < caster_steps)
+		{
+			caster = &entity;
+			caster_steps = off;
+			tied = false;
+		}
+		else if (off == caster_steps)
+		{
+			tied = true;
+		}
+	}
+	if (!caster) return {cast_seen::no_caster, cast};
+	// A player's owner type (1-6) is shared by some NPC configs (85-96): only an NPC on the tile itself is sure then
+	constexpr int last_player_type = 6;
+	const bool player_type = cast.caster_type >= 1 && cast.caster_type <= last_player_type;
+	if (tied || (caster_steps > 0 && (player_near || player_type))) return {cast_seen::ambiguous, cast};
+	const bool fresh = !caster->hit_me_ms || now - *caster->hit_me_ms > episode_gap_ms;
+	caster->hit_me_ms = now;
+	caster->swung_ms = now;
+	caster->swung_at = cast.target;
+	return {cast_seen::attributed, cast, caster->id, fresh};
 }
 
 void world_view::apply_dynamic_object(const char* data, std::size_t size)

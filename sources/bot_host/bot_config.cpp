@@ -307,6 +307,12 @@ static void for_each_hunt_key(settings_type& s, visitor&& visit)
 	visit("lost_loop_window_ms", s.lost_loop_window_ms, 5000, 600000);
 	visit("flee_walk_max_tiles", s.flee_walk_max_tiles, 10, 100);
 	visit("chaser_late_ms", s.chaser_late_ms, 0, 2500);
+	visit("defend_retreat_tiles", s.defend_retreat_tiles, 6, 30);
+	visit("unbeatable_hitter_escape", s.unbeatable_hitter_escape, false, true);
+	visit("unbeatable_hits_before_escape", s.unbeatable_hits_before_escape, 1, 10);
+	visit("unbeatable_hit_window_ms", s.unbeatable_hit_window_ms, 3000, 120000);
+	visit("unbeatable_slip_max_hits", s.unbeatable_slip_max_hits, 1, 10);
+	visit("travel_hit_grace_ms", s.travel_hit_grace_ms, 0, 3000);
 }
 
 /// <summary>The escape keys with their ranges (d-167, HH-0693), in one place for writing, reading and checking.</summary>
@@ -323,6 +329,7 @@ static void for_each_escape_key(settings_type& s, visitor&& visit)
 	visit("burst_min_hits", s.burst_min_hits, 1, 16);
 	visit("burst_threat_weight", s.burst_threat_weight, 0.0, 2.0);
 	visit("burst_closing_weight", s.burst_closing_weight, 0.0, 2.0);
+	visit("cast_hit_radius_tiles", s.cast_hit_radius_tiles, 0, 3);
 }
 
 /// <summary>The hazard keys with their ranges (d-167, HH-0695), in one place for writing, reading and checking.</summary>

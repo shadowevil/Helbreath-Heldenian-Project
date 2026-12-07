@@ -230,6 +230,47 @@ bool chaser_answer_due(std::optional<bot_time> noticed_ms, bot_time late_ms, bot
 /// <tags>planner, chaser</tags>
 constexpr bool wrap_up_hitter(bool wrapping, bool attacker, bool hit_lately) { return attacker || (wrapping && hit_lately); }
 
+/// <summary>Whether a scan takes only what hits the bot, from any range (HH-0703): a hunt wrapping up (HH-0701), a defence (a helhound's
+/// spells from 7 tiles were never answered: the defence took only a monster next to it), or a hunt answering a hit on its way to the spot
+/// (never prey it passes). Such a scan's hitter is wrap_up_hitter with this as its first argument.</summary>
+/// <tags>planner, chaser, defence</tags>
+constexpr bool scans_hitters_only(bool wrapping, bool defending, bool travelling) { return wrapping || defending || travelling; }
+
+/// <summary>Hits by monsters the hunt will not fight (HH-0703), kept by the brain across defences (each hit_answer starts a new one): a
+/// count within a window, and a slip's extra hits rolled once at its first hit.</summary>
+/// <tags>planner, defence, escape</tags>
+struct unbeatable_hits
+{
+	int hits = 0;
+	std::optional<bot_time> last_ms;
+	int slip_hits = 0;   // the escape waits this many hits more (d-182: a slip, rolled once an episode)
+};
+
+/// <summary>Counts one hit by a monster the scan will not take: a hit window_ms or more after the last starts a new count (and a new slip
+/// roll). True when it started a new count.</summary>
+/// <tags>planner, defence, escape</tags>
+bool note_unbeatable_hit(unbeatable_hits& episode, bot_time now, bot_time window_ms);
+
+/// <summary>Whether a hit by a monster the scan will not take asks for an escape (HH-0703): the key is on and the hits counted reach
+/// hits_before plus the slip's extra hits. Else the bot walks away (hitter_walk_tiles).</summary>
+/// <tags>planner, defence, escape</tags>
+constexpr bool unbeatable_escape_due(bool escape_on, const unbeatable_hits& episode, int hits_before)
+{
+	return escape_on && episode.hits >= hits_before + episode.slip_hits;
+}
+
+/// <summary>Whether a hit by a monster the scan did not take counts towards the escape (HH-0703, unbeatable_hits). judged_hitter: the scan
+/// rejected the hitter itself (too risky, one hit could kill, a kind too strong here, out of reach), which always counts. held_by_self: the
+/// bot's own state held it (too hurt, out of mana, a give-up left that monster alone), which counts only in a defence or a hit answered on
+/// the way (answering); at its spot a hunt walks such a hitter off as before (a retreat or a break-off is no escape).</summary>
+/// <tags>planner, defence, escape</tags>
+constexpr bool counts_as_unbeatable(bool judged_hitter, bool held_by_self, bool answering) { return judged_hitter || (held_by_self && answering); }
+
+/// <summary>How far from what hits it a walk away ends (HH-0703): retreat_tiles, and past the hitter's target search range, so it does not
+/// walk up again at once (search_range 0 for none seen).</summary>
+/// <tags>planner, defence, retreat</tags>
+constexpr int hitter_walk_tiles(int retreat_tiles, int search_range) { return retreat_tiles > search_range ? retreat_tiles : search_range + 1; }
+
 /// <summary>A scan's view of one monster: a target it may take, or one its HP holds it back from (it rests, which is no want of
 /// prey), or neither.</summary>
 /// <tags>planner, target score, retreat</tags>

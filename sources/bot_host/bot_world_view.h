@@ -19,6 +19,44 @@
 namespace hb::bot_host
 {
 
+class game_data;
+
+/// <summary>What a spell shown on the bot's map came to (HH-0703, world_view::on_npc_cast).</summary>
+/// <tags>world view, magic, attacker</tags>
+namespace cast_seen
+{
+enum type : std::uint8_t
+{
+	not_at_me,    // it landed farther than the cast radius from the bot, or on the caster's own tile, or was no spell (the scan visual)
+	by_player,    // a player stands on the caster's tile: the player's cast path (cast_ms and an HP fall) judges it, never as a monster's hit
+	attributed,   // one NPC on or next to the caster's tile, of the caster's type, now hits the bot
+	no_caster,    // it landed on the bot and no NPC of the caster's type stands there
+	ambiguous,    // two NPCs as near the caster's tile both fit: neither is stamped
+};
+}
+
+/// <summary>A spell's EventCommon Magic as the bot reads it: the caster's tile, the target tile, the effect (a magic id + 100) and the
+/// caster's owner type (an npc_configs type for a monster).</summary>
+/// <tags>world view, magic</tags>
+struct cast_event
+{
+	tile_pos caster;
+	tile_pos target;
+	int effect_type = 0;
+	int caster_type = 0;
+};
+
+/// <summary>The outcome of on_npc_cast: what it came to, the cast itself, and for an attributed cast its NPC and whether this cast starts
+/// its hits (no hit on the bot from it within the episode gap before).</summary>
+/// <tags>world view, magic, attacker</tags>
+struct cast_attribution
+{
+	cast_seen::type kind = cast_seen::not_at_me;
+	cast_event cast;
+	std::uint16_t caster_id = 0;
+	bool fresh = false;
+};
+
 /// <summary>The last kept damage entries, oldest overwritten (HH-0672: a seen player's; HH-0702: the bot's own intake). Fixed size, so
 /// a push allocates nothing.</summary>
 /// <tags>world view, damage, ring buffer</tags>
@@ -58,7 +96,7 @@ struct seen_entity
 	tile_pos swung_at;
 	std::optional<bot_time> hit_me_ms;           // an NPC's or a player's (HH-0672) last swing at the bot's own tile then, from any range
 	                                             // (HH-0693: a war unit shoots from 3 tiles); stamped at the swing, so the bot's later steps
-	                                             // do not lose it
+	                                             // do not lose it; an NPC's spell on the bot too (HH-0703, on_npc_cast)
 	std::optional<bot_time> cast_ms;             // a player's last spell (HH-0672): a magic entry names no target, so an HP fall with a
 	                                             // hostile caster in view is read as its hit
 	int hits_taken = 0;                          // damage entries seen on it while in view
@@ -157,6 +195,21 @@ public:
 
 	/// <summary>Applies an EventCommon ItemDrop or SetItem (PacketEventGroundItem); other EventCommon types are ignored.</summary>
 	void apply_ground_item_event(const char* data, std::size_t size);
+
+	/// <summary>Applies an EventCommon by its type: ItemDrop and SetItem to the ground items, Magic to on_npc_cast (HH-0703); others are
+	/// ignored. game names the monsters' types; cast_radius and episode_gap_ms as on_npc_cast reads them.</summary>
+	cast_attribution apply_common_event(const char* data, std::size_t size, const game_data& game, int cast_radius, bot_time episode_gap_ms);
+
+	/// <summary>A spell shown from a caster's tile to a target tile (HH-0703: a monster's spell leaves no attack entry on the bot's tile
+	/// when it casts from range, so its hits read as from nobody). A spell (effect 100 or more) that lands within cast_radius tiles of
+	/// the bot, not on the caster's own tile, stamps the NPC that cast it as hitting the bot (hit_me_ms; swung_ms at the target tile). One
+	/// aimed at another tile with someone standing on it is theirs (a guard's spell on a monster beside the bot).
+	/// The caster: a player on the caster's tile makes it a player's cast, which is left alone (the player's cast_ms and an HP fall judge
+	/// it; a heal or buff on the bot is no hit). Else the NPC of the caster's type (unknown config ids fit any) on that tile, else next to
+	/// it, as the event comes at once and moves come batched; two that fit as near stamp neither, nor does one a step off with a player a
+	/// step off too (the player may be the caster, a batch behind), nor one a step off for a player's owner type (1-6, which NPC configs
+	/// 85-96 share).</summary>
+	cast_attribution on_npc_cast(const cast_event& cast, const game_data& game, int cast_radius, bot_time episode_gap_ms, bot_time now);
 
 	/// <summary>Treats a tile as blocked until until_ms (a blocked_entity refusal on an unseen owner).</summary>
 	void block_until(tile_pos tile, bot_time until_ms);

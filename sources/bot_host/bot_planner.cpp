@@ -292,6 +292,19 @@ bool chaser_answer_due(std::optional<bot_time> noticed_ms, bot_time late_ms, bot
 	return noticed_ms && reached(now, *noticed_ms + late_ms);
 }
 
+bool note_unbeatable_hit(unbeatable_hits& episode, bot_time now, bot_time window_ms)
+{
+	const bool fresh = !episode.last_ms || now - *episode.last_ms >= window_ms;
+	if (fresh)
+	{
+		episode.hits = 0;
+		episode.slip_hits = 0;
+	}
+	++episode.hits;
+	episode.last_ms = now;
+	return fresh;
+}
+
 bool on_the_way(bool on_spot_map, int tiles_from_spot, int detour_tiles)
 {
 	return on_spot_map && tiles_from_spot > detour_tiles;

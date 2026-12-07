@@ -79,6 +79,9 @@ void bot_brain::on_login()
 	m_burst_seen = 1.0;
 	m_burst_episode = false;
 	m_burst_quiet_since_ms.reset();
+	m_unbeatable = {};
+	m_escape_asked_until_ms.reset();
+	m_escape_route_spot.reset();
 	m_last_errand_ms.reset();
 	m_errand_failed_ms.reset();
 	m_cannot_carry_seen = 0;
@@ -478,33 +481,51 @@ bool bot_brain::wants_escape(const bot_session& session, const bot_task& task, b
 	{
 		return false;
 	}
-	return should_escape(view, limits, true);
+	// A hunt asked: a monster hitting it that it cannot beat (HH-0703)
+	return escape_asked(now) || should_escape(view, limits, true);
 }
 
 std::unique_ptr<bot_task> bot_brain::escape_task(task_context& context)
 {
 	++m_counters.escapes;
-	m_last_escape_ms = now_ms();
+	const bot_time now = now_ms();
+	m_last_escape_ms = now;
 	const survival_view view = view_of(context.session, true);
 	const survival_thresholds limits = thresholds();
 	survival_view plain = view;
 	plain.burst_damage = 0;
 	// Only the foreseen burst put it under the line (HH-0702); a run from a player (answer_attack) is neither
 	const bool by_burst = should_escape(view, limits, true) && !should_escape(plain, limits, true);
+	// A hunt asked (HH-0703): a monster hitting it that it cannot beat, whatever its HP
+	const bool by_hitter = escape_asked(now);
+	m_escape_asked_until_ms.reset();
+	if (by_hitter)
+	{
+		m_unbeatable = {};   // the run answers this episode: hits after it start a new count
+		if (m_escape_route_spot) book_route_flee(*m_escape_route_spot);
+	}
+	m_escape_route_spot.reset();
 	const std::string burst = view.burst_damage > 0 ? std::format(" less a burst of {} foreseen = {}", view.burst_damage, foreseen_hp(view)) : std::string();
-	const std::string reason = std::format("HP {}/{}{} under {:.0f}%, {} health potions, {} recall scrolls, threat {}", view.hp, view.max_hp, burst,
-		limits.flee_hp * 100.0, view.health_items, view.recall_items, view.threat);
+	const std::string reason = by_hitter
+		? std::format("{}; HP {}/{}, {} health potions, {} recall scrolls, threat {}", m_escape_asked_why, view.hp, view.max_hp, view.health_items,
+			view.recall_items, view.threat)
+		: std::format("HP {}/{}{} under {:.0f}%, {} health potions, {} recall scrolls, threat {}", view.hp, view.max_hp, burst, limits.flee_hp * 100.0,
+			view.health_items, view.recall_items, view.threat);
 	log_decision(context, std::format("escape 1.00 ({})", reason));
-	if (by_burst)
+	if (by_hitter)
+	{
+		think(thought_kind::escape, m_knowledge.account(), std::format("runs early from what hits it: {}", reason));
+	}
+	else if (by_burst)
 	{
 		think(thought_kind::escape, m_knowledge.account(), std::format("runs early at HP {}/{}: lost {} HP in {} hits within {} ms, threat {}, closing {}; "
 			"foresees {} over {:.1f} rounds, leaving {}", view.hp, view.max_hp, m_burst.window_damage, m_burst.window_hits, m_config.escape.burst_window_ms,
 			m_burst.threat, m_burst.closing_threat, view.burst_damage, m_config.escape.burst_lookahead_rounds, foreseen_hp(view)));
 	}
-	// HP for many more rounds of what hits it: perhaps a fight it could have won (HH-0698). Not asked of a burst's early run, whose own
-	// thought says why (the question would flood)
+	// HP for many more rounds of what hits it: perhaps a fight it could have won (HH-0698). Not asked of a burst's early run nor of a run
+	// from a hitter it cannot beat, whose own thoughts say why (the question would flood)
 	const int rounds = m_config.thoughts.beatable_rounds;
-	if (!by_burst && view.threat > 0 && view.hp >= rounds * view.threat)
+	if (!by_burst && !by_hitter && view.threat > 0 && view.hp >= rounds * view.threat)
 	{
 		ask(m_knowledge.account(), "escape_beatable", [&]
 		{
@@ -513,6 +534,22 @@ std::unique_ptr<bot_task> bot_brain::escape_task(task_context& context)
 		});
 	}
 	return std::make_unique<survival_task>(context, survival_task::mode::escape, reason);
+}
+
+void bot_brain::ask_escape(bot_time now, std::string why, std::optional<hunting_spot> route_spot)
+{
+	m_escape_asked_until_ms = now + m_config.escape.attacker_memory_ms;
+	m_escape_asked_why = std::move(why);
+	m_escape_route_spot = std::move(route_spot);
+}
+
+void bot_brain::book_route_flee(const hunting_spot& spot)
+{
+	const double seconds = m_config.travel.unreachable_seconds;
+	learn_visit(m_config.travel, m_knowledge.spots(), spot, seconds, 0.0, 0, 0, 0, true, unix_seconds());
+	think(thought_kind::spot, m_knowledge.account(), std::format("driven off the way to {}; booked as a fled visit of {:.0f} s with nothing",
+		spot.key(), seconds));
+	m_knowledge.save(m_knowledge_dir);
 }
 
 double bot_brain::grudge_of(std::string_view name) const

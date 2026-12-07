@@ -1,6 +1,7 @@
 // bot_brain_check.cpp: --brain-check. Notes: bot_brain_check.h.
 
 #include "bot_brain_check.h"
+#include "bot_brain.h"
 #include "bot_character.h"
 #include "bot_config.h"
 #include "bot_errands.h"
@@ -781,6 +782,11 @@ static void check_escape_config(check_list& checks, const std::filesystem::path&
 		&& burst_tuned->escape.burst_min_hits == 5 && burst_tuned->escape.burst_threat_weight == 0.3 && !bad_lookahead && !bad_share,
 		"escape config (HH-0702): a first run writes the seven burst keys with their defaults, tuned ones are read (a look-ahead of 0 turns it "
 		"off); a look-ahead over 5 or a min share of 0 fails the load");
+	const auto radius_tuned = load("{\"escape\": {\"cast_hit_radius_tiles\": 0}}");
+	const auto bad_radius = load("{\"escape\": {\"cast_hit_radius_tiles\": 4}}");
+	checks.expect(written.find("\"cast_hit_radius_tiles\"") != std::string::npos && created && created->escape.cast_hit_radius_tiles == 1
+		&& radius_tuned && radius_tuned->escape.cast_hit_radius_tiles == 0 && !bad_radius, "escape config (HH-0703): a first run writes "
+		"cast_hit_radius_tiles 1, a tuned 0 is read, 4 fails the load");
 	std::filesystem::remove(dir / "bots.json", ec);
 	std::filesystem::remove(dir, ec);
 }
@@ -3682,6 +3688,238 @@ static void check_chasers(check_list& checks, const bot_config& config)
 		"a health potion at the fight-wound line (HP under 2.5 hits); walking unhurried it does neither");
 }
 
+/// <summary>HH-0703 on the live run's cases: a monster's spell names its caster (world_view::on_npc_cast), the defence and a hit on the way
+/// scan only hitters, and a hitter it will not fight makes it run after unbeatable_hits_before_escape hits; the threat a ranged caster
+/// now adds moves no line for one helhound.</summary>
+static void check_hitters(check_list& checks, const game_data& data, const bot_config& config)
+{
+	constexpr int helhound_config = 14;   // npc_configs: type 27, best hit 35, target search 7 (2ndmiddle, aresdend1)
+	constexpr int slime_config = 0;
+	const npc_info* helhound = data.npc(helhound_config);
+	const npc_info* slime = data.npc(slime_config);
+	if (!helhound || !slime || helhound->type == slime->type)
+	{
+		checks.expect(false, "hitters: helhound (14) and slime (0) rows exist with different types");
+		return;
+	}
+	constexpr std::uint16_t own_id = 7;
+	constexpr std::uint16_t player_id = 5;
+	constexpr std::uint16_t hound_id = 10011;
+	constexpr std::uint16_t other_hound_id = 10012;
+	constexpr std::uint16_t slime_id = 10013;
+	constexpr bot_time gap = 3000;
+	const tile_pos self{147, 127};
+	const tile_pos hound_tile{154, 127};   // 7 tiles off: a helhound's spell reach, out of a weapon's
+	const int spell = 100 + 1;             // a magic id + 100
+	const auto appear = [](std::uint16_t id, tile_pos at, int config_id)
+	{
+		hb::net::entity_entry e;
+		e.op = hb::net::entity_op::appear;
+		e.object_id = id;
+		e.pos = {static_cast<std::int16_t>(at.x), static_cast<std::int16_t>(at.y)};
+		e.has_body = true;
+		if (config_id >= 0)
+		{
+			e.kind = hb::shared::entity_kind::creature;
+			e.creature_body.config_id = static_cast<std::int16_t>(config_id);
+		}
+		return e;
+	};
+	const auto view_with = [&](const std::vector<hb::net::entity_entry>& entries)
+	{
+		std::vector<char> message;
+		hb::net::PacketHeader header{};
+		header.msg_id = hb::shared::net::MsgId::EntityUpdates;
+		header.msg_type = static_cast<std::uint16_t>(entries.size());
+		append(message, header);
+		for (const auto& e : entries)
+		{
+			hb::net::entity_entry_bytes bytes{};
+			const std::size_t used = hb::net::encode_entity_entry(e, bytes);
+			message.insert(message.end(), bytes.begin(), bytes.begin() + used);
+		}
+		world_view view;
+		view.reset(own_id, self);
+		view.apply_entity_updates(message.data(), message.size());
+		return view;
+	};
+	const int radius = config.escape.cast_hit_radius_tiles;
+
+	// bot-000002's helhound on 2ndmiddle: its spells from 7 tiles read as threat 0 before
+	world_view view = view_with({appear(hound_id, hound_tile, helhound_config)});
+	const seen_entity* hound = view.find(hound_id);
+	const cast_attribution first = view.on_npc_cast({hound_tile, self, spell, helhound->type}, data, radius, gap, 10000);
+	const cast_attribution again = view.on_npc_cast({hound_tile, self, spell, helhound->type}, data, radius, gap, 11000);
+	checks.expect(hound && first.kind == cast_seen::attributed && first.caster_id == hound_id && first.fresh && again.kind == cast_seen::attributed
+		&& !again.fresh && hound->hit_me_ms == std::optional<bot_time>(11000) && hit_me_lately(*hound, 13000, gap),
+		"hitters: a helhound's spell from 7 tiles on the bot's tile stamps it as hitting it (the first cast of an episode is fresh, the next not)");
+	const threat_source cast_threat = threat_source_of(*hound, *helhound, 12000, gap);
+	checks.expect(threat_share(cast_threat, self) == helhound->max_damage, "hitters: the casting helhound 7 tiles off now counts its best hit in "
+		"the threat (it read 0)", std::format("threat {}", threat_share(cast_threat, self)));
+	checks.expect(!hunt_task::attacks_me(*hound, self, 12000, gap), "hitters: a cast from range is no swing from next to it (attacks_me stays "
+		"for the adjacent swing)");
+
+	// A step the bot took since (radius 1), a cast elsewhere, the scan visual, a self-cast, its own cast
+	world_view casts = view_with({appear(hound_id, hound_tile, helhound_config)});
+	const bool stepped = casts.on_npc_cast({hound_tile, {148, 128}, spell, helhound->type}, data, 1, gap, 10000).kind == cast_seen::attributed;
+	const bool beside_two = casts.on_npc_cast({hound_tile, {149, 127}, spell, helhound->type}, data, 1, gap, 10000).kind == cast_seen::not_at_me;
+	const bool wide_two = casts.on_npc_cast({hound_tile, {149, 127}, spell, helhound->type}, data, 2, gap, 10000).kind == cast_seen::attributed;
+	const bool radius_zero = casts.on_npc_cast({hound_tile, {148, 127}, spell, helhound->type}, data, 0, gap, 10000).kind == cast_seen::not_at_me;
+	const bool visual = casts.on_npc_cast({hound_tile, self, 10, 10}, data, radius, gap, 10000).kind == cast_seen::not_at_me;
+	world_view beside_me = view_with({appear(hound_id, {148, 127}, helhound_config)});
+	const bool self_cast = beside_me.on_npc_cast({{148, 127}, {148, 127}, spell, helhound->type}, data, radius, gap, 10000).kind == cast_seen::not_at_me;
+	const bool own_cast = casts.on_npc_cast({self, {148, 127}, spell, 1}, data, radius, gap, 10000).kind == cast_seen::not_at_me;
+	checks.expect(stepped && beside_two && wide_two && radius_zero && visual && self_cast && own_cast, "hitters: a cast a tile off the bot hits it "
+		"(it may have stepped); two tiles off only with a radius of 2; radius 0 is its own tile only; the scan visual (effect 10), a monster's "
+		"cast on its own tile and the bot's own cast are no hit");
+
+	// Who cast it: a player on the tile is never a monster; a monster of another type is not the caster; two that fit stamp neither
+	world_view player_cast = view_with({appear(player_id, hound_tile, -1), appear(hound_id, {155, 127}, helhound_config)});
+	const cast_attribution by_player = player_cast.on_npc_cast({hound_tile, self, spell, helhound->type}, data, radius, gap, 10000);
+	const seen_entity* by_player_hound = player_cast.find(hound_id);
+	world_view wrong_type = view_with({appear(slime_id, hound_tile, slime_config)});
+	const cast_attribution slime_cast = wrong_type.on_npc_cast({hound_tile, self, spell, helhound->type}, data, radius, gap, 10000);
+	world_view two = view_with({appear(hound_id, {155, 127}, helhound_config), appear(other_hound_id, {153, 127}, helhound_config)});
+	const cast_attribution tied = two.on_npc_cast({hound_tile, self, spell, helhound->type}, data, radius, gap, 10000);
+	world_view moved = view_with({appear(hound_id, {155, 128}, helhound_config), appear(slime_id, hound_tile, slime_config)});
+	const cast_attribution lagged = moved.on_npc_cast({hound_tile, self, spell, helhound->type}, data, radius, gap, 10000);
+	world_view player_near = view_with({appear(player_id, {153, 127}, -1), appear(hound_id, {155, 127}, helhound_config)});
+	const cast_attribution unsure = player_near.on_npc_cast({hound_tile, self, spell, helhound->type}, data, radius, gap, 10000);
+	checks.expect(by_player.kind == cast_seen::by_player && by_player_hound && !by_player_hound->hit_me_ms && slime_cast.kind == cast_seen::no_caster
+		&& tied.kind == cast_seen::ambiguous && !two.find(hound_id)->hit_me_ms && !two.find(other_hound_id)->hit_me_ms
+		&& lagged.kind == cast_seen::attributed && lagged.caster_id == hound_id && unsure.kind == cast_seen::ambiguous,
+		"hitters: a player on the caster's tile casts it (left to the player path, the helhound beside it unstamped); a slime there is no caster "
+		"of a helhound's type; two helhounds a step off stamp neither; a helhound a step off (a batch behind) with a slime on the tile is the "
+		"caster; with a player a step off too, neither is sure");
+
+	// Review: a spell aimed at a monster beside the bot (a town guard's) is that monster's, not the bot's; one on an empty tile beside it
+	// is the bot's, its swing at the target tile
+	world_view guard_cast = view_with({appear(hound_id, hound_tile, helhound_config), appear(slime_id, {148, 127}, slime_config)});
+	const cast_attribution at_slime = guard_cast.on_npc_cast({hound_tile, {148, 127}, spell, helhound->type}, data, radius, gap, 10000);
+	const cast_attribution at_empty = guard_cast.on_npc_cast({hound_tile, {147, 128}, spell, helhound->type}, data, radius, gap, 10000);
+	const seen_entity* guard_hound = guard_cast.find(hound_id);
+	checks.expect(at_slime.kind == cast_seen::not_at_me && at_empty.kind == cast_seen::attributed && guard_hound
+		&& guard_hound->swung_at == tile_pos{147, 128}, "hitters: a spell aimed at a monster standing beside the bot is no hit on it (a guard's "
+		"on its neighbour); one on an empty tile beside it is, the caster's swing at that tile");
+	// Review: NPC configs 85-96 share a player's owner type (1-6): only one on the caster's tile itself is sure
+	const auto player_typed = std::find_if(data.npcs().begin(), data.npcs().end(), [](const auto& row) { return row.second.type >= 1
+		&& row.second.type <= 6; });
+	if (player_typed != data.npcs().end())
+	{
+		const int typed_config = player_typed->first;
+		const int typed = player_typed->second.type;
+		world_view off_tile = view_with({appear(hound_id, {155, 127}, typed_config)});
+		world_view on_tile = view_with({appear(hound_id, hound_tile, typed_config)});
+		checks.expect(off_tile.on_npc_cast({hound_tile, self, spell, typed}, data, radius, gap, 10000).kind == cast_seen::ambiguous
+			&& on_tile.on_npc_cast({hound_tile, self, spell, typed}, data, radius, gap, 10000).kind == cast_seen::attributed,
+			"hitters: a caster of a player's owner type is an NPC only on the caster's tile itself, never a step off",
+			std::format("npc config {} type {}", typed_config, typed));
+	}
+	else
+	{
+		checks.expect(false, "hitters: an NPC config of a player's owner type (1-6) is in the data");
+	}
+
+	// On the wire: the EventCommon Magic routes to the cast; an ItemDrop still to the ground
+	world_view wired = view_with({appear(hound_id, hound_tile, helhound_config)});
+	hb::net::PacketEventMagicEffect magic{};
+	magic.header.msg_id = net::MsgId::EventCommon;
+	magic.header.msg_type = net::CommonEvent::Magic;
+	magic.x = static_cast<std::int16_t>(hound_tile.x);
+	magic.y = static_cast<std::int16_t>(hound_tile.y);
+	magic.dest_x = static_cast<std::int16_t>(self.x);
+	magic.dest_y = static_cast<std::int16_t>(self.y);
+	magic.effect_type = static_cast<std::int16_t>(spell);
+	magic.caster_type = static_cast<std::int16_t>(helhound->type);
+	const cast_attribution wired_cast = wired.apply_common_event(reinterpret_cast<const char*>(&magic), sizeof(magic), data, radius, gap);
+	hb::net::PacketEventGroundItem drop{};
+	drop.header.msg_id = net::MsgId::EventCommon;
+	drop.header.msg_type = net::CommonEvent::ItemDrop;
+	drop.x = 150;
+	drop.y = 128;
+	drop.item_id = 1;
+	drop.count = 1;
+	wired.apply_common_event(reinterpret_cast<const char*>(&drop), sizeof(drop), data, radius, gap);
+	checks.expect(wired_cast.kind == cast_seen::attributed && wired.find(hound_id)->hit_me_ms && wired.items_at({150, 128}),
+		"hitters: an EventCommon Magic on the wire names the caster; an ItemDrop still lands on the ground");
+
+	// The defence and a hit on the way take what hits it from range, and only that; a hunt on its spot as before
+	const bool defend_ranged = scans_hitters_only(false, true, false) && wrap_up_hitter(scans_hitters_only(false, true, false), false, true);
+	const bool travel_ranged = scans_hitters_only(false, false, true) && wrap_up_hitter(scans_hitters_only(false, false, true), false, true);
+	const bool passing_prey = !wrap_up_hitter(scans_hitters_only(false, true, false), false, false);
+	const bool hunt_as_before = !scans_hitters_only(false, false, false) && !wrap_up_hitter(scans_hitters_only(false, false, false), false, true)
+		&& scans_hitters_only(true, false, false);
+	checks.expect(defend_ranged && travel_ranged && passing_prey && hunt_as_before, "hitters: a defence and a hit answered on the way take a "
+		"monster hitting it from range (the helhound's spells were never answered), never one that does not hit it; a hunt at its spot takes "
+		"prey as before, wrapping up only hitters (HH-0701)");
+
+	// Can it beat the helhound? A level 41 warrior at the live run's HP (bot-000002: 142/267) is held off by its risk
+	const fighter warrior{41, 142, 267, 14.0, 900, 0.5};
+	const target_score hound_score = score_target(*helhound, nullptr, warrior, 7);
+	checks.expect(!hound_score.eligible, "hitters: a helhound is no target for a level 41 warrior at 142/267 HP (the scan rejects it: the "
+		"unbeatable path)", std::format("{} risk {:.2f}", hound_score.why_not, hound_score.risk));
+
+	// Hits by a monster it will not fight: walks away at the first, runs at the second within the window, a new episode after it
+	const hunt_settings rules;
+	unbeatable_hits episode;
+	const bool first_fresh = note_unbeatable_hit(episode, 10000, rules.unbeatable_hit_window_ms);
+	const bool walk_first = !unbeatable_escape_due(rules.unbeatable_hitter_escape, episode, rules.unbeatable_hits_before_escape);
+	const bool second_same = !note_unbeatable_hit(episode, 14000, rules.unbeatable_hit_window_ms);
+	const bool run_second = unbeatable_escape_due(rules.unbeatable_hitter_escape, episode, rules.unbeatable_hits_before_escape);
+	const bool key_off = !unbeatable_escape_due(false, episode, rules.unbeatable_hits_before_escape);
+	const bool new_episode = note_unbeatable_hit(episode, 14000 + rules.unbeatable_hit_window_ms, rules.unbeatable_hit_window_ms) && episode.hits == 1
+		&& !unbeatable_escape_due(rules.unbeatable_hitter_escape, episode, rules.unbeatable_hits_before_escape);
+	checks.expect(first_fresh && walk_first && second_same && run_second && key_off && new_episode, "hitters: the first hit by a monster it will "
+		"not fight walks it away, the second within 20 s runs it (5 defence cycles in 12 s before); off, it only walks; a hit after a quiet "
+		"window starts again");
+	checks.expect(counts_as_unbeatable(true, false, false) && counts_as_unbeatable(true, false, true) && counts_as_unbeatable(false, true, true)
+		&& !counts_as_unbeatable(false, true, false) && !counts_as_unbeatable(false, false, true), "hitters: a hitter the scan judged too strong "
+		"counts towards the escape anywhere; one it holds off for its own state (too hurt, out of mana, a give-up) only in a defence or on the "
+		"way, so a hunt's retreat or break-off at its spot walks off as before");
+	unbeatable_hits slipped;
+	note_unbeatable_hit(slipped, 0, rules.unbeatable_hit_window_ms);
+	slipped.slip_hits = 1;
+	note_unbeatable_hit(slipped, 1000, rules.unbeatable_hit_window_ms);
+	const bool slip_waits = !unbeatable_escape_due(true, slipped, rules.unbeatable_hits_before_escape);
+	note_unbeatable_hit(slipped, 2000, rules.unbeatable_hit_window_ms);
+	checks.expect(slip_waits && unbeatable_escape_due(true, slipped, rules.unbeatable_hits_before_escape), "hitters: a slip's extra hit runs it "
+		"one hit late, never not at all");
+	std::mt19937 random(13);
+	const std::mt19937 before = random;
+	const bool sharp_never = !wits{1.0, config.brain.intelligence}.slips(random) && random == before;
+	checks.expect(sharp_never, "hitters: intelligence 1 runs on time and draws nothing (d-182)");
+	checks.expect(hitter_walk_tiles(rules.defend_retreat_tiles, helhound->target_search_range) == 10 && hitter_walk_tiles(10, 12) == 13
+		&& hitter_walk_tiles(6, 0) == 6, "hitters: a walk away ends 10 tiles off a helhound (search 7, the old walk was 6), past a longer "
+		"search range by a tile");
+
+	// The ask's hand-off (review): a hunt's ask stands for escape.attacker_memory_ms, then lapses rather than fire with nothing hitting it
+	bot_brain brain("brain-check-ask", 1, config, data, std::filesystem::path("brain-check-ask"));
+	brain.ask_escape(10000, "a helhound hit it twice");
+	const bot_time memory = config.escape.attacker_memory_ms;
+	brain.unbeatable().hits = 2;
+	checks.expect(brain.escape_asked(10000) && brain.escape_asked(10000 + memory - 1) && !brain.escape_asked(10000 + memory)
+		&& brain.unbeatable().hits == 2, "hitters: a hunt's escape ask stands for attacker_memory_ms and then lapses; the hit count lives in the "
+		"brain across defences");
+
+	// No over-fleeing: one helhound's cast (35) on a full warrior moves no line; a slime beside it is still prey with the caster counted
+	const escape_settings escape;
+	const burst_read one_cast{35, 1, helhound->max_damage, 0, 267, true};
+	const fighter fresh_warrior{41, 232, 267, 14.0, 900, 0.5};
+	survival_view hit_once;
+	hit_once.hp = 232;
+	hit_once.max_hp = 267;
+	hit_once.hunger = 80;
+	hit_once.fighting = true;
+	hit_once.threat = helhound->max_damage;
+	hit_once.health_items = 3;
+	hit_once.smallest_health = 23.0;
+	hit_once.burst_damage = burst_damage(one_cast, escape);
+	checks.expect(!burst_armed(one_cast, escape) && !should_escape(hit_once, survival_thresholds_for(0.5), true)
+		&& !should_retreat(232, 267, 0.5, helhound->max_damage) && check_prey(*slime, nullptr, fresh_warrior, 3, helhound->max_damage).score.eligible,
+		"hitters: one 35 HP cast on a 267 HP warrior is no burst (under a fifth), no escape, no retreat, and a slime is still prey with the "
+		"caster in the threat");
+}
+
 static void check_hunt_config(check_list& checks, const std::filesystem::path& config_dir)
 {
 	// d-167: the HH-0700 hunt keys are range-checked; a bots.json without them loads the defaults
@@ -3718,6 +3956,22 @@ static void check_hunt_config(check_list& checks, const std::filesystem::path& c
 	checks.expect(missing_ok && tuned_ok && !bad_floor && !bad_edge && !bad_count && !bad_window && !bad_flee && !bad_late, "hunt config: "
 		"missing detour, lost-prey and chaser keys keep their defaults, tuned keys are read; a floor past 1, 6 edge tiles, a loop count of 1, "
 		"a 1 s window, a flee walk under 10 tiles or a chaser wait over 2.5 s (5 s at its slowest) fail the load");
+	// HH-0703: the hitter keys
+	const auto hitters_tuned = load("{\"hunt\": {\"defend_retreat_tiles\": 14, \"unbeatable_hitter_escape\": false, "
+		"\"unbeatable_hits_before_escape\": 3, \"unbeatable_hit_window_ms\": 30000, \"unbeatable_slip_max_hits\": 5}}");
+	const auto bad_retreat = load("{\"hunt\": {\"defend_retreat_tiles\": 5}}");
+	const auto bad_slip = load("{\"hunt\": {\"unbeatable_slip_max_hits\": 0}}");
+	const auto bad_hits = load("{\"hunt\": {\"unbeatable_hits_before_escape\": 0}}");
+	const auto bad_hit_window = load("{\"hunt\": {\"unbeatable_hit_window_ms\": 1000}}");
+	const bool hitter_defaults = missing && missing->hunt.defend_retreat_tiles == 10 && missing->hunt.unbeatable_hitter_escape
+		&& missing->hunt.unbeatable_hits_before_escape == 2 && missing->hunt.unbeatable_hit_window_ms == 20000
+		&& missing->hunt.unbeatable_slip_max_hits == 3 && missing->hunt.travel_hit_grace_ms == 600;
+	const auto bad_grace = load("{\"hunt\": {\"travel_hit_grace_ms\": 4000}}");
+	checks.expect(hitter_defaults && hitters_tuned && hitters_tuned->hunt.defend_retreat_tiles == 14 && !hitters_tuned->hunt.unbeatable_hitter_escape
+		&& hitters_tuned->hunt.unbeatable_hits_before_escape == 3 && hitters_tuned->hunt.unbeatable_hit_window_ms == 30000
+		&& hitters_tuned->hunt.unbeatable_slip_max_hits == 5 && !bad_retreat && !bad_hits && !bad_hit_window && !bad_slip && !bad_grace, "hunt config "
+		"(HH-0703): missing hitter keys load 10 tiles, escape on, 2 hits in 20 s, a slip of up to 3 hits, a 600 ms travel grace; tuned ones are "
+		"read; a walk under 6 tiles, 0 hits, a 1 s window, a slip of 0 hits or a 4 s grace fail the load");
 	std::filesystem::remove(dir / "bots.json", ec);
 	std::filesystem::remove(dir, ec);
 }
@@ -3803,6 +4057,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_hazards(checks, *data, config, maps);
 		check_pvp(checks, *data, config, config_dir);
 		check_detours(checks, *data, config);
+		check_hitters(checks, *data, config);
 	}
 	check_social_config(checks, config_dir);
 	check_magic_config(checks, config_dir);

@@ -412,12 +412,22 @@ struct hunt_settings
 	                                      // at load when below it)
 	int chaser_late_ms = 2000;            // a slip answers a chaser while the hunt wraps up this much late, times 0.5..2 (0..2500: at most
 	                                      // 5 s late)
+	// Hitters it cannot beat (HH-0703): see bot_tasks_hunt.h's Hitters remark
+	int defend_retreat_tiles = 10;        // a walk away from what hits it while not fighting ends at least this far from it, and past its
+	                                      // target search range (6..30)
+	bool unbeatable_hitter_escape = true; // a monster hitting it that the scan will not take asks the brain for an escape
+	int unbeatable_hits_before_escape = 2; // ... at this many hits by such monsters within unbeatable_hit_window_ms; walks away before (1..10)
+	int unbeatable_hit_window_ms = 20000; // (3000..120000)
+	int unbeatable_slip_max_hits = 3;     // a slip (d-182) waits 1 more hit for a bright bot, up to this many for a new player (1..10)
+	int travel_hit_grace_ms = 600;        // an HP fall on the way waits this long for the spell that names its caster (the damage comes first)
+	                                      // before it walks on (0..3000)
 };
 
 /// <summary>The escape (HH-0693): how long an NPC's swing at the bot's own tile, from any range, marks it as an attacker. That attacker
 /// counts in the threat (potions, the escape, the hunt's retreat) and the flight runs from it; a defence walks away from it (it fights
 /// back only at prey next to it that it can beat). The same window is how long a monster next to it counts as attacking it
-/// (hunt_task::attacks_me). A key outside its range fails the load.</summary>
+/// (hunt_task::attacks_me). A monster's spell that lands within cast_hit_radius_tiles of the bot marks its caster the same way (HH-0703).
+/// A key outside its range fails the load.</summary>
 /// <tags>bots.json, survival, escape</tags>
 /// <remarks>Facts that are not behaviour stay in code: the server's 10 s recall lock after a hit (item_manager.cpp), the flight's leg
 /// lengths (bot_tasks_survival.h). No intelligence slip reads attacker_memory_ms: a bright bot and a new player see the same attackers.
@@ -441,6 +451,8 @@ struct escape_settings
 	int burst_min_hits = 3;               // hits within the window before the measured rate replaces the threat prior (1..16)
 	double burst_threat_weight = 0.5;     // the prior's share of the best hits next to it and hitting it (0..2)
 	double burst_closing_weight = 0.25;   // ... and of the best hits of monsters closing in (0..2)
+	int cast_hit_radius_tiles = 1;        // a monster's spell landing this near the bot hits it (HH-0703: world_view::on_npc_cast; the bot may
+	                                      // have stepped since the cast) (0..3)
 };
 
 /// <summary>Hostile units it will not fight (HH-0695): a war unit or guard of the other town (of any town once it is a criminal) is a

@@ -243,6 +243,8 @@ void hunt_task::begin(task_context& context, bot_time now)
 	m_map = context.session.navigation().map_name();
 	m_prey_seen_ms = now;
 	m_last_hp = context.session.hp();
+	m_travel_answer = false;
+	m_travel_hit_since_ms.reset();
 	if (m_defend)
 	{
 		// Out of a hostile unit's zone first (a step aside, HH-0695), else its attacker when it can beat it, else away from it
@@ -268,6 +270,33 @@ task_result hunt_task::update_travel(task_context& context, bot_time now)
 		if (nav.status() == task_status::running) nav.cancel();   // a stop does not wait for the walk to the spot
 		m_phase = phase::ending;
 		return task_result::running;
+	}
+	// A monster hitting it on the way is answered (HH-0703: 32 s and 7 potions of a door walk under a helhound's spells): fought when it
+	// can beat it, else walked away from; only what hits it, never prey it passes. An HP fall nothing explains within the grace (poison)
+	// walks on
+	note_hit(context);
+	if (m_hit_pending && !nav.busy())
+	{
+		if (!hitter_in_view(context, now))
+		{
+			// The damage may come before the spell that names its caster (HH-0703 review): the fall is kept a moment for it
+			if (!m_travel_hit_since_ms) m_travel_hit_since_ms = now;
+			if (reached(now, *m_travel_hit_since_ms + context.config.hunt.travel_hit_grace_ms))
+			{
+				m_hit_pending = false;
+				m_travel_hit_since_ms.reset();
+			}
+		}
+		else
+		{
+			m_hit_pending = false;
+			m_travel_hit_since_ms.reset();
+			if (nav.status() == task_status::running) nav.cancel();
+			m_travel_answer = true;
+			m_prey_seen_ms = now;   // the walk there is no want of prey
+			on_hit_idle(context, now);
+			return task_result::running;
+		}
 	}
 	switch (m_route.update(nav, context.world.world, context.session.level(), now))
 	{
@@ -394,11 +423,16 @@ void hunt_task::roam(task_context& context, bot_time now, std::optional<tile_pos
 {
 	navigator& nav = context.session.navigation();
 	m_idle_hp = context.session.hp();
+	if (m_travel_answer && !away_from)
+	{
+		resume_travel(context, now);   // the hit on the way is answered: on to the spot, never a roam for prey here (HH-0703)
+		return;
+	}
+	const tile_pos from = nav.position();
+	const travel_pace pace = away_from ? travel_pace::flee : travel_pace::travel;   // walking away under attack is an escape
 	const map_grid* grid = context.world.maps.get(m_spot.map);
 	if (grid && nav.map_name() == m_spot.map)
 	{
-		const tile_pos from = nav.position();
-		const travel_pace pace = away_from ? travel_pace::flee : travel_pace::travel;   // walking away under attack is an escape
 		// A wrong turn on the way keeps out of the danger zones too (HH-0688), out of the hostile units' zones (HH-0695) and clear of the
 		// monsters shunned (HH-0686); the filter holds its own copies
 		const tile_filter avoid = [zones = m_zones, hazards = nav.hazards(), map = m_spot.map, shun, clear_tiles](int x, int y)
@@ -418,19 +452,36 @@ void hunt_task::roam(task_context& context, bot_time now, std::optional<tile_pos
 				return;
 			}
 		}
-		// Walking away and the spot is too small or too far: any tile round the bot, out of the danger zones (never stand still under
-		// attack)
-		if (away_from)
+	}
+	// Walking away and the spot is too small or too far, or on another map (a hit on the way, HH-0703): any tile round the bot, out of
+	// the danger zones (never stand still under attack)
+	if (away_from)
+	{
+		if (walk_away(context, *away_from, min_from, min_from + walk_away_slack, pace, shun, clear_tiles))
 		{
-			if (walk_away(context, *away_from, min_from, min_from + walk_away_slack, pace, shun, clear_tiles))
-			{
-				m_phase = phase::roam;
-				return;
-			}
-			hb::logger::debug<hb::log_channel::brain>("{}: nowhere to walk away to from ({},{})", context.session.account(), from.x, from.y);
+			m_phase = phase::roam;
+			return;
 		}
+		hb::logger::debug<hb::log_channel::brain>("{}: nowhere to walk away to from ({},{})", context.session.account(), from.x, from.y);
 	}
 	pause(context, now);
+}
+
+void hunt_task::resume_travel(task_context& context, bot_time now)
+{
+	m_travel_answer = false;
+	navigator& nav = context.session.navigation();
+	if (nav.map_name() != m_spot.map)
+	{
+		if (nav.status() == task_status::running && !nav.busy()) nav.cancel();
+		m_route.start(m_spot.map, enemy_town_of(context.session.character().location));
+		m_phase = phase::travel;
+		m_travel_hit_since_ms.reset();   // a stamp from before the answer must not drop this leg's first hit
+		return;
+	}
+	// The answer's walk crossed onto the spot's map: the visit opened at the door (update), so the hunt goes on there
+	if (!begin_visit(context, now)) return;
+	roam(context, now);
 }
 
 bool hunt_task::walk_away(task_context& context, tile_pos away_from, int min_from, int reach, travel_pace pace, const std::vector<tile_pos>& shun,
@@ -579,6 +630,12 @@ void hunt_task::update_pause(task_context& context, bot_time now)
 		if (!context.session.navigation().busy() && !held) m_phase = phase::ending;
 		return;
 	}
+	if (m_travel_answer)
+	{
+		// The hit on the way is answered (HH-0703): on to the spot, no prey taken here
+		if (!context.session.navigation().busy()) resume_travel(context, now);
+		return;
+	}
 	if (reached(now, m_next_scan_ms) && !context.brain.social_hold(now))
 	{
 		m_next_scan_ms = now + scan_interval_ms;
@@ -662,11 +719,83 @@ void hunt_task::on_hit_idle(task_context& context, bot_time now)
 {
 	// Hit while not fighting: fight back when it can, else walk on, away from whatever hits it
 	if (scan(context, now)) return;
-	const navigator& nav = context.session.navigation();
+	const bot_session& session = context.session;
+	const navigator& nav = session.navigation();
+	const hunt_settings& rules = context.config.hunt;
+	const seen_entity* hitter = hitter_in_view(context, now);
+	const npc_info* info = hitter ? context.data.npc(hitter->config_id) : nullptr;
+	// Past its search range, so it does not walk straight up again (HH-0703: a helhound looks 7 tiles, the old walk was 6)
+	const int walk_tiles = hitter_walk_tiles(rules.defend_retreat_tiles, info ? info->target_search_range : 0);
+	// One the scan judged and would not take; in a defence or on the way, any while it cannot fight (too hurt, out of mana, a give-up);
+	// never one held off by the swing budget
+	const bool rejected = hitter && m_rejected_hitter == hitter->id;
+	if (hitter && counts_as_unbeatable(rejected && m_rejected_judged, (rejected && !m_rejected_judged) || !m_scan_held.empty(), m_defend || m_travel_answer))
+	{
+		answer_unbeatable(context, *hitter, rejected ? m_rejected_why : m_scan_held, walk_tiles, now);
+	}
 	// Whatever hit it last, next to it or from range (HH-0693); with no attacker seen, any way off
-	const tile_pos away = last_attacker(context.session, context.data, now, context.config.escape.attacker_memory_ms).value_or(nav.position());
-	hb::logger::debug<hb::log_channel::brain>("{}: hit while not fighting at {} HP; walks on", context.session.account(), context.session.hp());
-	roam(context, now, away, retreat_distance);
+	const tile_pos away = last_attacker(session, context.data, now, context.config.escape.attacker_memory_ms).value_or(nav.position());
+	hb::logger::debug<hb::log_channel::brain>("{}: hit while not fighting at {} HP; walks {} tiles off", session.account(), session.hp(), walk_tiles);
+	roam(context, now, away, walk_tiles);
+}
+
+const seen_entity* hunt_task::hitter_in_view(const task_context& context, bot_time now) const
+{
+	const world_view& view = context.session.navigation().view();
+	if (const seen_entity* rejected = m_rejected_hitter != 0 ? view.find(m_rejected_hitter) : nullptr; rejected && hits_me(context, *rejected, now))
+	{
+		return rejected;
+	}
+	const seen_entity* latest = nullptr;
+	bot_time latest_ms = 0;
+	for (const seen_entity* npc : view.npcs())
+	{
+		if (!hits_me(context, *npc, now)) continue;
+		const bot_time at = std::max(npc->hit_me_ms.value_or(0), npc->swung_ms.value_or(0));
+		if (!latest || at > latest_ms)
+		{
+			latest = npc;
+			latest_ms = at;
+		}
+	}
+	return latest;
+}
+
+void hunt_task::answer_unbeatable(task_context& context, const seen_entity& hitter, std::string_view why, int walk_tiles, bot_time now)
+{
+	const hunt_settings& rules = context.config.hunt;
+	const bot_session& session = context.session;
+	unbeatable_hits& episode = context.brain.unbeatable();
+	const bool fresh = note_unbeatable_hit(episode, now, rules.unbeatable_hit_window_ms);
+	const std::string name = npc_name(context.data, hitter.config_id);
+	if (fresh && rules.unbeatable_hitter_escape)
+	{
+		// A slip (d-182) runs late: it takes more hits first, one for a bright bot, up to unbeatable_slip_max_hits for a new player;
+		// intelligence 1 draws nothing
+		const wits wit = context.brain.mind();
+		if (wit.slips(context.random))
+		{
+			episode.slip_hits = wit.count(context.random, rules.unbeatable_slip_max_hits);
+			wit.note(session.account(), "unbeatable", std::format("takes {} more hits from {} ({}) before it runs", episode.slip_hits, name, hitter.id));
+		}
+	}
+	const int distance = chebyshev(session.navigation().position(), hitter.tile);
+	if (!unbeatable_escape_due(rules.unbeatable_hitter_escape, episode, rules.unbeatable_hits_before_escape))
+	{
+		if (fresh)
+		{
+			think(thought_kind::fight, session.account(), std::format("hit by {} ({}) from {} tiles at {}/{} HP and will not fight it ({}); walks {} "
+				"tiles off", name, hitter.id, distance, session.hp(), session.character().max_hp, why, walk_tiles));
+		}
+		return;
+	}
+	// The brain runs it (wants_escape) unless an escape just ran; then the walk away goes on and the next hit asks again. Driven off on the
+	// way with no visit open, the spot goes with the ask: the escape books it as fled when it runs (bot_brain::escape_task)
+	const bool on_route = m_travel_answer && !m_visit_since_ms;
+	context.brain.ask_escape(now, std::format("{} ({}) hit it {} times from {} tiles and it will not fight it ({})", name, hitter.id, episode.hits,
+		distance, why), on_route ? std::optional<hunting_spot>(m_spot) : std::nullopt);
+	hb::logger::debug<hb::log_channel::brain>("{}: asks for an escape from {} ({}) after {} hits ({}){}", session.account(), name, hitter.id,
+		episode.hits, why, on_route ? " on its way to the spot" : "");
 }
 
 bool hunt_task::check_hazard(task_context& context, bot_time now)
@@ -815,6 +944,8 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	const bot_session& session = context.session;
 	const navigator& nav = session.navigation();
 	const map_grid* grid = context.world.maps.get(nav.map_name());
+	m_rejected_hitter = 0;
+	m_scan_held = {};
 	if (!grid) return false;
 	check_weapon(context, now);
 	std::erase_if(m_ignored, [now](const auto& entry) { return reached(now, entry.second.until_ms); });
@@ -825,12 +956,14 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	{
 		m_prey_seen_ms = now;   // resting is not a want of prey
 		if (!m_hurt_since_ms) m_hurt_since_ms = now;
+		m_scan_held = "too hurt to fight";
 		return false;
 	}
 	m_hurt_since_ms.reset();
 	if (waits_for_mana(context, now))
 	{
 		m_prey_seen_ms = now;   // waiting for its MP is not a want of prey
+		m_scan_held = "out of mana";
 		return false;
 	}
 	// Broke off from a pack a moment ago (HH-0686): it re-engages later, but answers anything hitting it now
@@ -901,33 +1034,61 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	}
 	const wits wit = context.brain.mind();
 	int lost_skipped = 0;
+	// A defence, a wrap-up and a hit answered on the way take only what hits it, next to it or from range (HH-0701, HH-0703)
+	const bool hitters_only = scans_hitters_only(wrapping, m_defend, m_travel_answer);
+	const auto reject_hitter = [&](const seen_entity& npc, std::string_view why, double risk = -1.0, bool judged = true)
+	{
+		m_rejected_hitter = npc.id;
+		m_rejected_why = why;
+		m_rejected_judged = judged;
+		if (!reached(now, m_next_hitter_log_ms)) return;
+		m_next_hitter_log_ms = now + pack_reject_log_ms;
+		hb::logger::debug<hb::log_channel::brain>("{}: will not fight {} ({}) hitting it from {} tiles: {}{}", session.account(),
+			npc_name(context.data, npc.config_id), npc.id, chebyshev(from, npc.tile), why, risk >= 0.0 ? std::format(", risk {:.2f}", risk) : std::string());
+	};
 	for (const seen_entity* npc : nav.view().npcs())
 	{
 		const bool attacker = attacks_me(*npc, from, now, attacker_window_ms);   // one it left for place or HP may still hit it: that one it may answer
 		if (npc->config_id < 0) continue;
+		// Such a hitter skips the place, detour and pack checks below
+		const bool hitter = wrap_up_hitter(hitters_only, attacker, hit_me_lately(*npc, now, attacker_window_ms));
 		if (const auto ignored = m_ignored.find(npc->id); ignored != m_ignored.end())
 		{
 			if (ignored->second.life != npc->life) m_ignored.erase(ignored);   // its id came back as another monster
-			else if (!(attacker && ignored->second.attacker_overrides) && !boxed) continue;   // ringed, any of them is a way out
+			else if (!(attacker && ignored->second.attacker_overrides) && !boxed)
+			{
+				if (hitter) reject_hitter(*npc, "left alone after a give-up", -1.0, false);
+				continue;   // ringed, any of them is a way out
+			}
 		}
-		if ((m_defend || wary) && !attacker) continue;   // a defence (or a break-off's cooldown) answers what hits it, nothing else
-		// Wrapping up, only what hits it, next to it or from range (HH-0701); such a hitter skips the place, detour and pack checks below
-		const bool hitter = wrap_up_hitter(wrapping, attacker, hit_me_lately(*npc, now, attacker_window_ms));
-		if (wrapping && !hitter) continue;
-		if (std::find(m_zone_configs.begin(), m_zone_configs.end(), npc->config_id) != m_zone_configs.end()) continue;   // wandered out
+		if (hitters_only && !hitter) continue;
+		if (wary && !attacker) continue;   // a break-off's cooldown answers what hits it from next to it, nothing else
+		if (std::find(m_zone_configs.begin(), m_zone_configs.end(), npc->config_id) != m_zone_configs.end())
+		{
+			if (hitter) reject_hitter(*npc, "a kind too strong for it here");
+			continue;   // wandered out
+		}
 		const int distance = chebyshev(from, npc->tile);
 		const auto in_pack = std::find_if(pack.begin(), pack.end(), [npc](const pack_npc& other) { return other.id == npc->id; });
 		// Ringed, only what is next to it: a break_out_scores candidate
 		const double way_out = boxed && in_pack != pack.end() ? break_out[static_cast<std::size_t>(in_pack - pack.begin())] : -1.0;
 		if (boxed && way_out < 0.0) continue;
-		if (distance > max_target_range || in_danger(m_zones, nav.map_name(), npc->tile)) continue;
+		if (distance > max_target_range || in_danger(m_zones, nav.map_name(), npc->tile))
+		{
+			if (hitter) reject_hitter(*npc, distance > max_target_range ? "out of its target range" : "in a danger zone");
+			continue;
+		}
 		// In a hostile unit's zone, or next to it: its approach tile would be (HH-0695). One hitting the bot is still answered
 		if (!attacker && in_hazard(nav.hazards(), npc->tile, 1)) continue;
 		// At the edge of view, or near where a target went out of sight (HH-0700): it is lost at the first step away. One hitting the bot
 		// is still answered
 		const bool weighs_place = !hitter && !m_defend && !boxed;
 		if (weighs_place && near_view_edge(from, npc->tile, hunt_rules.view_edge_tiles)) continue;
-		if (!grid->statically_reachable(from, npc->tile)) continue;
+		if (!grid->statically_reachable(from, npc->tile))
+		{
+			if (hitter) reject_hitter(*npc, "it cannot walk to it");
+			continue;
+		}
 		const npc_info* info = context.data.npc(npc->config_id);
 		if (!info) continue;
 		// The rest of the threat: the sum less this one's own share when it is counted in it
@@ -950,7 +1111,13 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		}
 		const prey_check check = check_prey(*info, learned, mine, distance, others);
 		if (check.held_back_by_hp) ++held_back;
-		if (!(check.score.eligible || boxed) || player_engaged(engagement_of(context, *npc), now)) continue;
+		if (!(check.score.eligible || boxed))
+		{
+			// Too risky for it (a helhound for a level 41 warrior: risk 0.67-1.07 against 0.585, HH-0703), or one hit could kill it
+			if (hitter) reject_hitter(*npc, check.score.why_not, check.score.risk, !check.held_back_by_hp);   // too hurt: its own state
+			continue;
+		}
+		if (player_engaged(engagement_of(context, *npc), now)) continue;
 		// Only prey it could take counts as waited on (HH-0700 review): prey it never could must not hold off the no-prey timeout
 		if (weighs_place && near_lost_place(m_lost_places, npc->tile, hunt_rules.lost_place_tiles, now))
 		{
