@@ -1,0 +1,27 @@
+{
+  "id": "HH-0712",
+  "summary": "Escape legs walk back toward the attacker; an escape with no flight tile stands still and won't fight",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T19:16:10Z",
+  "updated": "2026-12-07T19:16:10Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0655"
+    ],
+    "relates_to": [
+      "HH-0704"
+    ]
+  },
+  "body": "Two escape failures from the HH-0704 live run (2026-12-07, `.claude/scratch/pm/hh0704/live1.log`, measured):\n\n1. **A later flight leg walks back toward the attacker.**\n   - bot-000011, a level 42 warrior on 2ndmiddle, escapes from a troll at (126,108) with 195/262 HP.\n   - Leg 1 goes to (137,107), 11 tiles from the start. Leg 2 then goes to (125,117), 9 tiles from it: back toward the troll and into a helhound's spell range.\n   - It dies at 2 HP, 13 s after the escape began.\n   - HH-0704 keeps rest and settle walks from moving closer to the threat, but flight legs pass no threat (`flee_leg` -> `walk_away` with no threat, by design in HH-0704).\n2. **An escape with no tile to walk to stands still and won't fight.**\n   - bot-000004, a level 30 mage on middleland (243,120), is hit 12 times by an orc. It asks for an escape \"in a danger zone\", logs \"nowhere to walk away to\", and the escape runs 19 s with 0 flight legs while it drinks its last 3 potions.\n   - An orc is normally beatable for a level 30 mage, but the danger-zone reason kept it from fighting.\n\n| fact | value | status |\n|---|---|---|\n| bot-000011 leg 2 distance to the escape start | 11 -> 9 tiles | measured |\n| bot-000004 escape flight legs | 0 in 19 s | measured |\n| why the danger-zone rule refuses a beatable orc | - | unverified |\n\nThe run had 5 deaths and 20 escapes. Earlier runs: HH-0703 2 and 5, HH-0702 1 and 9. Which maps bots pick varies between runs, so the counts are not directly comparable (unverified).\n\n**Done when:**\n- Flight legs after the first never end closer to the attacker, or to the escape start when the attacker is unknown, than the leg before. This reuses HH-0704's `keeps_distance`.\n- An escape that finds no flight tile fights an attacker it can beat, the same way the HH-0697 box-in break-out works, instead of standing still. A danger zone alone does not stop it fighting a beatable monster that is hitting it.\n- Brain-check covers both.\n- In a live run, no escape has a leg back toward its attacker, and none stands still for more than a few seconds with 0 legs.\n\nSource: HH-0704 live run, 2026-12-07.\n"
+}
