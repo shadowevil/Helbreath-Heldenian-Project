@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T08:45:33Z",
-  "updated": "2026-12-06T22:39:08Z",
+  "updated": "2026-12-07T00:35:47Z",
   "links": {
     "commits": [],
     "files": [
@@ -26,7 +26,19 @@
       "HH-0668"
     ]
   },
-  "body": "spot catalogue, exp/hour, danger and curiosity scoring loop, door chains, the William teleporter, level-band exits, deep-map leave path within the drain limits.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** the progress CSV shows fleet bots moving from the farms to aresdend1/elvined1 or the huntzones as they level, with per-spot exp/h rising over sessions, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n",
+  "body": "spot catalogue, exp/hour, danger and curiosity scoring loop, door chains, the William teleporter, level-band exits, deep-map leave path within the drain limits.\n\nPart of HH-0655; plan .claude/design/plans/hh-0655-bot-brain.md (read it and the research it cites first). Rulings d-149, d-155, d-159, d-163, d-164, d-165.\n\n**Done when:** the progress CSV shows fleet bots moving from the farms to aresdend1/elvined1 or the huntzones as they level, with per-spot exp/h rising over sessions, seen live.\n\nSource: HH-0655 brain plan, 2026-12-06.\n\n**Implementation, 2026-12-06:** built on Windows and Linux (0 errors); brain-check 288 of 288. Spot catalogue: 615 spots from server data (194 spawn areas, the rest 50-tile random-spawn cells), measured. All constants are in the bots.json `travel` section with defaults (d-167). The old spot-picking path is removed (d-049).\n\nNot shown offline: on estimates alone no bot picks aresdend1, elvined1 or a huntzone at any level 1-180. The town scorpions estimate 44,906 exp/h at level 30 against 27,091 for the best huntzone (measured from the estimator). Bots move there only once their measured rates at the earlier spots fall. The brain-check now requires the d1 maps and huntzones to be open at levels 20-60, not chosen; whether bots reach them is for the live run.\n\nOpen for the user: middleland, 2ndmiddle and the barracks are open to bots; casters are ranked by their weapon and stay in town until about level 103. In review now.\n\n**Live run 1, 2026-12-06 (16 bots, 30 min):** travel works - hunt picks 2ndmiddle 31, elvfarm 19, arefarm 8, elvine 4, aresden 2, arebrk21 1; measured 115k-181k exp/h on 2ndmiddle vs ~60k estimated (measured). Blocker: 13 deaths (was ~1 per 30 min after HH-0666), 11 on 2ndmiddle at levels 22-27 on spots rated danger 0%; escapes at depth 2 with 0 potions. William: 0 trips. Sent back to the editor.\n",
+  "comments": [
+    {
+      "author": "pm",
+      "at": "2026-12-06T23:49:51Z",
+      "body": "Review 2026-12-06: FAIL (1 blocking: visits lost when the hunt is dropped on escape, session end or fault; 6 should-fix, 5 nits). Sent back to the editor."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-07T00:01:02Z",
+      "body": "Re-review 2026-12-06: PASS, all 12 findings fixed; 3 nits left (depth 0 on a map unreachable from town, death-exp snapshot depends on server message order, escape deaths booked as dropped). Live run started: 16 bots, 30 min."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
@@ -36,36 +48,36 @@
         {
           "id": "S1",
           "title": "Research maps, teleports, doors and level bands",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-06T22:39:08Z",
-          "done": null
+          "done": "2026-12-06T22:59:03Z"
         },
         {
           "id": "S2",
           "title": "Implement spot catalogue, scoring and travel",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T22:59:03Z",
+          "done": "2026-12-06T23:36:46Z"
         },
         {
           "id": "S3",
           "title": "Brain-check cases and builds",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T23:36:46Z",
+          "done": "2026-12-06T23:36:47Z"
         },
         {
           "id": "S4",
           "title": "Review",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-06T23:46:33Z",
+          "done": "2026-12-07T00:01:01Z"
         },
         {
           "id": "S5",
           "title": "Live run and commit",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-07T00:01:02Z",
           "done": null
         }
       ]
