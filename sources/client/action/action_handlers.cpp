@@ -54,12 +54,12 @@ constexpr auto handlers = std::to_array<action_handler>({
 	{ Type::stop,        nullptr,               &P::draw_stop,        &N::draw_stop,        true,  nullptr,             true },
 	{ Type::Move,        &execute_step,         &P::draw_move,        &N::draw_move,        true,  nullptr,             true },
 	{ Type::Run,         &execute_step,         &P::draw_run,         &N::draw_run,         true,  nullptr,             false },
-	{ Type::Attack,      &execute_swing,        &P::draw_attack,      &N::draw_attack,      true,  &react_to_swing,     true },
+	{ Type::Attack,      &execute_swing,        &P::draw_attack,      &N::draw_attack,      true,  nullptr,             true },
 	{ Type::Magic,       &execute_cast,         &P::draw_magic,       &N::draw_magic,       true,  &react_to_cast,      false },
 	{ Type::GetItem,     &execute_get_item,     &P::draw_get_item,    &N::draw_get_item,    false, nullptr,             false },
 	{ Type::Damage,      nullptr,               &P::draw_damage,      &N::draw_damage,      true,  &react_to_hit,       true },
 	{ Type::DamageMove,  &execute_step,         &P::draw_damage_move, &N::draw_damage_move, true,  &react_to_hit,       true },
-	{ Type::AttackMove,  &execute_dash,         &P::draw_attack_move, &N::draw_attack_move, true,  &react_to_swing,     true },
+	{ Type::AttackMove,  &execute_dash,         &P::draw_attack_move, &N::draw_attack_move, true,  nullptr,             true },
 	{ Type::Dying,       nullptr,               &P::draw_dying,       &N::draw_dying,       true,  &react_to_dying,     true },
 	{ Type::NullAction,  nullptr,               nullptr,              nullptr,              false, nullptr,             true },
 });
@@ -151,12 +151,12 @@ static_assert(find_in_table(hb::client::config::ObjectDead) == nullptr);
 static_assert(row_is(Type::stop,       nullptr,              &P::draw_stop,        &N::draw_stop,        true,  nullptr,            true));
 static_assert(row_is(Type::Move,       &execute_step,        &P::draw_move,        &N::draw_move,        true,  nullptr,            true));
 static_assert(row_is(Type::Run,        &execute_step,        &P::draw_run,         &N::draw_run,         true,  nullptr,            false));
-static_assert(row_is(Type::Attack,     &execute_swing,       &P::draw_attack,      &N::draw_attack,      true,  &react_to_swing,    true));
+static_assert(row_is(Type::Attack,     &execute_swing,       &P::draw_attack,      &N::draw_attack,      true,  nullptr,            true));
 static_assert(row_is(Type::Magic,      &execute_cast,        &P::draw_magic,       &N::draw_magic,       true,  &react_to_cast,     false));
 static_assert(row_is(Type::GetItem,    &execute_get_item,    &P::draw_get_item,    &N::draw_get_item,    false, nullptr,            false));
 static_assert(row_is(Type::Damage,     nullptr,              &P::draw_damage,      &N::draw_damage,      true,  &react_to_hit,      true));
 static_assert(row_is(Type::DamageMove, &execute_step,        &P::draw_damage_move, &N::draw_damage_move, true,  &react_to_hit,      true));
-static_assert(row_is(Type::AttackMove, &execute_dash,        &P::draw_attack_move, &N::draw_attack_move, true,  &react_to_swing,    true));
+static_assert(row_is(Type::AttackMove, &execute_dash,        &P::draw_attack_move, &N::draw_attack_move, true,  nullptr,            true));
 static_assert(row_is(Type::Dying,      nullptr,              &P::draw_dying,       &N::draw_dying,       true,  &react_to_dying,    true));
 static_assert(row_is(Type::NullAction, nullptr,              nullptr,              nullptr,              false, nullptr,            true));
 

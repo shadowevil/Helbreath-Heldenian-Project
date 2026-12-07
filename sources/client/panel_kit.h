@@ -249,9 +249,9 @@ namespace hb::client
 		/// their larger distance, so the list's own area is never shaded.</remarks>
 		/// <tags>dropdown, drop shadow, blur</tags>
 		void list_box(const kit_rect& r, const form_style& style = {}, float alpha = 1.0f) const;
-		/// <summary>Draws one line of default-font text, left-aligned and vertically centred in r, clipped to r.</summary>
+		/// <summary>Draws one line of default-font text, vertically centred in r and aligned as asked (left by default), clipped to r.</summary>
 		void clipped_text(const kit_rect& r, const std::string& text, const hb::shared::render::Color& color,
-			float alpha = 1.0f) const;
+			float alpha = 1.0f, hb::shared::text::Align align = hb::shared::text::Align::MiddleLeft) const;
 		/// <summary>Returns true when clipped_text shows the whole text in a rect w wide.</summary>
 		static bool fits_clipped(int w, std::string_view text);
 		/// <summary>Draws a check box: the shaded field; checked = a raised square filled with the mark colour.</summary>

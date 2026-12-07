@@ -81,6 +81,8 @@ namespace hb::client
 		cc::check_box* add_check(cc::panel* page, std::string_view text, std::function<void(bool)> on_change);
 		cc::dropdown* add_dropdown(cc::panel* page, std::string_view text, std::function<void(int)> on_change);
 		void add_info(cc::panel* page, std::string_view text, std::function<std::string()> value);
+		/// <summary>As add_info, with the value centred in a field of width w whose left edge is at x (dialog-relative), to line up with a page's right-aligned controls.</summary>
+		void add_info_centered(cc::panel* page, std::string_view text, std::function<std::string()> value, int x, int w);
 		/// <summary>Adds a kit small button on the current row at x (dialog-relative). The caller advances with skip_row().</summary>
 		cc::button* add_button(cc::panel* page, int x, kit_point size, std::string text);
 

@@ -63,10 +63,6 @@ namespace hb::client
 	/// <tags>combat, hit, damage, floating text, action lock</tags>
 	void react_to_hit(CGame* game, const entity_event& ev);
 
-	/// <summary>Reacts to a swing: logs the magic name in value3 of the local player's own swing.</summary>
-	/// <tags>entity event, attack, event list</tags>
-	void react_to_swing(CGame* game, const entity_event& ev);
-
 #ifdef DEF_CLAUDE_TESTING
 	/// <summary>Releases the held EntityUpdates frames that are due, replaying each through the handler.</summary>
 	/// <tags>test hooks, entity updates, replay</tags>

@@ -123,6 +123,19 @@ namespace hb::client
 		m_row_y += m_layout.row_h;
 	}
 
+	void menu_rows::add_info_centered(cc::panel* page, std::string_view text, std::function<std::string()> value, int x, int w)
+	{
+		const panel_kit& kit = m_kit;
+		add_label(page, text);
+		auto* field = page->add<cc::label>(m_next_id++, cc::rect{x, m_row_y - 8, w, 16});
+		field->set_render_handler([&kit, value = std::move(value)](const cc::control& c)
+		{
+			const cc::rect sb = c.screen_bounds();
+			draw(kit, "row_value", value(), sb.x + sb.w / 2, sb.y + sb.h / 2, text_anchor::cap, role::value, 1.0f, sb.h);
+		});
+		m_row_y += m_layout.row_h;
+	}
+
 	cc::button* menu_rows::add_button(cc::panel* page, int x, kit_point size, std::string text)
 	{
 		auto* button = page->add<cc::button>(m_next_id++, cc::rect{x, m_row_y - size.y / 2, size.x, size.y});

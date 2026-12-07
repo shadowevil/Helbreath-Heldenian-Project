@@ -202,17 +202,6 @@ namespace hb::client
 			hb::shared::object_id::ToRealID(ev.object_id), game->m_map_data.get());
 	}
 
-	void react_to_swing(CGame* game, const entity_event& ev)
-	{
-		if (ev.object_id == game->m_player->m_player_object_id + hb::shared::object_id::NearbyOffset)
-		{
-			if (const CMagic* magic = hb::client::magic_config(game, ev.value3))
-			{
-				event_list_manager::get().add_event(server_text::text(magic->m_name_key), 10);
-			}
-		}
-	}
-
 	void entity_updates_handler(CGame* game, const char* data, uint32_t msg_size)
 	{
 		namespace entity_op = hb::net::entity_op;

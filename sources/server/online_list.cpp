@@ -49,7 +49,8 @@ static hb::net::PacketOnlineListEntry make_entry(const CClient& player, bool see
 	hb::net::PacketOnlineListEntry entry{};
 	hb::server::db::copy_text(entry.name, std::string_view(player.m_char_name, sizeof(player.m_char_name)));
 	entry.side = static_cast<std::uint8_t>(player.m_side);
-	if (hb::server::admin::gm_tag_visible(player))
+	// A viewer who is sent an admin-invisible GM sees its tag too (d-183); the chat tag stays hidden while invisible
+	if (hb::server::admin::gm_tag_visible(player) || (sees_hidden && hb::server::admin::is_gm_viewer(player)))
 		entry.flags |= hb::net::online_entry_flag::gm_tag;
 	if (sees_hidden && player.m_is_admin_invisible)
 		entry.flags |= hb::net::online_entry_flag::admin_invisible;

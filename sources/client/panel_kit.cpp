@@ -1103,7 +1103,7 @@ namespace hb::client
 		return hb::shared::text::measure_drawn_width(hb::shared::text::FONT_ID_DEFAULT, text) <= w;
 	}
 
-	void panel_kit::clipped_text(const kit_rect& r, const std::string& text, const Color& color, float alpha) const
+	void panel_kit::clipped_text(const kit_rect& r, const std::string& text, const Color& color, float alpha, hb::shared::text::Align align) const
 	{
 		if (!m_data || r.w <= 0 || r.h <= 0)
 			return;
@@ -1127,7 +1127,7 @@ namespace hb::client
 				shown += cut_mark;
 			}
 			hb::shared::text::draw_text_aligned(hb::shared::text::FONT_ID_DEFAULT, r.x, r.y, r.w, r.h, shown,
-				hb::shared::text::TextStyle(color, alpha).with_solid_edge(), hb::shared::text::Align::MiddleLeft);
+				hb::shared::text::TextStyle(color, alpha).with_solid_edge(), align);
 			renderer.set_clip_area(prev.Left(), prev.Top(), prev.Right() - prev.Left(), prev.Bottom() - prev.Top());
 		}
 	}

@@ -1523,7 +1523,7 @@
 {"key": "ui.system_menu.hotkeys.fixed.whisper_recall", "enUS": "Whisper Recall"}
 {"key": "ui.system_menu.hotkeys.fixed.whisper_recall_keys", "enUS": "Up / Down"}
 {"key": "ui.system_menu.hotkeys.fixed.text_editing", "enUS": "Editing in Chat"}
-{"key": "ui.system_menu.hotkeys.fixed.text_editing_keys", "enUS": "Ctrl+C / V / X / A"}
+{"key": "ui.system_menu.hotkeys.fixed.text_editing_keys", "enUS": "Ctrl+C/V/X/A"}
 {"key": "ui.system_menu.hotkeys.action.help", "enUS": "Help"}
 {"key": "ui.system_menu.hotkeys.action.help_alt", "enUS": "Help (alt)"}
 {"key": "ui.system_menu.hotkeys.action.character", "enUS": "Character"}

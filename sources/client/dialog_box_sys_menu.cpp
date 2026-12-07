@@ -75,8 +75,10 @@ constexpr uint32_t confirm_ms = 15000;
 
 // ---- The Hotkeys page's rows: the key field in the control column, the reset button after it, inside the scrollbar
 constexpr int hotkey_field_w = 86;
-constexpr int hotkey_reset_x = ctl_x + hotkey_field_w + 4;
-constexpr int hotkey_reset_w = 40;
+constexpr int hotkey_right = head_x + head_w;   // the content's right edge: where the group rules end, clear of the scrollbar
+constexpr int hotkey_field_x = hotkey_right - hotkey_field_w;
+constexpr int hotkey_reset_w = 34;
+constexpr int hotkey_reset_x = hotkey_field_x - 4 - hotkey_reset_w;   // 5 px clear of the label column's end
 constexpr int hotkey_control_h = 16;
 constexpr int reset_all_w = 60;   // narrower than a regular button so the footer line fits beside it
 #ifdef DEF_CLAUDE_TESTING
@@ -738,7 +740,7 @@ void DialogBox_SysMenu::build_hotkeys(cc::panel* page)
 			hotkey_row row;
 			row.action = action;
 			cc::label* label = m_rows.add_label(page, hb::client::tr(info.label_key));
-			row.key = page->add<cc::button>(m_rows.next_id(), cc::rect{ctl_x, m_rows.row_y() - 8, hotkey_field_w, hotkey_control_h});
+			row.key = page->add<cc::button>(m_rows.next_id(), cc::rect{hotkey_field_x, m_rows.row_y() - 8, hotkey_field_w, hotkey_control_h});
 			// A field like a collapsed list's: the key, or the prompt while it waits for one
 			row.key->set_render_handler([this, &kit, action](const cc::control& c)
 			{
@@ -750,7 +752,7 @@ void DialogBox_SysMenu::build_hotkeys(cc::panel* page)
 				const std::string text = capturing ? hb::client::tr("ui.system_menu.hotkeys.press_key")
 					: combo.empty() ? hb::client::tr("ui.system_menu.hotkeys.unbound") : hb::client::combo_text(combo);
 				const Color& color = capturing ? style.text_open : (c.is_highlighted() ? style.text_current : style.text);
-				kit.clipped_text({sb.x + style.text_x, sb.y, sb.w - style.text_x, sb.h}, text, color);
+				kit.clipped_text({sb.x + style.text_x, sb.y, sb.w - 2 * style.text_x, sb.h}, text, color, 1.0f, hb::shared::text::Align::Center);
 			});
 			row.key->set_on_click([this, action](int) { toggle_capture(action); });
 			m_rows.link(label, row.key);
@@ -778,16 +780,16 @@ void DialogBox_SysMenu::build_hotkeys(cc::panel* page)
 	m_rows.add_heading(page, hb::client::tr("ui.system_menu.hotkeys.group.fixed"));
 	const auto fixed = [this, page](std::string_view label_key, hb::client::key_combo combo)
 	{
-		m_rows.add_info(page, hb::client::tr(label_key), [combo] { return hb::client::combo_text(combo); });
+		m_rows.add_info_centered(page, hb::client::tr(label_key), [combo] { return hb::client::combo_text(combo); }, hotkey_field_x, hotkey_field_w);
 	};
 	fixed("ui.system_menu.hotkeys.fixed.chat", {KeyCode::Enter});
 	fixed("ui.system_menu.hotkeys.fixed.full_screen", {KeyCode::Enter, false, false, true});
 	fixed("ui.system_menu.hotkeys.fixed.log_out", {KeyCode::F4, false, false, true});
 	fixed("ui.system_menu.hotkeys.fixed.cancel", {KeyCode::Escape});
-	m_rows.add_info(page, hb::client::tr("ui.system_menu.hotkeys.fixed.whisper_recall"),
-		[] { return hb::client::tr("ui.system_menu.hotkeys.fixed.whisper_recall_keys"); });
-	m_rows.add_info(page, hb::client::tr("ui.system_menu.hotkeys.fixed.text_editing"),
-		[] { return hb::client::tr("ui.system_menu.hotkeys.fixed.text_editing_keys"); });
+	m_rows.add_info_centered(page, hb::client::tr("ui.system_menu.hotkeys.fixed.whisper_recall"),
+		[] { return hb::client::tr("ui.system_menu.hotkeys.fixed.whisper_recall_keys"); }, hotkey_field_x, hotkey_field_w);
+	m_rows.add_info_centered(page, hb::client::tr("ui.system_menu.hotkeys.fixed.text_editing"),
+		[] { return hb::client::tr("ui.system_menu.hotkeys.fixed.text_editing_keys"); }, hotkey_field_x, hotkey_field_w);
 }
 
 void DialogBox_SysMenu::toggle_capture(hb::client::hotkey_action::type action)
