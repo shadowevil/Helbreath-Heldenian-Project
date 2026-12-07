@@ -1,0 +1,28 @@
+{
+  "id": "HH-0714",
+  "summary": "Side server: 200 bots running continuously as a consistent test (d-189)",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-07T20:04:15Z",
+  "updated": "2026-12-07T20:04:15Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocked_by": [
+      "HH-0713"
+    ],
+    "relates_to": [
+      "HH-0657"
+    ]
+  },
+  "body": "The user ruled on 2026-12-07 (d-189) that a side server should run 200 bots continuously as a consistent test, taken down only for larger updates. It sits beside `game/server`, which stays the user's test world.\n\nToday every bot test is a 30-minute run of 16 bots on `game/server`. Runs differ in where bots go, so death counts swing and levels grow only during runs: the top bot went from level 44 to 46 over 7 runs today. 200 bots have never run. bots.json already sets a daily wave of 20 to 200 bots (`population`). The machine has 20 cores and 64 GB (measured).\n\n**Steps:**\n1. Find what a second server needs: its folder, game and login ports, the bot port (9909 today), databases, config (`server.local.json`), and logs. Find what the bot host needs: the server address and port in bots.json, its own config dir and shared folder. Check the thought-stream port (9911) as well.\n2. Add a deploy target for the side copy (for example `game/side/`) to `sources/build_tools/deploy.py`, with its own ports and config. Run `--dry-run` first. Protected runtime state is never overwritten.\n3. Start it and ramp up: 50, then 100, then 200 bots. At each step measure the server tick time, CPU, memory, logins, deaths and stuck bots.\n4. Keep it running. Restart the bot host for bot-host changes; take the server down only for larger updates. The coordinator's live checks read the side server's logs.\n\nPrerequisite: HH-0713 (the shared pool save stall), since 200 bots fill the pool fast.\n\n**Done when:**\n- the side server and its bot host run beside `game/server` with no port or file clashes;\n- 200 bots have run for at least 1 h, with the measurements recorded (this overlaps HH-0657);\n- the restart procedure for bot-host and server updates is written down in `.claude/docs/build.md` or a sidecar.\n\nSource: user ruling d-189, 2026-12-07.\n"
+}

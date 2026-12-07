@@ -11,6 +11,7 @@
 - d-025 Small tickets as tasks and sub-tasks; in_progress rules, comments, the user views only. Before filing or moving a ticket.
 - d-030 Finish the tickets; park in `user_review` only what screenshots or agents cannot verify. Before waiting on the user.
 - d-051 Only the coordinator runs servers, one at a time; agents run clients only. Before any brief needing a server.
+- d-189 A side server runs 200 bots continuously for a consistent test, taken down only for larger updates; it is the coordinator's second server, beside game/server. Before running bot tests or changing how servers are run.
 - d-130 The coordinator must keep ticket progress updated. At every dispatch, report, review, commit and live check.
 
 ## d-014 Git follows the global rules
@@ -85,3 +86,10 @@
 - Quote: "Ok, so then live checks need to be in order and the workflow should enforce this" (after a sweep found 154 tickets committed and reviewed but left in `verified` with only their "Check live" step open).
 - Decided: the order is build, review, live check, `verified`, commit, `done`. A ticket with an open live-check step does not move to `verified`; a project hook enforces it. A check that cannot run live goes to `user_review`. The verified backlog gets its live checks.
 - Recorded in: `.claude/docs/ticket-workflow.md` (Status, With agents).
+
+## d-189 A side server with 200 bots for a consistent test
+
+- Date: 2026-12-07.
+- Quotes: "We should run a side server with 200 bots running and only pulling it down for larger updates", then "Just so we can have a consistent test".
+- Decided: a side server, separate from `game/server`, runs 200 bots continuously as the standing bot test. It is taken down only for larger updates. The coordinator still runs every server (d-051), but two may now run at once: `game/server` and the side server.
+- Recorded in: HH-0714.

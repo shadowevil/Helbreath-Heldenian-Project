@@ -12,17 +12,55 @@
   ],
   "author": "pm",
   "created": "2026-12-07T19:27:34Z",
-  "updated": "2026-12-07T19:27:34Z",
+  "updated": "2026-12-07T20:04:15Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": [],
     "blocks": [
-      "HH-0706"
+      "HH-0706",
+      "HH-0714"
     ],
     "relates_to": [
       "HH-0705"
     ]
   },
-  "body": "The HH-0705 shared pool saves both faction files on the main thread. A pool at every cap is about 3.0 MB, and saving both factions took 1672 ms on Windows Debug and 603 ms on WSL Debug (measured, the HH-0705 brain-check timing case). While a save runs, every bot freezes. That happens once every `shared.save_seconds` (120 s) once HH-0706 fills the pool. Release timing has not been measured.\n\n**Order, per the HH-0705 review:**\n1. Measure Release at the caps.\n2. Write the JSON text straight into a reserved `std::string` instead of building an `ordered_json` tree.\n3. Save the two factions on alternate upkeeps.\n4. Only if still too slow: copy the records on the main thread and serialize and rename on a worker thread. The pool's main-thread-only rule and the lock refresh need care.\n\n**Done when:** a save of a capped pool costs under about 50 ms on the main thread in a Debug build (or a stated Release figure the user accepts), measured, with brain-check passing.\n\nSource: HH-0705 review, 2026-12-07.\n"
+  "body": "The HH-0705 shared pool saves both faction files on the main thread. A pool at every cap is about 3.0 MB, and saving both factions took 1672 ms on Windows Debug and 603 ms on WSL Debug (measured, the HH-0705 brain-check timing case). While a save runs, every bot freezes. That happens once every `shared.save_seconds` (120 s) once HH-0706 fills the pool. Release timing has not been measured.\n\n**Order, per the HH-0705 review:**\n1. Measure Release at the caps.\n2. Write the JSON text straight into a reserved `std::string` instead of building an `ordered_json` tree.\n3. Save the two factions on alternate upkeeps.\n4. Only if still too slow: copy the records on the main thread and serialize and rename on a worker thread. The pool's main-thread-only rule and the lock refresh need care.\n\n**Done when:** a save of a capped pool costs under about 50 ms on the main thread in a Debug build (or a stated Release figure the user accepts), measured, with brain-check passing.\n\nSource: HH-0705 review, 2026-12-07.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Measure, then make the shared save cheap on the main thread",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Measure Release and Debug at the caps (before)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Write the file text straight into a reserved string, with a round-trip check",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Save one faction per upkeep (longest unsaved first)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Build Windows and Linux, run brain-check, measure after",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }
