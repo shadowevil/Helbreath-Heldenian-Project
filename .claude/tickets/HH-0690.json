@@ -1,7 +1,7 @@
 {
   "id": "HH-0690",
   "summary": "Hotkeys tab: key fields right-aligned, key text centred",
-  "status": "verified",
+  "status": "user_review",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T04:15:24Z",
-  "updated": "2026-12-07T04:28:43Z",
+  "updated": "2026-12-07T05:08:11Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,7 +20,7 @@
       "HH-0681"
     ]
   },
-  "body": "The user, 2026-12-06, on the System menu Hotkeys tab (screenshot): \"the hotkey input fields should be floating right with the input content centered\". Today the key fields sit at a fixed x a little right of the labels' column, with the key text left-aligned in them.\n\n**Done when:** each key field is right-aligned in its row (against the pane's right edge, clear of the scrollbar) and its text is centred, checked in a client screenshot.\n\nSource: user request, 2026-12-06.\n",
+  "body": "The user, 2026-12-06, on the System menu Hotkeys tab (screenshot): \"the hotkey input fields should be floating right with the input content centered\". Today the key fields sit at a fixed x a little right of the labels' column, with the key text left-aligned in them.\n\n**Done when:** each key field is right-aligned in its row (against the pane's right edge, clear of the scrollbar) and its text is centred, checked in a client screenshot.\n\nSource: user request, 2026-12-06.\n\n**Deployed, 2026-12-06 23:08** (commit 215f8c0d; server restarted). For the user to check in game: HH-0689 no \"Heal\" while spectating a fighter; HH-0690 key fields right-aligned and centred; HH-0691 an invisible GM shows the GM tag to a GM viewer in /online.\n",
   "goals": [
     {
       "id": "G1",

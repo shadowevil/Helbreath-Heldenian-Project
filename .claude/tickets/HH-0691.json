@@ -1,7 +1,7 @@
 {
   "id": "HH-0691",
   "summary": "Online list: an invisible GM still shows the GM tag to GM viewers",
-  "status": "verified",
+  "status": "user_review",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T04:18:56Z",
-  "updated": "2026-12-07T04:28:44Z",
+  "updated": "2026-12-07T05:08:12Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,7 +20,7 @@
       "HH-0676"
     ]
   },
-  "body": "The user, 2026-12-06, on the /online list (screenshot: \"ShadowEvil (invisible)\" under Elvine, no GM tag): \"Also when showing invisible as a GM - it should still show the GM tag\". Today (HH-0676) the GM tag shows before a GM's name only while GM mode is on and the GM is visible; a GM viewer sees an admin-invisible GM as \"Name (invisible)\" without the tag.\n\nWanted: where a GM viewer is shown an invisible GM (the /online list), the GM tag still appears before the name, with \"(invisible)\" as now. Players still never see invisible GMs. Decision d-183.\n\n**Done when:** a GM viewing /online sees an invisible GM with the GM tag and \"(invisible)\", checked in a client screenshot.\n\nSource: user request with screenshot, 2026-12-06.\n",
+  "body": "The user, 2026-12-06, on the /online list (screenshot: \"ShadowEvil (invisible)\" under Elvine, no GM tag): \"Also when showing invisible as a GM - it should still show the GM tag\". Today (HH-0676) the GM tag shows before a GM's name only while GM mode is on and the GM is visible; a GM viewer sees an admin-invisible GM as \"Name (invisible)\" without the tag.\n\nWanted: where a GM viewer is shown an invisible GM (the /online list), the GM tag still appears before the name, with \"(invisible)\" as now. Players still never see invisible GMs. Decision d-183.\n\n**Done when:** a GM viewing /online sees an invisible GM with the GM tag and \"(invisible)\", checked in a client screenshot.\n\nSource: user request with screenshot, 2026-12-06.\n\n**Deployed, 2026-12-06 23:08** (commit 215f8c0d; server restarted). For the user to check in game: HH-0689 no \"Heal\" while spectating a fighter; HH-0690 key fields right-aligned and centred; HH-0691 an invisible GM shows the GM tag to a GM viewer in /online.\n",
   "goals": [
     {
       "id": "G1",

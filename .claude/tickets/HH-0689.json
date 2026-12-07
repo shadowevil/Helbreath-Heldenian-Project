@@ -1,7 +1,7 @@
 {
   "id": "HH-0689",
   "summary": "Spectating shows \"Heal\" in the event list on every swing of the watched player",
-  "status": "verified",
+  "status": "user_review",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T04:15:24Z",
-  "updated": "2026-12-07T04:28:42Z",
+  "updated": "2026-12-07T05:08:11Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,7 +20,7 @@
       "HH-0679"
     ]
   },
-  "body": "While spectating, the GM's event list shows \"Heal\" on every swing of the watched player (user screenshot, 2026-12-06). Cause (traced): the server never sends a player its own motions, but mirrors them to a spectating GM (sources/server/entity_stream.cpp, mirror_self_entry, HH-0679). The client's react_to_swing (sources/client/entity_updates.cpp:205, as of 2026-12-06) logs magic_config(value3)'s name for the local player's own swing; value3 of a swing is the attack type, and a plain swing is 1, which is magic id 1, Heal. Outside spectating the branch never fires.\n\n**Done when:** spectating a fighting player shows no spell names for swings, with the original meaning of the branch checked against the 2.20 client.\n\nSource: user report with screenshot, 2026-12-06.\n",
+  "body": "While spectating, the GM's event list shows \"Heal\" on every swing of the watched player (user screenshot, 2026-12-06). Cause (traced): the server never sends a player its own motions, but mirrors them to a spectating GM (sources/server/entity_stream.cpp, mirror_self_entry, HH-0679). The client's react_to_swing (sources/client/entity_updates.cpp:205, as of 2026-12-06) logs magic_config(value3)'s name for the local player's own swing; value3 of a swing is the attack type, and a plain swing is 1, which is magic id 1, Heal. Outside spectating the branch never fires.\n\n**Done when:** spectating a fighting player shows no spell names for swings, with the original meaning of the branch checked against the 2.20 client.\n\nSource: user report with screenshot, 2026-12-06.\n\n**Deployed, 2026-12-06 23:08** (commit 215f8c0d; server restarted). For the user to check in game: HH-0689 no \"Heal\" while spectating a fighter; HH-0690 key fields right-aligned and centred; HH-0691 an invisible GM shows the GM tag to a GM viewer in /online.\n",
   "goals": [
     {
       "id": "G1",
