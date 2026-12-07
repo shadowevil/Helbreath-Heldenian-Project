@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <optional>
 #include <random>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -248,6 +249,47 @@ heal_way heal_way_for(const survival_view& view, const survival_thresholds& limi
 /// potions (it drinks up to it), else the rest line plus resume_margin; never above rest_until_hp.</summary>
 /// <tags>survival, rest</tags>
 double resume_share(const survival_view& view, const survival_thresholds& limits);
+
+/// <summary>Whether a rest site is safe enough to regenerate on (HH-0738): no monster in view within safe_tiles tiles (nearest_tiles, nullopt
+/// for none in view).</summary>
+/// <tags>survival, rest, escape</tags>
+constexpr bool rest_site_safe(std::optional<int> nearest_tiles, int safe_tiles) { return !nearest_tiles || *nearest_tiles > safe_tiles; }
+
+/// <summary>Whether an escape with no recall walks toward its town before resting (HH-0738, d-193: running away to wait to regenerate is not
+/// fine near a town): an escape that did not recall, from a site that is not safe, once (tried), not already in its town.</summary>
+/// <tags>survival, rest, escape</tags>
+constexpr bool wants_haven(bool escape, bool recalled, bool safe_site, bool tried, bool in_town)
+{
+	return escape && !recalled && !safe_site && !tried && !in_town;
+}
+
+/// <summary>Whether a resting bot may stand and defend against what hits it (HH-0738): at or over min_share of its maximum HP. Under it, it
+/// runs again.</summary>
+/// <tags>survival, rest, escape</tags>
+constexpr bool rest_may_defend(int hp, int max_hp, double min_share) { return hp >= max_hp * min_share; }
+
+/// <summary>Whether a hit on a resting escape sends it running again (HH-0738): hit, under min_share of its HP, fewer than max_reflees runs
+/// so far, and neither the escape's nor the rest's time up.</summary>
+/// <tags>survival, rest, escape</tags>
+constexpr bool rest_hit_wants_run(bool hit, int hp, int max_hp, double min_share, int reflees, int max_reflees, bool escape_time_up, bool rest_time_up)
+{
+	return hit && !rest_may_defend(hp, max_hp, min_share) && reflees < max_reflees && !escape_time_up && !rest_time_up;
+}
+
+/// <summary>Whether the defence answers a hit on a resting escape: unless it wanted to run and a leg started (no leg to run falls to the defence,
+/// HH-0738).</summary>
+/// <tags>survival, rest, escape</tags>
+constexpr bool rest_hit_defends(bool wants_run, bool leg_started) { return !(wants_run && leg_started); }
+
+/// <summary>Why a rest's HP does not come back, from the bot's state (HH-0738): hunger 0 stops regeneration, poison eats it, a low hunger
+/// slows it, else no cause the state shows. The hunger claim is made only at hunger 0.</summary>
+/// <tags>survival, rest, questions</tags>
+std::string rest_stall_cause(const survival_view& view);
+
+/// <summary>What a bot's state at its last tick before a death in an escape says (HH-0738): poison (with or without a cure potion), hunger 0,
+/// no health potion, no recall scroll, an attacker still on it. Each only when the state shows it.</summary>
+/// <tags>survival, escape, questions</tags>
+std::string escape_death_cause(const survival_view& view, bool attacked);
 
 /// <summary>Whether a logout should wait: HP below logout_hp, or poisoned (the client refuses a logout while poisoned and restarts its
 /// count on every HP drop, screen_on_game.cpp).</summary>

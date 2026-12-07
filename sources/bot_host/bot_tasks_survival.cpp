@@ -36,6 +36,7 @@ std::string_view survival_task::phase_name() const
 	case phase::flee:      return "flee";
 	case phase::break_out: return "break out";
 	case phase::recall:    return "recall";
+	case phase::haven:     return "haven";
 	case phase::settle:    return "settle";
 	case phase::rest:      return "rest";
 	case phase::done:      return "done";
@@ -53,16 +54,23 @@ task_result survival_task::update(task_context& context, bot_time now)
 		{
 			ask(session.account(), "escape_died", [&]
 			{
-				return std::format("Died during its escape on {} after {:.0f} s and {} flight legs ({} walked){}{} (it fled at: {}): should it have "
-					"fled sooner, drunk, recalled or fought back?", session.navigation().map_name(), (now - m_started_ms) / 1000.0, m_flee_legs,
-					m_legs_walked, m_recall_tries > 0 ? std::format(", {} recall tries", m_recall_tries) : std::string(),
-					m_break_outs > 0 ? std::format(", boxed in {} times ({} break-out swings)", m_break_outs, m_break_swings) : std::string(), m_reason);
+				return std::format("Died during its escape on {} after {:.0f} s and {} flight legs ({} walked){}{} (it fled at: {}; {}): should it have "
+					"fled sooner, drunk, cured the poison, recalled or fought back?", session.navigation().map_name(), (now - m_started_ms) / 1000.0,
+					m_flee_legs, m_legs_walked, m_recall_tries > 0 ? std::format(", {} recall tries", m_recall_tries) : std::string(),
+					m_break_outs > 0 ? std::format(", boxed in {} times ({} break-out swings)", m_break_outs, m_break_swings) : std::string(), m_reason,
+					escape_death_cause(m_last_view, m_last_attacked));
 			});
 		}
 		finish(context, now, "it died (the restart heals)");
 		return task_result::finished;
 	}
 	if (session.dead()) return task_result::running;
+	if (m_mode == mode::escape && reached(now, m_next_view_ms))
+	{
+		m_next_view_ms = now + 1000;
+		m_last_view = context.brain.view_of(session, false);
+		m_last_attacked = under_attack(session, context.data, now, context.config.escape.attacker_memory_ms);
+	}
 	if (m_phase == phase::starting) begin(context, now);
 	track_hits(context, now);
 	if (m_caster.active())
@@ -80,6 +88,7 @@ task_result survival_task::update(task_context& context, bot_time now)
 	case phase::flee:      update_flee(context, now); break;
 	case phase::break_out: update_break_out(context, now); break;
 	case phase::recall:    update_recall(context, now); break;
+	case phase::haven:     update_haven(context, now); break;
 	case phase::settle:    update_settle(context, now); break;
 	case phase::rest:      update_rest(context, now); break;
 	case phase::starting:
@@ -194,7 +203,7 @@ bool survival_task::flee_leg(task_context& context, bot_time now)
 	}
 	// From whatever hit it, next to it or from range (HH-0693: a war unit shoots from 3 tiles), else the nearest monster, else any way
 	// off while the hits come from something it cannot see
-	if (m_flee_legs >= max_flee_legs || !reached(now, m_next_leg_try_ms)) return false;
+	if (m_round_legs >= max_flee_legs || !reached(now, m_next_leg_try_ms)) return false;
 	const auto attacker = last_attacker(context.session, context.data, now, context.config.escape.attacker_memory_ms);
 	const auto nearest = nearest_monster(context, 4);
 	const auto away = flee_from(nav.position(), attacker, nearest, hit_lately(now));
@@ -210,6 +219,7 @@ bool survival_task::flee_leg(task_context& context, bot_time now)
 	{
 		context.session.navigation().fail_without_first_step();   // no standing through retries under the hits: it breaks out
 		++m_flee_legs;
+		++m_round_legs;
 		m_leg_open = true;
 		m_no_leg = false;
 		m_phase = phase::flee;
@@ -465,7 +475,7 @@ void survival_task::update_recall(task_context& context, bot_time now)
 	if (runs_again(hit_lately(now), m_hits.active()) && flee_leg(context, now)) return;
 	// Its legs spent (HH-0697), or no leg to take while too hurt for a defence to fight (HH-0712), and still hit by a monster it can
 	// strike: the break-out fights the weakest next to it, however hurt; a guard or boss next to it takes the old path below
-	const bool legs_spent = m_flee_legs >= max_flee_legs;
+	const bool legs_spent = m_round_legs >= max_flee_legs;
 	const bool too_hurt = should_retreat(session.hp(), character.max_hp, context.brain.knowledge().traits().caution, 0);
 	if (breaks_out(hit_lately(now), m_hits.active(), legs_spent, m_no_leg, too_hurt) && !reached(now, m_started_ms + escape_limit_ms)
 		&& break_out_possible(context, now))
@@ -482,8 +492,14 @@ void survival_task::update_recall(task_context& context, bot_time now)
 	const bool by_spell = !scroll && can_cast_recall(context);
 	if (!scroll && !by_spell)
 	{
-		think(thought_kind::escape, session.account(), std::format("no recall scroll{}; rests where it fled to",
-			knows_spell(character, spell_id::recall) ? " (it knows the recall spell but cannot cast it now)" : ""));
+		const std::string cannot = knows_spell(character, spell_id::recall) ? " (it knows the recall spell but cannot cast it now)" : "";
+		if (start_haven(context, now))
+		{
+			think(thought_kind::escape, session.account(), std::format("no recall scroll{}; walks toward its town before it rests (a monster in view "
+				"within {} tiles of {} ({},{}))", cannot, context.config.escape.rest_safe_tiles, nav.map_name(), nav.position().x, nav.position().y));
+			return;
+		}
+		think(thought_kind::escape, session.account(), std::format("no recall scroll{}; rests where it fled to", cannot));
 		settle(context, now);
 		return;
 	}
@@ -558,6 +574,88 @@ void survival_task::update_settle(task_context& context, bot_time now)
 	settle(context, now);
 }
 
+bool survival_task::start_haven(task_context& context, bot_time now)
+{
+	const bot_session& session = context.session;
+	const navigator& nav = session.navigation();
+	const int safe_tiles = context.config.escape.rest_safe_tiles;
+	const auto monster = nearest_monster(context, safe_tiles);
+	const std::string side = session.character().side();
+	const std::string town = side != "none" ? side : context.home_town;
+	if (!wants_haven(m_mode == mode::escape, m_recalled, rest_site_safe(monster ? std::optional<int>(chebyshev(*monster, nav.position())) : std::nullopt,
+		safe_tiles), m_haven_tried, nav.map_name() == town))
+	{
+		return false;
+	}
+	m_haven_tried = true;
+	m_haven_map = nav.map_name();
+	m_haven_started_ms = now;
+	m_haven.start(town, enemy_town_of(session.character().location));   // never through an enemy map on the way
+	m_phase = phase::haven;
+	return true;
+}
+
+void survival_task::update_haven(task_context& context, bot_time now)
+{
+	bot_session& session = context.session;
+	navigator& nav = session.navigation();
+	if (hit_lately(now))
+	{
+		// Hit on the walk: runs again when it may; else the walk ends here and the rest's defence answers (never walking on under the hits)
+		if (nav.status() == task_status::running) nav.cancel();
+		if (run_again(context, now)) return;
+		m_haven_tried = true;   // settle, not another walk
+		think(thought_kind::escape, session.account(), std::format("hit on the haven walk at {}/{} HP and no run left to take: rests and defends here",
+			session.hp(), session.character().max_hp));
+		settle(context, now);
+		return;
+	}
+	if (rested(context, now))   // HP back, or a shop within reach (HH-0727): the planner takes it from here
+	{
+		if (nav.status() == task_status::running) nav.cancel();
+		finish(context, now, "rested");
+		return;
+	}
+	const bool over = nav.map_name() != m_haven_map || reached(now, m_haven_started_ms + static_cast<bot_time>(context.config.escape.rest_haven_seconds) * 1000);
+	if (!over)
+	{
+		const auto result = m_haven.update(nav, context.world.world, session.level(), now);
+		if (result == route_walker::result::running) return;
+	}
+	if (nav.status() == task_status::running) nav.cancel();
+	if (nav.map_name() != m_haven_map)
+	{
+		m_zones = danger_zones(context.data, {nav.map_name()}, session.character().level, session.character().max_hp);   // another map: its zones
+	}
+	think(thought_kind::escape, session.account(), std::format("haven walk over on {} ({},{}) at {} HP: rests", nav.map_name(), nav.position().x,
+		nav.position().y, session.hp()));
+	settle(context, now);
+}
+
+bool survival_task::run_again(task_context& context, bot_time now)
+{
+	const bot_session& session = context.session;
+	const escape_settings& escape = context.config.escape;
+	const bool wants = m_mode == mode::escape && rest_hit_wants_run(hit_lately(now), session.hp(), session.character().max_hp,
+		escape.rest_defend_min_share, m_reflees, escape.rest_reflee_max, reached(now, m_started_ms + escape_limit_ms),
+		m_rest_started_ms && reached(now, *m_rest_started_ms + rest_limit_ms));
+	bool ran = false;
+	if (wants)
+	{
+		// A fresh set of legs for this run; the leg throttle stays (HH-0697), and with no leg the old count and the defence stay
+		const int legs = std::exchange(m_round_legs, 0);
+		ran = flee_leg(context, now);
+		if (ran)
+		{
+			++m_reflees;
+			m_haven_tried = false;   // the walk toward its town may resume once the run is over (bounded by the runs)
+			m_hits.reset(context.session);   // drops a defence it began
+		}
+		else m_round_legs = legs;
+	}
+	return !rest_hit_defends(wants, ran);
+}
+
 void survival_task::start_rest(task_context& context, bot_time now)
 {
 	bot_session& session = context.session;
@@ -606,7 +704,7 @@ std::optional<tile_pos> survival_task::start_here(const navigator& nav) const
 leg_bounds survival_task::leg_bounds_now(const navigator& nav, std::optional<tile_pos> attacker) const
 {
 	const std::optional<tile_pos> start = start_here(nav);
-	return flight_leg_bounds(m_flee_legs, escape_threat(attacker, start), start);
+	return flight_leg_bounds(m_round_legs, escape_threat(attacker, start), start);
 }
 
 bool survival_task::rested(const task_context& context, bot_time now) const
@@ -634,6 +732,14 @@ bool survival_task::rested(const task_context& context, bot_time now) const
 void survival_task::update_rest(task_context& context, bot_time now)
 {
 	bot_session& session = context.session;
+	// Hurt under the share it will defend at, hit again: it runs rather than stand and fight (HH-0738); no leg to run, the defence answers
+	if (run_again(context, now))
+	{
+		think(thought_kind::escape, session.account(), std::format("hit again at {}/{} HP while it rests, under {:.0f}% of its HP: runs rather than "
+			"defend (run {} of {})", session.hp(), session.character().max_hp, context.config.escape.rest_defend_min_share * 100.0, m_reflees,
+			context.config.escape.rest_reflee_max));
+		return;
+	}
 	switch (m_hits.update(context, name(), now))
 	{
 	case hit_answer::result::defending: return;
@@ -663,7 +769,7 @@ void survival_task::update_rest(task_context& context, bot_time now)
 		// A poisoned bot resting for its logout waits for the cure (a chance every tick), whatever its HP does
 		if (m_stalls >= max_stalls && !(m_mode == mode::logout_rest && session.character().poisoned))
 		{
-			const std::string why = std::format("its HP does not come back (hunger {}: regeneration stops at 0 until it eats)", session.character().hunger);
+			const std::string why = std::format("its HP does not come back ({})", rest_stall_cause(context.brain.view_of(session, false)));
 			ask_failed_escape(context, now, why);
 			finish(context, now, why);
 			return;

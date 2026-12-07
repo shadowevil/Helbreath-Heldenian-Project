@@ -1,7 +1,7 @@
 {
   "id": "HH-0738",
   "summary": "Bots: escapes with no recall rest where they fled on a monster map and get killed",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:49:28Z",
-  "updated": "2026-12-07T23:32:59Z",
+  "updated": "2026-12-07T23:37:03Z",
   "links": {
     "commits": [],
     "files": [],
@@ -51,9 +51,9 @@
         {
           "id": "S4",
           "title": "bots.json keys, brain checks, build, review",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T23:37:03Z",
+          "done": "2026-12-07T23:37:03Z"
         },
         {
           "id": "S5",

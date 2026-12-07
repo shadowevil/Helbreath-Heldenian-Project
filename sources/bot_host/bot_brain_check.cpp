@@ -1320,6 +1320,56 @@ static void check_poison_and_potions(check_list& checks)
 	checks.expect(with_potions == limits.rest_below_hp && without == limits.rest_below_hp + limits.resume_margin && without < limits.rest_until_hp,
 		"resume: an escape's rest ends at the rest line with potions (it drinks up to it), 5% over it without, never a full rest");
 
+	// The rest site (HH-0738, d-193)
+	const escape_settings escape_keys;
+	checks.expect(escape_keys.rest_safe_tiles == 14 && escape_keys.rest_haven_seconds == 120 && escape_keys.rest_defend_min_share == 0.4,
+		"haven: defaults (a rest site safe at 14 tiles, a haven walk of 120 s, no defence under 40% of the maximum HP)");
+	checks.expect(rest_site_safe(std::nullopt, 14) && rest_site_safe(15, 14) && !rest_site_safe(14, 14) && !rest_site_safe(3, 14),
+		"haven: no monster in view, or one past the safe distance, is a safe site; one within it is not");
+	checks.expect(wants_haven(true, false, false, false, false), "haven: an escape with no recall, a monster near the site, walks toward its town");
+	checks.expect(!wants_haven(true, true, false, false, false) && !wants_haven(true, false, true, false, false) && !wants_haven(true, false, false, true, false)
+		&& !wants_haven(true, false, false, false, true) && !wants_haven(false, false, false, false, false),
+		"haven: not after a recall, from a safe site, a second time, in its own town, or for a plain rest");
+	checks.expect(rest_may_defend(50, 100, 0.4) && rest_may_defend(40, 100, 0.4) && !rest_may_defend(39, 100, 0.4) && !rest_may_defend(21, 124, 0.4),
+		"haven: resting at 21/124 HP it never stands and defends; at 40% and over it may");
+	checks.expect(escape_keys.rest_reflee_max == 3, "haven: defaults to 3 runs again from a rest in one escape");
+	checks.expect(rest_hit_wants_run(true, 21, 124, 0.4, 0, 3, false, false) && rest_hit_wants_run(true, 21, 124, 0.4, 2, 3, false, false),
+		"loop bound: hit under the share with runs left, it runs");
+	checks.expect(!rest_hit_wants_run(true, 21, 124, 0.4, 3, 3, false, false) && !rest_hit_wants_run(true, 21, 124, 0.4, 0, 0, false, false),
+		"loop bound: the third run spent (or none allowed), it no longer runs");
+	checks.expect(!rest_hit_wants_run(true, 21, 124, 0.4, 0, 3, true, false) && !rest_hit_wants_run(true, 21, 124, 0.4, 0, 3, false, true),
+		"loop bound: past the escape limit or the rest limit it does not run again");
+	checks.expect(!rest_hit_wants_run(false, 21, 124, 0.4, 0, 3, false, false) && !rest_hit_wants_run(true, 80, 124, 0.4, 0, 3, false, false),
+		"loop bound: no hit, or HP over the share, no run");
+	checks.expect(rest_hit_defends(true, false) && rest_hit_defends(false, false) && rest_hit_defends(false, true) && !rest_hit_defends(true, true),
+		"no leg: it wanted to run and no leg started, the defence answers; a leg that started is the answer");
+	survival_view stalled = view;
+	stalled.hunger = 75;
+	stalled.poisoned = false;
+	checks.expect(rest_stall_cause(stalled).find("regeneration stops") == std::string::npos && rest_stall_cause(stalled).find("hunger 75") != std::string::npos,
+		"question: HP not coming back at hunger 75 does not blame hunger");
+	stalled.hunger = 0;
+	checks.expect(rest_stall_cause(stalled).find("regeneration stops") != std::string::npos, "question: at hunger 0 it does name it");
+	stalled.hunger = 60;
+	stalled.poisoned = true;
+	stalled.stamina_items = 0;
+	checks.expect(rest_stall_cause(stalled).find("poison") != std::string::npos && rest_stall_cause(stalled).find("no cure potion") != std::string::npos,
+		"question: poisoned with no cure potion names the poison and the missing cure");
+	survival_view died = stalled;
+	died.hp = 3;
+	died.max_hp = 124;
+	died.health_items = 0;
+	died.recall_items = 0;
+	const std::string death = escape_death_cause(died, true);
+	checks.expect(death.find("poisoned") != std::string::npos && death.find("no health potion") != std::string::npos
+		&& death.find("no recall scroll") != std::string::npos && death.find("attacker") != std::string::npos && death.find("hunger 60") != std::string::npos
+		&& death.find("nothing regenerates") == std::string::npos, "question: a death names poison, no potion, no recall, the attacker, and hunger only as a number at 60");
+	died.hunger = 0;
+	died.poisoned = false;
+	died.recall_items = 1;
+	checks.expect(escape_death_cause(died, false).find("hunger 0 (nothing regenerates)") != std::string::npos
+		&& escape_death_cause(died, false).find("no recall scroll") == std::string::npos, "question: hunger 0 is named only when it is 0; a held scroll is not blamed");
+
 	// Restock
 	errand_settings errands;
 	checks.expect(errands.restock_health_below == 2 && errands.restock_cure_below == 1 && errands.revitalizing_base == 2 && errands.heal_shop_max_doors == 3,

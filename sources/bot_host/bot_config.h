@@ -493,6 +493,13 @@ struct escape_settings
 	bool cure_quick = true;              // a poisoned bot reaches for its cure with the quick reaction (150-450 ms), not the calm one
 	double resume_margin = 0.05;          // an escape's rest (and a poisoned rest) ends this share of the maximum HP above the rest line, so the
 	                                      // hunt resumes as soon as it is over the fight threshold (0..0.5)
+	// Where an escape with no recall rests (HH-0738, d-193): not on the monster map where it fled, unless far from town and shop
+	int rest_safe_tiles = 14;             // a rest site is safe when no monster in view stands within this many tiles; else it walks toward its
+	                                      // town by the doors first (4..40)
+	int rest_haven_seconds = 120;         // that walk to the town's door ends after this long and the escape rests where it is (10..600)
+	double rest_defend_min_share = 0.4;   // resting under this share of the maximum HP, a monster hitting it is run from again (a fresh set of
+	                                      // flight legs), never fought (0..1)
+	int rest_reflee_max = 3;              // such runs in one escape; after them (or with no leg to run) the defence answers as before (0..10)
 };
 
 /// <summary>Hostile units it will not fight (HH-0695): a war unit or guard of the other town (of any town once it is a criminal) is a

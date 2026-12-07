@@ -355,6 +355,10 @@ static void for_each_escape_key(settings_type& s, visitor&& visit)
 	visit("cure_quick", s.cure_quick, false, true);
 	visit("drink_to_rest", s.drink_to_rest, false, true);
 	visit("resume_margin", s.resume_margin, 0.0, 0.5);
+	visit("rest_safe_tiles", s.rest_safe_tiles, 4, 40);
+	visit("rest_haven_seconds", s.rest_haven_seconds, 10, 600);
+	visit("rest_defend_min_share", s.rest_defend_min_share, 0.0, 1.0);
+	visit("rest_reflee_max", s.rest_reflee_max, 0, 10);
 }
 
 /// <summary>The hazard keys with their ranges (d-167, HH-0695), in one place for writing, reading and checking.</summary>

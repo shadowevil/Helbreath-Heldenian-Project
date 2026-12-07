@@ -34,7 +34,9 @@ namespace hb::bot_host
 ///   teleport arrives as init data (session.placements() moves): a traveller lands on default, a citizen of level 80 or less on its
 ///   farm, above that in its town. A refusal (kept scroll, notice.recall.restricted) waits again, at most max_recall_tries. With no
 ///   scroll a mage that knows the recall spell (magic.recall_spell, its hands free, the MP for it) casts it (HH-0668: precast, frames,
-///   release; a cast cut off by a hit waits the lock out again); else it rests where the flight ended.
+///   release; a cast cut off by a hit waits the lock out again); else it rests where the flight ended, unless a monster in view stands within
+///   escape.rest_safe_tiles of it: then it first walks toward its town by the doors (haven; HH-0738, d-193), at most
+///   escape.rest_haven_seconds, and a shop within reach ends its rest at once (rested).
 /// - A mage with free hands heals by spell while it rests (heal_to_cast), standing still for each cast.
 /// - Rest: off from any monster within rest_clearance tiles first (settle legs), combat mode off, then stand, now and then a step or
 ///   two. No settle leg or step takes a tile closer to the escape's threat (where the last attacker it fled or was hit by stood, else
@@ -43,7 +45,8 @@ namespace hb::bot_host
 ///   reaches the rest share (the logout share for a logout's rest, and no poison). Its HP must rise between checks progress_check_ms
 ///   apart (two regeneration ticks of 15 s): after max_stalls checks without, it gives up (hunger 0 stops all regeneration until it
 ///   eats, regen_manager.cpp). Bounded by rest_limit_ms (logout_rest_limit_ms before a logout) from the first
-///   rest's start. A monster hitting it is answered (hit_answer), then it settles again.
+///   rest's start. A monster hitting it is answered (hit_answer), then it settles again; but under escape.rest_defend_min_share of its
+///   maximum HP an escape never stands and defends: it runs again (run_again).
 /// - Boxed in (HH-0697): no free side of the 8 round it (navigator::free_sides), a leg that took no step under the hits (the navigator
 ///   fails a flight with no first step at once), or its legs spent while still hit. It breaks out: it swings at the attacker next to it
 ///   with the least HP left (bot_pack break_out_scores) and runs once a side opens (more free than when it began, or its target died or
@@ -100,6 +103,7 @@ private:
 		flee,
 		break_out,   // boxed in (HH-0697): fights the attacker next to it with the least HP left until a side opens
 		recall,
+		haven,       // no recall, a rest site not safe (HH-0738): walks toward its town by the doors before it rests
 		settle,
 		rest,
 		done,
@@ -132,6 +136,16 @@ private:
 	/// legs are spent or no leg keeps its distance from the escape's threat (escape_threat, keeps_distance; HH-0704).</summary>
 	void settle(task_context& context, bot_time now);
 	void update_settle(task_context& context, bot_time now);
+	/// <summary>Starts the walk toward its town (HH-0738, d-193) when an escape with no recall stands where a monster in view is within
+	/// escape.rest_safe_tiles; false when none is wanted (already tried, recalled, safe, or in its town).</summary>
+	bool start_haven(task_context& context, bot_time now);
+	/// <summary>The walk toward the town's door: ends at the town, a map change, a failed route or escape.rest_haven_seconds, then it settles.
+	/// Hit again, it runs (a fresh set of flight legs).</summary>
+	void update_haven(task_context& context, bot_time now);
+	/// <summary>Runs from what hits it again, with a fresh set of flight legs, when hit under escape.rest_defend_min_share of its HP, fewer
+	/// than escape.rest_reflee_max runs so far and neither time limit up (rest_hit_wants_run); true when a leg started. With no leg (or no
+	/// runs left) it returns false and the defence answers as before.</summary>
+	bool run_again(task_context& context, bot_time now);
 	void start_rest(task_context& context, bot_time now);
 	void update_rest(task_context& context, bot_time now);
 	/// <summary>The nearest monster (prey) within reach tiles; nullopt when none.</summary>
@@ -174,7 +188,9 @@ private:
 	std::optional<bot_time> m_last_hit_ms;      // the recall lock's start: a hit, or a refused recall (wait it out again)
 	std::optional<bot_time> m_last_damage_ms;   // a real hit only (hit_lately)
 	bot_time m_started_ms = 0;
-	int m_flee_legs = 0;                         // legs started
+	int m_flee_legs = 0;                         // legs started, all runs (the questions)
+	int m_round_legs = 0;                        // of the run now (max_flee_legs, the leg bounds); a run again from a rest starts a new one
+	int m_reflees = 0;                           // runs again from a rest or haven walk (escape.rest_reflee_max)
 	int m_legs_walked = 0;                       // of them, legs that took a step (broke_contact)
 	bool m_leg_open = false;                     // a leg's walk runs: counted in m_legs_walked when it ends having stepped
 	bot_time m_next_leg_try_ms = 0;              // no tile to flee to: no leg is tried before this (escape.leg_retry_ms)
@@ -202,6 +218,15 @@ private:
 	int m_refused_before = 0;
 	int m_restricted_before = 0;
 	bool m_recalled = false;
+	// Haven (HH-0738)
+	route_walker m_haven;
+	bool m_haven_tried = false;                  // once an escape
+	std::string m_haven_map;                     // the map it began on: another one ends the walk
+	bot_time m_haven_started_ms = 0;
+	// The last tick's state before a death, for the escape's question (about once a second)
+	survival_view m_last_view;
+	bool m_last_attacked = false;
+	bot_time m_next_view_ms = 0;
 	// Rest
 	std::optional<bot_time> m_rest_started_ms;   // the first rest's start: a defence and a settle again do not restart the limit
 	bot_time m_next_check_ms = 0;

@@ -298,6 +298,27 @@ double resume_share(const survival_view& view, const survival_thresholds& limits
 	return std::min(limits.rest_below_hp + (drinks ? 0.0 : limits.resume_margin), limits.rest_until_hp);
 }
 
+std::string rest_stall_cause(const survival_view& view)
+{
+	if (view.hunger == 0) return "hunger 0: regeneration stops until it eats";
+	if (view.poisoned) return std::format("poisoned (hunger {}): the poison takes what regeneration gives{}", view.hunger,
+		view.stamina_items > 0 ? ", with a cure potion held" : ", with no cure potion");
+	if (view.hunger > 0 && view.hunger < 30) return std::format("hunger {} slows regeneration", view.hunger);
+	return std::format("hunger {}, not poisoned: no cause the state shows (a hit from range, or regeneration too slow)", view.hunger);
+}
+
+std::string escape_death_cause(const survival_view& view, bool attacked)
+{
+	std::string cause = std::format("last seen at {}/{} HP", view.hp, view.max_hp);
+	if (view.poisoned) cause += view.stamina_items > 0 ? ", poisoned with a cure potion held" : ", poisoned with no cure potion";
+	if (view.hunger == 0) cause += ", hunger 0 (nothing regenerates)";
+	else if (view.hunger > 0) cause += std::format(", hunger {}", view.hunger);
+	cause += view.health_items > 0 ? std::format(", {} health potions undrunk", view.health_items) : ", no health potion";
+	if (view.recall_items == 0) cause += ", no recall scroll";
+	if (attacked) cause += ", an attacker still on it";
+	return cause;
+}
+
 bool hurt_for_logout(const survival_view& view, const survival_thresholds& limits)
 {
 	return view.poisoned || view.hp < view.max_hp * limits.logout_hp;
