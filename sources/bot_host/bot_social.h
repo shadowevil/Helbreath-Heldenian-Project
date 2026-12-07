@@ -139,7 +139,7 @@ public:
 	bool holding(bot_time now) const { return m_hold.holding(now); }
 
 	/// <summary>Its supply targets (errand settings, build, caution).</summary>
-	static supply_targets targets_of(const bot_config& config, const personality& traits);
+	static supply_targets targets_of(const bot_config& config, const personality& traits, int level);
 
 private:
 	social_tick tick_of(bot_session& session, const bot_config& config, const game_data& data, const chat_book& book, const personality& traits,

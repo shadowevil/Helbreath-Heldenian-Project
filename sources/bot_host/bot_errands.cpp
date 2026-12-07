@@ -130,7 +130,7 @@ int supply_targets::of(item_use::type use) const
 	return 0;
 }
 
-supply_targets supply_targets_for(const errand_settings& settings, build_kind build, double caution)
+supply_targets supply_targets_for(const errand_settings& settings, build_kind build, double caution, int level)
 {
 	const double c = std::clamp(caution, 0.0, 1.0);
 	supply_targets targets;
@@ -138,7 +138,7 @@ supply_targets supply_targets_for(const errand_settings& settings, build_kind bu
 	targets.mana = build == build_kind::mage ? whole(settings.mana_base + settings.mana_per_caution * c) : 0;
 	targets.revitalizing = whole(settings.revitalizing_base + settings.revitalizing_per_caution * c);
 	targets.food = whole(settings.food_base + settings.food_per_caution * c);
-	targets.recall = c >= settings.recall_min_caution ? settings.recall_count : 0;
+	targets.recall = c >= settings.recall_min_caution || level >= settings.recall_min_level ? settings.recall_count : 0;
 	return targets;
 }
 
@@ -164,7 +164,7 @@ int cheapest_price(const game_data& data, const bot_character& character, item_u
 supply_targets errand_targets(const errand_settings& settings, const game_data& data, const bot_character& character, build_kind build,
 	double caution)
 {
-	supply_targets targets = supply_targets_for(settings, build, caution);
+	supply_targets targets = supply_targets_for(settings, build, caution, character.level);
 	const int deficit = character.hunger < 0 ? 0 : settings.food_hunger_target - character.hunger;
 	const item_info* food = deficit > 0 ? cheapest_supply(data, character, item_use::food) : nullptr;
 	const double effect = food ? average_effect(*food) : 0.0;
@@ -578,6 +578,11 @@ int bank_gold_slot(const bot_character& character, std::int64_t shortfall)
 	return covering >= 0 ? covering : largest;
 }
 
+bool errand_left_without_potions(const game_data& data, const bot_character& character)
+{
+	return count_for(data, character, item_use::health) == 0;
+}
+
 errand_call errand_due(const errand_settings& settings, const errand_state& state)
 {
 	errand_call best;
@@ -592,6 +597,7 @@ errand_call errand_due(const errand_settings& settings, const errand_state& stat
 		"starving");
 	consider(state.out_of_supplies && state.supply_price > 0 && state.gold >= state.supply_price, settings.score_out_of_supplies, false,
 		"out of supplies");
+	consider(state.no_potions && state.health_price > 0 && state.gold >= state.health_price, settings.score_no_potions, true, "no health potions");
 	consider(!state.weapon_broken && state.weapon_wear < settings.weapon_worn_share && state.fix_price >= 0 && state.gold >= state.fix_price,
 		settings.score_weapon_worn, false, "weapon worn");
 	consider(state.upgrade, settings.score_upgrade, false, "weapon upgrade affordable");
@@ -631,7 +637,9 @@ errand_state errand_state_of(const errand_settings& settings, const game_data& d
 	const bool no_health = targets.health > 0 && count_for(data, character, item_use::health) < std::max(settings.restock_health_below, 1);
 	const bool no_cure = targets.revitalizing > 0 && count_for(data, character, item_use::cure) < settings.restock_cure_below;
 	const bool no_food = targets.food > 0 && count_for(data, character, item_use::food) == 0;
-	state.out_of_supplies = no_health || no_food || no_cure;
+	const bool no_recall = targets.recall > 0 && count_for(data, character, item_use::recall) == 0;
+	state.out_of_supplies = no_health || no_food || no_cure || no_recall;
+	state.no_potions = targets.health > 0 && count_for(data, character, item_use::health) == 0;
 	state.starving = no_food && character.hunger >= 0 && character.hunger <= settings.starving_hunger;
 	state.gold = static_cast<std::int64_t>(character.gold() + bank_gold(character));
 	// The cheapest of what it is out of at the general shop: the least a supply run costs
@@ -644,8 +652,10 @@ errand_state errand_state_of(const errand_settings& settings, const game_data& d
 	const int health_price = no_health ? price_of(item_use::health) : 0;
 	const int food_price = no_food ? state.food_price : 0;
 	const int cure_price = no_cure ? price_of(item_use::cure) : 0;
+	const int recall_price = no_recall ? price_of(item_use::recall) : 0;
+	state.health_price = state.no_potions ? price_of(item_use::health) : 0;
 	state.supply_price = 0;
-	for (const int price : {health_price, food_price, cure_price})
+	for (const int price : {health_price, food_price, cure_price, recall_price})
 	{
 		if (price > 0 && (state.supply_price == 0 || price < state.supply_price)) state.supply_price = price;
 	}

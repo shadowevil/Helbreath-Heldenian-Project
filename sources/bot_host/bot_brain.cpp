@@ -973,7 +973,6 @@ std::unique_ptr<bot_task> bot_brain::make_errand(task_context& context, std::str
 	{
 		m_heal_trip = false;
 		m_urgent_errand = false;
-		m_heal_errand = true;
 		return std::make_unique<errand_task>(context, "heal at a shop");
 	}
 	errand_call call = assess_errand(context.session, context.home_town);
@@ -1040,12 +1039,9 @@ bool bot_brain::errand_urgent(const bot_session& session, std::string_view home_
 void bot_brain::note_errand(bool ok, const errand_totals& totals, const bot_session& session, bot_time now)
 {
 	m_last_errand_ms = now;
-	if (m_heal_errand)
-	{
-		// A heal trip that bought no health potion (bag full, too heavy, no stock, no gold) backs off, so it is not started again at once
-		m_heal_errand = false;
-		if (count_for(m_data, session.character(), item_use::health) == 0) m_errand_failed_ms = now;
-	}
+	// An errand that ends with no health potion (bag full, too heavy, no stock, gold spent elsewhere) backs off, so the urgent restock and
+	// the heal trip are not started again at once (HH-0737)
+	if (errand_left_without_potions(m_data, session.character())) m_errand_failed_ms = now;
 	m_cannot_carry_seen = session.character().cannot_carry;
 	if (ok) ++m_counters.errands;
 	else

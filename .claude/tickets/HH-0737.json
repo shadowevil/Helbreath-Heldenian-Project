@@ -1,7 +1,7 @@
 {
   "id": "HH-0737",
   "summary": "Bots: out-of-supplies restock is not urgent, so bots hunt with no potions or recall scroll",
-  "status": "in_progress",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:49:28Z",
-  "updated": "2026-12-07T23:01:49Z",
+  "updated": "2026-12-07T23:05:35Z",
   "links": {
     "commits": [],
     "files": [],
@@ -51,9 +51,9 @@
         {
           "id": "S4",
           "title": "bots.json keys (d-167), brain checks, build, review",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T23:05:35Z",
+          "done": "2026-12-07T23:05:35Z"
         },
         {
           "id": "S5",

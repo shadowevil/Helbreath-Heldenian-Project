@@ -86,9 +86,9 @@ struct supply_targets
 };
 
 /// <summary>The supplies a bot of this build and caution carries: base + per_caution x caution of each kind, rounded; mana for a
-/// mage only; recall scrolls from recall_min_caution.</summary>
+/// mage only; recall scrolls from recall_min_caution or, however bold, from recall_min_level.</summary>
 /// <tags>errands, supplies</tags>
-supply_targets supply_targets_for(const errand_settings& settings, build_kind build, double caution);
+supply_targets supply_targets_for(const errand_settings& settings, build_kind build, double caution, int level);
 
 /// <summary>The supplies an errand buys towards now: supply_targets_for plus the food that brings a known hunger up to
 /// food_hunger_target (the bot eats it while it shops), by the average effect of the general shop's cheapest food.</summary>
@@ -238,7 +238,9 @@ struct errand_state
 	bool spare_weapon = false;      // another weapon it could wield now
 	double weapon_wear = 1.0;       // the wielded weapon's durability share
 	int fix_price = 0;              // repairing the broken or worn weapon
-	bool out_of_supplies = false;   // no health potion or no food while its targets want some
+	bool out_of_supplies = false;   // short of health potions, cures, food or a recall scroll while its targets want some
+	bool no_potions = false;        // no health potion at all while its target wants some (HH-0737)
+	int health_price = 0;           // the cheapest health potion while it has none, else 0
 	bool starving = false;          // no food and hunger at starving_hunger or lower
 	bool food_run_failed = false;   // the last errand ended with it starving and no food bought: starving is not urgent again
 	std::int64_t gold = 0;          // carried and banked
@@ -246,6 +248,10 @@ struct errand_state
 	int food_price = 0;             // the cheapest food
 	bool upgrade = false;           // an affordable weapon upgrade in the blacksmith's world.db stock
 };
+
+/// <summary>Whether an errand just ended with the bot holding no health potion (HH-0737): the brain then backs off errands for
+/// errands.failure_backoff_minutes, so an urgent restock it could not finish is not repeated every urgent_spacing_minutes.</summary>
+bool errand_left_without_potions(const game_data& data, const bot_character& character);
 
 /// <summary>An errand-due verdict: the score of the strongest reason, whether it is urgent (a hunt is stopped for it) and why.</summary>
 struct errand_call

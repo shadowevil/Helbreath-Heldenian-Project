@@ -350,7 +350,7 @@ static void check_trade_values(check_list& checks, const game_data& data, const 
 {
 	const trade_settings& settings = config.trade;
 	bot_character character = social_character(data);
-	const supply_targets targets = supply_targets_for(config.errands, build_kind::warrior, 0.5);
+	const supply_targets targets = supply_targets_for(config.errands, build_kind::warrior, 0.5, 1);
 	const int potion = shop_supply(data, item_use::health);
 	checks.expect(potion > 0, "trade: world.db has a health potion a shop sells", std::to_string(potion));
 	if (potion <= 0) return;

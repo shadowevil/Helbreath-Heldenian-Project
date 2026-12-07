@@ -1324,7 +1324,7 @@ static void check_poison_and_potions(check_list& checks)
 	errand_settings errands;
 	checks.expect(errands.restock_health_below == 2 && errands.restock_cure_below == 1 && errands.revitalizing_base == 2 && errands.heal_shop_max_doors == 3,
 		"restock: defaults (health under 2, cure under 1, 2 cures carried at caution 0, a shop within 3 doors)");
-	checks.expect(supply_targets_for(errands, build_kind::warrior, 0.0).revitalizing == 2, "restock: a bold bot carries 2 revitalizing potions");
+	checks.expect(supply_targets_for(errands, build_kind::warrior, 0.0, 1).revitalizing == 2, "restock: a bold bot carries 2 revitalizing potions");
 }
 
 static void check_survival_items(check_list& checks, const game_data& data)
@@ -1714,12 +1714,15 @@ static void check_errand_choices(check_list& checks, const game_data& data, cons
 	character.bag[1] = bag_item(data, 1, -1, true);   // the starter dagger, wielded
 
 	// Supplies: a cautious bot carries more; a mage carries mana
-	const supply_targets bold = supply_targets_for(settings, build_kind::warrior, 0.0);
-	const supply_targets careful = supply_targets_for(settings, build_kind::warrior, 1.0);
-	const supply_targets mage = supply_targets_for(settings, build_kind::mage, 0.5);
+	const supply_targets bold = supply_targets_for(settings, build_kind::warrior, 0.0, 1);
+	const supply_targets careful = supply_targets_for(settings, build_kind::warrior, 1.0, 1);
+	const supply_targets mage = supply_targets_for(settings, build_kind::mage, 0.5, 1);
 	checks.expect(careful.health > bold.health && bold.mana == 0 && mage.mana > 0 && bold.recall == 0 && careful.recall == settings.recall_count,
 		"errand supplies: caution raises the targets, mages carry mana, the cautious a recall scroll",
 		std::format("health {}..{}, mana {}", bold.health, careful.health, mage.mana));
+	checks.expect(supply_targets_for(settings, build_kind::warrior, 0.0, settings.recall_min_level).recall == settings.recall_count
+		&& supply_targets_for(settings, build_kind::warrior, 0.0, settings.recall_min_level - 1).recall == 0,
+		"errand supplies: a bold bot carries a recall scroll from recall_min_level (HH-0737)");
 	std::vector<int> shop_ids;
 	for (const shop_entry& entry : data.shop_of_npc(errand_keeper::shop)) shop_ids.push_back(entry.item_id);
 	const auto plan = plan_supplies(data, character, careful, shop_ids, {1000, 40, 0, 0});
@@ -1887,6 +1890,16 @@ static void check_errand_trigger(check_list& checks, const game_data& data, cons
 	state.gold = 50;
 	const errand_call supplies = errand_due(settings, state);
 	checks.expect(!supplies.urgent && supplies.score == settings.score_out_of_supplies, "errand trigger: out of potions or food, not urgent");
+	state.no_potions = true;
+	state.health_price = 10;
+	const errand_call bare = errand_due(settings, state);
+	checks.expect(bare.urgent && bare.score == settings.score_no_potions && bare.reason == "no health potions" && bare.score > settings.score_out_of_supplies,
+		"errand trigger: no health potion at all with gold for one is urgent and outranks the routine restock (HH-0737)");
+	state.gold = 5;
+	checks.expect(!errand_due(settings, state).urgent, "errand trigger: no health potion and no gold for one is no urgent errand");
+	state.gold = 50;
+	state.no_potions = false;
+	state.health_price = 0;
 	state.weapon_wear = settings.weapon_worn_share / 2;
 	checks.expect(errand_due(settings, state).reason == "out of supplies", "errand trigger: the strongest reason wins");
 	state.out_of_supplies = false;
@@ -1927,12 +1940,26 @@ static void check_errand_trigger(check_list& checks, const game_data& data, cons
 	character.skill_mastery[7] = 7;
 	character.bag[0] = item_slot{.item_id = hb::shared::item::ItemId::Gold, .count = 100};
 	character.bag[1] = bag_item(data, 1, 0);
-	const supply_targets targets = supply_targets_for(settings, build_kind::warrior, 0.5);
+	const supply_targets targets = supply_targets_for(settings, build_kind::warrior, 0.5, 1);
 	const errand_state seen = errand_state_of(settings, data, character, targets, {}, false);
 	checks.expect(seen.weapon_broken && !seen.spare_weapon && seen.out_of_supplies && seen.fix_price == repair_price(*data.item(1), 0)
 		&& errand_due(settings, seen).urgent, "errand trigger: a broken starter dagger sends it to town",
 		std::format("fix {} gold, supplies from {}", seen.fix_price, seen.supply_price));
 	checks.expect(repair_target(data, character, settings.repair_below_share) == 1, "errand repair: the broken weapon is the one to repair");
+	// A bold bot well stocked in all but a recall scroll is out of supplies for it alone (HH-0737); with the scroll it is not
+	supply_targets recall_only{};
+	recall_only.recall = 1;
+	const errand_state scrollless = errand_state_of(settings, data, character, recall_only, {}, false);
+	checks.expect(scrollless.out_of_supplies && !scrollless.no_potions, "errand trigger: a missing recall scroll counts as out of supplies",
+		std::format("supplies from {} gold", scrollless.supply_price));
+	const bool bare_bag = errand_left_without_potions(data, character);
+	character.bag[20] = bag_item(data, 91);
+	const bool stocked_bag = errand_left_without_potions(data, character);
+	character.bag[20] = {};
+	checks.expect(bare_bag && !stocked_bag, "errand backoff: an errand that ends with no health potion counts as a failure, one with a potion does not (HH-0737)");
+	const errand_state potionless = errand_state_of(settings, data, character, targets, {}, false);
+	checks.expect(potionless.no_potions && potionless.health_price > 0 && potionless.health_price == cheapest_price(data, character, item_use::health),
+		"errand trigger: no health potion in the bag sets no_potions and the potion's price");
 	character.hunger = settings.starving_hunger;
 	const errand_state hungry = errand_state_of(settings, data, character, targets, {}, false);
 	character.hunger = settings.starving_hunger + 1;
@@ -2846,6 +2873,56 @@ static void check_caster_sweep(check_list& checks, const game_data& data, const 
 	checks.expect(slack_ok && weapon_mode > 0, "intelligence spot slip: the wider ranking keeps every open spot and its score, and opens only "
 		"spots the danger share closed, inside the level band; a caster keeps its mode, by spell or by its weapon (warrior and mage)", std::format("{} spot-levels opened, {} mage levels "
 			"ranked by weapon", opened, weapon_mode));
+
+	// With no health potion (HH-0737) the danger-share limit shrinks to no_potion_danger_factor of itself and a slip does not widen it: every
+	// spot open without potions is open with them, with a danger share under the shrunken limit, and some spot closes for danger alone
+	bool potion_ok = true;
+	int shut_for_danger = 0;
+	std::optional<hunting_spot> lone;
+	int lone_level = 1;
+	for (int level = 1; level < 180; level += 7)
+	{
+		const travel_input stocked = sweep_input(data, config, "aresden", level, false);
+		travel_input bare = stocked;
+		bare.health_potions = 0;
+		bare.danger_slack = 1.0;
+		const double limit = config.travel.max_danger_share * (config.travel.danger_caution_base - std::clamp(bare.me.caution, 0.0, 1.0))
+			* config.travel.no_potion_danger_factor;
+		const std::vector<spot_rank> with = rank_spots(config.travel, data, spots, stocked);
+		const std::vector<spot_rank> without = rank_spots(config.travel, data, spots, bare);
+		potion_ok = potion_ok && with.size() == without.size();
+		// Where the tight limit leaves nothing open the bot falls back to the normal one (the check below), so the limit holds only otherwise
+		const bool tight_open = std::any_of(without.begin(), without.end(), [limit](const spot_rank& rank) { return rank.eligible && rank.danger_share <= limit; });
+		for (std::size_t i = 0; potion_ok && i < without.size(); ++i)
+		{
+			if (without[i].eligible) potion_ok = with[i].eligible && (!tight_open || without[i].danger_share <= limit);
+			else if (with[i].eligible) ++shut_for_danger;
+		}
+		if (!lone && tight_open)
+		{
+			for (std::size_t i = 0; !lone && i < with.size(); ++i)
+			{
+				if (with[i].eligible && with[i].danger_share > 0.0)
+				{
+					lone = spots[i];
+					lone_level = level;
+				}
+			}
+		}
+	}
+	// Nowhere open under a tight limit: it falls back to the normal one, so a bot with no potion still has somewhere to hunt (d-193)
+	travel_settings closed_tight = config.travel;
+	closed_tight.no_potion_danger_factor = 0.0;
+	std::vector<spot_rank> fallback;
+	if (lone)
+	{
+		travel_input bare = sweep_input(data, config, "aresden", lone_level, false);
+		bare.health_potions = 0;
+		fallback = rank_spots(closed_tight, data, std::vector<hunting_spot>{*lone}, bare);
+	}
+	potion_ok = potion_ok && lone && fallback.size() == 1 && fallback[0].eligible && fallback[0].danger_share > 0.0;
+	checks.expect(potion_ok && shut_for_danger > 0, "spots: with no health potion the danger limit shrinks, a slip does not widen it, and strong spots close",
+		std::format("{} spot-levels closed for want of potions", shut_for_danger));
 
 	// A new mage whose MP pays one cast: still a spot (by spell, or by its weapon when no kind is open by spell); and with every kind
 	// closed by mana, rank_spots falls back to its weapon

@@ -453,16 +453,20 @@ std::string_view drained(const travel_settings& settings, int depth, int health_
 	return {};
 }
 
-std::vector<spot_rank> rank_spots(const travel_settings& settings, const game_data& data, const std::vector<hunting_spot>& spots,
-	const travel_input& input)
+/// <summary>rank_spots with the no-potion danger limit applied (potion_limit) or not.</summary>
+static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, const game_data& data, const std::vector<hunting_spot>& spots,
+	const travel_input& input, bool potion_limit)
 {
 	const world_data& world = data.world();
 	const int level = std::max(input.me.level, 1);
 	const std::string enemy(enemy_town_of(input.location));
 	const std::string farm = home_farm_of(input.home_town);
 	const double caution = std::clamp(input.me.caution, 0.0, 1.0);
-	const double danger_limit = settings.max_danger_share * (settings.danger_caution_base - caution);
-	const double danger_cap = danger_limit + std::clamp(input.danger_slack, 0.0, 1.0) * std::max(1.0 - danger_limit, 0.0);
+	// With no health potion the limit shrinks and a slip does not widen it (HH-0737)
+	const bool no_potions = potion_limit && input.health_potions <= 0;
+	const double danger_limit = settings.max_danger_share * (settings.danger_caution_base - caution) * (no_potions ? settings.no_potion_danger_factor : 1.0);
+	const double danger_cap = no_potions ? danger_limit
+		: danger_limit + std::clamp(input.danger_slack, 0.0, 1.0) * std::max(1.0 - danger_limit, 0.0);
 	const std::vector<spot_stats> none;
 	const std::vector<spot_stats>& learned = input.learned ? *input.learned : none;
 	int total_visits = 0;
@@ -586,6 +590,23 @@ std::vector<spot_rank> rank_spots(const travel_settings& settings, const game_da
 		std::vector<spot_rank> weapon_ranks = rank_spots(settings, data, spots, by_weapon);
 		for (spot_rank& rank : weapon_ranks) rank.by_weapon = true;
 		return weapon_ranks;
+	}
+	return ranks;
+}
+
+std::vector<spot_rank> rank_spots(const travel_settings& settings, const game_data& data, const std::vector<hunting_spot>& spots,
+	const travel_input& input)
+{
+	std::vector<spot_rank> ranks = rank_spots_at(settings, data, spots, input, true);
+	// A bot with no potion that the tight limit leaves nowhere to hunt keeps to the normal limit: it still moves like a real player (d-193)
+	const auto open = [](const std::vector<spot_rank>& list)
+	{
+		return std::any_of(list.begin(), list.end(), [](const spot_rank& rank) { return rank.eligible; });
+	};
+	if (input.health_potions <= 0 && !open(ranks))
+	{
+		std::vector<spot_rank> normal = rank_spots_at(settings, data, spots, input, false);
+		if (open(normal)) return normal;
 	}
 	return ranks;
 }

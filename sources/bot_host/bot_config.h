@@ -201,7 +201,10 @@ struct errand_settings
 	int heal_shop_max_doors = 3;           // hurt with no health potion and a shop this many doors away or fewer: it goes to buy one and
 	                                       // heals there rather than waiting to regenerate; further, it rests (HH-0727, d-192)
 	double recall_min_caution = 0.3;       // a bot this cautious or more carries recall scrolls
+	int recall_min_level = 10;             // so does a bot of this level or higher, however bold (HH-0737; 2.20 players carry one); a recall
+	                                       // scroll it lacks counts as out of supplies
 	int recall_count = 1;
+	double score_no_potions = 0.9;         // no health potion at all and gold for one: an urgent errand, over a worn or upgrade run (HH-0737)
 	double keep_supplies_factor = 2.0;     // supplies past this times the target are sold
 	int free_slots_after_buying = 8;       // purchases never fill the bag past this many free slots
 	// Spending (greed is thrift: a greedy bot spends less and banks sooner)
@@ -318,6 +321,8 @@ struct travel_settings
 	double last_spot_bonus = 1.25;         // hysteresis: the spot it just hunted well keeps this much more
 	double max_danger_share = 0.3;         // a spot is skipped when more of the monsters about it than this x (danger_caution_base - caution)
 	double danger_caution_base = 1.5;      // ... are too strong for it: a bold bot (caution 0) takes 1.5 x the share, a careful one 0.5 x
+	double no_potion_danger_factor = 0.3;  // with no health potion the danger-share limit is this share of itself, and a slip does not widen
+	                                       // it: a bot without potions refuses spots with strong monsters (HH-0737)
 	double danger_weight = 1.5;            // a score is multiplied by (1 - dangerous share) to this power (2 kept a level 30-45 warrior in town)
 	double bad_end_weight = 1.0;           // a score is divided by 1 + this x the visits there that ended badly (faded)
 	int bad_end_seconds = 180;             // a death this soon after a visit ended counts against that spot

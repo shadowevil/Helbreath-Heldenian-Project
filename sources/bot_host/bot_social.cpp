@@ -92,9 +92,9 @@ void bot_social::reset()
 	m_hold.clear();
 }
 
-supply_targets bot_social::targets_of(const bot_config& config, const personality& traits)
+supply_targets bot_social::targets_of(const bot_config& config, const personality& traits, int level)
 {
-	return supply_targets_for(config.errands, traits.build, traits.caution);
+	return supply_targets_for(config.errands, traits.build, traits.caution, level);
 }
 
 social_tick bot_social::tick_of(bot_session& session, const bot_config& config, const game_data& data, const chat_book& book,

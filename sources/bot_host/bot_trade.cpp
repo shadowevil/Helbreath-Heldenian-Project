@@ -533,7 +533,7 @@ bool trade_driver::add_own_side(social_tick& tick)
 	{
 		const auto& sale = tick.social.sale(character, tick.now);
 		if (!sale || sale->slot < 0) return false;
-		if (!still_for_sale(tick.config, tick.data, character, tick.traits.build, bot_social::targets_of(tick.config, tick.traits),
+		if (!still_for_sale(tick.config, tick.data, character, tick.traits.build, bot_social::targets_of(tick.config, tick.traits, character.level),
 			session.refused_equips(), sale->slot))
 		{
 			const int item_id = sale->item_id;
@@ -593,7 +593,8 @@ void trade_driver::evaluate(social_tick& tick)
 	if (m_cancelling) return;                     // add_own_side declined it
 	if (m_expect_mine && exchange.mine().empty()) return;
 	const trade_settings& settings = tick.config.trade;
-	m_view = view_trade(settings, tick.data, session.character(), bot_social::targets_of(tick.config, tick.traits), session.refused_equips(),
+	m_view = view_trade(settings, tick.data, session.character(),
+		bot_social::targets_of(tick.config, tick.traits, session.character().level), session.refused_equips(),
 		exchange.theirs(), exchange.mine());
 	const trade_verdict verdict = judge_trade(settings, m_view, m_slip);
 	if (m_slip > 0.0 && !m_slip_noted && verdict != judge_trade(settings, m_view))

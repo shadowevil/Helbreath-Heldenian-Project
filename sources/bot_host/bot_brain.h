@@ -375,7 +375,6 @@ private:
 	int m_cannot_carry_seen = 0;                  // the session's CannotCarryMoreItem count when the last errand ended
 	bot_time m_next_urgent_check_ms = 0;
 	bool m_urgent_errand = false;
-	bool m_heal_errand = false;   // the errand running is a heal trip: note_errand backs off when it bought no health potion
 	bool m_heal_trip = false;   // make_survival chose a trip to the shop to heal (HH-0727): make_errand starts it
 	bool m_food_run_failed = false;   // the last errand left it starving with no food bought (errand_state::food_run_failed)
 

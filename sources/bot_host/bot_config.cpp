@@ -138,7 +138,9 @@ static void for_each_errand_key(settings_type& s, visitor&& visit)
 	visit("food_base", s.food_base, 0, 40);
 	visit("food_per_caution", s.food_per_caution, 0.0, 40.0);
 	visit("recall_min_caution", s.recall_min_caution, 0.0, 1.0);
+	visit("recall_min_level", s.recall_min_level, 1, 1000);
 	visit("recall_count", s.recall_count, 0, 10);
+	visit("score_no_potions", s.score_no_potions, 0.0, 1.0);
 	visit("keep_supplies_factor", s.keep_supplies_factor, 1.0, 10.0);
 	visit("free_slots_after_buying", s.free_slots_after_buying, 0, 50);
 	visit("weapon_budget_share", s.weapon_budget_share, 0.0, 1.0);
@@ -237,6 +239,7 @@ static void for_each_travel_key(settings_type& s, visitor&& visit)
 	visit("last_spot_bonus", s.last_spot_bonus, 1.0, 10.0);
 	visit("max_danger_share", s.max_danger_share, 0.0, 1.0);
 	visit("danger_caution_base", s.danger_caution_base, 1.0, 3.0);
+	visit("no_potion_danger_factor", s.no_potion_danger_factor, 0.0, 1.0);
 	visit("danger_weight", s.danger_weight, 0.0, 20.0);
 	visit("bad_end_weight", s.bad_end_weight, 0.0, 20.0);
 	visit("bad_end_seconds", s.bad_end_seconds, 0, 3600);
