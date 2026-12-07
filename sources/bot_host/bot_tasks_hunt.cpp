@@ -31,6 +31,8 @@ constexpr bot_time ignore_gave_up_ms = 60000;
 constexpr bot_time loot_tile_timeout_ms = 8000;   // to reach one loot tile and empty it
 constexpr bot_time too_fast_rest_ms = 5000;        // after leaving a target on timing refusals
 constexpr bot_time loot_settle_ms = 1500;         // after a kill, how long a drop may still come before the loot is given up
+constexpr bot_time pack_reject_log_ms = 5000;     // one "passes over" line this often at most (scans come every 500 ms)
+constexpr bot_time pack_sample_ms = 1000;         // the attackers next to it are sampled once a second in a fight
 
 /// <summary>A monster's name for the logs: its npc_configs name, else its config id.</summary>
 static std::string npc_name(const game_data& data, int config_id)
@@ -74,6 +76,7 @@ std::string_view hunt_task::phase_name() const
 	case phase::pause:    return "pause";
 	case phase::approach: return "approach";
 	case phase::fight:    return "fight";
+	case phase::back_off: return "back off";
 	case phase::loot:     return "loot";
 	case phase::ending:   return "ending";
 	}
@@ -123,6 +126,16 @@ task_result hunt_task::update(task_context& context, bot_time now)
 	}
 	if (m_caster.active()) on_cast(context, m_caster.update(session, context.config.magic, context.random, now), now);
 	if (m_caster.holding() && m_phase != phase::fight) return task_result::running;   // a heal stands still to its release
+	log_pack_summary(context, now, false);
+	if (m_leave_after_flight && session.navigation().status() != task_status::running)
+	{
+		// The packs drove it off: a bad visit (fled), so the spot does not look well hunted; then it wraps up as on a stop
+		m_leave_after_flight = false;
+		m_leaving = true;
+		close_visit(context, now, visit_end::fled);
+		hb::logger::log<hb::log_channel::brain>("{}: leaves {}: broke off from {} packs in {} s", session.account(), m_spot.key(),
+			m_disengages.size(), context.config.pack.disengage_window_seconds);
+	}
 
 	switch (m_phase)
 	{
@@ -131,6 +144,7 @@ task_result hunt_task::update(task_context& context, bot_time now)
 	case phase::pause:    update_pause(context, now); break;
 	case phase::approach: update_approach(context, now); break;
 	case phase::fight:    update_fight(context, now); break;
+	case phase::back_off: update_back_off(context, now); break;
 	case phase::loot:     update_loot(context, now); break;
 	case phase::ending:   return update_ending(context, now);
 	case phase::starting: break;
@@ -169,6 +183,15 @@ void hunt_task::forget_area(task_context& context)
 	m_loot_tile.reset();
 	m_ignored.clear();
 	m_fought_ms.clear();
+	// The packs of the last place are not here (a death or another map)
+	m_wary_until_ms = 0;
+	m_crowded_since_ms.reset();
+	m_packed_since_ms.reset();
+	m_crowd_quiet_ms.reset();
+	m_pack_quiet_ms.reset();
+	m_hold_until_ms.reset();
+	m_fight_max_adjacent = 0;
+	m_leave_after_flight = false;   // a death or a door ended the flight: no fled visit for it
 }
 
 bot_time hunt_task::fought_ms(bot_time now) const
@@ -290,6 +313,7 @@ void hunt_task::close_visit(task_context& context, bot_time now, visit_end end)
 
 void hunt_task::abandon(task_context& context, bot_time now, bool losing_fight)
 {
+	log_pack_summary(context, now, true);   // an escape's hunt is the one most worth measuring
 	close_visit(context, now, losing_fight ? visit_end::fled : visit_end::dropped);
 }
 
@@ -335,7 +359,8 @@ bool hunt_task::recall_before_ending(task_context& context, bot_time now)
 	return true;
 }
 
-void hunt_task::roam(task_context& context, bot_time now, std::optional<tile_pos> away_from, int min_from)
+void hunt_task::roam(task_context& context, bot_time now, std::optional<tile_pos> away_from, int min_from, const std::vector<tile_pos>& shun,
+	int clear_tiles)
 {
 	navigator& nav = context.session.navigation();
 	m_idle_hp = context.session.hp();
@@ -344,14 +369,18 @@ void hunt_task::roam(task_context& context, bot_time now, std::optional<tile_pos
 	{
 		const tile_pos from = nav.position();
 		const travel_pace pace = away_from ? travel_pace::flee : travel_pace::travel;   // walking away under attack is an escape
-		// A wrong turn on the way keeps out of the danger zones too (HH-0688); the filter holds its own copy of them
-		const tile_filter avoid = [zones = m_zones, map = m_spot.map](int x, int y) { return in_danger(zones, map, {x, y}); };
+		// A wrong turn on the way keeps out of the danger zones too (HH-0688), and clear of the monsters shunned (HH-0686); the filter
+		// holds its own copies
+		const tile_filter avoid = [zones = m_zones, map = m_spot.map, shun, clear_tiles](int x, int y)
+		{
+			return in_danger(zones, map, {x, y}) || near_any({x, y}, shun, clear_tiles);
+		};
 		for (int attempt = 0; attempt < roam_tile_tries; ++attempt)
 		{
 			const tile_pos tile{m_spot.x + random_between(context.random, 0, m_spot.width - 1), m_spot.y + random_between(context.random, 0,
 				m_spot.height - 1)};
 			if (chebyshev(from, tile) < 3 || in_danger(m_zones, m_spot.map, tile) || !standable(*grid, nav, from, tile)) continue;
-			if (away_from && chebyshev(*away_from, tile) < min_from) continue;
+			if ((away_from && chebyshev(*away_from, tile) < min_from) || near_any(tile, shun, clear_tiles)) continue;
 			if (nav.walk_to(m_spot.map, tile.x, tile.y, pace, avoid))
 			{
 				m_phase = phase::roam;
@@ -361,7 +390,7 @@ void hunt_task::roam(task_context& context, bot_time now, std::optional<tile_pos
 		// Walking away and the spot is too small: any tile round the bot, out of the danger zones (never stand still under attack)
 		if (away_from)
 		{
-			if (walk_away(context, *away_from, min_from, min_from + walk_away_slack, pace))
+			if (walk_away(context, *away_from, min_from, min_from + walk_away_slack, pace, shun, clear_tiles))
 			{
 				m_phase = phase::roam;
 				return;
@@ -372,7 +401,8 @@ void hunt_task::roam(task_context& context, bot_time now, std::optional<tile_pos
 	pause(context, now);
 }
 
-bool hunt_task::walk_away(task_context& context, tile_pos away_from, int min_from, int reach, travel_pace pace)
+bool hunt_task::walk_away(task_context& context, tile_pos away_from, int min_from, int reach, travel_pace pace, const std::vector<tile_pos>& shun,
+	int clear_tiles)
 {
 	navigator& nav = context.session.navigation();
 	const map_grid* grid = context.world.maps.get(nav.map_name());
@@ -380,7 +410,7 @@ bool hunt_task::walk_away(task_context& context, tile_pos away_from, int min_fro
 	const tile_pos from = nav.position();
 	const std::string map = nav.map_name();
 	auto tiles = walk_away_tiles(from, away_from, min_from, reach,
-		[&](tile_pos tile) { return !in_danger(m_zones, map, tile) && standable(*grid, nav, from, tile); });
+		[&](tile_pos tile) { return !in_danger(m_zones, map, tile) && !near_any(tile, shun, clear_tiles) && standable(*grid, nav, from, tile); });
 	std::shuffle(tiles.begin(), tiles.end(), context.random);
 	for (std::size_t attempt = 0; attempt < std::min<std::size_t>(tiles.size(), walk_away_tries); ++attempt)
 	{
@@ -583,6 +613,9 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		return false;
 	}
 	m_hurt_since_ms.reset();
+	// Broke off from a pack a moment ago (HH-0686): it re-engages later, but answers anything hitting it now
+	const bool wary = !m_defend && !reached(now, m_wary_until_ms);
+	if (wary) m_prey_seen_ms = now;   // no want of prey
 
 	const bot_character& character = session.character();
 	const weapon_arm arm = weapon_of(context.data, character);
@@ -612,10 +645,16 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		target_score score;
 	};
 	std::vector<candidate> candidates;
-	std::vector<double> values;
+	std::vector<double> raw_values;   // before the pack's discount: what a slip goes by (it may pull from inside a pack)
 	std::vector<bool> attacking;
-	std::size_t chosen = 0;   // best's place in candidates
+	std::vector<int> neighbour_counts;
+	std::vector<bool> pulls;          // its pull would bring a pack it breaks off from
+	std::vector<bool> exempt;         // hitting the bot, or in a defence: answered wherever it stands
 	const int threat_next_to_it = adjacent_threat(context.session, context.data);
+	// The pack round the bot (HH-0686): the edge of a group first, and no pull that brings a pack it would break off from
+	const pack_settings& pack_rules = context.config.pack;
+	const std::vector<pack_npc> pack = pack_of(context, now);
+	const threat_count threat = count_threat(pack, from);
 	for (const seen_entity* npc : nav.view().npcs())
 	{
 		const bool attacker = attacks_me(*npc, from, now);   // one it left for place or HP may still hit it: that one it may answer
@@ -625,7 +664,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 			if (ignored->second.life != npc->life) m_ignored.erase(ignored);   // its id came back as another monster
 			else if (!(attacker && ignored->second.attacker_overrides)) continue;
 		}
-		if (m_defend && !attacker) continue;   // a defence answers what hits it, nothing else
+		if ((m_defend || wary) && !attacker) continue;   // a defence (or a break-off's cooldown) answers what hits it, nothing else
 		if (std::find(m_zone_configs.begin(), m_zone_configs.end(), npc->config_id) != m_zone_configs.end()) continue;   // wandered out
 		const int distance = chebyshev(from, npc->tile);
 		if (distance > max_target_range || in_danger(m_zones, nav.map_name(), npc->tile)) continue;
@@ -662,32 +701,65 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		const double remembered = danger_factor(kind_danger(context.brain.knowledge().deaths(), npc->config_id,
 			context.brain.knowledge().play_seconds()), me.caution);
 		const double value = check.score.value * hurts * remembered * mana_factor * (attacker ? attacker_bonus : 1.0);
+		const auto in_pack = std::find_if(pack.begin(), pack.end(), [npc](const pack_npc& other) { return other.id == npc->id; });
+		const bool weighed = !m_defend && !attacker && in_pack != pack.end();
+		const pack_neighbours around = weighed ? neighbours_of(pack, *in_pack, pack_rules) : pack_neighbours{};
 		candidates.push_back({npc, check.score});
-		values.push_back(value);
+		raw_values.push_back(value);
 		attacking.push_back(attacker);
-		if (!best || value > best_value)
+		neighbour_counts.push_back(around.count);
+		pulls.push_back(weighed && pulls_pack(threat, *in_pack, around, me.hp, pack_rules, me.caution));
+		exempt.push_back(!weighed);
+	}
+	// The edge of a group first; a pull that brings a pack only when every other would too (a dense spawn)
+	const std::vector<double> values = pack_values(raw_values, neighbour_counts, pulls, exempt, pack_rules);
+	std::size_t chosen = 0;   // best's place in candidates
+	int pack_rejected = 0;
+	for (std::size_t i = 0; i < values.size(); ++i)
+	{
+		if (values[i] < 0.0)
 		{
-			chosen = candidates.size() - 1;
-			best = npc;
-			best_score = check.score;
-			best_value = value;
+			++pack_rejected;
+			continue;
+		}
+		if (!best || values[i] > best_value)
+		{
+			chosen = i;
+			best = candidates[i].npc;
+			best_score = candidates[i].score;
+			best_value = values[i];
+		}
+	}
+	if (pack_rejected > 0)
+	{
+		++m_pack_rejects;
+		if (reached(now, m_next_reject_log_ms))
+		{
+			m_next_reject_log_ms = now + pack_reject_log_ms;
+			hb::logger::debug<hb::log_channel::brain>("{}: pack: passes over {} monsters whose pull would bring a pack ({} attackers next to it, "
+				"{} closing){}", session.account(), pack_rejected, threat.adjacent, threat.closing,
+				best ? std::format("; takes {} ({})", npc_name(context.data, best->config_id), best->id) : std::string("; nothing else to take"));
 		}
 	}
 	if (!best)
 	{
-		if (held_back > 0) m_prey_seen_ms = now;   // prey it is too hurt for: resting, not a want of prey
+		// Prey it is too hurt for: resting, not a want of prey. Prey it passes over for packs is a want of prey: a spot of nothing else ends
+		if (held_back > 0) m_prey_seen_ms = now;
 		return false;
 	}
 	// A slip takes the next-best monster it could fight instead (HH-0688): it passed the same prey checks, so it is never one it must not
-	// take, and while anything attacks the bot only another attacker (slip_target_scores)
+	// take, and while anything attacks the bot only another attacker (slip_target_scores). It goes by the values before the pack's
+	// discount (HH-0686), so a slip may pull a monster from inside a pack
 	const wits wit = context.brain.mind();
-	if (const auto other = runner_up(slip_target_scores(values, attacking), chosen); other && wit.slips(context.random))
+	if (const auto other = runner_up(slip_target_scores(raw_values, attacking), chosen); other && wit.slips(context.random))
 	{
-		wit.note(session.account(), "target", std::format("{} ({}, value {:.2f}) instead of {} ({}, value {:.2f})",
-			npc_name(context.data, candidates[*other].npc->config_id), candidates[*other].npc->id, values[*other],
+		const bool packed = values[*other] < 0.0 || neighbour_counts[*other] > 0;
+		wit.note(session.account(), packed ? "pack_target" : "target", std::format("{} ({}, value {:.2f}, {} neighbours) instead of {} ({}, value {:.2f})",
+			npc_name(context.data, candidates[*other].npc->config_id), candidates[*other].npc->id, raw_values[*other], neighbour_counts[*other],
 			npc_name(context.data, best->config_id), best->id, best_value));
 		best = candidates[*other].npc;
 		best_score = candidates[*other].score;
+		chosen = *other;
 	}
 
 	m_target = best->id;
@@ -722,9 +794,12 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	m_shield_tried = false;
 	m_interrupts_in_row = 0;
 	m_spell_roll_cast = -1;
-	hb::logger::debug<hb::log_channel::brain>("{}: target {} ({}) at ({},{}), {} tiles: value {:.2f}, risk {:.2f}, {:.1f} s to kill{}",
-		session.account(), npc_name(context.data, m_target_config), m_target, best->tile.x, best->tile.y, chebyshev(from, best->tile),
-		best_score.value, best_score.risk, best_score.seconds_to_kill, m_by_spell ? std::format(", by spell from {} tiles", m_cast_distance) : "");
+	m_hold_until_ms.reset();
+	m_fight_max_adjacent = threat.adjacent;
+	hb::logger::debug<hb::log_channel::brain>("{}: target {} ({}) at ({},{}), {} tiles: value {:.2f}, risk {:.2f}, {:.1f} s to kill{}; pack: {} "
+		"adjacent, {} closing, {} neighbours", session.account(), npc_name(context.data, m_target_config), m_target, best->tile.x, best->tile.y,
+		chebyshev(from, best->tile), best_score.value, best_score.risk, best_score.seconds_to_kill,
+		m_by_spell ? std::format(", by spell from {} tiles", m_cast_distance) : "", threat.adjacent, threat.closing, neighbour_counts[chosen]);
 	m_phase = in_reach(from, best->tile) ? phase::fight : phase::approach;
 	return true;
 }
@@ -753,6 +828,7 @@ void hunt_task::drop_target(task_context& context, bot_time now, bot_time ignore
 	abandon_cast(context);
 	if (m_target != 0)
 	{
+		close_fight_pack(context);
 		m_ignored[m_target] = ignore_entry{now + ignore_ms, attacker_overrides(kind), m_target_life};
 		m_fought_ms[m_target] = fought_time{m_target_life, fought_ms(now)};   // fight_overrun counts every fight with the same monster
 		const auto line = std::format("{}: left {} ({}) after {} swings: {}", context.session.account(), npc_name(context.data, m_target_config),
@@ -804,6 +880,7 @@ void hunt_task::update_approach(task_context& context, bot_time now)
 		retreat(context, now, target->tile);
 		return;
 	}
+	if (const auto pack = pack_of(context, now); check_disengage(context, pack, threat_now(context, pack, now), now)) return;
 	if (reached(now, m_target_since_ms + approach_timeout_ms))
 	{
 		drop_target(context, now, ignore_gave_up_ms, give_up::lost, std::format("not reached in {} s", approach_timeout_ms / 1000));
@@ -906,6 +983,9 @@ void hunt_task::update_fight(task_context& context, bot_time now)
 		retreat(context, now, target->tile);
 		return;
 	}
+	const std::vector<pack_npc> pack = pack_of(context, now);   // once a tick
+	const threat_count threat = threat_now(context, pack, now);
+	if (check_disengage(context, pack, threat, now) || check_back_off(context, pack, threat, now)) return;
 	// Refusals since this target was picked (the run resets to 0 on a confirmed motion, below the baseline)
 	if (const int refused = std::max(nav.consecutive_too_fast() - m_too_fast_at_pick, 0); refused >= too_fast_give_up)
 	{
@@ -941,6 +1021,235 @@ void hunt_task::update_fight(task_context& context, bot_time now)
 	++m_swings;
 	hb::logger::debug<hb::log_channel::brain>("{}: swing {} at {} ({}) on ({},{}), next in {} ms", session.account(), m_swings,
 		npc_name(context.data, m_target_config), m_target, target->tile.x, target->tile.y, interval);
+}
+
+void hunt_task::update_back_off(task_context& context, bot_time now)
+{
+	navigator& nav = context.session.navigation();
+	if (const seen_death* death = target_death(nav.view()))
+	{
+		on_target_died(context, *death, now);
+		return;
+	}
+	const seen_entity* target = nav.view().find(m_target);
+	if (!target)
+	{
+		drop_target(context, now, ignore_lost_ms, give_up::lost, "out of sight");
+		return;
+	}
+	if (grace_over(now))
+	{
+		drop_target(context, now, ignore_lost_ms, give_up::ending, std::format("the hunt is ending ({} s past the stop)", stop_grace_ms / 1000));
+		return;
+	}
+	if (should_retreat_now(context, *target))
+	{
+		retreat(context, now, target->tile);
+		return;
+	}
+	const std::vector<pack_npc> pack = pack_of(context, now);   // once a tick
+	if (check_disengage(context, pack, threat_now(context, pack, now), now)) return;
+	// A ringed bot's walk keeps retrying its blocked way: a short step gets hold_ms, then it fights where it stands
+	const bot_time step_deadline_ms = m_target_since_ms + context.config.pack.hold_ms;
+	if (nav.status() == task_status::running && !nav.busy() && reached(now, step_deadline_ms)) nav.cancel();
+	if (nav.status() == task_status::running || nav.busy()) return;   // still stepping back
+	// At the tile: the target follows it there, or after hold_ms it walks to the target again; a monster hitting it ends the wait
+	if (!m_hold_until_ms) m_hold_until_ms = now + context.config.pack.hold_ms;
+	const bool came = in_reach(nav.position(), target->tile);
+	const bool hit = std::any_of(pack.begin(), pack.end(), [](const pack_npc& npc) { return npc.attacking; });
+	if (!came && !hit && !reached(now, *m_hold_until_ms)) return;
+	m_hold_until_ms.reset();
+	m_target_since_ms = now;   // a fresh approach time
+	m_walk_target_tile.reset();
+	if (came)
+	{
+		m_phase = phase::fight;
+		return;
+	}
+	// What followed it hits it: the scan answers it (an attacker scores attacker_bonus higher), else back to the target
+	if (hit && scan(context, now)) return;
+	m_phase = phase::approach;
+}
+
+std::vector<pack_npc> hunt_task::pack_of(const task_context& context, bot_time now) const
+{
+	const navigator& nav = context.session.navigation();
+	const tile_pos self = nav.position();
+	std::vector<pack_npc> pack;
+	for (const seen_entity* npc : nav.view().npcs())
+	{
+		const npc_info* info = context.data.npc(npc->config_id);
+		if (!info || !is_prey(*info)) continue;   // a guard or a shopkeeper is never part of a pack
+		pack.push_back({npc->id, npc->tile, info->max_damage, attacks_me(*npc, self, now), closing_in(*npc, self, now, context.config.pack)});
+	}
+	return pack;
+}
+
+bool hunt_task::episode_quiet(std::optional<bot_time>& quiet_since, bool condition, const task_context& context, bot_time now) const
+{
+	if (condition)
+	{
+		quiet_since.reset();
+		return false;
+	}
+	if (!quiet_since) quiet_since = now;
+	return reached(now, *quiet_since + static_cast<bot_time>(context.config.pack.closing_memory_ms));
+}
+
+threat_count hunt_task::threat_now(const task_context& context, const std::vector<pack_npc>& pack, bot_time now)
+{
+	const threat_count threat = count_threat(pack, context.session.navigation().position());
+	m_fight_max_adjacent = std::max(m_fight_max_adjacent, threat.adjacent);
+	if (reached(now, m_next_sample_ms))
+	{
+		m_next_sample_ms = now + pack_sample_ms;
+		++m_adjacent_samples[std::min<std::size_t>(static_cast<std::size_t>(threat.adjacent), m_adjacent_samples.size() - 1)];
+		m_summary_max_adjacent = std::max(m_summary_max_adjacent, threat.adjacent);
+	}
+	return threat;
+}
+
+bool hunt_task::check_disengage(task_context& context, const std::vector<pack_npc>& pack, const threat_count& threat, bot_time now)
+{
+	// Not in a defence, nor again in the cooldown: what still hits it then is fought (the scan lets attackers through)
+	if (m_defend || !reached(now, m_wary_until_ms)) return false;
+	const pack_settings& rules = context.config.pack;
+	const bot_session& session = context.session;
+	const double caution = context.brain.knowledge().traits().caution;
+	const bool packed = should_disengage(threat, session.hp(), rules, caution);
+	if (episode_quiet(m_pack_quiet_ms, packed, context, now))
+	{
+		m_packed_since_ms.reset();   // quiet a while: the next pack is a new decision
+		m_missed_closers = 0;
+		m_missed_noted = false;
+	}
+	if (!packed) return false;
+	// One decision a pack episode: a slip misses one closing monster for as long as the episode lasts (HH-0688)
+	const wits wit = context.brain.mind();
+	if (!m_packed_since_ms)
+	{
+		m_packed_since_ms = now;
+		m_missed_closers = missed_closers(wit, context.random, threat);
+	}
+	if (!should_disengage(threat, session.hp(), rules, caution, m_missed_closers))
+	{
+		if (!m_missed_noted)
+		{
+			m_missed_noted = true;
+			wit.note(session.account(), "pack", std::format("counts {} of {} closing monsters; fights on with {} attackers next to it",
+				threat.closing - m_missed_closers, threat.closing, threat.adjacent));
+		}
+		return false;
+	}
+	m_packed_since_ms.reset();
+	m_missed_closers = 0;
+	m_missed_noted = false;
+	const bot_time window_ms = static_cast<bot_time>(rules.disengage_window_seconds) * 1000;
+	std::erase_if(m_disengages, [now, window_ms](bot_time at) { return now - at > window_ms; });
+	m_disengages.push_back(now);
+	++m_disengage_count;
+	const tile_pos at = session.navigation().position();
+	hb::logger::debug<hb::log_channel::brain>("{}: pack: disengages at ({},{}) from {} attackers next to it and {} closing (best hits {} against "
+		"{} HP); no new target for {} s", session.account(), at.x, at.y, threat.adjacent, threat.closing, threat.damage(), session.hp(),
+		rules.disengage_cooldown_ms / 1000);
+	drop_target(context, now, ignore_gave_up_ms, give_up::pack, "a pack aggroed");
+	m_wary_until_ms = now + rules.disengage_cooldown_ms;
+	// Away from the pack and clear of the monsters outside it (it would only meet another); when no such tile is found, away at all
+	std::vector<tile_pos> others;
+	for (const pack_npc& npc : pack)
+	{
+		if (!npc.attacking && !npc.closing) others.push_back(npc.tile);
+	}
+	roam(context, now, threat.centre, rules.disengage_tiles, others, rules.disengage_clear_tiles);
+	if (m_phase != phase::roam && !others.empty() && rules.disengage_clear_tiles > 0) roam(context, now, threat.centre, rules.disengage_tiles);
+	// Too many packs here: it leaves the spot once the walk away is done (a wrap-up now would cancel it inside the pack)
+	if (!m_leaving && static_cast<int>(m_disengages.size()) >= rules.disengage_leave_count) m_leave_after_flight = true;
+	return true;
+}
+
+bool hunt_task::check_back_off(task_context& context, const std::vector<pack_npc>& pack, const threat_count& threat, bot_time now)
+{
+	if (m_defend) return false;
+	const pack_settings& rules = context.config.pack;
+	bot_session& session = context.session;
+	const bool crowded = should_back_off(threat, session.hp(), rules, context.brain.knowledge().traits().caution);
+	if (episode_quiet(m_crowd_quiet_ms, crowded, context, now)) m_crowded_since_ms.reset();   // thinned a while: the next is a new decision
+	if (!crowded) return false;
+	if (!reached(now, m_back_off_ready_ms) || m_caster.active()) return false;   // a cast out holds it still
+	// One decision a crowd episode: a slip backs off late, half the cooldown after it saw the crowd (HH-0688)
+	const wits wit = context.brain.mind();
+	if (!m_crowded_since_ms)
+	{
+		m_crowded_since_ms = now;
+		m_back_off_late = wit.slips(context.random);
+		if (m_back_off_late)
+		{
+			wit.note(session.account(), "back_off", std::format("waits {} ms with {} attackers next to it", rules.back_off_cooldown_ms / 2,
+				threat.adjacent));
+		}
+	}
+	if (m_back_off_late && !reached(now, *m_crowded_since_ms + rules.back_off_cooldown_ms / 2)) return false;
+	m_back_off_ready_ms = now + rules.back_off_cooldown_ms;   // tried or not, not again before the cooldown
+	m_crowded_since_ms.reset();
+
+	navigator& nav = session.navigation();
+	const map_grid* grid = context.world.maps.get(nav.map_name());
+	if (!grid) return false;
+	const tile_pos from = nav.position();
+	const std::string map = nav.map_name();
+	std::vector<tile_pos> crowd;
+	for (const pack_npc& npc : pack)
+	{
+		if (npc.attacking || npc.closing || chebyshev(npc.tile, from) <= 1) crowd.push_back(npc.tile);   // engaged, or next to it
+	}
+	const auto usable = [&](tile_pos tile) { return !in_danger(m_zones, map, tile) && standable(*grid, nav, from, tile) && !nav.view().blocked(tile.x, tile.y, now); };
+	const auto open = [grid](tile_pos tile) { return grid->walkable(tile.x, tile.y); };
+	const auto tile = back_off_tile(from, crowd, rules.back_off_min_tiles, rules.back_off_max_tiles, usable, open);
+	const tile_filter avoid = [zones = m_zones, map](int x, int y) { return in_danger(zones, map, {x, y}); };
+	if (!tile || !nav.walk_to(map, tile->x, tile->y, travel_pace::flee, avoid))
+	{
+		hb::logger::debug<hb::log_channel::brain>("{}: pack: nowhere to back off to from {} attackers next to it at ({},{})", session.account(),
+			threat.adjacent, from.x, from.y);
+		return false;
+	}
+	++m_back_off_count;
+	hb::logger::debug<hb::log_channel::brain>("{}: pack: backs off from {} attackers next to it ({} closing) at ({},{}) to ({},{}), {} open sides "
+		"there{}", session.account(), threat.adjacent, threat.closing, from.x, from.y, tile->x, tile->y, open_sides(*tile, open),
+		m_back_off_late ? ", late" : "");
+	m_hold_until_ms.reset();
+	m_target_since_ms = now;   // the step back gets hold_ms (update_back_off)
+	m_phase = phase::back_off;
+	return true;
+}
+
+void hunt_task::log_pack_summary(const task_context& context, bot_time now, bool force)
+{
+	const bot_time interval_ms = static_cast<bot_time>(context.config.pack.summary_seconds) * 1000;
+	if (m_next_summary_ms == 0) m_next_summary_ms = now + interval_ms;
+	if (!force && !reached(now, m_next_summary_ms)) return;
+	m_next_summary_ms = now + interval_ms;
+	int samples = 0;
+	for (const int count : m_adjacent_samples) samples += count;
+	if (samples == 0 && m_back_off_count == 0 && m_disengage_count == 0 && m_pack_rejects == 0) return;
+	const auto& s = m_adjacent_samples;
+	hb::logger::debug<hb::log_channel::brain>("{}: pack summary: seconds fighting with 0/1/2/3/4+ attackers next to it {}/{}/{}/{}/{}, max {}; "
+		"{} back-offs, {} disengages, {} scans passed over a pack", context.session.account(), s[0], s[1], s[2], s[3], s[4], m_summary_max_adjacent,
+		m_back_off_count, m_disengage_count, m_pack_rejects);
+	m_adjacent_samples = {};
+	m_summary_max_adjacent = 0;
+	m_back_off_count = 0;
+	m_disengage_count = 0;
+	m_pack_rejects = 0;
+}
+
+void hunt_task::close_fight_pack(const task_context& context)
+{
+	if (m_fight_max_adjacent >= 2)
+	{
+		hb::logger::debug<hb::log_channel::brain>("{}: pack: fight with {} ({}) over, at most {} attackers next to it", context.session.account(),
+			npc_name(context.data, m_target_config), m_target, m_fight_max_adjacent);
+	}
+	m_fight_max_adjacent = 0;
 }
 
 bool hunt_task::in_reach(tile_pos from, tile_pos target) const
@@ -1123,6 +1432,7 @@ void hunt_task::abandon_cast(task_context& context)
 void hunt_task::on_target_died(task_context& context, const seen_death& death, bot_time now)
 {
 	abandon_cast(context);
+	close_fight_pack(context);
 	m_fought_ms.erase(m_target);   // dead: its id may come back as another monster
 	const std::string& account = context.session.account();
 	const bool credited = m_swings > 0 && m_last_swing_ms && death.at_ms - *m_last_swing_ms <= kill_credit_ms;
@@ -1296,6 +1606,7 @@ task_result hunt_task::update_ending(task_context& context, bot_time now)
 		session.set_combat_mode(false);
 		return task_result::running;
 	}
+	log_pack_summary(context, now, true);
 	const hunt_counters& counters = context.brain.counters();
 	const int casts = counters.casts_landed + counters.casts_fizzled + counters.casts_unpaid + counters.casts_interrupted + counters.casts_refused;
 	hb::logger::log<hb::log_channel::brain>("{}: {} over at {} after {:.1f} min: {} kills, {} items picked up{}", session.account(), name(),

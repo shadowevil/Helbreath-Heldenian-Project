@@ -137,6 +137,7 @@
     <ClCompile Include="bot_names.cpp" />
     <ClCompile Include="bot_navigator.cpp" />
     <ClCompile Include="bot_net.cpp" />
+    <ClCompile Include="bot_pack.cpp" />
     <ClCompile Include="bot_path.cpp" />
     <ClCompile Include="bot_population.cpp" />
     <ClCompile Include="bot_routes.cpp" />
@@ -188,6 +189,7 @@
     <ClInclude Include="bot_names.h" />
     <ClInclude Include="bot_navigator.h" />
     <ClInclude Include="bot_net.h" />
+    <ClInclude Include="bot_pack.h" />
     <ClInclude Include="bot_path.h" />
     <ClInclude Include="bot_population.h" />
     <ClInclude Include="bot_routes.h" />

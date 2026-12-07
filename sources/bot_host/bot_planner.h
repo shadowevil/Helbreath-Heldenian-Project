@@ -166,11 +166,12 @@ namespace give_up
 		dry_swings,   // swings without damage
 		too_fast,     // the server refused its swings as too fast
 		overrun,      // fight_overrun: it does not die
+		pack,         // a pack aggroed round the bot (HH-0686): it broke off to re-engage later
 	};
 }
 
 /// <summary>Whether a monster that hits the bot may be fought again before its ignore time is out: only after leaving it for reasons
-/// of place or HP (lost, retreat, ending). The others hold, or an attacker would undo the give-up on every hit (HH-0664 review 3).</summary>
+/// of place or HP (lost, retreat, ending, pack). The others hold, or an attacker would undo the give-up on every hit (HH-0664 review 3).</summary>
 /// <tags>planner, combat, give up</tags>
 bool attacker_overrides(give_up::type why);
 

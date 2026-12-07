@@ -326,6 +326,45 @@ struct travel_settings
 	int william_backoff_minutes = 30;      // no other trip after one failed
 };
 
+/// <summary>Fighting at the edge of a pack (HH-0686, d-167): how many monsters a bot lets stand at it, which targets it leaves for
+/// pulling a pack, when it steps back to a wall or corridor and when it breaks off before its HP is low. Each key has its range; a
+/// value outside it fails the load with one line per bad key.</summary>
+/// <tags>bots.json, hunt, pack, threat</tags>
+/// <remarks>Caution sets the limits: a limit is base - per_caution x caution, and a count above it (back-off) or at it (disengage)
+/// acts. Attackers are monsters next to it that swung at it; closing ones moved closing_min_steps steps in a row towards it, the last
+/// within closing_memory_ms (the stream names no aggro target, so closing is read from the moves). A threat share is the summed best
+/// hits of those monsters against its HP now: weak monsters never count as a pack. The intelligence trait's mistakes here (a late
+/// back-off, a closing monster missed, a target pulled from inside a pack) use these settings, no key of their own (d-182): a late
+/// back-off waits half of back_off_cooldown_ms. A pack or crowd episode (one slip roll) ends only after closing_memory_ms with the
+/// condition gone, so a count that flickers does not roll again.</remarks>
+struct pack_settings
+{
+	double max_adjacent_base = 3.0;          // attackers next to it a bold bot (caution 0) lets stand; it backs off past the limit (0.5..8)
+	double max_adjacent_per_caution = 2.0;   // the limit falls by this x caution, never below 1 (caution 0.8: 1.4, so 2 attackers) (0..8)
+	double back_off_min_threat_share = 0.1;  // ... and only when their best hits sum to this share of its HP (0..5)
+	int back_off_min_tiles = 2;              // a back-off walks this many tiles ... (1..8)
+	int back_off_max_tiles = 4;              // ... to this many (1..10), to the tile with the fewest open sides farthest from the pack
+	int back_off_cooldown_ms = 6000;         // between back-offs (500..60000)
+	int hold_ms = 3000;                      // at the back-off tile it waits this long for its target to come, then walks to it (500..20000)
+	int closing_radius_tiles = 6;            // a monster closing in counts from this near (1..13, the view's reach)
+	int closing_memory_ms = 1500;            // its last step towards the bot this recent (200..10000)
+	int closing_min_steps = 2;               // steps towards the bot in a row (1..10): one step may be a wander
+	int neighbour_radius_tiles = 2;          // a target's neighbours: other monsters this near it, which a pull may bring along (1..10)
+	double idle_neighbour_weight = 0.5;      // an idle neighbour counts this much of a monster that joins in a pull (closing ones count
+	                                         // in full); and when every target would bring a pack (a dense spawn) none is passed over (0..1)
+	double edge_weight = 0.5;                // a target's value is divided by 1 + this x its neighbours: the edge of a group first (0..10)
+	double disengage_base = 5.0;             // attackers plus closing monsters a bold bot breaks off at (1..20)
+	double disengage_per_caution = 2.0;      // the limit falls by this x caution, never below 2 (caution 0.5: 4) (0..20)
+	double disengage_min_threat_share = 0.25;// ... and only when their best hits sum to this share of its HP; a target that would bring
+	                                         // such a pack is not pulled (0..5)
+	int disengage_tiles = 8;                 // a break-off walks at least this far from the pack (3..20)
+	int disengage_clear_tiles = 4;           // to a tile at least this far from every monster outside the pack, when one is found (0..13)
+	int disengage_cooldown_ms = 10000;       // and takes no new target this long (it re-engages later) (1000..120000)
+	int disengage_leave_count = 3;           // this many break-offs ... (1..20)
+	int disengage_window_seconds = 300;      // ... within this long and it leaves the spot (10..3600)
+	int summary_seconds = 300;               // the debug line of attackers-next-to-it counts comes this often, and at a hunt's end (10..86400)
+};
+
 /// <summary>A whole-number range in bots.json, [min, max].</summary>
 /// <tags>bots.json, range</tags>
 struct count_range
@@ -385,6 +424,7 @@ struct bot_config
 	errand_settings errands;
 	magic_settings magic;
 	travel_settings travel;
+	pack_settings pack;
 };
 
 /// <summary>Reads bots.json from the config folder, writing it with defaults first when it does not exist.</summary>

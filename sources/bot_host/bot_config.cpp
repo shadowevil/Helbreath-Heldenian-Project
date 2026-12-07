@@ -251,6 +251,36 @@ static void for_each_travel_key(settings_type& s, visitor&& visit)
 	visit("william_backoff_minutes", s.william_backoff_minutes, 0, 1440);
 }
 
+/// <summary>The pack keys with their ranges (d-167, HH-0686), in one place for writing, reading and checking: visit(name, field, low,
+/// high).</summary>
+/// <tags>bots.json, hunt, pack</tags>
+template <typename settings_type, typename visitor>
+static void for_each_pack_key(settings_type& s, visitor&& visit)
+{
+	visit("max_adjacent_base", s.max_adjacent_base, 0.5, 8.0);
+	visit("max_adjacent_per_caution", s.max_adjacent_per_caution, 0.0, 8.0);
+	visit("back_off_min_threat_share", s.back_off_min_threat_share, 0.0, 5.0);
+	visit("back_off_min_tiles", s.back_off_min_tiles, 1, 8);
+	visit("back_off_max_tiles", s.back_off_max_tiles, 1, 10);
+	visit("back_off_cooldown_ms", s.back_off_cooldown_ms, 500, 60000);
+	visit("hold_ms", s.hold_ms, 500, 20000);
+	visit("closing_radius_tiles", s.closing_radius_tiles, 1, 13);
+	visit("closing_memory_ms", s.closing_memory_ms, 200, 10000);
+	visit("closing_min_steps", s.closing_min_steps, 1, 10);
+	visit("neighbour_radius_tiles", s.neighbour_radius_tiles, 1, 10);
+	visit("idle_neighbour_weight", s.idle_neighbour_weight, 0.0, 1.0);
+	visit("edge_weight", s.edge_weight, 0.0, 10.0);
+	visit("disengage_base", s.disengage_base, 1.0, 20.0);
+	visit("disengage_per_caution", s.disengage_per_caution, 0.0, 20.0);
+	visit("disengage_min_threat_share", s.disengage_min_threat_share, 0.0, 5.0);
+	visit("disengage_tiles", s.disengage_tiles, 3, 20);
+	visit("disengage_clear_tiles", s.disengage_clear_tiles, 0, 13);
+	visit("disengage_cooldown_ms", s.disengage_cooldown_ms, 1000, 120000);
+	visit("disengage_leave_count", s.disengage_leave_count, 1, 20);
+	visit("disengage_window_seconds", s.disengage_window_seconds, 10, 3600);
+	visit("summary_seconds", s.summary_seconds, 10, 86400);
+}
+
 /// <summary>The movement keys with their ranges (d-167), in one place for writing, reading and checking: visit(name, field, low, high).
 /// The [min, max] keys are for_each_movement_range.</summary>
 /// <tags>bots.json, movement</tags>
@@ -338,6 +368,8 @@ static ordered_json to_json(const bot_config& config)
 	ordered_json travel = ordered_json::object();
 	travel["avoid_maps"] = config.travel.avoid_maps;
 	for_each_travel_key(config.travel, [&travel](const char* name, const auto& field, auto, auto) { travel[name] = field; });
+	ordered_json pack = ordered_json::object();
+	for_each_pack_key(config.pack, [&pack](const char* name, const auto& field, auto, auto) { pack[name] = field; });
 
 	return {
 		{"server", {
@@ -396,6 +428,7 @@ static ordered_json to_json(const bot_config& config)
 		{"errands", errands},
 		{"magic", magic},
 		{"travel", travel},
+		{"pack", pack},
 		{"safety", {
 			{"note", "the server decides: its bot socket opens only when bots.enabled is true in server.local.json (d-153)"},
 		}},
@@ -621,6 +654,18 @@ static bot_config from_json(const ordered_json& root)
 	if (config.travel.min_search_seconds > config.travel.max_search_seconds)
 	{
 		bad += std::format("{}travel.min_search_seconds is above max_search_seconds", bad.empty() ? "" : "; ");
+	}
+
+	// The pack keys the same way (HH-0686)
+	const ordered_json pack = section("pack");
+	for_each_pack_key(config.pack, [&pack, &bad](const char* name, auto& field, auto low, auto high)
+	{
+		read_key(pack, name, field);
+		if (field < low || field > high) bad += std::format("{}pack.{} = {} is outside {}..{}", bad.empty() ? "" : "; ", name, field, low, high);
+	});
+	if (config.pack.back_off_min_tiles > config.pack.back_off_max_tiles)
+	{
+		bad += std::format("{}pack.back_off_min_tiles is above back_off_max_tiles", bad.empty() ? "" : "; ");
 	}
 	if (!bad.empty()) throw std::out_of_range(bad);
 	return config;

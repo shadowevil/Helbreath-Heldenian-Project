@@ -11,6 +11,7 @@
 #include "bot_magic.h"
 #include "bot_map.h"
 #include "bot_navigator.h"
+#include "bot_pack.h"
 #include "bot_planner.h"
 #include "bot_routes.h"
 #include "bot_spots.h"
@@ -2399,6 +2400,211 @@ static void check_intelligence_config(check_list& checks, const std::filesystem:
 	std::filesystem::remove(dir, ec);
 }
 
+static void check_pack(check_list& checks)
+{
+	// HH-0686: counting the pack, the edge of a group first, stepping back, breaking off; on made-up states with the default settings
+	const pack_settings rules;
+	constexpr bot_time now = 100000;
+	const tile_pos self{50, 50};
+
+	// Closing in: two steps towards the bot in a row, the last just now, from 1..6 tiles; one step, an old run, a step away or a
+	// monster a player fights is not
+	seen_entity walker;
+	walker.tile = {56, 50};
+	world_view::note_step(walker, {57, 50}, {56, 50}, self, now - 900);
+	world_view::note_step(walker, {56, 50}, {55, 50}, self, now - 300);
+	walker.tile = {55, 50};
+	seen_entity one_step;
+	one_step.tile = {54, 50};
+	world_view::note_step(one_step, {55, 50}, {54, 50}, self, now - 300);
+	seen_entity turned = walker;
+	world_view::note_step(turned, {55, 50}, {56, 51}, self, now - 100);
+	turned.tile = {56, 51};
+	seen_entity fought = walker;
+	fought.player_last_ms = now - 1000;
+	checks.expect(walker.closing_steps == 2 && closing_in(walker, self, now, rules) && !closing_in(walker, self, now + rules.closing_memory_ms, rules)
+		&& !closing_in(one_step, self, now, rules) && turned.closing_steps == 0 && !closing_in(turned, self, now, rules)
+		&& !closing_in(fought, self, now, rules), "pack: a monster closes in after 2 steps towards the bot in a row, the last recent; not after one "
+		"step, a step away, a stale run, or while a player fights it");
+
+	// The count: attackers and walked-up monsters next to it, closers farther off; idle monsters are not counted
+	const std::vector<pack_npc> ring{
+		{1, {51, 50}, 20, true, false},    // hits it
+		{2, {49, 51}, 20, false, true},    // walked up to it
+		{3, {50, 49}, 20, false, false},   // stands by, idle
+		{4, {54, 50}, 15, false, true},    // closing
+		{5, {58, 58}, 15, false, false},   // far and idle
+	};
+	const threat_count threat = count_threat(ring, self);
+	checks.expect(threat.adjacent == 2 && threat.closing == 1 && threat.adjacent_damage == 40 && threat.damage() == 55 && threat.engaged() == 3,
+		"pack: the count takes attackers and walked-up monsters next to it, and closers; idle ones are not counted",
+		std::format("{} adjacent ({} damage), {} closing, centre ({},{})", threat.adjacent, threat.adjacent_damage, threat.closing, threat.centre.x,
+			threat.centre.y));
+
+	// The edge of a group first: a lone monster keeps its value, one with neighbours loses some; a pull that brings a strong pack is
+	// passed over, the same pull of weak monsters is not, nor the lone monster
+	std::vector<pack_npc> field{
+		{10, {60, 50}, 20, false, false},   // lone, at the edge
+		{11, {40, 50}, 20, false, false},   // inside a ring of eight
+	};
+	for (int dy = -1; dy <= 1; ++dy)
+	{
+		for (int dx = -1; dx <= 1; ++dx)
+		{
+			if (dx != 0 || dy != 0) field.push_back({static_cast<std::uint16_t>(20 + field.size()), {40 + dx, 50 + dy}, 20, false, false});
+		}
+	}
+	const threat_count calm = count_threat(field, self);
+	const pack_neighbours lone = neighbours_of(field, field[0], rules);
+	const pack_neighbours inner = neighbours_of(field, field[1], rules);
+	std::vector<pack_npc> weak_field = field;
+	for (pack_npc& npc : weak_field) npc.max_damage = 2;
+	const pack_neighbours weak_inner = neighbours_of(weak_field, weak_field[1], rules);
+	const bool edge_ok = lone.count == 0 && inner.count == 8 && edge_factor(lone.count, rules) == 1.0
+		&& edge_factor(inner.count, rules) < edge_factor(1, rules) && 0.5 * edge_factor(lone.count, rules) > 1.0 * edge_factor(inner.count, rules);
+	const bool pull_ok = pulls_pack(calm, field[1], inner, 200, rules, 0.5) && !pulls_pack(calm, field[0], lone, 200, rules, 0.5)
+		&& !pulls_pack(calm, weak_field[1], weak_inner, 200, rules, 0.5);
+	checks.expect(edge_ok && pull_ok, "pack: a target at the edge of a group beats a better one inside it; a pull that brings a strong pack is "
+		"passed over, not a lone monster nor a group of weak ones", std::format("neighbours: lone {}, inner {}; edge factor inner {:.2f}", lone.count,
+			inner.count, edge_factor(inner.count, rules)));
+
+	// A dense 7 x 7 spawn (every pull would bring a pack, idle neighbours at half weight) still yields a target, at its corner; next to a
+	// lone monster the spawn is passed over for it. Idle neighbours count half: three of them round a target are no pack
+	const auto choose = [&](const std::vector<pack_npc>& monsters)
+	{
+		std::vector<double> values(monsters.size(), 1.0);
+		std::vector<int> counts;
+		std::vector<bool> pulled;
+		for (const pack_npc& npc : monsters)
+		{
+			const pack_neighbours around = neighbours_of(monsters, npc, rules);
+			counts.push_back(around.count);
+			pulled.push_back(pulls_pack(calm, npc, around, 200, rules, 0.5));
+		}
+		const std::vector<double> chosen = pack_values(values, counts, pulled, std::vector<bool>(monsters.size(), false), rules);
+		const auto best = std::max_element(chosen.begin(), chosen.end());
+		return std::pair{best != chosen.end() && *best >= 0.0 ? std::optional<std::size_t>(best - chosen.begin()) : std::nullopt, chosen};
+	};
+	std::vector<pack_npc> spawn;
+	for (int y = 0; y < 7; ++y)
+	{
+		for (int x = 0; x < 7; ++x) spawn.push_back({static_cast<std::uint16_t>(100 + spawn.size()), {30 + x, 60 + y}, 20, false, false});
+	}
+	const auto [dense_pick, dense_values] = choose(spawn);
+	const bool corner = dense_pick && (spawn[*dense_pick].tile.x == 30 || spawn[*dense_pick].tile.x == 36)
+		&& (spawn[*dense_pick].tile.y == 60 || spawn[*dense_pick].tile.y == 66);
+	std::vector<pack_npc> spawn_and_lone = spawn;
+	spawn_and_lone.push_back({200, {60, 40}, 20, false, false});
+	const auto [lone_pick, lone_values] = choose(spawn_and_lone);
+	const pack_neighbours three{3, 60};
+	const bool dense_ok = corner && lone_pick == spawn_and_lone.size() - 1 && lone_values[0] < 0.0
+		&& !pulls_pack(calm, field[0], three, 200, rules, 0.5);
+	checks.expect(dense_ok, "pack: a dense 7x7 spawn at caution 0.5 still yields a target (a corner); beside a lone monster the spawn is passed "
+		"over; three idle neighbours at half weight are no pack", dense_pick ? std::format("pick ({},{})", spawn[*dense_pick].tile.x,
+			spawn[*dense_pick].tile.y) : "no pick");
+
+	// Back-off with N attackers: a bold bot (caution 0.2, limit 2.6) lets 2 stand and backs off from 3; a careful one (0.8, limit 1.4)
+	// backs off from 2; never from weak monsters
+	const auto attackers = [](int count, int damage)
+	{
+		threat_count crowd;
+		crowd.adjacent = count;
+		crowd.adjacent_damage = count * damage;
+		return crowd;
+	};
+	const bool back_ok = !should_back_off(attackers(2, 20), 200, rules, 0.2) && should_back_off(attackers(3, 20), 200, rules, 0.2)
+		&& should_back_off(attackers(2, 20), 200, rules, 0.8) && !should_back_off(attackers(1, 40), 200, rules, 1.0)
+		&& !should_back_off(attackers(4, 2), 200, rules, 0.5);
+	// The tile: in open ground with a wall at x 54, away from the pack on its left, it takes a tile by the wall, out of the pack's reach
+	const auto open = [](tile_pos tile) { return tile.x < 54; };
+	const std::vector<tile_pos> crowd{{49, 50}, {49, 51}, {50, 49}};
+	const auto tile = back_off_tile(self, crowd, rules.back_off_min_tiles, rules.back_off_max_tiles, open, open);
+	const auto again = back_off_tile(self, crowd, rules.back_off_min_tiles, rules.back_off_max_tiles, open, open);
+	const auto chebyshev = [](tile_pos a, tile_pos b) { return std::max(std::abs(a.x - b.x), std::abs(a.y - b.y)); };
+	int nearest = 99;
+	for (const tile_pos monster : crowd) nearest = tile ? std::min(nearest, chebyshev(monster, *tile)) : nearest;
+	const bool tile_ok = tile && again == tile && open_sides(*tile, open) < 8 && nearest >= 2 && chebyshev(self, *tile) >= rules.back_off_min_tiles
+		&& chebyshev(self, *tile) <= rules.back_off_max_tiles && !back_off_tile(self, crowd, 2, 4, [](tile_pos) { return false; }, open);
+	checks.expect(back_ok && tile_ok, "pack: back-off past the caution's limit of attackers (bold 3, careful 2), never from weak ones; to a tile "
+		"by a wall, out of the pack's reach, the same tile every time; none when nothing is usable",
+		tile ? std::format("({},{}) with {} open sides, {} from the pack", tile->x, tile->y, open_sides(*tile, open), nearest) : "no tile");
+
+	// The break-off: at the caution's limit (bold 5, careful 4) of engaged monsters whose hits are a real share of its HP; a missed closer
+	// (a slip) holds it back one more
+	const auto engaged = [](int adjacent, int closing, int damage)
+	{
+		threat_count pack;
+		pack.adjacent = adjacent;
+		pack.closing = closing;
+		pack.adjacent_damage = adjacent * damage;
+		pack.closing_damage = closing * damage;
+		return pack;
+	};
+	const bool disengage_ok = !should_disengage(engaged(2, 2, 15), 200, rules, 0.2) && should_disengage(engaged(2, 3, 15), 200, rules, 0.2)
+		&& should_disengage(engaged(2, 2, 15), 200, rules, 0.8) && !should_disengage(engaged(2, 2, 15), 200, rules, 0.8, 1)
+		&& !should_disengage(engaged(3, 3, 2), 200, rules, 1.0);
+	checks.expect(disengage_ok, "pack: break-off at the caution's limit of engaged monsters (bold 5, careful 4) when their hits matter; a missed "
+		"closer holds it back one; never for a pack of weak ones", std::format("limits: caution 0.2 {:.1f}, 0.8 {:.1f}", disengage_limit(rules, 0.2),
+			disengage_limit(rules, 0.8)));
+
+	// Intelligence 1.0 draws nothing for the pack decisions (and makes no mistake); a slow bot misses a closer now and then, never with
+	// none closing
+	std::mt19937 random(23);
+	const std::mt19937 before = random;
+	const intelligence_settings curve;
+	const wits sharp{1.0, curve};
+	int sharp_missed = 0;
+	for (int i = 0; i < 1000; ++i) sharp_missed += missed_closers(sharp, random, engaged(2, 3, 15)) + (sharp.slips(random) ? 1 : 0);
+	const bool clean = sharp_missed == 0 && random == before;
+	const wits slow{0.0, curve};
+	int slow_missed = 0;
+	for (int i = 0; i < 1000; ++i) slow_missed += missed_closers(slow, random, engaged(2, 3, 15));
+	std::mt19937 idle_random(5);
+	const std::mt19937 idle_before = idle_random;
+	const bool none_closing = missed_closers(slow, idle_random, engaged(4, 0, 15)) == 0 && idle_random == idle_before;
+	// The target slip goes by the values before the pack's discount: its runner-up is the pack monster the choice passed over
+	const std::vector<double> chosen_values{-1.0, 3.0};   // 0: passed over for its pack, 1: the lone monster taken
+	const std::vector<double> raw_values{6.0, 3.0};
+	const bool slip_ok = runner_up(slip_target_scores(raw_values, {false, false}), 1) == std::size_t{0}
+		&& !runner_up(slip_target_scores(chosen_values, {false, false}), 1);
+	checks.expect(clean && slow_missed > 0 && none_closing && slip_ok, "pack intelligence: at 1.0 no slip and nothing drawn; at 0.0 a closer is "
+		"missed at times, never with none closing; a target slip may pull the monster passed over for its pack",
+		std::format("{} of 1000 missed at 0.0", slow_missed));
+}
+
+static void check_pack_config(check_list& checks, const std::filesystem::path& config_dir)
+{
+	// d-167: the pack keys are range-checked; a bots.json without them loads the defaults
+	const std::filesystem::path dir = config_dir / "brain-check-config";
+	std::error_code ec;
+	std::filesystem::create_directories(dir, ec);
+	const auto load = [&dir](std::string_view text)
+	{
+		{
+			std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
+			out << text << '\n';
+		}
+		return load_or_create_config(dir);
+	};
+	const auto missing = load("{\"brain\": {\"seed\": 3}}");
+	const auto tuned = load("{\"pack\": {\"max_adjacent_base\": 4.0, \"back_off_max_tiles\": 6, \"disengage_leave_count\": 5, \"edge_weight\": 1.5, "
+		"\"idle_neighbour_weight\": 0.25, \"disengage_clear_tiles\": 6}}");
+	const auto bad_weight = load("{\"pack\": {\"idle_neighbour_weight\": 1.5}}");
+	const auto crossed = load("{\"pack\": {\"back_off_min_tiles\": 5, \"back_off_max_tiles\": 3}}");
+	const auto bad_radius = load("{\"pack\": {\"closing_radius_tiles\": 0}}");
+	const auto bad_share = load("{\"pack\": {\"disengage_min_threat_share\": -0.1}}");
+	const pack_settings defaults;
+	const bool missing_ok = missing && missing->pack.max_adjacent_base == defaults.max_adjacent_base
+		&& missing->pack.disengage_base == defaults.disengage_base && missing->pack.hold_ms == defaults.hold_ms;
+	const bool tuned_ok = tuned && tuned->pack.max_adjacent_base == 4.0 && tuned->pack.back_off_max_tiles == 6 && tuned->pack.disengage_leave_count == 5
+		&& tuned->pack.edge_weight == 1.5 && tuned->pack.idle_neighbour_weight == 0.25 && tuned->pack.disengage_clear_tiles == 6;
+	checks.expect(missing_ok && tuned_ok && !crossed && !bad_radius && !bad_share && !bad_weight, "pack config: missing keys keep their defaults, "
+		"tuned keys are read; a back-off minimum above its maximum, a closing radius of 0, a negative threat share or an idle weight past 1 fail "
+		"the load");
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::remove(dir, ec);
+}
+
 int run_brain_check(const bot_config& config, const std::filesystem::path& config_dir)
 {
 	hb::logger::log("brain-check: loading the game data");
@@ -2459,6 +2665,8 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 	check_fight_overrun(checks);
 	check_give_ups(checks);
 	check_walk_away(checks);
+	check_pack(checks);
+	check_pack_config(checks, config_dir);
 	hb::logger::log("brain-check {}: {} of {} checks passed", checks.failures() == 0 ? "passed" : "FAILED", checks.checks() - checks.failures(),
 		checks.checks());
 	return checks.failures() == 0 ? 0 : 1;

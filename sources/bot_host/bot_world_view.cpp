@@ -36,9 +36,27 @@ bool seen_entity::is_player() const
 	return hb::shared::object_id::is_player_id(id);
 }
 
-void world_view::reset(std::uint16_t own_id)
+void world_view::note_step(seen_entity& npc, tile_pos from, tile_pos to, tile_pos self, bot_time now)
+{
+	constexpr int max_run = 100;
+	const auto steps = [self](tile_pos tile) { return std::max(std::abs(tile.x - self.x), std::abs(tile.y - self.y)); };
+	const int before = steps(from);
+	const int after = steps(to);
+	if (after < before)
+	{
+		npc.closing_steps = std::min(npc.closing_steps + 1, max_run);
+		npc.closing_ms = now;
+	}
+	else if (after > before)
+	{
+		npc.closing_steps = 0;
+	}
+}
+
+void world_view::reset(std::uint16_t own_id, tile_pos self)
 {
 	m_own_id = own_id;
+	m_self = self;
 	m_entities.clear();
 	m_occupied.clear();
 	m_dynamic.clear();
@@ -47,13 +65,14 @@ void world_view::reset(std::uint16_t own_id)
 	m_deaths.clear();
 }
 
-void world_view::place(std::uint16_t id, tile_pos tile, int config_id)
+void world_view::place(std::uint16_t id, tile_pos tile, bot_time now, int config_id)
 {
 	if (id == m_own_id) return;
 	auto [found, added] = m_entities.try_emplace(id);
 	seen_entity& entity = found->second;
 	if (!added)
 	{
+		if (entity.tile != tile && !hb::shared::object_id::is_player_id(id)) note_step(entity, entity.tile, tile, m_self, now);
 		const auto occupied = m_occupied.find(key(entity.tile.x, entity.tile.y));
 		if (occupied != m_occupied.end() && --occupied->second <= 0) m_occupied.erase(occupied);
 	}
@@ -120,7 +139,7 @@ bool world_view::apply_map_block(tile_pos origin, const char* data, std::size_t 
 		if ((entry->flags & 0x01) != 0)
 		{
 			if (!take_owner(id, config_id)) return false;
-			place(id, tile, config_id);
+			place(id, tile, now, config_id);
 		}
 		if ((entry->flags & 0x02) != 0 && !take_owner(id, config_id)) return false;   // a corpse does not block
 		if ((entry->flags & 0x04) != 0)
@@ -186,17 +205,17 @@ void world_view::apply_entry(const hb::net::entity_entry& entry, bot_time now)
 			remove(entry.object_id);
 			break;
 		}
-		place(entry.object_id, pos, config_id);
+		place(entry.object_id, pos, now, config_id);
 		break;
 	case hb::net::entity_op::damage_move:
-		place(entry.object_id, pos);
+		place(entry.object_id, pos, now);
 		on_damage(entry, now);
 		break;
 	case hb::net::entity_op::damage:
 		on_damage(entry, now);
 		break;
 	case hb::net::entity_op::attack_move:
-		place(entry.object_id, pos);
+		place(entry.object_id, pos, now);
 		on_attack(entry, now);
 		break;
 	case hb::net::entity_op::attack:
@@ -408,6 +427,7 @@ std::optional<bool> world_view::take_own_war_mode()
 
 void world_view::prune(tile_pos self, bot_time now)
 {
+	m_self = self;
 	std::vector<std::uint16_t> gone;
 	for (const auto& [id, entity] : m_entities)
 	{

@@ -34,6 +34,9 @@ struct seen_entity
 	int hits_taken = 0;                          // damage entries seen on it while in view
 	int damage_taken = 0;                        // the damage those entries carried (0 for an absorbed hit or an immune target)
 	std::uint32_t life = 0;                      // deaths seen of its object id before it came: a reused id is another monster
+	// An NPC's moves towards the bot (HH-0686): steps in a row that brought it nearer, and the last of them. A step away resets the run
+	int closing_steps = 0;
+	std::optional<bot_time> closing_ms;
 
 	bool is_player() const;
 };
@@ -83,13 +86,20 @@ public:
 	static constexpr bot_time sign_run_gap_ms = 5000;   // player signs this far apart start a new run (bot_planner courtesy_ms)
 	static constexpr std::size_t max_tile_items = 12;   // a server tile's stack (tile.h m_item)
 
+	/// <summary>An NPC's step from one tile to another, measured against the bot's tile self: nearer adds to its closing run (and stamps
+	/// it now), farther ends the run, the same distance leaves it (HH-0686).</summary>
+	static void note_step(seen_entity& npc, tile_pos from, tile_pos to, tile_pos self, bot_time now);
+
 	/// <summary>The bot's own object id.</summary>
 	std::uint16_t own_id() const { return m_own_id; }
 	/// <summary>Its own casts that failed their roll (a magic_failed damage event on itself), over the session (HH-0668).</summary>
 	int own_fizzles() const { return m_own_fizzles; }
 
-	/// <summary>Forgets everything: a new map (init data). own_id is the bot's own object id, never a blocker.</summary>
-	void reset(std::uint16_t own_id);
+	/// <summary>Forgets everything: a new map (init data). own_id is the bot's own object id, never a blocker; self its tile.</summary>
+	void reset(std::uint16_t own_id, tile_pos self);
+
+	/// <summary>The bot's tile when the navigator moves it without a prune (a refused step puts it where the server has it).</summary>
+	void set_self(tile_pos self) { m_self = self; }
 
 	/// <summary>Applies a map-data block (init data or a MoveConfirm's new edge); entries are relative to origin. False when it does not parse whole.</summary>
 	bool apply_map_block(tile_pos origin, const char* data, std::size_t size);
@@ -110,7 +120,7 @@ public:
 	void block_for_map(tile_pos tile);
 
 	/// <summary>Drops entities and items farther from the bot than the server's view radius (their updates stop there), old deaths and
-	/// expired blocks.</summary>
+	/// expired blocks. self is the bot's tile now, which NPC moves are measured against (closing_steps).</summary>
 	void prune(tile_pos self, bot_time now);
 
 	/// <summary>Whether a living player or NPC is known to stand on the tile.</summary>
@@ -147,8 +157,9 @@ private:
 	static std::uint32_t key(int x, int y) { return (static_cast<std::uint32_t>(x) << 16) | (static_cast<std::uint32_t>(y) & 0xFFFF); }
 	static tile_pos tile_of(std::uint32_t tile_key) { return {static_cast<int>(tile_key >> 16), static_cast<int>(static_cast<std::int16_t>(tile_key & 0xFFFF))}; }
 
-	/// <summary>Moves (or adds) an entity to a tile, keeping what is known of it; config_id is set when not -1.</summary>
-	void place(std::uint16_t id, tile_pos tile, int config_id = -1);
+	/// <summary>Moves (or adds) an entity to a tile, keeping what is known of it; config_id is set when not -1. An NPC's step towards
+	/// the bot's tile adds to its closing run, a step away ends it.</summary>
+	void place(std::uint16_t id, tile_pos tile, bot_time now, int config_id = -1);
 	void remove(std::uint16_t id);
 	void apply_entry(const hb::net::entity_entry& entry, bot_time now);
 	void apply_own_entry(const hb::net::entity_entry& entry);
@@ -169,6 +180,7 @@ private:
 	std::uint16_t drop_source(tile_pos tile, bot_time now) const;
 
 	std::uint16_t m_own_id = 0;
+	tile_pos m_self;                                             // the bot's tile as of the last init data or confirmed step
 	std::unordered_map<std::uint16_t, seen_entity> m_entities;      // living players and NPCs by object id
 	std::unordered_map<std::uint32_t, int> m_occupied;           // tile key -> living entities on it
 	std::unordered_map<std::uint32_t, std::uint16_t> m_dynamic;  // tile key -> blocking dynamic object id

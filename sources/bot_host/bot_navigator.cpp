@@ -601,7 +601,7 @@ void navigator::on_init_data(const char* data, std::size_t size)
 	m_map_name = lowercase_map_name(std::string(init->map_name, std::find(init->map_name, init->map_name + sizeof(init->map_name), '\0')));
 	m_pos = {init->pivot_x + hb::shared::view::PlayerPivotOffsetX, init->pivot_y + hb::shared::view::PlayerPivotOffsetY};
 	m_grid = m_world.maps.get(m_map_name);
-	m_view.reset(static_cast<std::uint16_t>(init->player_object_id));
+	m_view.reset(static_cast<std::uint16_t>(init->player_object_id), m_pos);
 	const tile_pos origin{init->pivot_x + hb::shared::view::MapDataBufferX, init->pivot_y + hb::shared::view::MapDataBufferY};
 	if (!m_view.apply_map_block(origin, data + sizeof(*init), size - sizeof(*init)))
 	{
@@ -711,6 +711,7 @@ void navigator::on_motion_reject(const char* data, std::size_t size, bot_time no
 	const tile_pos refused_target = m_pending_target;
 	const tile_pos sent_from = m_pos;
 	m_pos = {reply->x, reply->y};   // where the server has the bot, whatever the reason
+	m_view.set_self(m_pos);
 	m_path.clear();
 
 	const int reason = reply->reason;

@@ -3,8 +3,10 @@
 #pragma once
 
 #include "bot_magic.h"
+#include "bot_pack.h"
 #include "bot_planner.h"
 #include "bot_tasks.h"
+#include <array>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -63,6 +65,19 @@ namespace hb::bot_host
 ///   (bot_spots drained, checked every drain_check_seconds), and when no tile of the spot can be walked to from where it arrived (that
 ///   visit counts unreachable_seconds with no exp). A leaving bot on a deep map reads a recall scroll before it ends
 ///   (deep_recall_on_leave), so its walk to a building starts in town.
+/// - Packs (HH-0686, bot_pack.h, bots.json pack): it counts the attackers next to it and the monsters closing in. A scan values a
+///   target by edge_factor of its neighbours (the edge of a group first) and passes over one whose pull would bring a pack it breaks
+///   off from (pulls_pack, idle neighbours at idle_neighbour_weight) while another target would not (pack_values: in a dense spawn the
+///   edge is taken), never one already hitting it. In a fight with more attackers next to it than its caution lets stand
+///   (should_back_off) it steps back to a wall or corridor tile (back_off_tile, out of the danger zones), then holds there hold_ms for
+///   the target to come (phase back_off; a monster hitting it ends the hold and the scan answers it); back_off_cooldown_ms between
+///   back-offs. When a pack aggroes (should_disengage) in the approach, the fight or the hold, it leaves the target (give_up::pack),
+///   walks disengage_tiles away from the pack to a tile disengage_clear_tiles from the monsters outside it (any tile away when none is),
+///   and for disengage_cooldown_ms takes no new target but what hits it, nor breaks off again; disengage_leave_count break-offs in
+///   disengage_window_seconds end the hunt once the walk away is done (a fled visit). An episode (one slip roll) ends after
+///   closing_memory_ms quiet. A defence keeps none of these. Slips (HH-0688), each rolled once a decision: a late back-off (half the
+///   cooldown), a closing monster not counted (missed_closers, rolled when the pack first reaches the limit), and a target slip that
+///   takes the runner-up by its value without the pack's discount, which may pull from inside a pack.
 /// </remarks>
 class hunt_task : public bot_task
 {
@@ -76,7 +91,10 @@ public:
 	std::string_view name() const override { return m_defend ? "defend" : "hunt"; }
 	std::string_view phase_name() const override;
 	task_result update(task_context& context, bot_time now) override;
-	bool busy_fighting() const override { return m_phase == phase::approach || m_phase == phase::fight || m_phase == phase::loot; }
+	bool busy_fighting() const override
+	{
+		return m_phase == phase::approach || m_phase == phase::fight || m_phase == phase::back_off || m_phase == phase::loot;
+	}
 	/// <summary>Books the open visit (HH-0669) when an escape, a fault or the session's end dropped the hunt: not a good one, and a bad
 	/// end when it fled a losing fight.</summary>
 	void abandon(task_context& context, bot_time now, bool losing_fight) override;
@@ -93,6 +111,7 @@ private:
 		pause,      // standing a moment, looking for prey
 		approach,   // walking next to the target
 		fight,
+		back_off,   // stepping back from a crowd to a wall or corridor, then holding there for the target (HH-0686)
 		loot,
 		ending,     // turning combat mode off before finishing
 	};
@@ -121,15 +140,19 @@ private:
 	void update_pause(task_context& context, bot_time now);
 	void update_approach(task_context& context, bot_time now);
 	void update_fight(task_context& context, bot_time now);
+	void update_back_off(task_context& context, bot_time now);
 	void update_loot(task_context& context, bot_time now);
 	task_result update_ending(task_context& context, bot_time now);
 
-	/// <summary>Walks to a random standable tile of the spot out of every danger zone, at least min_from tiles from away_from when given;
-	/// pauses instead when none is found.</summary>
-	void roam(task_context& context, bot_time now, std::optional<tile_pos> away_from = std::nullopt, int min_from = 0);
-	/// <summary>Walks to a standable tile min_from..reach steps from away_from, out of every danger zone (a few tries); false when none
-	/// could start.</summary>
-	bool walk_away(task_context& context, tile_pos away_from, int min_from, int reach, travel_pace pace);
+	/// <summary>Walks to a random standable tile of the spot out of every danger zone, at least min_from tiles from away_from when given
+	/// and at least clear_tiles from every tile of shun (a break-off keeps clear of other monsters, HH-0686); pauses instead when none is
+	/// found.</summary>
+	void roam(task_context& context, bot_time now, std::optional<tile_pos> away_from = std::nullopt, int min_from = 0,
+		const std::vector<tile_pos>& shun = {}, int clear_tiles = 0);
+	/// <summary>Walks to a standable tile min_from..reach steps from away_from, out of every danger zone and clear_tiles from shun (a few
+	/// tries); false when none could start.</summary>
+	bool walk_away(task_context& context, tile_pos away_from, int min_from, int reach, travel_pace pace, const std::vector<tile_pos>& shun = {},
+		int clear_tiles = 0);
 	/// <summary>Breaks off the fight on low HP (should_retreat) and walks away from the target.</summary>
 	void retreat(task_context& context, bot_time now, tile_pos from_target);
 	/// <summary>Forgets kills, loot and ignored monsters: after a death or on another map they name other things.</summary>
@@ -184,6 +207,23 @@ private:
 	void on_cast(task_context& context, cast_outcome outcome, bot_time now);
 	/// <summary>Gives a cast up when the bot must move or the target is gone.</summary>
 	void abandon_cast(task_context& context);
+
+	/// <summary>The prey monsters in view as the pack rules read them (HH-0686).</summary>
+	std::vector<pack_npc> pack_of(const task_context& context, bot_time now) const;
+	/// <summary>The threat of this tick's pack round the bot; it also samples the attackers next to it for the summary.</summary>
+	threat_count threat_now(const task_context& context, const std::vector<pack_npc>& pack, bot_time now);
+	/// <summary>Breaks off when a pack aggroed (should_disengage, its slip rolled once a pack episode), to a tile clear of the monsters
+	/// outside it; true when it did. Never in a defence, nor again within disengage_cooldown_ms.</summary>
+	bool check_disengage(task_context& context, const std::vector<pack_npc>& pack, const threat_count& threat, bot_time now);
+	/// <summary>Steps back from a crowd in a fight (should_back_off, its late slip rolled once a crowd episode); true when it did.</summary>
+	bool check_back_off(task_context& context, const std::vector<pack_npc>& pack, const threat_count& threat, bot_time now);
+	/// <summary>Whether an episode whose condition is gone has been quiet closing_memory_ms (quiet_since is stamped on the first quiet
+	/// tick); true ends it, so a flickering count rolls its slip once.</summary>
+	bool episode_quiet(std::optional<bot_time>& quiet_since, bool condition, const task_context& context, bot_time now) const;
+	/// <summary>The pack summary line, every summary_seconds or when forced (the hunt's end); counts restart after it.</summary>
+	void log_pack_summary(const task_context& context, bot_time now, bool force);
+	/// <summary>The current fight's largest count of attackers next to it, on debug when 2 or more; the count restarts.</summary>
+	void close_fight_pack(const task_context& context);
 
 	/// <summary>The bot is at the spot: a visit starts (the exp, kills and potions now), unless no tile of the spot can be walked to from
 	/// here (then the hunt ends with an unreachable visit, false).</summary>
@@ -294,6 +334,29 @@ private:
 	int m_interrupts_in_row = 0;
 	int m_spell_roll_cast = -1;       // HH-0688: the release (m_casts) the slip below was rolled for: one roll a cast, -1 none yet
 	bool m_weaker_spell = false;      // that cast goes out with a weaker spell than the best
+
+	// Packs (HH-0686)
+	bot_time m_back_off_ready_ms = 0;                  // no back-off before this (back_off_cooldown_ms)
+	std::optional<bot_time> m_crowded_since_ms;        // the crowd episode's start: its late slip is rolled then
+	std::optional<bot_time> m_crowd_quiet_ms;          // since when the crowd is gone (the episode ends closing_memory_ms later)
+	std::optional<bot_time> m_pack_quiet_ms;           // the same for the pack episode
+	bool m_back_off_late = false;
+	std::optional<bot_time> m_hold_until_ms;           // at the back-off tile: waits for the target until then
+	std::optional<bot_time> m_packed_since_ms;         // the pack episode's start: its missed-closer slip is rolled then
+	int m_missed_closers = 0;
+	bool m_missed_noted = false;
+	bot_time m_wary_until_ms = 0;                      // after a break-off: no new target until then
+	bool m_leave_after_flight = false;                 // disengage_leave_count reached: leaves once the walk away is done
+	std::vector<bot_time> m_disengages;                // break-offs in the last disengage_window_seconds
+	std::array<int, 5> m_adjacent_samples{};           // seconds sampled in fights with 0, 1, 2, 3 and 4+ attackers next to it
+	int m_summary_max_adjacent = 0;
+	int m_fight_max_adjacent = 0;
+	int m_back_off_count = 0;
+	int m_disengage_count = 0;
+	int m_pack_rejects = 0;
+	bot_time m_next_sample_ms = 0;
+	bot_time m_next_summary_ms = 0;
+	bot_time m_next_reject_log_ms = 0;
 
 	// Loot
 	std::vector<own_kill> m_kills;

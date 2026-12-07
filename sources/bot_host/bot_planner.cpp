@@ -196,7 +196,7 @@ bool fight_overrun(bot_time fight_ms, double expected_seconds)
 
 bool attacker_overrides(give_up::type why)
 {
-	return why == give_up::lost || why == give_up::retreat || why == give_up::ending;
+	return why == give_up::lost || why == give_up::retreat || why == give_up::ending || why == give_up::pack;
 }
 
 bool own_landed_hit(int swings, int swings_at_last_hit, bool others_hitting)
