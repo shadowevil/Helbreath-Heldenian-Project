@@ -5,6 +5,7 @@
 ## Contents (one line per entry; "Before ..." is WHEN to read it)
 
 - d-177 /spectate refuses a target of a higher admin rank than the GM. Before changing who a GM may spectate.
+- d-181 Spectating stays read-only for now; later GM item actions come from a right-click context menu, each behind a confirmation dialog. Before adding any GM action on a watched player.
 - d-180 Bare /spectate starts on the first watchable player; spectating turns on admin invis; the action bar stays, with the cycle dialog above it. Before changing /spectate.
 
 ## d-177 /spectate refuses higher ranks
@@ -20,3 +21,10 @@
 - Quotes (after testing it): "/spectate should work headless - instead of having to specify a name", "we should have reused the action bar, hiding the content", "Also going into /spectate should invoke admin invis", and "if admin invis fails, the spectate should as well".
 - Decided: a bare `/spectate` starts on the first player the GM may watch. Starting a watch turns on the same admin invisibility as /invis; leaving restores the GM's earlier /invis state. If turning on admin invisibility fails, the watch does not start. Then: "But yes the action bar should stay fairly similar but we want to add in a dialog above the action bar like we have now - so we can click the necessary buttons". So the game's own action bar stays in place, looking much as usual with its content hidden, and the cycle dialog (previous, name and side, next, leave) sits above it as now (in-game mockup shown to the user before it is built). Then: "Only for spectating - we will want to be able to move inventory around, and pick up equipped items" - while spectating, the GM can drag the watched player's bag items around and pick up their equipped items ("Not actually unequip though": the pick-up is a local view only, the item is never unequipped), purely on the GM's own screen: nothing is sent and the player's real bag and equipment are untouched; a new snapshot shows the real layout again.
 - Recorded in: HH-0679.
+
+## d-181 Spectating is read-only; GM item actions later through a right-click menu with confirmation
+
+- Date: 2026-12-06.
+- Quote: "Read only for now. We will want to eventually add right click GM commands such as remove item with reason, move item to GM's inventory, unequip item, equip item, all done through a confirmation dialog so nothing is accidentally done. However a right click context menu sounds like a good option so it's always a right click".
+- Decided: for now spectating changes nothing on the watched player (the local view moves of d-180 send nothing). Later, GM actions on a watched player's items (remove with a reason, move to the GM's bag, unequip, equip) open from a right-click context menu, always a right click, and each runs only after a confirmation dialog.
+- Recorded in: HH-0679 (now), HH-0685 (the later menu).

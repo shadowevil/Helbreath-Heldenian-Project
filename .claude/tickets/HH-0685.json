@@ -1,0 +1,24 @@
+{
+  "id": "HH-0685",
+  "summary": "Spectate GM item actions: right-click context menu (remove with reason, take, unequip, equip) behind confirmation",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "backlog",
+  "tags": [
+    12,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-07T02:49:41Z",
+  "updated": "2026-12-07T02:49:41Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0679"
+    ]
+  },
+  "body": "The user, 2026-12-06 (d-181): \"Read only for now. We will want to eventually add right click GM commands such as remove item with reason, move item to GM's inventory, unequip item, equip item, all done through a confirmation dialog so nothing is accidentally done. However a right click context menu sounds like a good option so it's always a right click\".\n\nWhile spectating (HH-0679), a right click on a watched player's bag or equipped item opens a GM context menu: remove item (with a reason, logged), move item to the GM's bag, unequip, equip. Every action opens a confirmation dialog first; nothing happens on a single click. Server side: GM-rank checks, audit logging of each action with the reason, and the watched player sees the result. Needs an in-game mockup before building (CControls), and a bot-support check (d-175: bots must cope with items removed or moved by a GM).\n\n**Done when:** each action works from the right-click menu only after confirmation, is refused for ranks without permission, and is logged with the GM, target, item and reason.\n\nSource: user request, 2026-12-06.\n"
+}

@@ -1,7 +1,7 @@
 {
   "id": "HH-0679",
   "summary": "/spectate: GM watches any player's view through a player cycle bar, read-only panels, no control",
-  "status": "user_review",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "client",
   "target_patch": "next",
@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T20:12:33Z",
-  "updated": "2026-12-07T01:39:05Z",
+  "updated": "2026-12-07T02:47:50Z",
   "links": {
     "commits": [
       "47cd8ff5"
@@ -26,6 +26,21 @@
       "author": "pm",
       "at": "2026-12-07T01:39:05Z",
       "body": "Items 1, 2, 4, 5 fixed and client-checked by the editor (screenshots .claude/scratch/tester/spectate/11-27); review running. Item 3 mockup sent to the user: .claude/scratch/pm/spectate_mockup_d180_2x.png (action bar kept with combat orb and crusade icon hidden, menu buttons live, cycle dialog at y=479). Waiting on the user's look."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-07T02:38:00Z",
+      "body": "User approved the action-bar mockup 2026-12-06 (\"Yes, build it\"): bar kept, orb and crusade icon hidden, menu buttons live, cycle dialog at y=479. Editor building."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-07T02:45:39Z",
+      "body": "User, 2026-12-06, after testing the deployed fixes (90f2f6f4): \"looked good\"."
+    },
+    {
+      "author": "pm",
+      "at": "2026-12-07T02:47:07Z",
+      "body": "Action bar committed 92f21e64 after review PASS and deployed to game/client 2026-12-06. Review note (pre-existing, outside this diff): Tab combat toggle and the safe-attack hotkey still send while spectating (server drops them) - follow-up."
     }
   ],
   "goals": [
@@ -107,6 +122,27 @@
         {
           "id": "S5",
           "title": "Review, deploy, user test",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Local-only bag moves and equipped pick-up while spectating; block gameplay hotkeys",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Build and client-check",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Review, commit, deploy",
           "status": "pending",
           "started": null,
           "done": null
