@@ -17,7 +17,9 @@
 #include "bot_spots.h"
 #include "bot_stat_plan.h"
 #include "bot_survival.h"
+#include "bot_tasks_survival.h"
 #include "bot_wire.h"
+#include "bot_world_view.h"
 #include "game/magic_types.h"
 #include "item/item_enums.h"
 #include "log.h"
@@ -30,6 +32,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <random>
@@ -421,6 +424,134 @@ static void check_walk_away(check_list& checks)
 	checks.expect(!open.empty() && std::all_of(open.begin(), open.end(), [&](tile_pos t) { return distance(t, attacker) >= 6 && distance(t, from) >= 2; }),
 		"walk away: off the spot it finds tiles 6 from the attacker");
 	checks.expect(walk_away_tiles(from, attacker, 6, 9, [](tile_pos) { return false; }).empty(), "walk away: nothing usable, nothing found");
+}
+
+static const npc_info* weakest_prey(const game_data& data);
+
+static void check_escape_threat(check_list& checks, const game_data& data)
+{
+	// HH-0693 replay: bot-000008 on elvine (147,127), shot from 3 tiles by a YW-Aresden (config 93: no exp, attack range 3), read threat 0
+	// and fled 0 legs
+	const npc_info* war_unit = data.npc(93);
+	const npc_info* monster = weakest_prey(data);
+	if (!war_unit || !monster)
+	{
+		checks.expect(false, "escape threat: npc config 93 and a prey kind are in the data");
+		return;
+	}
+	constexpr bot_time memory = 3000;
+	const tile_pos self{147, 127};
+
+	// On the wire: an NPC's attack entry names its target tile relative to itself (entity_stream.cpp make_entry); the ranged swing of
+	// try_ranged_attack shows the target's tile, so a shot from 3 tiles names the bot's own tile
+	const auto entry = [](hb::net::entity_op::type op, std::uint16_t id, tile_pos at, int dx, int dy)
+	{
+		hb::net::entity_entry e;
+		e.op = op;
+		e.kind = hb::shared::entity_kind::creature;
+		e.object_id = id;
+		e.pos = {static_cast<std::int16_t>(at.x), static_cast<std::int16_t>(at.y)};
+		e.attack.target_dx = static_cast<std::int8_t>(dx);
+		e.attack.target_dy = static_cast<std::int8_t>(dy);
+		return e;
+	};
+	const auto frame = [](const std::vector<hb::net::entity_entry>& entries)
+	{
+		std::vector<char> message;
+		hb::net::PacketHeader header{};
+		header.msg_id = hb::shared::net::MsgId::EntityUpdates;
+		header.msg_type = static_cast<std::uint16_t>(entries.size());
+		append(message, header);
+		for (const auto& e : entries)
+		{
+			hb::net::entity_entry_bytes bytes{};
+			const std::size_t used = hb::net::encode_entity_entry(e, bytes);
+			message.insert(message.end(), bytes.begin(), bytes.begin() + used);
+		}
+		return message;
+	};
+	constexpr std::uint16_t own_id = 7;
+	constexpr std::uint16_t shooter_id = 10005;
+	constexpr std::uint16_t other_id = 10006;
+	world_view view;
+	view.reset(own_id, self);
+	const auto wire = frame({entry(hb::net::entity_op::stop, shooter_id, {150, 127}, 0, 0), entry(hb::net::entity_op::stop, other_id, {148, 131}, 0, 0),
+		entry(hb::net::entity_op::attack, shooter_id, {150, 127}, -3, 0), entry(hb::net::entity_op::attack, other_id, {148, 131}, 0, 1)});
+	view.apply_entity_updates(wire.data(), wire.size());
+	const seen_entity* shot_from_range = view.find(shooter_id);
+	const seen_entity* swung_elsewhere = view.find(other_id);
+	checks.expect(shot_from_range && shot_from_range->hit_me_ms && swung_elsewhere && swung_elsewhere->swung_ms && !swung_elsewhere->hit_me_ms,
+		"escape threat: an attack entry from 3 tiles at its own tile stamps the NPC as hitting it; a swing at another tile does not");
+
+	seen_entity shooter;
+	shooter.tile = {150, 127};
+	shooter.hit_me_ms = 10000;
+	checks.expect(!is_prey(*war_unit) && hit_me_lately(shooter, 12000, memory) && !hit_me_lately(shooter, 13001, memory),
+		"escape threat: a swing at its tile from 3 tiles marks the NPC for escape.attacker_memory_ms, then lapses");
+	const threat_source shot = threat_source_of(shooter, *war_unit, 12000, memory);
+	checks.expect(threat_of({shot}, self) == war_unit->max_damage, "escape threat: a war unit (no prey) that hit it from 3 tiles counts its best hit",
+		std::format("threat {}", threat_of({shot}, self)));
+	checks.expect(threat_of({threat_source_of(shooter, *war_unit, 20000, memory)}, self) == 0,
+		"escape threat: the same unit, its hit forgotten, counts nothing (a guard that never swings at it is no threat)");
+	const threat_source beside{{148, 127}, monster->max_damage, true, false};
+	const threat_source away{{150, 127}, monster->max_damage, true, false};
+	checks.expect(threat_of({beside, away, shot}, self) == monster->max_damage + war_unit->max_damage,
+		"escape threat: a monster next to it counts without a swing, one 3 tiles off does not");
+	checks.expect(threat_share(shot, self) == war_unit->max_damage && threat_share(away, self) == 0,
+		"escape threat: a target's own share comes off the threat only when it is counted in it");
+
+	// The flight always has something to run from while hits come, so a leg can start and it never stands
+	const tile_pos monster_tile{149, 128};
+	checks.expect(flee_from(self, shooter.tile, monster_tile, true) == std::optional<tile_pos>(shooter.tile),
+		"escape flight: it runs from the attacker first, wherever it stands");
+	checks.expect(flee_from(self, std::nullopt, monster_tile, true) == std::optional<tile_pos>(monster_tile),
+		"escape flight: no attacker seen, from the nearest monster");
+	checks.expect(flee_from(self, std::nullopt, std::nullopt, true) == std::optional<tile_pos>(self),
+		"escape flight: hit by something unseen with nothing near, any way off (from its own tile)");
+	checks.expect(!flee_from(self, std::nullopt, std::nullopt, false), "escape flight: not hit and nothing near, no leg is needed");
+	const auto anywhere = [](tile_pos) { return true; };
+	const auto any_way = walk_away_tiles(self, self, survival_task::flee_distance, survival_task::flee_distance + 3, anywhere);
+	checks.expect(!any_way.empty(), "escape flight: from its own tile in the open there is a full leg to walk",
+		std::format("{} tiles", any_way.size()));
+	checks.expect(runs_again(true, false) && !runs_again(false, false) && !runs_again(true, true),
+		"escape recall wait: a hit while it waits out the recall lock starts another leg; untouched it waits; never over a running defence");
+}
+
+static void check_escape_config(check_list& checks, const std::filesystem::path& config_dir)
+{
+	// d-167 (HH-0693): the escape keys are written with their defaults on a first run, read when tuned and range-checked
+	const std::filesystem::path dir = config_dir / "brain-check-escape";
+	std::error_code ec;
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::create_directories(dir, ec);
+	const auto created = load_or_create_config(dir);
+	std::string written;
+	{
+		std::ifstream in(dir / "bots.json", std::ios::binary);
+		written.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+	}
+	const auto load = [&dir](std::string_view text)
+	{
+		{
+			std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
+			out << text << '\n';
+		}
+		return load_or_create_config(dir);
+	};
+	const auto tuned = load("{\"escape\": {\"attacker_memory_ms\": 5000, \"leg_retry_ms\": 400}}");
+	const auto short_memory = load("{\"escape\": {\"attacker_memory_ms\": 100}}");
+	const auto long_memory = load("{\"escape\": {\"attacker_memory_ms\": 20000}}");
+	const auto bad_retry = load("{\"escape\": {\"leg_retry_ms\": 0}}");
+	const escape_settings defaults;
+	const bool created_ok = created && created->escape.attacker_memory_ms == defaults.attacker_memory_ms
+		&& created->escape.leg_retry_ms == defaults.leg_retry_ms && written.find("\"escape\"") != std::string::npos
+		&& written.find("\"attacker_memory_ms\"") != std::string::npos && written.find("\"leg_retry_ms\"") != std::string::npos;
+	const bool tuned_ok = tuned && tuned->escape.attacker_memory_ms == 5000 && tuned->escape.leg_retry_ms == 400;
+	checks.expect(created_ok && tuned_ok && !short_memory && !long_memory && !bad_retry, "escape config: a first run writes "
+		"escape.attacker_memory_ms and leg_retry_ms with their defaults, tuned keys are read; a memory under 500 or over 15000 ms or a retry "
+		"of 0 fails the load");
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::remove(dir, ec);
 }
 
 static void check_weapon(check_list& checks, const game_data& data)
@@ -3035,6 +3166,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_travel_learning(checks, *data, config, catalogue);
 		check_william(checks, *data);
 		check_social(checks, *data, config);
+		check_escape_threat(checks, *data);
 	}
 	check_social_config(checks, config_dir);
 	check_magic_config(checks, config_dir);
@@ -3061,6 +3193,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 	check_walk_away(checks);
 	check_pack(checks);
 	check_pack_config(checks, config_dir);
+	check_escape_config(checks, config_dir);
 	hb::logger::log("brain-check {}: {} of {} checks passed", checks.failures() == 0 ? "passed" : "FAILED", checks.checks() - checks.failures(),
 		checks.checks());
 	return checks.failures() == 0 ? 0 : 1;

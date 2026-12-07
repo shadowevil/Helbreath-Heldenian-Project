@@ -89,13 +89,16 @@ const item_type& pick_one(std::mt19937& random, const std::vector<item_type>& it
 /// failed to reach it lately (navigator::goal_failed_recently), same region.</summary>
 bool standable(const map_grid& grid, const navigator& nav, tile_pos from, tile_pos tile);
 
-/// <summary>Whether a monster next to the bot swung at it just now (hunt_task::attacks_me over the NPCs in view).</summary>
-bool monster_attacks_me(const bot_session& session, bot_time now);
+/// <summary>Whether a monster next to the bot swung at it within memory_ms (escape.attacker_memory_ms; hunt_task::attacks_me over the
+/// NPCs in view).</summary>
+bool monster_attacks_me(const bot_session& session, bot_time now, bot_time memory_ms);
 
 /// <summary>Answers a monster that hits a bot on a walking task (HH-0665: wander_task, civil_right_task; modelled on logout_task's HH-0664
 /// answer, which keeps its own and shares only monster_attacks_me): when HP fell since the
-/// last check and a monster next to it swung at it, the walk is cancelled and a defence (hunt_task::defend) runs: it fights back when
-/// it can beat the attacker, else walks away. At most max_answers a task, so a bot never stands under attack for long.</summary>
+/// last check and something attacks it (under_attack: a monster next to it, or any NPC that hit it from range within
+/// escape.attacker_memory_ms, HH-0693), the walk is cancelled and a defence (hunt_task::defend) runs: it fights back when
+/// the attacker is prey it can beat, else walks away from it (a ranged attacker, a war unit or one too strong is only walked away
+/// from). At most max_answers a task, so a bot never stands under attack for long.</summary>
 /// <tags>bot task, defence, hit</tags>
 class hit_answer
 {
@@ -206,7 +209,7 @@ public:
 	/// <summary>A monster next to it hits it, and it has answers left this visit (poison or a shot from afar spends none).</summary>
 	bool answers_hit(const bot_session& session, bot_time now) const override
 	{
-		return m_hit_answers < max_hit_answers && monster_attacks_me(session, now);
+		return m_hit_answers < max_hit_answers && monster_attacks_me(session, now, m_attacker_memory_ms);
 	}
 	bool busy_fighting() const override { return m_defence != nullptr; }
 
@@ -255,6 +258,7 @@ private:
 	int m_checked_hp = 0;
 	std::unique_ptr<bot_task> m_defence;    // answering a hit; the logout goes on after it
 	int m_hit_answers = 0;
+	bot_time m_attacker_memory_ms = 0;      // escape.attacker_memory_ms, for answers_hit (no context there)
 };
 
 } // namespace hb::bot_host

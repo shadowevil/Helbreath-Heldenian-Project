@@ -392,6 +392,20 @@ struct hunt_settings
 	double sheathe_share = 0.7;           // about this share of bots sheathe: those with sociability at least 1 - share (0..1)
 };
 
+/// <summary>The escape (HH-0693): how long an NPC's swing at the bot's own tile, from any range, marks it as an attacker. That attacker
+/// counts in the threat (potions, the escape, the hunt's retreat) and the flight runs from it; a defence walks away from it (it fights
+/// back only at prey next to it that it can beat). The same window is how long a monster next to it counts as attacking it
+/// (hunt_task::attacks_me). A key outside its range fails the load.</summary>
+/// <tags>bots.json, survival, escape</tags>
+/// <remarks>Facts that are not behaviour stay in code: the server's 10 s recall lock after a hit (item_manager.cpp), the flight's leg
+/// lengths (bot_tasks_survival.h). No intelligence slip reads this key: a bright bot and a new player see the same attackers.</remarks>
+struct escape_settings
+{
+	int attacker_memory_ms = 3000;        // an NPC that swung at the bot this recently is an attacker wherever it stands (500..15000)
+	int leg_retry_ms = 250;               // boxed in (no tile to flee to), the next flight leg is tried this much later, not every tick
+	                                      // (50..5000)
+};
+
 /// <summary>Chat (HH-0670, d-172, d-159: sparse and natural, never spam): shouts backed by the bot's real bag, needs and plans, idle local
 /// lines, and replies to whispers and to nearby lines that name it, all from bot-chat.json's templates. Each key has its range; a value
 /// outside it fails the load with one line per bad key.</summary>
@@ -549,6 +563,7 @@ struct bot_config
 	travel_settings travel;
 	pack_settings pack;
 	hunt_settings hunt;
+	escape_settings escape;
 	chat_settings chat;
 	party_settings party;
 	trade_settings trade;

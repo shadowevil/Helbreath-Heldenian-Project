@@ -5,6 +5,7 @@
 
 #include "bot_clock.h"
 #include "bot_intelligence.h"
+#include "bot_map.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -22,7 +23,9 @@ struct bot_character;
 struct death_record;
 struct hunting_spot;
 struct item_info;
+struct npc_info;
 struct personality;
+struct seen_entity;
 
 /// <summary>The HP, MP, SP and hunger levels a bot acts at, as shares of the maximum (hunger in points), from its caution.</summary>
 /// <tags>survival, thresholds, personality</tags>
@@ -93,7 +96,7 @@ struct survival_view
 	bool poisoned = false;
 	bool mage = false;
 	bool fighting = false;
-	int threat = 0;            // the summed best hits of the monsters next to it
+	int threat = 0;            // the summed best hits of the monsters next to it and of any NPC hitting it (threat_round)
 	int health_items = 0;
 	int mana_items = 0;
 	int stamina_items = 0;     // revitalizing potions: stamina and the poison cure
@@ -165,9 +168,57 @@ bool wants_rest(const survival_view& view, const survival_thresholds& limits);
 /// count on every HP drop, screen_on_game.cpp).</summary>
 bool hurt_for_logout(const survival_view& view, const survival_thresholds& limits);
 
-/// <summary>The summed best hits of the monsters (prey) standing next to the bot, but the one with id except (0 for none: no entity
-/// has id 0).</summary>
-int adjacent_threat(const bot_session& session, const game_data& data, std::uint16_t except = 0);
+/// <summary>Whether an NPC swung at the bot's own tile within memory_ms, from any range (HH-0693: a war unit shoots from 3 tiles).</summary>
+/// <tags>survival, threat, escape</tags>
+bool hit_me_lately(const seen_entity& npc, bot_time now, bot_time memory_ms);
+
+/// <summary>One NPC in view as the threat count reads it.</summary>
+/// <tags>survival, threat</tags>
+struct threat_source
+{
+	tile_pos tile;
+	int max_damage = 0;
+	bool prey = false;     // a monster (is_prey): it counts when next to the bot
+	bool hit_me = false;   // hit_me_lately: it counts wherever it stands, prey or not (a guard or war unit of the other town)
+};
+
+/// <summary>An NPC's share of the threat round self: its best hit when it hit the bot lately, or when it is prey next to it; else 0.</summary>
+/// <tags>survival, threat</tags>
+int threat_share(const threat_source& npc, tile_pos self);
+
+/// <summary>The summed shares of the NPCs round self (threat_share).</summary>
+/// <tags>survival, threat</tags>
+int threat_of(const std::vector<threat_source>& npcs, tile_pos self);
+
+/// <summary>An NPC in view as a threat source: a hit within memory_ms marks it.</summary>
+/// <tags>survival, threat</tags>
+threat_source threat_source_of(const seen_entity& npc, const npc_info& info, bot_time now, bot_time memory_ms);
+
+/// <summary>The threat round the bot (HH-0693): the summed best hits of the monsters (prey) next to it and of any NPC that hit it within
+/// memory_ms wherever it stands, but the one with id except (0 for none: no entity has id 0).</summary>
+/// <tags>survival, threat</tags>
+int threat_round(const bot_session& session, const game_data& data, bot_time now, bot_time memory_ms, std::uint16_t except = 0);
+
+/// <summary>Whether something attacks the bot now: a monster next to it swung at it (monster_attacks_me), or any NPC hit it within
+/// memory_ms from wherever it stands (HH-0693).</summary>
+/// <tags>survival, threat, escape</tags>
+bool under_attack(const bot_session& session, bot_time now, bot_time memory_ms);
+
+/// <summary>The tile of the NPC that hit the bot last within memory_ms, from any range; nullopt when none did.</summary>
+/// <tags>survival, threat, escape</tags>
+std::optional<tile_pos> last_attacker(const bot_session& session, bot_time now, bot_time memory_ms);
+
+/// <summary>What a flight leg runs from (HH-0693): the attacker, else the nearest monster, else its own tile when it was hit lately (an
+/// attacker it cannot see: any way off is a leg); nullopt only when nothing hit it and nothing is near, so a bot under hits always has a
+/// leg to try.</summary>
+/// <tags>survival, escape, flee</tags>
+std::optional<tile_pos> flee_from(tile_pos self, std::optional<tile_pos> attacker, std::optional<tile_pos> nearest, bool hit_lately);
+
+/// <summary>Whether an escape waiting out the recall lock runs another flight leg (HH-0693): hit lately (next to it, from range or by
+/// something unseen), for the lock cannot run out under hits, and no defence running (it would resume against a gone target after the
+/// leg, HH-0666 review).</summary>
+/// <tags>survival, escape, recall</tags>
+bool runs_again(bool hit_lately, bool defending);
 
 // Death memory (HH-0666). A death weighs 1 when it happens and exp(-age / death_memory_seconds) after, age in play seconds (the bot's
 // own time online, so a death is not forgotten while it is logged out).

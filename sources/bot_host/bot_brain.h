@@ -146,7 +146,8 @@ public:
 	const std::vector<int>& refused_cast_gear() const { return m_refused_gear; }
 	/// <summary>Whether to drop the task and run (should_escape): not while dead, while a health potion's answer is out, or when
 	/// may_escape_again says no (the cooldown; an escape that has not got away and rested). Attacked means a monster next to it swung
-	/// just now, or its HP fell within attacked_window_ms while not poisoned.</summary>
+	/// just now or any NPC hit it within escape.attacker_memory_ms from any range (under_attack), or its HP fell within attacked_window_ms while
+	/// not poisoned.</summary>
 	bool wants_escape(const bot_session& session, const bot_task& task, bot_time now) const;
 	/// <summary>The escape task (flee, recall, rest), logged as a decision and counted.</summary>
 	std::unique_ptr<bot_task> escape_task(task_context& context);
@@ -159,7 +160,7 @@ public:
 	/// <summary>An errand ended (errand_task): its totals counted this session and in the brain file, which is saved; a failure backs
 	/// off errands for errands.failure_backoff_minutes.</summary>
 	void note_errand(bool ok, const errand_totals& totals, const bot_session& session, bot_time now);
-	/// <summary>The survival view of the character now: mage by build, the threat of the monsters next to it.</summary>
+	/// <summary>The survival view of the character now: mage by build, the threat round it (threat_round).</summary>
 	survival_view view_of(const bot_session& session, bool fighting) const;
 	/// <summary>The thresholds its caution sets.</summary>
 	survival_thresholds thresholds() const { return survival_thresholds_for(m_knowledge.traits().caution); }

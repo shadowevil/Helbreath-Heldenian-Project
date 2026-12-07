@@ -557,16 +557,17 @@ engagement hunt_task::engagement_of(const task_context& context, const seen_enti
 	return seen;
 }
 
-bool hunt_task::attacks_me(const seen_entity& npc, tile_pos self, bot_time now)
+bool hunt_task::attacks_me(const seen_entity& npc, tile_pos self, bot_time now, bot_time memory_ms)
 {
-	return npc.swung_ms && now - *npc.swung_ms <= attacker_memory_ms && npc.swung_at == self && chebyshev(npc.tile, self) <= 1;
+	return npc.swung_ms && now - *npc.swung_ms <= memory_ms && npc.swung_at == self && chebyshev(npc.tile, self) <= 1;
 }
 
-bool hunt_task::should_retreat_now(const task_context& context, const seen_entity& target) const
+bool hunt_task::should_retreat_now(const task_context& context, const seen_entity& target, bot_time now) const
 {
-	// The target's best hit and those of every other monster next to the bot
+	// The target's best hit and the rest of the threat round the bot
 	const npc_info* info = context.data.npc(target.config_id);
-	const int threat = (info ? info->max_damage : 0) + adjacent_threat(context.session, context.data, target.id);
+	const int threat = (info ? info->max_damage : 0)
+		+ threat_round(context.session, context.data, now, context.config.escape.attacker_memory_ms, target.id);
 	return should_retreat(context.session.hp(), context.session.character().max_hp, context.brain.knowledge().traits().caution, threat);
 }
 
@@ -575,11 +576,8 @@ void hunt_task::on_hit_idle(task_context& context, bot_time now)
 	// Hit while not fighting: fight back when it can, else walk on, away from whatever hits it
 	if (scan(context, now)) return;
 	const navigator& nav = context.session.navigation();
-	tile_pos away = nav.position();
-	for (const seen_entity* npc : nav.view().npcs())
-	{
-		if (attacks_me(*npc, nav.position(), now)) away = npc->tile;
-	}
+	// Whatever hit it last, next to it or from range (HH-0693); with no attacker seen, any way off
+	const tile_pos away = last_attacker(context.session, now, context.config.escape.attacker_memory_ms).value_or(nav.position());
 	hb::logger::debug<hb::log_channel::brain>("{}: hit while not fighting at {} HP; walks on", context.session.account(), context.session.hp());
 	roam(context, now, away, retreat_distance);
 }
@@ -613,9 +611,7 @@ bool hunt_task::waits_for_mana(task_context& context, bot_time now)
 		m_mana_wait_over = false;
 		return false;
 	}
-	const navigator& nav = session.navigation();
-	const auto& npcs = nav.view().npcs();
-	if (std::any_of(npcs.begin(), npcs.end(), [&](const seen_entity* npc) { return attacks_me(*npc, nav.position(), now); })) return false;
+	if (monster_attacks_me(session, now, context.config.escape.attacker_memory_ms)) return false;
 	const bot_character& character = session.character();
 	if (!m_mana_wait_since_ms)
 	{
@@ -719,14 +715,15 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	std::vector<int> neighbour_counts;
 	std::vector<bool> pulls;          // its pull would bring a pack it breaks off from
 	std::vector<bool> exempt;         // hitting the bot, or in a defence: answered wherever it stands
-	const int threat_next_to_it = adjacent_threat(context.session, context.data);
+	const bot_time attacker_window_ms = context.config.escape.attacker_memory_ms;
+	const int threat_now = threat_round(context.session, context.data, now, attacker_window_ms);
 	// The pack round the bot (HH-0686): the edge of a group first, and no pull that brings a pack it would break off from
 	const pack_settings& pack_rules = context.config.pack;
 	const std::vector<pack_npc> pack = pack_of(context, now);
 	const threat_count threat = count_threat(pack, from);
 	for (const seen_entity* npc : nav.view().npcs())
 	{
-		const bool attacker = attacks_me(*npc, from, now);   // one it left for place or HP may still hit it: that one it may answer
+		const bool attacker = attacks_me(*npc, from, now, attacker_window_ms);   // one it left for place or HP may still hit it: that one it may answer
 		if (npc->config_id < 0) continue;
 		if (const auto ignored = m_ignored.find(npc->id); ignored != m_ignored.end())
 		{
@@ -740,8 +737,8 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		if (!grid->statically_reachable(from, npc->tile)) continue;
 		const npc_info* info = context.data.npc(npc->config_id);
 		if (!info) continue;
-		// The others next to the bot: the sum less this one's own share when it is one of them
-		const int others = threat_next_to_it - (distance <= 1 && is_prey(*info) ? info->max_damage : 0);
+		// The rest of the threat: the sum less this one's own share when it is counted in it
+		const int others = threat_now - threat_share(threat_source_of(*npc, *info, now, attacker_window_ms), from);
 		fighter mine = me;
 		const monster_stats* learned = context.brain.knowledge().monster(npc->config_id);
 		monster_stats cast_record;
@@ -948,7 +945,7 @@ void hunt_task::update_approach(task_context& context, bot_time now)
 		drop_target(context, now, ignore_courtesy_ms, give_up::courtesy, courtesy_reason(seen, now));
 		return;
 	}
-	if (should_retreat_now(context, *target))
+	if (should_retreat_now(context, *target, now))
 	{
 		retreat(context, now, target->tile);
 		return;
@@ -1051,7 +1048,7 @@ void hunt_task::update_fight(task_context& context, bot_time now)
 		++m_hits_taken;
 	}
 	m_last_hp = session.hp();
-	if (should_retreat_now(context, *target))
+	if (should_retreat_now(context, *target, now))
 	{
 		retreat(context, now, target->tile);
 		return;
@@ -1115,7 +1112,7 @@ void hunt_task::update_back_off(task_context& context, bot_time now)
 		drop_target(context, now, ignore_lost_ms, give_up::ending, std::format("the hunt is ending ({} s past the stop)", stop_grace_ms / 1000));
 		return;
 	}
-	if (should_retreat_now(context, *target))
+	if (should_retreat_now(context, *target, now))
 	{
 		retreat(context, now, target->tile);
 		return;
@@ -1153,7 +1150,7 @@ std::vector<pack_npc> hunt_task::pack_of(const task_context& context, bot_time n
 	{
 		const npc_info* info = context.data.npc(npc->config_id);
 		if (!info || !is_prey(*info)) continue;   // a guard or a shopkeeper is never part of a pack
-		pack.push_back({npc->id, npc->tile, info->max_damage, attacks_me(*npc, self, now), closing_in(*npc, self, now, context.config.pack)});
+		pack.push_back({npc->id, npc->tile, info->max_damage, attacks_me(*npc, self, now, context.config.escape.attacker_memory_ms), closing_in(*npc, self, now, context.config.pack)});
 	}
 	return pack;
 }

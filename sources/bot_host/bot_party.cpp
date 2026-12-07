@@ -150,7 +150,7 @@ invite_step::type next_invite_step(const party_invite& invite, bot_time now, boo
 /// under way ends. An idle monster beside it (a training dummy) is no threat.</summary>
 static bool threatened(const social_tick& tick)
 {
-	if (tick.fighting || monster_attacks_me(tick.session, tick.now)) return true;
+	if (tick.fighting || monster_attacks_me(tick.session, tick.now, tick.config.escape.attacker_memory_ms)) return true;
 	const navigator& nav = tick.session.navigation();
 	const auto npcs = nav.view().npcs();
 	return std::any_of(npcs.begin(), npcs.end(),

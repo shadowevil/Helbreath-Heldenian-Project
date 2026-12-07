@@ -270,6 +270,7 @@ void world_view::note_npc_attack(std::uint16_t npc, tile_pos target, bot_time no
 	if (found == m_entities.end()) return;
 	found->second.swung_ms = now;
 	found->second.swung_at = target;
+	if (target == m_self) found->second.hit_me_ms = now;
 	for (const auto& [id, entity] : m_entities)
 	{
 		// The bot itself is never in m_entities: a swing at its own tile is no sign

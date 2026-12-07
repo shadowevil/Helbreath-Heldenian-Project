@@ -4,6 +4,7 @@
 #include "bot_brain.h"
 #include "bot_clock.h"
 #include "bot_log_channels.h"
+#include "bot_survival.h"
 #include "bot_tasks_hunt.h"
 #include "log.h"
 #include <algorithm>
@@ -90,11 +91,12 @@ std::unique_ptr<bot_task> choose_task(task_context& context, bool leaving)
 	return context.brain.next_task(context, leaving);
 }
 
-bool monster_attacks_me(const bot_session& session, bot_time now)
+bool monster_attacks_me(const bot_session& session, bot_time now, bot_time memory_ms)
 {
 	const navigator& nav = session.navigation();
 	const auto npcs = nav.view().npcs();
-	return std::any_of(npcs.begin(), npcs.end(), [&](const seen_entity* npc) { return hunt_task::attacks_me(*npc, nav.position(), now); });
+	return std::any_of(npcs.begin(), npcs.end(),
+		[&](const seen_entity* npc) { return hunt_task::attacks_me(*npc, nav.position(), now, memory_ms); });
 }
 
 void hit_answer::reset(const bot_session& session)
@@ -122,7 +124,7 @@ hit_answer::result hit_answer::update(task_context& context, std::string_view ta
 	const int hp = session.hp();
 	const bool hit = hp < m_checked_hp;
 	m_checked_hp = hp;
-	if (!hit || m_answers >= max_answers || !monster_attacks_me(session, now)) return result::none;
+	if (!hit || m_answers >= max_answers || !under_attack(session, now, context.config.escape.attacker_memory_ms)) return result::none;
 
 	navigator& nav = session.navigation();
 	if (nav.status() == task_status::running) nav.cancel();
@@ -366,6 +368,7 @@ logout_task::logout_task(task_context& context)
 	: m_listed(town_buildings(context.config, context.home_town))
 	, m_seen_deaths(context.session.deaths())
 	, m_checked_hp(context.session.hp())
+	, m_attacker_memory_ms(context.config.escape.attacker_memory_ms)
 {
 }
 

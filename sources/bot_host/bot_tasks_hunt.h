@@ -110,8 +110,8 @@ public:
 	/// end when it fled a losing fight.</summary>
 	void abandon(task_context& context, bot_time now, bool losing_fight) override;
 
-	/// <summary>Whether a monster next to the bot swung at its tile in the last attacker_memory_ms.</summary>
-	static bool attacks_me(const seen_entity& npc, tile_pos self, bot_time now);
+	/// <summary>Whether a monster next to the bot swung at its tile in the last memory_ms (escape.attacker_memory_ms).</summary>
+	static bool attacks_me(const seen_entity& npc, tile_pos self, bot_time now, bot_time memory_ms);
 
 private:
 	enum class phase : std::uint8_t
@@ -132,7 +132,6 @@ private:
 	static constexpr int too_fast_give_up = 3;   // swing refusals in a row before the target is left (the server cuts off past 10)
 	static constexpr int retreat_distance = 6;
 	static constexpr double attacker_bonus = 3.0;              // a monster hitting the bot scores this much more
-	static constexpr bot_time attacker_memory_ms = 3000;
 	static constexpr bot_time kill_credit_ms = 3000;
 	static constexpr bot_time scan_interval_ms = 500;
 	static constexpr bot_time approach_timeout_ms = 20000;
@@ -170,8 +169,9 @@ private:
 	void forget_area(task_context& context);
 	/// <summary>The bot's HP is below its caution share: it does not take a new target until it has some back.</summary>
 	bool too_hurt(const task_context& context) const;
-	/// <summary>should_retreat against the target's best hit plus those of every other monster next to the bot.</summary>
-	bool should_retreat_now(const task_context& context, const seen_entity& target) const;
+	/// <summary>should_retreat against the target's best hit plus the rest of the threat round the bot (threat_round: every other monster
+	/// next to it and any NPC hitting it from range).</summary>
+	bool should_retreat_now(const task_context& context, const seen_entity& target, bot_time now) const;
 	/// <summary>Keeps a hit taken since the last idle check (roam or pause), walking or not; the check moves on.</summary>
 	void note_hit(const task_context& context);
 	/// <summary>note_hit, then whether a hit is pending; the mark is cleared.</summary>

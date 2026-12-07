@@ -1,7 +1,6 @@
 // bot_tasks_survival.cpp: the escape and rest task. Notes: bot_tasks_survival.h.
 
 #include "bot_tasks_survival.h"
-#include "bot_tasks_hunt.h"
 #include "bot_brain.h"
 #include "bot_game_data.h"
 #include "bot_log_channels.h"
@@ -89,6 +88,7 @@ void survival_task::begin(task_context& context, bot_time now)
 	if (m_mode == mode::escape)
 	{
 		m_last_hit_ms = now;   // it was attacked just now: the recall waits from here at least
+		m_last_damage_ms = now;
 		// A leg may not start yet (the cancelled walk's step in flight): update_flee retries while it is pressed
 		if (!flee_leg(context, now)) m_phase = phase::flee;
 		return;
@@ -99,9 +99,18 @@ void survival_task::begin(task_context& context, bot_time now)
 void survival_task::track_hits(const task_context& context, bot_time now)
 {
 	const int hp = context.session.hp();
-	// An attack restarts the server's recall lock; a poison tick does not (it names no monster next to the bot)
-	if (hp < m_checked_hp && (!context.session.character().poisoned || monster_attacks_me(context.session, now))) m_last_hit_ms = now;
+	// An attack restarts the server's recall lock; a poison tick does not (it names no NPC swinging at the bot)
+	if (hp < m_checked_hp && (!context.session.character().poisoned || under_attack(context.session, now, context.config.escape.attacker_memory_ms)))
+	{
+		m_last_hit_ms = now;
+		m_last_damage_ms = now;
+	}
 	m_checked_hp = hp;
+}
+
+bool survival_task::hit_lately(bot_time now) const
+{
+	return m_last_damage_ms && !reached(now, *m_last_damage_ms + hit_memory_ms);
 }
 
 std::optional<tile_pos> survival_task::nearest_monster(const task_context& context, int reach) const
@@ -142,17 +151,22 @@ bool survival_task::walk_away(task_context& context, tile_pos away_from, int min
 
 bool survival_task::flee_leg(task_context& context, bot_time now)
 {
+	// From whatever hit it, next to it or from range (HH-0693: a war unit shoots from 3 tiles), else the nearest monster, else any way
+	// off while the hits come from something it cannot see
+	if (m_flee_legs >= max_flee_legs || !reached(now, m_next_leg_try_ms)) return false;
 	const navigator& nav = context.session.navigation();
-	std::optional<tile_pos> away;
-	for (const seen_entity* npc : nav.view().npcs())
+	const auto away = flee_from(nav.position(), last_attacker(context.session, now, context.config.escape.attacker_memory_ms),
+		nearest_monster(context, 4), hit_lately(now));
+	if (!away) return false;
+	if (walk_away(context, *away, flee_distance))
 	{
-		if (hunt_task::attacks_me(*npc, nav.position(), now)) away = npc->tile;
+		++m_flee_legs;
+		m_phase = phase::flee;
+		return true;
 	}
-	if (!away) away = nearest_monster(context, 4);
-	if (!away || m_flee_legs >= max_flee_legs || !walk_away(context, *away, flee_distance)) return false;
-	++m_flee_legs;
-	m_phase = phase::flee;
-	return true;
+	// Boxed in (no tile to run to): the tile search waits escape.leg_retry_ms rather than run every tick; a step in flight is no box
+	if (!nav.busy()) m_next_leg_try_ms = now + context.config.escape.leg_retry_ms;
+	return false;
 }
 
 void survival_task::update_flee(task_context& context, bot_time now)
@@ -160,7 +174,7 @@ void survival_task::update_flee(task_context& context, bot_time now)
 	navigator& nav = context.session.navigation();
 	if (nav.status() == task_status::running || nav.busy()) return;
 	// Still hit, or something close: another leg; else stand and wait out the recall lock
-	const bool pressed = (m_last_hit_ms && !reached(now, *m_last_hit_ms + hit_memory_ms)) || nearest_monster(context, 3);
+	const bool pressed = hit_lately(now) || nearest_monster(context, 3);
 	if (pressed && flee_leg(context, now)) return;
 	m_phase = phase::recall;
 	hb::logger::log<hb::log_channel::brain>("{}: fled {} legs to {} ({},{}) at {} HP", context.session.account(), m_flee_legs, nav.map_name(),
@@ -197,13 +211,9 @@ void survival_task::update_recall(task_context& context, bot_time now)
 		m_last_hit_ms = now;   // wait the lock out again
 		return;
 	}
-	// Something on it again: run on rather than stand under attack; never while a defence runs, which would resume against a gone target
-	// after the leg (HH-0666 review)
-	if (!m_hits.active() && m_last_hit_ms && !reached(now, *m_last_hit_ms + hit_memory_ms) && monster_attacks_me(session, now)
-		&& flee_leg(context, now))
-	{
-		return;
-	}
+	// Hit again (next to it, from range or by something unseen; HH-0693): run on rather than stand under attack, the recall lock cannot
+	// run out under hits; never while a defence runs, which would resume against a gone target after the leg (HH-0666 review)
+	if (runs_again(hit_lately(now), m_hits.active()) && flee_leg(context, now)) return;
 	// Cornered (no leg to run): it fights back rather than stand under the hits while the recall lock runs (a defence keeps the lock up)
 	if (m_hits.update(context, name(), now) == hit_answer::result::defending) return;
 	const bool scroll = count_for(context.data, character, item_use::recall) > 0;

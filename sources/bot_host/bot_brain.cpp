@@ -292,7 +292,8 @@ void bot_brain::note_citizenship_trip_failed(std::string_view why)
 
 survival_view bot_brain::view_of(const bot_session& session, bool fighting) const
 {
-	return survival_view_of(m_data, session.character(), m_knowledge.build() == build_kind::mage, fighting, adjacent_threat(session, m_data));
+	return survival_view_of(m_data, session.character(), m_knowledge.build() == build_kind::mage, fighting,
+		threat_round(session, m_data, now_ms(), m_config.escape.attacker_memory_ms));
 }
 
 void bot_brain::update_social(bot_session& session, const chat_book& book, std::string_view spot, bool fighting, bool leaving, bot_time now,
@@ -317,8 +318,8 @@ personality bot_brain::social_traits() const
 void bot_brain::update_survival(bot_session& session, bool fighting, bot_time now)
 {
 	if (!m_character_known) return;
-	m_survival.update(session, m_data, m_knowledge.traits(), m_knowledge.build() == build_kind::mage, fighting, adjacent_threat(session, m_data),
-		m_random, now, mind());
+	m_survival.update(session, m_data, m_knowledge.traits(), m_knowledge.build() == build_kind::mage, fighting,
+		threat_round(session, m_data, now, m_config.escape.attacker_memory_ms), m_random, now, mind());
 }
 
 bool bot_brain::wants_escape(const bot_session& session, const bot_task& task, bot_time now) const
@@ -333,7 +334,8 @@ bool bot_brain::wants_escape(const bot_session& session, const bot_task& task, b
 	}
 	const bot_character& character = session.character();
 	const auto last_drop = session.last_hp_drop_ms();
-	const bool attacked = monster_attacks_me(session, now) || (!character.poisoned && last_drop && !reached(now, *last_drop + attacked_window_ms));
+	const bool attacked = under_attack(session, now, m_config.escape.attacker_memory_ms)
+		|| (!character.poisoned && last_drop && !reached(now, *last_drop + attacked_window_ms));
 	if (!attacked) return false;   // the view (a bag scan) only when attacked
 	const survival_view view = view_of(session, true);
 	const survival_thresholds limits = thresholds();

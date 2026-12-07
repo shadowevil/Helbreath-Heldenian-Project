@@ -202,18 +202,66 @@ bool hurt_for_logout(const survival_view& view, const survival_thresholds& limit
 	return view.poisoned || view.hp < view.max_hp * limits.logout_hp;
 }
 
-int adjacent_threat(const bot_session& session, const game_data& data, std::uint16_t except)
+bool hit_me_lately(const seen_entity& npc, bot_time now, bot_time memory_ms)
+{
+	return npc.hit_me_ms && now - *npc.hit_me_ms <= memory_ms;
+}
+
+int threat_share(const threat_source& npc, tile_pos self)
+{
+	// A monster next to it, or anything that hit it: a guard or a shopkeeper beside it that never swings at it is no threat
+	return npc.hit_me || (npc.prey && chebyshev(npc.tile, self) <= 1) ? npc.max_damage : 0;
+}
+
+int threat_of(const std::vector<threat_source>& npcs, tile_pos self)
+{
+	int total = 0;
+	for (const threat_source& npc : npcs) total += threat_share(npc, self);
+	return total;
+}
+
+threat_source threat_source_of(const seen_entity& npc, const npc_info& info, bot_time now, bot_time memory_ms)
+{
+	return {npc.tile, info.max_damage, is_prey(info), hit_me_lately(npc, now, memory_ms)};
+}
+
+int threat_round(const bot_session& session, const game_data& data, bot_time now, bot_time memory_ms, std::uint16_t except)
 {
 	const navigator& nav = session.navigation();
 	int total = 0;
 	for (const seen_entity* npc : nav.view().npcs())
 	{
-		if (npc->id == except || chebyshev(npc->tile, nav.position()) > 1) continue;
-		// Monsters only: a guard or a shopkeeper next to it (no exp, never hostile to it) is no threat
-		const npc_info* info = data.npc(npc->config_id);
-		if (info && is_prey(*info)) total += info->max_damage;
+		if (npc->id == except) continue;
+		if (const npc_info* info = data.npc(npc->config_id)) total += threat_share(threat_source_of(*npc, *info, now, memory_ms), nav.position());
 	}
 	return total;
+}
+
+bool under_attack(const bot_session& session, bot_time now, bot_time memory_ms)
+{
+	return monster_attacks_me(session, now, memory_ms) ||last_attacker(session, now, memory_ms).has_value();
+}
+
+std::optional<tile_pos> last_attacker(const bot_session& session, bot_time now, bot_time memory_ms)
+{
+	const seen_entity* last = nullptr;
+	for (const seen_entity* npc : session.navigation().view().npcs())
+	{
+		if (hit_me_lately(*npc, now, memory_ms) && (!last || *npc->hit_me_ms > *last->hit_me_ms)) last = npc;
+	}
+	return last ? std::optional<tile_pos>(last->tile) : std::nullopt;
+}
+
+std::optional<tile_pos> flee_from(tile_pos self, std::optional<tile_pos> attacker, std::optional<tile_pos> nearest, bool hit_lately)
+{
+	if (attacker) return attacker;
+	if (nearest) return nearest;
+	return hit_lately ? std::optional<tile_pos>(self) : std::nullopt;
+}
+
+bool runs_again(bool hit_lately, bool defending)
+{
+	return hit_lately && !defending;
 }
 
 double death_weight(const death_record& death, double play_seconds)

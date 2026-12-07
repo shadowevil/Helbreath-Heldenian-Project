@@ -33,6 +33,8 @@ struct seen_entity
 	std::optional<bot_time> damaged_ms;          // when it last took damage, from anyone
 	std::optional<bot_time> swung_ms;            // an NPC's last swing, and the tile it swung at (the bot's own: it is under attack)
 	tile_pos swung_at;
+	std::optional<bot_time> hit_me_ms;           // an NPC's last swing at the bot's own tile then, from any range (HH-0693: a war unit
+	                                             // shoots from 3 tiles); stamped at the swing, so the bot's later steps do not lose it
 	int hits_taken = 0;                          // damage entries seen on it while in view
 	int damage_taken = 0;                        // the damage those entries carried (0 for an absorbed hit or an immune target)
 	std::uint32_t life = 0;                      // deaths seen of its object id before it came: a reused id is another monster

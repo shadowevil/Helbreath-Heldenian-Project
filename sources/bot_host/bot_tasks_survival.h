@@ -20,7 +20,9 @@ namespace hb::bot_host
 /// <tags>bot task, survival, escape, recall, rest</tags>
 /// <remarks>
 /// - Flee: legs of flee_distance tiles or more away from the attacker (walk_away_tiles), out of the danger zones, while hits keep
-///   coming, at most max_flee_legs. Every starter monster acts once in 1.0-2.1 s (npc_configs action_time) against the bot's 0.56 s
+///   coming, at most max_flee_legs. The attacker is any NPC that hit it within escape.attacker_memory_ms, from any range (HH-0693: a war unit
+///   of the other town shoots from 3 tiles and is no prey); with none seen, the nearest monster; with none near while hits come, any
+///   way off (flee_from). A hit while it waits for the recall lock starts another leg: the lock never runs out under hits. Every starter monster acts once in 1.0-2.1 s (npc_configs action_time) against the bot's 0.56 s
 ///   step, so a few legs break contact.
 /// - Recall: the server refuses a recall within 10 s of an attack or spell hit (poison does not count, item_manager.cpp; reactions.cpp
 ///   record_damage_time), so it waits that out (with a human's extra moment) after its last hit; then survival_guard::use_recall. The
@@ -90,7 +92,10 @@ private:
 	void begin(task_context& context, bot_time now);
 	/// <summary>Notes when an attack (not poison) last hurt it.</summary>
 	void track_hits(const task_context& context, bot_time now);
-	/// <summary>One flight leg away from what hits it (or the nearest monster); false when no leg could start.</summary>
+	/// <summary>Whether an attack hurt it within hit_memory_ms (the escape's start counts as one; a refused recall does not).</summary>
+	bool hit_lately(bot_time now) const;
+	/// <summary>One flight leg away from what hits it (flee_from); false when no leg could start. Boxed in, the next try waits
+	/// escape.leg_retry_ms.</summary>
 	bool flee_leg(task_context& context, bot_time now);
 	void update_flee(task_context& context, bot_time now);
 	void update_recall(task_context& context, bot_time now);
@@ -119,9 +124,11 @@ private:
 	std::vector<danger_zone> m_zones;
 	int m_seen_deaths = 0;
 	int m_checked_hp = 0;
-	std::optional<bot_time> m_last_hit_ms;
+	std::optional<bot_time> m_last_hit_ms;      // the recall lock's start: a hit, or a refused recall (wait it out again)
+	std::optional<bot_time> m_last_damage_ms;   // a real hit only (hit_lately)
 	bot_time m_started_ms = 0;
 	int m_flee_legs = 0;
+	bot_time m_next_leg_try_ms = 0;              // boxed in: no leg is tried before this (escape.leg_retry_ms)
 	int m_settle_legs = 0;
 	// Recall
 	std::optional<bot_time> m_recall_sent_ms;
