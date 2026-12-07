@@ -1,7 +1,7 @@
 {
   "id": "HH-0739",
   "summary": "Bots: mages lose about 54% of casts (25% fizzled, 29% interrupted) and their kill-time estimate ignores it",
-  "status": "in_review",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:49:28Z",
-  "updated": "2026-12-07T23:14:20Z",
+  "updated": "2026-12-07T23:15:56Z",
   "links": {
     "commits": [],
     "files": [],
