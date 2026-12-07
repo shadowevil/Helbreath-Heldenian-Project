@@ -122,17 +122,18 @@ void fill_pack(const task_context& context, bot_time now, std::vector<pack_npc>&
 ///   target is neither dropped for the wrap-up nor for the stop's grace while it keeps hitting. A slip (d-182) answers chaser_late_ms
 ///   late, rolled once a wrap-up; intelligence 1 draws nothing. The item uses go by a fight while anything attacks it
 ///   (items_as_fighting, bot_brain::update_survival).
-/// - Hitters (HH-0703, bots.json hunt): a defence, a wrap-up and a hit answered on the way to the spot scan only what hits it, next to it or
-///   from range (scans_hitters_only; a monster's spell marks its caster, world_view::on_npc_cast). On the way (update_travel), a hit with a
-///   monster hitting it stops the route: the scan answers it, or it walks away off the route's map too, then the route starts again
-///   (resume_travel); an HP fall with no hitter in view within travel_hit_grace_ms walks on. An escape asked on the way, once it runs,
-///   books the spot as a fled visit of travel.unreachable_seconds (bot_brain::escape_task), so the next choice does not send it the same
-///   way again. A walk away from a hit ends hitter_walk_tiles off (defend_retreat_tiles, past the hitter's target search range). A hitter the scan judged and would not take (too risky, a kind too strong here, out of
-///   reach), and in a defence or on the way any while it cannot fight (too hurt, out of mana, a give-up: counts_as_unbeatable), counts in
-///   the brain's episode across defences (unbeatable_hit_window_ms);
-///   at unbeatable_hits_before_escape hits it asks the brain for an escape (unbeatable_hitter_escape), which runs unless an escape just
-///   ran (may_escape_again: the walk goes on and the next hit asks again). The scan's rejection is a debug line. A slip (d-182) runs late:
-///   one more hit for a bright bot, up to unbeatable_slip_max_hits for a new player, rolled once an episode; intelligence 1 draws nothing.
+/// - Hitters (HH-0703, bots.json hunt): a defence, a wrap-up and a hit answered on the way to the spot scan only what hits it, next to
+///   it or from range (scans_hitters_only; a monster's spell marks its caster, world_view::on_npc_cast). On the way (update_travel), a
+///   hit with a monster hitting it stops the route: the scan answers it, or it walks away off the route's map too, then the route starts
+///   again (resume_travel); an HP fall with no hitter in view within travel_hit_grace_ms walks on. An escape asked on the way, once it
+///   runs, books the spot as a fled visit of travel.unreachable_seconds (bot_brain::escape_task), so the next choice does not send it
+///   the same way again. A walk away from a hit ends hitter_walk_tiles off (defend_retreat_tiles, past the hitter's target search
+///   range). A hitter the scan judged and would not take (too risky, a kind too strong here, out of reach), and in a defence or on the
+///   way any while it cannot fight (too hurt, out of mana, a give-up: counts_as_unbeatable), counts in the brain's episode across
+///   defences (unbeatable_hit_window_ms); at unbeatable_hits_before_escape hits it asks the brain for an escape
+///   (unbeatable_hitter_escape), which runs unless an escape just ran (may_escape_again: the walk goes on and the next hit asks again).
+///   The scan's rejection is a debug line. A slip (d-182) runs late: one more hit for a bright bot, up to unbeatable_slip_max_hits for a
+///   new player, rolled once an episode; intelligence 1 draws nothing.
 /// </remarks>
 class hunt_task : public bot_task
 {

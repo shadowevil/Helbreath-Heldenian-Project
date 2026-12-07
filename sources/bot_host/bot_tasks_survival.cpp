@@ -103,6 +103,8 @@ void survival_task::begin(task_context& context, bot_time now)
 	{
 		m_last_hit_ms = now;   // it was attacked just now: the recall waits from here at least
 		m_last_damage_ms = now;
+		m_escape_start = session.navigation().position();
+		m_threat_map = session.navigation().map_name();
 		// A leg may not start yet (the cancelled walk's step in flight): update_flee retries while it is pressed
 		if (!flee_leg(context, now)) m_phase = phase::flee;
 		return;
@@ -146,23 +148,25 @@ std::optional<tile_pos> survival_task::nearest_monster(const task_context& conte
 	return nearest;
 }
 
-bool survival_task::walk_away(task_context& context, tile_pos away_from, int min_from)
+bool survival_task::walk_away(task_context& context, tile_pos away_from, int min_from, std::optional<tile_pos> threat)
 {
 	navigator& nav = context.session.navigation();
 	const map_grid* grid = context.world.maps.get(nav.map_name());
 	if (!grid || nav.busy()) return false;
 	const tile_pos from = nav.position();
 	const std::string map = nav.map_name();
-	auto tiles = walk_away_tiles(from, away_from, min_from, min_from + flee_slack,
-		[&](tile_pos tile) { return !in_danger(m_zones, map, tile) && standable(*grid, nav, from, tile); });
+	auto tiles = walk_away_tiles(from, away_from, min_from, min_from + flee_slack, [&](tile_pos tile)
+	{
+		return keeps_distance(from, tile, threat) && !in_danger(m_zones, map, tile) && standable(*grid, nav, from, tile);
+	});
 	if (tiles.empty() && in_hazard(nav.hazards(), from))
 	{
 		// Every tile far enough lies in a hostile unit's zone (HH-0695; standable refuses those): from inside one, ground gained beats
 		// standing under its fire, so those tiles are taken too (walk_to lets a bot in a zone walk to one)
 		tiles = walk_away_tiles(from, away_from, min_from, min_from + flee_slack, [&](tile_pos tile)
 		{
-			return !in_danger(m_zones, map, tile) && grid->walkable(tile.x, tile.y) && !grid->teleport_tile(tile.x, tile.y)
-				&& !nav.view().occupied(tile.x, tile.y) && grid->statically_reachable(from, tile);
+			return keeps_distance(from, tile, threat) && !in_danger(m_zones, map, tile) && grid->walkable(tile.x, tile.y)
+				&& !grid->teleport_tile(tile.x, tile.y) && !nav.view().occupied(tile.x, tile.y) && grid->statically_reachable(from, tile);
 		});
 	}
 	std::shuffle(tiles.begin(), tiles.end(), context.random);
@@ -195,6 +199,7 @@ bool survival_task::flee_leg(task_context& context, bot_time now)
 	const auto nearest = nearest_monster(context, 4);
 	const auto away = flee_from(nav.position(), attacker, nearest, hit_lately(now));
 	if (!away) return false;
+	if (attacker) note_fled_from(nav, *attacker);   // its rest walks keep their distance from it (HH-0704)
 	if (walk_away(context, *away, flee_distance))
 	{
 		context.session.navigation().fail_without_first_step();   // no standing through retries under the hits: it breaks out
@@ -382,6 +387,8 @@ void survival_task::update_recall(task_context& context, bot_time now)
 		if (session.placements() != m_placements_before)
 		{
 			m_recalled = true;
+			m_fled_from.reset();   // another place now: the old tiles mean nothing to its rest walks
+			m_escape_start.reset();
 			context.brain.note_recall();
 			think(thought_kind::escape, session.account(), std::format("recalled to {} ({},{}) at {} HP", nav.map_name(), nav.position().x,
 				nav.position().y, session.hp()));
@@ -467,20 +474,33 @@ void survival_task::settle(task_context& context, bot_time now)
 	const auto monster = nearest_monster(context, rest_clearance);
 	const navigator& nav = context.session.navigation();
 	const bool in_zone = in_danger(m_zones, nav.map_name(), nav.position());
+	// A hit since (the rest's defence) names a newer attacker; no leg walks back toward what it ran from (HH-0704: one walked onto it)
+	if (const auto attacker = last_attacker(context.session, context.data, now, context.config.escape.attacker_memory_ms))
+	{
+		note_fled_from(nav, *attacker);
+	}
+	const std::optional<tile_pos> threat = rest_threat(nav);
 	// No rest in a hostile unit's zone either (HH-0695): out past its closing band first. Every leg's tile is standable, so outside them all
 	const hazard_settings& rules = context.config.hazard;
 	if (const auto flight = plan_hazard_flight(nav.hazards(), nav.position(), rules.flee_slack_tiles, rules.closing_buffer_tiles, false);
-		flight && m_settle_legs < max_settle_legs && walk_away(context, flight->zone.centre, flight->min_from))
+		flight && m_settle_legs < max_settle_legs && walk_away(context, flight->zone.centre, flight->min_from, threat))
 	{
 		++m_settle_legs;
 		return;
 	}
-	if ((monster || in_zone) && m_settle_legs < max_settle_legs && walk_away(context, monster.value_or(nav.position()), rest_clearance + 2))
+	// A full leg off from the monster, or out of a zone with none in sight from its own tile; keeps_distance turns it from the threat
+	if ((monster || in_zone) && m_settle_legs < max_settle_legs
+		&& walk_away(context, settle_away_from(monster, nav.position()), rest_clearance + 2, threat))
 	{
 		++m_settle_legs;
+		if (threat)
+		{
+			hb::logger::debug<hb::log_channel::brain>("{}: settle leg {} from ({},{}) keeps its distance from ({},{})", context.session.account(),
+				m_settle_legs, nav.position().x, nav.position().y, threat->x, threat->y);
+		}
 		return;
 	}
-	start_rest(context, now);
+	start_rest(context, now);   // no leg (none keeps its distance, or the legs are spent): it stays put
 }
 
 void survival_task::update_settle(task_context& context, bot_time now)
@@ -511,6 +531,22 @@ void survival_task::start_rest(task_context& context, bot_time now)
 	const navigator& nav = session.navigation();
 	think(thought_kind::escape, session.account(), std::format("rests on {} ({},{}) from {}/{} HP, hunger {}{}", nav.map_name(), nav.position().x,
 		nav.position().y, session.hp(), session.character().max_hp, session.character().hunger, session.character().poisoned ? ", poisoned" : ""));
+}
+
+void survival_task::note_fled_from(const navigator& nav, tile_pos attacker)
+{
+	if (nav.map_name() != m_threat_map)
+	{
+		m_escape_start.reset();   // begun on another map: its tile means nothing here
+		m_threat_map = nav.map_name();
+	}
+	m_fled_from = attacker;
+}
+
+std::optional<tile_pos> survival_task::rest_threat(const navigator& nav) const
+{
+	if (nav.map_name() != m_threat_map) return std::nullopt;
+	return escape_threat(m_fled_from, m_escape_start);
 }
 
 bool survival_task::rested(const task_context& context) const
@@ -578,7 +614,11 @@ void survival_task::update_rest(task_context& context, bot_time now)
 	if (!grid) return;
 	const tile_pos from = nav.position();
 	const tile_pos tile{from.x + random_between(context.random, -2, 2), from.y + random_between(context.random, -2, 2)};
-	if (tile != from && !in_danger(m_zones, nav.map_name(), tile) && standable(*grid, nav, from, tile)) nav.walk_to(nav.map_name(), tile.x, tile.y, travel_pace::stroll);
+	if (tile != from && keeps_distance(from, tile, rest_threat(nav)) && !in_danger(m_zones, nav.map_name(), tile)
+		&& standable(*grid, nav, from, tile))
+	{
+		nav.walk_to(nav.map_name(), tile.x, tile.y, travel_pace::stroll);
+	}
 }
 
 void survival_task::update_cast(task_context& context, bot_time now)

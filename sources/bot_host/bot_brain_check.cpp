@@ -517,6 +517,45 @@ static void check_escape_threat(check_list& checks, const game_data& data)
 		std::format("{} tiles", any_way.size()));
 	checks.expect(runs_again(true, false) && !runs_again(false, false) && !runs_again(true, true),
 		"escape recall wait: a hit while it waits out the recall lock starts another leg; untouched it waits; never over a running defence");
+
+	// HH-0704: the rest after an escape never walks back toward what it ran from (live: fled (236,326) to (226,316), then a settle leg
+	// to (232,326) walked onto a stone golem)
+	const tile_pos fled_to{226, 316};
+	const tile_pos escape_start{236, 326};
+	const tile_pos golem{235, 325};
+	checks.expect(escape_threat(golem, escape_start) == std::optional<tile_pos>(golem) && escape_threat(std::nullopt, escape_start)
+		== std::optional<tile_pos>(escape_start) && !escape_threat(std::nullopt, std::nullopt),
+		"escape rest: it keeps its distance from the attacker it fled, else the escape's start; a plain rest from nothing");
+	checks.expect(!keeps_distance(fled_to, {232, 326}, escape_start) && keeps_distance(fled_to, {220, 310}, escape_start)
+		&& keeps_distance(fled_to, {232, 326}, std::nullopt), "escape rest: the live run's leg back toward the escape's start is refused");
+	const tile_pos monster_near{229, 313};
+	checks.expect(settle_away_from(std::nullopt, fled_to) == fled_to && settle_away_from(monster_near, fled_to) == monster_near,
+		"escape rest: a settle leg measures from the nearest monster, else its own tile (never the threat: it could end 2 steps off)");
+	// As settle walks it (survival_task::walk_away: rest_clearance + 2, looking flee_slack 3 past it), out of a zone with no monster in sight
+	const int settle_min = survival_task::rest_clearance + 2;
+	const tile_pos zone_from = settle_away_from(std::nullopt, fled_to);
+	const auto keeps = [&](tile_pos tile) { return keeps_distance(fled_to, tile, golem); };
+	const auto legs = walk_away_tiles(fled_to, zone_from, settle_min, settle_min + 3, keeps);
+	const bool all_keep = !legs.empty() && std::all_of(legs.begin(), legs.end(), [&](tile_pos tile)
+	{
+		return chebyshev(tile, golem) >= chebyshev(fled_to, golem) && chebyshev(tile, fled_to) >= settle_min;
+	});
+	checks.expect(all_keep, "escape rest: every settle leg out of a zone is a full leg and keeps its distance from the attacker",
+		std::format("{} tiles", legs.size()));
+	// A walled pocket (5 steps round it) with the attacker 3 tiles off: no full leg, so the search relaxes, and still keeps its distance
+	const tile_pos close_attacker{229, 319};
+	const auto pocket = [&](tile_pos tile) { return keeps_distance(fled_to, tile, close_attacker) && chebyshev(tile, fled_to) <= 5; };
+	const auto relaxed = walk_away_tiles(fled_to, zone_from, settle_min, settle_min + 3, pocket);
+	const bool relaxed_keep = !relaxed.empty() && std::all_of(relaxed.begin(), relaxed.end(), [&](tile_pos tile)
+	{
+		return chebyshev(tile, fled_to) < settle_min && chebyshev(tile, close_attacker) >= chebyshev(fled_to, close_attacker);
+	});
+	checks.expect(relaxed_keep, "escape rest: a relaxed settle leg (shorter than a full one) keeps its distance from an attacker 3 tiles off",
+		std::format("{} tiles", relaxed.size()));
+	// Walls all round but a corridor toward the attacker (only tiles south-east of it are walkable)
+	const auto corridor = [&](tile_pos tile) { return keeps(tile) && tile.x > fled_to.x && tile.y > fled_to.y; };
+	checks.expect(walk_away_tiles(fled_to, zone_from, settle_min, settle_min + 3, corridor).empty(),
+		"escape rest: with only tiles toward the attacker open no leg is found");
 }
 
 static void check_hazards(check_list& checks, const game_data& data, const bot_config& config, map_cache& maps)

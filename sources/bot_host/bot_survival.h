@@ -268,6 +268,22 @@ std::optional<tile_pos> last_attacker(const bot_session& session, const game_dat
 /// <tags>survival, escape, flee</tags>
 std::optional<tile_pos> flee_from(tile_pos self, std::optional<tile_pos> attacker, std::optional<tile_pos> nearest, bool hit_lately);
 
+/// <summary>What an escape's rest walks keep their distance from (HH-0704): the last attacker it fled from, else the tile the escape
+/// began on; nullopt for a rest that is no escape's (nothing was run from).</summary>
+/// <tags>survival, escape, rest</tags>
+std::optional<tile_pos> escape_threat(std::optional<tile_pos> attacker, std::optional<tile_pos> escape_start);
+
+/// <summary>Whether a rest walk to tile keeps its distance from threat (HH-0704): no closer to it, in steps, than from; any tile with no
+/// threat. A settle leg after an escape once walked back toward the attacker it fled and died on the way.</summary>
+/// <tags>survival, escape, rest</tags>
+bool keeps_distance(tile_pos from, tile_pos tile, std::optional<tile_pos> threat);
+
+/// <summary>What a settle leg measures its length from: the nearest monster, else its own tile (out of a danger zone, a full leg any
+/// way keeps_distance allows). Never the threat itself (HH-0704 review): from a threat far off every tile near the bot is far enough,
+/// and the leg could end two steps away.</summary>
+/// <tags>survival, rest</tags>
+tile_pos settle_away_from(std::optional<tile_pos> monster, tile_pos self);
+
 /// <summary>Whether an escape waiting out the recall lock runs another flight leg (HH-0693): hit lately (next to it, from range or by
 /// something unseen), for the lock cannot run out under hits, and no defence running (it would resume against a gone target after the
 /// leg, HH-0666 review).</summary>

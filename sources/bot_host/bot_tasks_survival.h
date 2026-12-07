@@ -32,9 +32,12 @@ namespace hb::bot_host
 ///   release; a cast cut off by a hit waits the lock out again); else it rests where the flight ended.
 /// - A mage with free hands heals by spell while it rests (heal_to_cast), standing still for each cast.
 /// - Rest: off from any monster within rest_clearance tiles first (settle legs), combat mode off, then stand, now and then a step or
-///   two, until HP reaches the rest share (the logout share for a logout's rest, and no poison). Its HP must rise between checks
-///   progress_check_ms apart (two regeneration ticks of 15 s): after max_stalls checks without, it gives up (hunger 0 stops all
-///   regeneration until it eats, regen_manager.cpp). Bounded by rest_limit_ms (logout_rest_limit_ms before a logout) from the first
+///   two. No settle leg or step takes a tile closer to the escape's threat (where the last attacker it fled or was hit by stood, else
+///   the escape's start; escape_threat, on that map only) than the tile it stands on when it picks (HH-0704: one walked back onto the
+///   attacker); with no such tile it stays put. A plain rest has a threat only once something hits it. Then it stands until HP
+///   reaches the rest share (the logout share for a logout's rest, and no poison). Its HP must rise between checks progress_check_ms
+///   apart (two regeneration ticks of 15 s): after max_stalls checks without, it gives up (hunger 0 stops all regeneration until it
+///   eats, regen_manager.cpp). Bounded by rest_limit_ms (logout_rest_limit_ms before a logout) from the first
 ///   rest's start. A monster hitting it is answered (hit_answer), then it settles again.
 /// - Boxed in (HH-0697): no free side of the 8 round it (navigator::free_sides), a leg that took no step under the hits (the navigator
 ///   fails a flight with no first step at once), or its legs spent while still hit. It breaks out: it swings at the attacker next to it
@@ -119,15 +122,22 @@ private:
 	/// <summary>Leaves the break-out for a flight leg now (why goes to the thought stream).</summary>
 	void run_from_break_out(task_context& context, bot_time now, std::string_view why);
 	void update_recall(task_context& context, bot_time now);
-	/// <summary>A leg off from the nearest monster within rest_clearance, or the rest when none is near (or the legs are spent).</summary>
+	/// <summary>A leg off from the nearest monster within rest_clearance (or out of a danger zone), or the rest when none is near, the
+	/// legs are spent or no leg keeps its distance from the escape's threat (escape_threat, keeps_distance; HH-0704).</summary>
 	void settle(task_context& context, bot_time now);
 	void update_settle(task_context& context, bot_time now);
 	void start_rest(task_context& context, bot_time now);
 	void update_rest(task_context& context, bot_time now);
 	/// <summary>The nearest monster (prey) within reach tiles; nullopt when none.</summary>
 	std::optional<tile_pos> nearest_monster(const task_context& context, int reach) const;
-	/// <summary>Walks to one of tiles away from away_from, min_from or more steps; false when none could start.</summary>
-	bool walk_away(task_context& context, tile_pos away_from, int min_from);
+	/// <summary>Walks to one of tiles away from away_from, min_from or more steps, none of them closer to threat than it stands
+	/// (keeps_distance; a flight leg passes none); false when none could start.</summary>
+	bool walk_away(task_context& context, tile_pos away_from, int min_from, std::optional<tile_pos> threat = std::nullopt);
+	/// <summary>Notes the attacker's tile its rest walks keep their distance from; on another map than the noted tiles the escape's start
+	/// is dropped (HH-0704 review).</summary>
+	void note_fled_from(const navigator& nav, tile_pos attacker);
+	/// <summary>The threat its rest walks keep their distance from (escape_threat); nullopt off the map the tiles were noted on.</summary>
+	std::optional<tile_pos> rest_threat(const navigator& nav) const;
 	/// <summary>Whether the rest's goal is met: the HP share, and for a logout no poison.</summary>
 	bool rested(const task_context& context) const;
 	void finish(task_context& context, bot_time now, std::string_view why);
@@ -163,6 +173,10 @@ private:
 	int m_break_free = 0;                        // free sides when it began (the lowest since): more than that is a side opened
 	int m_break_outs = 0;                        // times it was boxed in this escape
 	int m_settle_legs = 0;
+	// What its rest walks keep their distance from (HH-0704, escape_threat); both cleared by a recall, and meaningless off m_threat_map
+	std::optional<tile_pos> m_escape_start;      // where an escape began; nullopt for a plain rest
+	std::optional<tile_pos> m_fled_from;         // where the last attacker stood when last read (last_attacker: its tile then)
+	std::string m_threat_map;                    // the map both tiles are on
 	// Recall
 	std::optional<bot_time> m_recall_sent_ms;
 	bot_time m_recall_wait_ms = recall_lock_ms;

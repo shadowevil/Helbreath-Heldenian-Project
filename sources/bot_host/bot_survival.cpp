@@ -337,6 +337,21 @@ std::optional<tile_pos> flee_from(tile_pos self, std::optional<tile_pos> attacke
 	return hit_lately ? std::optional<tile_pos>(self) : std::nullopt;
 }
 
+std::optional<tile_pos> escape_threat(std::optional<tile_pos> attacker, std::optional<tile_pos> escape_start)
+{
+	return attacker ? attacker : escape_start;
+}
+
+bool keeps_distance(tile_pos from, tile_pos tile, std::optional<tile_pos> threat)
+{
+	return !threat || chebyshev(*threat, tile) >= chebyshev(*threat, from);
+}
+
+tile_pos settle_away_from(std::optional<tile_pos> monster, tile_pos self)
+{
+	return monster.value_or(self);
+}
+
 bool runs_again(bool hit_lately, bool defending)
 {
 	return hit_lately && !defending;
