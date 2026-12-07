@@ -61,7 +61,7 @@ namespace hb::client::spectate
 	/// <tags>spectate, entity updates, motion</tags>
 	void follow_self(CGame* game, const hb::client::entity_event& ev);
 
-	/// <summary>Once a frame: while spectating the spectate bar is up and the HUD panel down, else the other way round.</summary>
+	/// <summary>Once a frame: while spectating the HUD panel and the spectate cycle dialog above it are up; otherwise the cycle dialog is down.</summary>
 	/// <tags>spectate, hud, dialog</tags>
 	void keep_bar(CGame* game);
 

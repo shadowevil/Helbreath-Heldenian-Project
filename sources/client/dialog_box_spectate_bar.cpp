@@ -18,7 +18,8 @@ namespace hb::client::spectate_bar
 {
 	constexpr int bar_w = 360;
 	constexpr int bar_h = 48;
-	constexpr int bar_margin = 4;   // above the window's bottom edge
+	constexpr int bar_margin = 4;   // above the chat input line
+	constexpr int chat_line_h = 16; // the chat input line, between the HUD panel and this dialog
 	constexpr int arrow_w = 32;
 	constexpr int button_h = hb::client::regular_button.y;
 	constexpr int button_y = (bar_h - button_h) / 2;
@@ -50,6 +51,13 @@ namespace hb::client::spectate_bar
 				{{"position", std::to_string(player.position)}, {"count", std::to_string(player.count)}});
 		return line;
 	}
+
+	/// <summary>The dialog's height plus the gap below it: it sits above the HUD panel and its chat input line
+	/// (y 479 in the 800x600 UI rect).</summary>
+	static int height_above_bottom()
+	{
+		return ICON_PANEL_HEIGHT() + chat_line_h + bar_margin + bar_h;
+	}
 }
 
 namespace bar = hb::client::spectate_bar;
@@ -57,7 +65,7 @@ namespace bar = hb::client::spectate_bar;
 DialogBox_SpectateBar::DialogBox_SpectateBar(CGame* game)
 	: IDialogBox(DialogBoxId::SpectateBar, game)
 {
-	set_default_rect((LOGICAL_WIDTH() - bar::bar_w) / 2, LOGICAL_HEIGHT() - bar::bar_h - bar::bar_margin, bar::bar_w, bar::bar_h);
+	set_default_rect((LOGICAL_WIDTH() - bar::bar_w) / 2, LOGICAL_HEIGHT() - bar::height_above_bottom(), bar::bar_w, bar::bar_h);
 	m_can_close_on_right_click = false;
 
 	m_controls.set_click_sound(bar::play_click);
@@ -99,12 +107,12 @@ cc::input_state DialogBox_SpectateBar::controls_input()
 
 void DialogBox_SpectateBar::on_update()
 {
-	// Bottom centre of the window, where the HUD panel was (a widescreen window is wider than the UI rect)
+	// Centred above the HUD panel, which keeps to the window's bottom edge (a widescreen window is wider than the UI rect)
 	if (m_game->m_Renderer)
 	{
 		const hb::shared::render::screen_extent extent = m_game->m_Renderer->get_screen_extent();
 		m_x = static_cast<short>((LOGICAL_WIDTH() - bar::bar_w) / 2);
-		m_y = static_cast<short>(std::lround(extent.y + extent.height) - bar::bar_h - bar::bar_margin);
+		m_y = static_cast<short>(std::lround(extent.y + extent.height) - bar::height_above_bottom());
 	}
 	m_frame->set_local_bounds({m_x, m_y, bar::bar_w, bar::bar_h});
 	m_alpha = hb::client::dialog_alpha();

@@ -17,6 +17,7 @@
 #include <format>
 #include <string>
 #include "screen_on_game.h"
+#include "spectate_view.h"
 #include "audio_manager.h"
 #include "ui_edges.h"
 
@@ -182,23 +183,27 @@ void DialogBox_HudPanel::draw_status_icons()
 	const int mouse_y = hb::shared::input::get_mouse_y();
 
 	const hb::client::hud_kit& kit = m_game->get_hud_kit();
-	const bool combat_hover = is_in_button(BTN_COMBAT_X1(), BTN_COMBAT_X2());
-	// The kit bar is plain: socket and orb in every mode (peace has its own hover orb), ring on hover
-	const hb::client::hud_combat::type mode = !player().m_is_combat_mode ? hb::client::hud_combat::peace
-		: (player().m_is_safe_attack_mode ? hb::client::hud_combat::safe_attack : hb::client::hud_combat::attack);
-	kit.combat(m_right_dx, m_y, mode, combat_hover);
-
-	if (combat_hover)
+	// A spectating GM cannot act, so the combat orb and crusade icon are left off and the plain bar shows there
+	if (!hb::client::spectate::is_active())
 	{
-		std::string_view tooltip = player().m_is_combat_mode
-			? (player().m_is_safe_attack_mode ? hb::client::tr("ui.hud.status.safe_attack") : hb::client::tr("ui.hud.status.attack"))
-			: hb::client::tr("ui.hud.status.peace");
-		put_string(tooltip_x(mouse_x - 10, tooltip), mouse_y - 20, tooltip, GameColors::UITooltip);
-	}
+		const bool combat_hover = is_in_button(BTN_COMBAT_X1(), BTN_COMBAT_X2());
+		// The kit bar is plain: socket and orb in every mode (peace has its own hover orb), ring on hover
+		const hb::client::hud_combat::type mode = !player().m_is_combat_mode ? hb::client::hud_combat::peace
+			: (player().m_is_safe_attack_mode ? hb::client::hud_combat::safe_attack : hb::client::hud_combat::attack);
+		kit.combat(m_right_dx, m_y, mode, combat_hover);
 
-	if (m_game->on_game()->m_is_crusade_mode && player().m_crusade_duty != 0)
-	{
-		kit.crusade(m_right_dx, m_y, player().m_aresden, is_in_button(BTN_CRUSADE_X1(), BTN_CRUSADE_X2()));
+		if (combat_hover)
+		{
+			std::string_view tooltip = player().m_is_combat_mode
+				? (player().m_is_safe_attack_mode ? hb::client::tr("ui.hud.status.safe_attack") : hb::client::tr("ui.hud.status.attack"))
+				: hb::client::tr("ui.hud.status.peace");
+			put_string(tooltip_x(mouse_x - 10, tooltip), mouse_y - 20, tooltip, GameColors::UITooltip);
+		}
+
+		if (m_game->on_game()->m_is_crusade_mode && player().m_crusade_duty != 0)
+		{
+			kit.crusade(m_right_dx, m_y, player().m_aresden, is_in_button(BTN_CRUSADE_X1(), BTN_CRUSADE_X2()));
+		}
 	}
 
 	// Map message / coordinates (or remaining EXP when Ctrl pressed)
@@ -257,7 +262,7 @@ void DialogBox_HudPanel::draw_icon_buttons()
 
 void DialogBox_HudPanel::draw_super_attack_overlay()
 {
-	if (player().m_super_attack_left <= 0) return;
+	if ((player().m_super_attack_left <= 0) || hb::client::spectate::is_active()) return;
 
 	int btnX = BTN_COMBAT_X1();
 	int btnY = BTN_Y1();
@@ -293,6 +298,11 @@ void DialogBox_HudPanel::on_draw()
 
 bool DialogBox_HudPanel::on_click()
 {
+	// Spectating: the hidden crusade and combat areas take the click and do nothing
+	if (hb::client::spectate::is_active()
+		&& (is_in_button(BTN_CRUSADE_X1(), BTN_CRUSADE_X2()) || is_in_button(BTN_COMBAT_X1(), BTN_COMBAT_X2())))
+		return true;
+
 	if (is_in_button(BTN_CRUSADE_X1(), BTN_CRUSADE_X2()))
 	{
 		if (!m_game->on_game()->m_is_crusade_mode) return false;

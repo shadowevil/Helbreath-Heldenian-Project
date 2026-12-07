@@ -226,16 +226,16 @@ namespace hb::client::spectate
 
 	void keep_bar(CGame* game)
 	{
+		// The HUD panel stays up while watching (it hides its own combat controls); only the cycle dialog comes and goes
 		DialogBoxManager& dialogs = game->get_dialog_box_manager();
 		if (is_active())
 		{
-			if (dialogs.is_enabled(DialogBoxId::HudPanel)) dialogs.disable_dialog_box(DialogBoxId::HudPanel);
+			if (!dialogs.is_enabled(DialogBoxId::HudPanel)) dialogs.enable_dialog_box(DialogBoxId::HudPanel, 0, 0, 0);
 			if (!dialogs.is_enabled(DialogBoxId::SpectateBar)) dialogs.enable_dialog_box(DialogBoxId::SpectateBar, 0, 0, 0);
 		}
 		else if (dialogs.is_enabled(DialogBoxId::SpectateBar))
 		{
 			dialogs.disable_dialog_box(DialogBoxId::SpectateBar);
-			dialogs.enable_dialog_box(DialogBoxId::HudPanel, 0, 0, 0);
 		}
 	}
 
