@@ -397,6 +397,7 @@ DocProject/Help/html
 
 # Claude session scratch (global layout) and tool output
 .claude/scratch/
+.claude/metrics/bot_digest/
 .claude/hooks/log/
 /.claude/local/
 !/.claude/hooks/RULES.md
