@@ -9,6 +9,7 @@
 - d-085 Crusade duties will require the right guild; the check waits for the guild rebuild. Before changing crusade duty selection.
 - d-121 Heldenian: no preparation phase for now, a GM start command, the war's id saved with the character. Before changing Heldenian start or points.
 - d-124 World events are started and ended with one GM command, /event. Before adding an event command.
+- d-187 btfield's level-20 random spawn entry 53 (YW-Elvine) becomes the Beholder (22), the PM's call on the user's delegation. Before changing random-spawn tables.
 
 ## d-068 The 3.82 NPC content stays and its lookups are fixed
 
@@ -62,3 +63,10 @@
 - Date: 2026-12-05.
 - Quotes, as chosen answers: "Build both (3.82)" (the command hall's hire links give the 3.82 owner-bound summon scrolls 875-880 for construction points during Heldenian, and its teleport rows send the Heldenian teleport request; both are new 3.82 features under d-055); "Text says 3, keep 12 (2.20)" (the flag page states the real 3 EK cost; the number of flags stays 2.20's 12).
 - Recorded in: HH-0442.
+
+## d-187 btfield level-20 random spawn: Beholder, not YW-Elvine
+
+- Date: 2026-12-07.
+- Quote: "I don't remember btfield so follow 2.20 and 3.82 and your best judgement" (answering whether `random_mob_generator_level` 20's 5% result 53, YW-Elvine, should be a Beholder, 22, or stay).
+- Decided: on the user's delegation, the PM chose the Beholder (22): 53 is a stale id from the 3.82 table renumbering, 2.20 has no war unit there, and a crusade unit outside a crusade fits neither version.
+- Recorded in: HH-0696.
