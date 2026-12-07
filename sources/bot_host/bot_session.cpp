@@ -1077,6 +1077,7 @@ void bot_session::on_killed(const char* data, std::size_t size)
 
 	// The killer: an NPC's localization key, else a player's name (client network_messages_combat.cpp)
 	std::string killer = "unknown";
+	bool by_player = false;
 	if (const auto* killed = hb::net::PacketCast<hb::net::PacketNotifyKilled>(data, size))
 	{
 		if (killed->npc_name_key_size > 0 && killed->npc_name_key_size <= sizeof(killed->npc_name_key))
@@ -1086,11 +1087,12 @@ void bot_session::on_killed(const char* data, std::size_t size)
 		else if (killed->npc_name_key_size == 0)
 		{
 			killer = read_fixed(killed->player_name);
+			by_player = !killer.empty();
 		}
 	}
 	const tile_pos pos = m_nav.position();
 	if (killer.empty()) killer = "unknown";
-	m_last_death = death_note{killer, m_nav.map_name(), pos, m_stats.level};
+	m_last_death = death_note{killer, m_nav.map_name(), pos, m_stats.level, by_player};
 	hb::logger::warn<hb::log_channel::sessions>("{}: killed by {} on {} ({},{}) (death {}, hp was {})", m_account, killer, m_nav.map_name(), pos.x,
 		pos.y, m_deaths, hp_before);
 	if (m_state == state::logging_out)

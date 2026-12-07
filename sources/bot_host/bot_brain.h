@@ -14,6 +14,8 @@
 #include "bot_survival.h"
 #include <cstdint>
 #include <filesystem>
+#include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <random>
@@ -26,6 +28,8 @@ namespace hb::bot_host
 class bot_session;
 class bot_task;
 class game_data;
+class invite_board;
+struct seen_entity;
 struct task_context;
 
 /// <summary>What the bot's hunts came to this session, for the progress CSV and the logs.</summary>
@@ -151,6 +155,15 @@ public:
 	bool wants_escape(const bot_session& session, const bot_task& task, bot_time now) const;
 	/// <summary>The escape task (flee, recall, rest), logged as a decision and counted.</summary>
 	std::unique_ptr<bot_task> escape_task(task_context& context);
+	/// <summary>Every tick in the game after wants_escape (HH-0672, d-168): a task to take over from task, or nullptr. Notes players'
+	/// attacks in their grudges (every attack_check_ms); answers a player hitting it (answer_attack) unless it fights or runs already; else,
+	/// every pvp.scan_ms at a safe point, may start a fight or leave a hunt for a grudge (start_fight). bots names the host's own bots.</summary>
+	std::unique_ptr<bot_task> pvp_step(task_context& context, bot_task& task, bool leaving, const invite_board& bots, bot_time now);
+	/// <summary>A fight with a player ended (pvp_task): no new fight for pvp.fight_cooldown_seconds, none with that player for
+	/// target_cooldown_seconds; a win goes into its grudge, and the brain file is saved.</summary>
+	void note_pvp_end(std::string_view name, bool won, bot_time now);
+	/// <summary>The grudge weight of a player now (0 for one it does not remember).</summary>
+	double grudge_of(std::string_view name) const;
 	survival_guard& survival() { return m_survival; }
 	void note_recall() { ++m_counters.recalls; }
 	void note_rest() { ++m_counters.rests; }
@@ -183,6 +196,8 @@ public:
 	static constexpr bot_time trip_backoff_ms = 10 * 60 * 1000;
 	static constexpr int traveller_soon_level = 15;   // from here a traveller goes to join at its next choice (exp stops at 19)
 	static constexpr bot_time attacked_window_ms = 1500;
+	static constexpr bot_time attack_check_ms = 250;     // players' attacks are looked for this often (HH-0672)
+	static constexpr bot_time answer_retry_ms = 500;     // an attack it could neither answer nor run from is weighed again this much later
 
 	/// <summary>A hunt's time at its spot ended (HH-0669): the visit is folded into the brain file's record of the spot (bot_spots.h
 	/// learn_visit) and the file saved. went_well: it found prey and lived (the next choice favours the spot, last_spot_bonus); bad_end:
@@ -250,6 +265,22 @@ private:
 	errand_call assess_errand(const bot_session& session, std::string_view home_town) const;
 	/// <summary>A town errand when one is due and may start (errand_may_start); nullptr otherwise, note saying why not.</summary>
 	std::unique_ptr<bot_task> make_errand(task_context& context, std::string& note);
+
+	/// <summary>The player attacking it now (HH-0672): the last whose swing hit its tile within escape.attacker_memory_ms, where the rules
+	/// let it land or its HP fell within attacked_window_ms; else, when its HP
+	/// fell within attacked_window_ms and no NPC hit it, a player who cast within that window and may hit it (a spell names no target).</summary>
+	const seen_entity* player_attacker(const task_context& context, bot_time now) const;
+	/// <summary>Each player attacking it counts one attack in their grudge, once per pvp.attack_memory_seconds.</summary>
+	void note_player_attacks(const task_context& context, bot_time now);
+	/// <summary>The answer to a player's attack (answer_of on the odds against the answer line): a pvp_task, or the escape; cornered (no
+	/// escape may start yet) it fights back where the rules let it, else nothing. Logged as a decision.</summary>
+	std::unique_ptr<bot_task> answer_attack(task_context& context, const seen_entity& attacker, bot_time now);
+	/// <summary>A fight it starts (see pvp_task): the player whose odds best beat its start line (verdict_accepted, not on cooldown, a bot
+	/// only with pvp.attack_bots), its odds read through one slip roll; or, a timid bot facing a player whose grudge reaches grudge_avoid,
+	/// its hunt asked to stop. nullptr otherwise.</summary>
+	std::unique_ptr<bot_task> start_fight(task_context& context, bot_task& task, const invite_board& bots, bot_time now);
+	/// <summary>Adds one to a count of a player's grudge (faded first), stamps it, and forgets the stale grudges.</summary>
+	void add_to_grudge(std::string_view name, double grudge_record::* count);
 
 	/// <summary>A stat request out: what it added and the character before it.</summary>
 	struct stat_request
@@ -326,6 +357,16 @@ private:
 	bool m_visit_open = false;                    // a hunt holds an open visit (note_visit_open .. note_spot_visit); reset at each login
 
 	bot_social m_social;                          // chat, party and trade (HH-0670); reset at each login
+
+	// PvP (HH-0672); reset at each login (the grudges are the brain file's)
+	bot_time m_next_attack_check_ms = 0;
+	std::optional<std::uint16_t> m_attacker_id;                        // the player attacking it at the last attack check
+	bot_time m_next_answer_ms = 0;
+	bot_time m_next_pvp_scan_ms = 0;
+	bot_time m_pvp_after_ms = 0;                                       // no fight started before this
+	std::map<std::string, bot_time, std::less<>> m_pvp_target_after;   // name -> no fight started with them before this
+	std::map<std::string, bot_time, std::less<>> m_attack_noted;       // name -> their last attack counted in the grudge
+	std::map<std::string, bot_time, std::less<>> m_avoided;            // name -> a hunt left for them; not again before this
 };
 
 } // namespace hb::bot_host

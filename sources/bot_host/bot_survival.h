@@ -199,14 +199,15 @@ threat_source threat_source_of(const seen_entity& npc, const npc_info& info, bot
 /// <tags>survival, threat</tags>
 int threat_round(const bot_session& session, const game_data& data, bot_time now, bot_time memory_ms, std::uint16_t except = 0);
 
-/// <summary>Whether something attacks the bot now: a monster next to it swung at it (monster_attacks_me), or any NPC hit it within
-/// memory_ms from wherever it stands (HH-0693).</summary>
+/// <summary>Whether something attacks the bot now: a monster next to it swung at it (monster_attacks_me), or any NPC or player (HH-0672)
+/// hit it within memory_ms from wherever it stands (HH-0693).</summary>
 /// <tags>survival, threat, escape</tags>
-bool under_attack(const bot_session& session, bot_time now, bot_time memory_ms);
+bool under_attack(const bot_session& session, const game_data& data, bot_time now, bot_time memory_ms);
 
-/// <summary>The tile of the NPC that hit the bot last within memory_ms, from any range; nullopt when none did.</summary>
+/// <summary>The tile of the NPC or player (HH-0672) that hit the bot last within memory_ms, from any range; nullopt when none did. A
+/// player's swing counts only as player_swing_counts reads it (a refused swing is no attack).</summary>
 /// <tags>survival, threat, escape</tags>
-std::optional<tile_pos> last_attacker(const bot_session& session, bot_time now, bot_time memory_ms);
+std::optional<tile_pos> last_attacker(const bot_session& session, const game_data& data, bot_time now, bot_time memory_ms);
 
 /// <summary>What a flight leg runs from (HH-0693): the attacker, else the nearest monster, else its own tile when it was hit lately (an
 /// attacker it cannot see: any way off is a leg); nullopt only when nothing hit it and nothing is near, so a bot under hits always has a

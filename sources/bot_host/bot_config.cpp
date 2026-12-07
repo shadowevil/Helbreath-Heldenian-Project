@@ -78,6 +78,7 @@ static void for_each_trait(ranges_type& ranges, visitor&& visit)
 	visit("session_minutes", ranges.session_minutes);
 	visit("pause_scale", ranges.pause_scale);
 	visit("intelligence", ranges.intelligence);
+	visit("aggression", ranges.aggression);
 }
 
 /// <summary>The wander keys that are range-checked (HH-0688: a wrong turn's shape), in one place for writing, reading and checking:
@@ -306,6 +307,46 @@ static void for_each_escape_key(settings_type& s, visitor&& visit)
 	visit("leg_retry_ms", s.leg_retry_ms, 50, 5000);
 }
 
+/// <summary>The PvP keys with their ranges (d-167, HH-0672), in one place for writing, reading and checking.</summary>
+/// <tags>bots.json, pvp</tags>
+template <typename settings_type, typename visitor>
+static void for_each_pvp_key(settings_type& s, visitor&& visit)
+{
+	visit("start_fights", s.start_fights, false, true);
+	visit("attack_bots", s.attack_bots, false, true);
+	visit("allow_crimes", s.allow_crimes, false, true);
+	visit("scan_ms", s.scan_ms, 250, 60000);
+	visit("numbers_radius", s.numbers_radius, 1, 15);
+	visit("start_odds", s.start_odds, 0.1, 20.0);
+	visit("answer_odds", s.answer_odds, 0.05, 20.0);
+	visit("aggression_weight", s.aggression_weight, 0.0, 10.0);
+	visit("caution_weight", s.caution_weight, 0.0, 10.0);
+	visit("min_aggression", s.min_aggression, 0.0, 1.0);
+	visit("crime_min_aggression", s.crime_min_aggression, 0.0, 1.0);
+	visit("level_weight", s.level_weight, 0.0, 5.0);
+	visit("gear_weight", s.gear_weight, 0.0, 5.0);
+	visit("hp_weight", s.hp_weight, 0.0, 5.0);
+	visit("numbers_weight", s.numbers_weight, 0.0, 5.0);
+	visit("record_weight", s.record_weight, 0.0, 5.0);
+	visit("gear_price_unit", s.gear_price_unit, 1.0, 10000000.0);
+	visit("grudge_seek", s.grudge_seek, 0.0, 5.0);
+	visit("grudge_avoid", s.grudge_avoid, 0.0, 100.0);
+	visit("grudge_memory_hours", s.grudge_memory_hours, 0.1, 1000.0);
+	visit("max_grudges", s.max_grudges, 1, 1000);
+	visit("attack_memory_seconds", s.attack_memory_seconds, 5, 3600);
+	visit("fight_cooldown_seconds", s.fight_cooldown_seconds, 0, 3600);
+	visit("target_cooldown_seconds", s.target_cooldown_seconds, 0, 86400);
+	visit("max_fight_seconds", s.max_fight_seconds, 10, 3600);
+	visit("approach_timeout_seconds", s.approach_timeout_seconds, 2, 300);
+	visit("leave_odds_share", s.leave_odds_share, 0.0, 1.0);
+	visit("kill_credit_ms", s.kill_credit_ms, 500, 20000);
+	visit("loot_window_ms", s.loot_window_ms, 500, 60000);
+	visit("hit_landing_ms", s.hit_landing_ms, 200, 5000);
+	visit("damage_window_ms",s.damage_window_ms, 1000, 120000);
+	visit("misjudge_mild", s.misjudge_mild, 1.0, 10.0);
+	visit("misjudge_gross", s.misjudge_gross, 1.0, 20.0);
+}
+
 /// <summary>The chat keys with their ranges (d-167, HH-0670), in one place for writing, reading and checking: visit(name, field, low,
 /// high).</summary>
 /// <tags>bots.json, chat</tags>
@@ -481,6 +522,8 @@ static ordered_json to_json(const bot_config& config)
 	for_each_hunt_key(config.hunt, [&hunt](const char* name, const auto& field, auto, auto) { hunt[name] = field; });
 	ordered_json escape = ordered_json::object();
 	for_each_escape_key(config.escape, [&escape](const char* name, const auto& field, auto, auto) { escape[name] = field; });
+	ordered_json pvp = ordered_json::object();
+	for_each_pvp_key(config.pvp, [&pvp](const char* name, const auto& field, auto, auto) { pvp[name] = field; });
 	ordered_json chat = ordered_json::object();
 	for_each_chat_key(config.chat, [&chat](const char* name, const auto& field, auto, auto) { chat[name] = field; });
 	ordered_json party = ordered_json::object();
@@ -549,6 +592,7 @@ static ordered_json to_json(const bot_config& config)
 		{"pack", pack},
 		{"hunt", hunt},
 		{"escape", escape},
+		{"pvp", pvp},
 		{"chat", chat},
 		{"party", party},
 		{"trade", trade},
@@ -695,6 +739,11 @@ static bot_config from_json(const ordered_json& root)
 	{
 		bad += std::format("{}brain.personality.intelligence = [{}, {}] is outside 0..1", bad.empty() ? "" : "; ", wit.min, wit.max);
 	}
+	const trait_range& aggression = config.brain.personality.aggression;
+	if (aggression.min < 0.0 || aggression.max > 1.0)
+	{
+		bad += std::format("{}brain.personality.aggression = [{}, {}] is outside 0..1", bad.empty() ? "" : "; ", aggression.min, aggression.max);
+	}
 	const auto intelligence = brain.find("intelligence");
 	const ordered_json curve = intelligence != brain.end() ? *intelligence : ordered_json::object();
 	for_each_intelligence_key(config.brain.intelligence, [&curve, &bad](const char* name, auto& field, auto low, auto high)
@@ -805,6 +854,8 @@ static bot_config from_json(const ordered_json& root)
 	};
 	read_section("hunt", config.hunt, [](auto& s, auto&& visit) { for_each_hunt_key(s, visit); });
 	read_section("escape", config.escape, [](auto& s, auto&& visit) { for_each_escape_key(s, visit); });
+	read_section("pvp", config.pvp, [](auto& s, auto&& visit) { for_each_pvp_key(s, visit); });
+	if (config.pvp.misjudge_mild > config.pvp.misjudge_gross) bad += std::format("{}pvp.misjudge_mild is above misjudge_gross", bad.empty() ? "" : "; ");
 	const chat_settings& c = config.chat;
 	read_section("chat", config.chat, [](auto& s, auto&& visit) { for_each_chat_key(s, visit); });
 	if (c.reply_delay_min_ms > c.reply_delay_max_ms) bad += std::format("{}chat.reply_delay_min_ms is above reply_delay_max_ms", bad.empty() ? "" : "; ");

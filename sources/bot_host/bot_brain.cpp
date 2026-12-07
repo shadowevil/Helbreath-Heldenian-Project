@@ -3,13 +3,16 @@
 #include "bot_brain.h"
 #include "bot_game_data.h"
 #include "bot_log_channels.h"
+#include "bot_party.h"
 #include "bot_planner.h"
+#include "bot_pvp.h"
 #include "bot_routes.h"
 #include "bot_session.h"
 #include "bot_spots.h"
 #include "bot_stat_plan.h"
 #include "bot_tasks.h"
 #include "bot_tasks_hunt.h"
+#include "bot_tasks_pvp.h"
 #include "bot_tasks_survival.h"
 #include "bot_tasks_errand.h"
 #include "bot_tasks_town.h"
@@ -85,6 +88,14 @@ void bot_brain::on_login()
 	m_unpaid_in_row = 0;
 	m_cast_backoff_until_ms = 0;
 	m_study_refused_ms.reset();
+	m_next_attack_check_ms = 0;
+	m_attacker_id.reset();
+	m_next_answer_ms = 0;
+	m_next_pvp_scan_ms = 0;
+	m_pvp_after_ms = 0;
+	m_pvp_target_after.clear();
+	m_attack_noted.clear();
+	m_avoided.clear();
 }
 
 void bot_brain::update(const bot_session& session, bot_time now)
@@ -334,7 +345,7 @@ bool bot_brain::wants_escape(const bot_session& session, const bot_task& task, b
 	}
 	const bot_character& character = session.character();
 	const auto last_drop = session.last_hp_drop_ms();
-	const bool attacked = under_attack(session, now, m_config.escape.attacker_memory_ms)
+	const bool attacked = under_attack(session, m_data, now, m_config.escape.attacker_memory_ms)
 		|| (!character.poisoned && last_drop && !reached(now, *last_drop + attacked_window_ms));
 	if (!attacked) return false;   // the view (a bag scan) only when attacked
 	const survival_view view = view_of(session, true);
@@ -358,6 +369,190 @@ std::unique_ptr<bot_task> bot_brain::escape_task(task_context& context)
 	return std::make_unique<survival_task>(context, survival_task::mode::escape, reason);
 }
 
+double bot_brain::grudge_of(std::string_view name) const
+{
+	const grudge_record* grudge = find_grudge(m_knowledge.grudges(), name);
+	return grudge ? grudge_weight(*grudge, m_knowledge.play_seconds(), m_config.pvp.grudge_memory_hours * 3600.0) : 0.0;
+}
+
+void bot_brain::add_to_grudge(std::string_view name, double grudge_record::* count)
+{
+	const double memory = m_config.pvp.grudge_memory_hours * 3600.0;
+	grudge_record& grudge = grudge_for(m_knowledge.grudges(), name, m_knowledge.play_seconds(), memory);
+	grudge.*count += 1.0;
+	grudge.unix_time = unix_seconds();
+	forget_old_grudges(m_knowledge.grudges(), m_knowledge.play_seconds(), memory, m_config.pvp.max_grudges);
+}
+
+const seen_entity* bot_brain::player_attacker(const task_context& context, bot_time now) const
+{
+	const bot_session& session = context.session;
+	const auto players = session.navigation().view().players();
+	const seen_entity* last = nullptr;
+	for (const seen_entity* player : players)
+	{
+		if (!player->name.empty() && hit_me_lately(*player, now, m_config.escape.attacker_memory_ms)
+			&& (!last || *player->hit_me_ms > *last->hit_me_ms) && player_swing_counts(session, m_data, *player, now))
+		{
+			last = player;
+		}
+	}
+	if (last) return last;
+	// A spell names no target: an HP fall (not poison) no NPC explains, with a caster in view who may hit it
+	const auto drop = session.last_hp_drop_ms();
+	if (session.character().poisoned || !drop || reached(now, *drop + attacked_window_ms) || under_attack(session, m_data, now, m_config.escape.attacker_memory_ms))
+	{
+		return nullptr;
+	}
+	const map_info* map = m_data.world().find_map(session.navigation().map_name());
+	const pvp_fighter self = self_fighter(session);
+	for (const seen_entity* player : players)
+	{
+		if (player->name.empty() || !player->cast_ms || reached(now, *player->cast_ms + attacked_window_ms)) continue;
+		if (pvp_verdict_of(fighter_of(*player), self, map, in_own_party(session, *player)) != pvp_verdict::refused) return player;
+	}
+	return nullptr;
+}
+
+void bot_brain::note_player_attacks(const task_context& context, bot_time now)
+{
+	if (!reached(now, m_next_attack_check_ms)) return;
+	m_next_attack_check_ms = now + attack_check_ms;
+	const seen_entity* attacker = player_attacker(context, now);
+	m_attacker_id = attacker ? std::optional<std::uint16_t>(attacker->id) : std::nullopt;
+	if (!attacker) return;
+	const auto noted = m_attack_noted.find(attacker->name);
+	if (noted != m_attack_noted.end() && !reached(now, noted->second + static_cast<bot_time>(m_config.pvp.attack_memory_seconds) * 1000))
+	{
+		noted->second = now;   // the same attack goes on
+		return;
+	}
+	m_attack_noted[attacker->name] = now;
+	add_to_grudge(attacker->name, &grudge_record::attacks);
+	hb::logger::log<hb::log_channel::brain>("{}: pvp: attacked by {} ({}); grudge weight {:.2f}", m_knowledge.account(), attacker->name,
+		attacker->side, grudge_of(attacker->name));
+}
+
+std::unique_ptr<bot_task> bot_brain::pvp_step(task_context& context, bot_task& task, bool leaving, const invite_board& bots, bot_time now)
+{
+	if (!m_character_known || context.session.dead()) return nullptr;
+	note_player_attacks(context, now);
+	if (task.name() == "pvp" || task.name() == "escape") return nullptr;   // fighting or running already
+	if (reached(now, m_next_answer_ms) && m_attacker_id)
+	{
+		// The attacker note_player_attacks found (every attack_check_ms), still in view
+		if (const seen_entity* attacker = context.session.navigation().view().find(*m_attacker_id))
+		{
+			if (auto answer = answer_attack(context, *attacker, now)) return answer;
+			m_next_answer_ms = now + answer_retry_ms;
+			return nullptr;
+		}
+	}
+	if (leaving) return nullptr;
+	return start_fight(context, task, bots, now);
+}
+
+std::unique_ptr<bot_task> bot_brain::answer_attack(task_context& context, const seen_entity& attacker, bot_time now)
+{
+	const pvp_settings& settings = m_config.pvp;
+	const personality& traits = m_knowledge.traits();
+	const pvp_verdict::type verdict = verdict_now(context, attacker);
+	const pvp_reading reading = read_odds(context, attacker, now);
+	const double line = pvp_line(settings, settings.answer_odds, traits.aggression, traits.caution);
+	const std::string why = std::format("{} ({}) hit it: hitting back is {}, odds {:.2f} against a line of {:.2f} ({})", attacker.name, attacker.side,
+		pvp_verdict_name(verdict), reading.odds, line, describe_reading(reading));
+	if (answer_of(settings, traits.aggression, verdict, reading.odds, line) == pvp_answer::fight)
+	{
+		log_decision(context, std::format("pvp answer 1.00 (fights back: {})", why));
+		return std::make_unique<pvp_task>(context, attacker, pvp_task::kind::answer, why);
+	}
+	if (may_escape_again(false, false, std::nullopt, m_last_escape_ms, now))
+	{
+		log_decision(context, std::format("pvp answer: runs ({})", why));
+		return escape_task(context);
+	}
+	// Cornered (an escape just ran): it fights back where the rules let it, else it bears it and its task's own answer walks it off
+	if (!verdict_accepted(settings, traits.aggression, verdict)) return nullptr;
+	log_decision(context, std::format("pvp answer 1.00 (cornered, fights back: {})", why));
+	return std::make_unique<pvp_task>(context, attacker, pvp_task::kind::cornered, why);
+}
+
+std::unique_ptr<bot_task> bot_brain::start_fight(task_context& context, bot_task& task, const invite_board& bots, bot_time now)
+{
+	const pvp_settings& settings = m_config.pvp;
+	if (!reached(now, m_next_pvp_scan_ms)) return nullptr;
+	m_next_pvp_scan_ms = now + settings.scan_ms;
+	// A safe point: between fights of a hunt, or on a walk about town; never on an errand, a rest or held by a trade or party ask
+	const bool safe_point = (task.name() == "hunt" || task.name() == "wander") && !task.busy_fighting() && !social_hold(now);
+	if (!safe_point) return nullptr;
+	const personality& traits = m_knowledge.traits();
+	// Rested enough for a fight it picks (a hurt bot answers attacks but starts none)
+	const bool fit = reached(now, m_pvp_after_ms) && !wants_rest(view_of(context.session, false), thresholds());
+	const auto shuns = [&](double grudge) { return grudge > 0.0 && grudge >= settings.grudge_avoid && traits.aggression < 0.5; };
+
+	const seen_entity* best = nullptr;
+	pvp_reading best_reading;
+	double best_line = 0.0;
+	double best_grudge = 0.0;
+	const seen_entity* shunned = nullptr;
+	for (const seen_entity* player : context.session.navigation().view().players())
+	{
+		if (player->name.empty()) continue;
+		const double grudge = grudge_of(player->name);
+		const auto cooldown = m_pvp_target_after.find(player->name);
+		const bool cooling = cooldown != m_pvp_target_after.end() && !reached(now, cooldown->second);
+		if (!fit || !may_start_fight(settings, traits.aggression, verdict_now(context, *player), bots.is_bot(player->name), cooling))
+		{
+			if (shuns(grudge)) shunned = player;
+			continue;
+		}
+		const pvp_reading reading = read_odds(context, *player, now);
+		const double line = start_line(settings, traits.aggression, traits.caution, grudge);
+		if (!best || reading.odds / line > best_reading.odds / best_line)
+		{
+			best = player;
+			best_reading = reading;
+			best_line = line;
+			best_grudge = grudge;
+		}
+	}
+	if (best)
+	{
+		// One slip roll a scan, on its best candidate: a misjudged target looks easier than it is (HH-0688)
+		const wits wit = mind();
+		const double odds = misjudged_odds(settings, best_reading.odds, wit, m_random);
+		if (odds >= best_line)
+		{
+			if (odds != best_reading.odds) wit.note(m_knowledge.account(), "pvp odds", std::format("reads {:.2f} as {:.2f} against {}", best_reading.odds, odds, best->name));
+			const std::string why = std::format("{} ({}{}), odds {:.2f} against a line of {:.2f} ({}), grudge {:.2f}", best->name, best->side,
+				best->pk ? ", a criminal" : "", odds, best_line, describe_reading(best_reading), best_grudge);
+			log_decision(context, std::format("pvp 1.00 (attacks {})", why));
+			return std::make_unique<pvp_task>(context, *best, pvp_task::kind::start, why);
+		}
+		if (shuns(best_grudge)) shunned = best;
+	}
+	if (shunned && task.name() == "hunt")
+	{
+		const auto avoided = m_avoided.find(shunned->name);
+		if (avoided != m_avoided.end() && !reached(now, avoided->second)) return nullptr;
+		m_avoided[shunned->name] = now + static_cast<bot_time>(settings.target_cooldown_seconds) * 1000;
+		hb::logger::log<hb::log_channel::brain>("{}: pvp: leaves its hunt: {} ({}) is here, grudge {:.2f}, and it would not fight them",
+			m_knowledge.account(), shunned->name, shunned->side, grudge_of(shunned->name));
+		task.request_stop();
+	}
+	return nullptr;
+}
+
+void bot_brain::note_pvp_end(std::string_view name, bool won, bot_time now)
+{
+	const pvp_settings& settings = m_config.pvp;
+	m_pvp_after_ms = now + static_cast<bot_time>(settings.fight_cooldown_seconds) * 1000;
+	m_pvp_target_after[std::string(name)] = now + static_cast<bot_time>(settings.target_cooldown_seconds) * 1000;
+	if (!won || name.empty()) return;
+	add_to_grudge(name, &grudge_record::wins);
+	m_knowledge.save(m_knowledge_dir);
+}
+
 void bot_brain::record_death(const bot_session& session, bot_time now)
 {
 	const auto& last = session.last_death();
@@ -369,6 +564,13 @@ void bot_brain::record_death(const bot_session& session, bot_time now)
 	forget_old_deaths(deaths, m_knowledge.play_seconds());
 	hb::logger::log<hb::log_channel::brain>("{}: died on {} ({},{}) at level {} to {} (npc config {}); {} deaths remembered", m_knowledge.account(),
 		last->map, last->tile.x, last->tile.y, last->level, last->killer, config, deaths.size());
+	if (last->by_player)
+	{
+		// A player killed it (HH-0672): a loss in its grudge against them
+		add_to_grudge(last->killer, &grudge_record::kills);
+		hb::logger::log<hb::log_channel::brain>("{}: pvp: a grudge against {} (weight {:.2f})", m_knowledge.account(), last->killer,
+			grudge_of(last->killer));
+	}
 	// Dead on the way out of a spot (an escape dropped the visit, then the walk away killed it): the spot pays for it
 	if (!m_visit_open && m_last_visit
 		&& died_leaving(m_config.travel, m_last_visit->spot, last->map, unix_seconds() - m_last_visit->closed_unix)

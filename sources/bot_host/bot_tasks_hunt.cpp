@@ -577,7 +577,7 @@ void hunt_task::on_hit_idle(task_context& context, bot_time now)
 	if (scan(context, now)) return;
 	const navigator& nav = context.session.navigation();
 	// Whatever hit it last, next to it or from range (HH-0693); with no attacker seen, any way off
-	const tile_pos away = last_attacker(context.session, now, context.config.escape.attacker_memory_ms).value_or(nav.position());
+	const tile_pos away = last_attacker(context.session, context.data, now, context.config.escape.attacker_memory_ms).value_or(nav.position());
 	hb::logger::debug<hb::log_channel::brain>("{}: hit while not fighting at {} HP; walks on", context.session.account(), context.session.hp());
 	roam(context, now, away, retreat_distance);
 }

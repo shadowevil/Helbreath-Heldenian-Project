@@ -51,6 +51,9 @@ set(BOT_HOST_SOURCES
     bot_tasks_hunt.cpp
     bot_tasks_survival.cpp
     bot_survival.cpp
+    bot_pvp.cpp
+    bot_pvp_check.cpp
+    bot_tasks_pvp.cpp
     bot_planner.cpp
     bot_stat_plan.cpp
     bot_tasks_town.cpp

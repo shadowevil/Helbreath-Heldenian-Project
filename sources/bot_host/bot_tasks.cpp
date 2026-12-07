@@ -124,7 +124,7 @@ hit_answer::result hit_answer::update(task_context& context, std::string_view ta
 	const int hp = session.hp();
 	const bool hit = hp < m_checked_hp;
 	m_checked_hp = hp;
-	if (!hit || m_answers >= max_answers || !under_attack(session, now, context.config.escape.attacker_memory_ms)) return result::none;
+	if (!hit || m_answers >= max_answers || !under_attack(session, context.data, now, context.config.escape.attacker_memory_ms)) return result::none;
 
 	navigator& nav = session.navigation();
 	if (nav.status() == task_status::running) nav.cancel();

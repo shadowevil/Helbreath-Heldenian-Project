@@ -37,6 +37,16 @@ bool seen_entity::is_player() const
 	return hb::shared::object_id::is_player_id(id);
 }
 
+int seen_entity::damage_since(bot_time since_ms) const
+{
+	int total = 0;
+	for (const damage_mark& mark : recent_damage)
+	{
+		if (mark.damage > 0 && mark.at_ms >= since_ms) total += mark.damage;
+	}
+	return total;
+}
+
 void world_view::note_step(seen_entity& npc, tile_pos from, tile_pos to, tile_pos self, bot_time now)
 {
 	constexpr int max_run = 100;
@@ -139,7 +149,7 @@ bool world_view::apply_map_block(tile_pos origin, const char* data, std::size_t 
 		{
 			if (!take_owner(id, config_id)) return false;
 			place(id, tile, now, config_id);
-			if (player) name_player(id, read_fixed(player->name), player->appearance.is_walking, player->status);
+			if (player) name_player(id, read_fixed(player->name), player->appearance, player->status);
 		}
 		if ((entry->flags & 0x02) != 0 && !take_owner(id, config_id)) return false;   // a corpse does not block
 		if ((entry->flags & 0x04) != 0)
@@ -208,7 +218,7 @@ void world_view::apply_entry(const hb::net::entity_entry& entry, bot_time now)
 		place(entry.object_id, pos, now, config_id);
 		if (entry.has_body && entry.kind == hb::shared::entity_kind::player)
 		{
-			name_player(entry.object_id, read_fixed(entry.player_body.name), entry.player_body.appearance.is_walking, entry.player_body.status);
+			name_player(entry.object_id, read_fixed(entry.player_body.name), entry.player_body.appearance, entry.player_body.status);
 		}
 		break;
 	case hb::net::entity_op::damage_move:
@@ -233,8 +243,12 @@ void world_view::apply_entry(const hb::net::entity_entry& entry, bot_time now)
 	case hb::net::entity_op::leave:
 		remove(entry.object_id);
 		break;
+	case hb::net::entity_op::magic:
+		// No tile change and no target on the wire: a player's cast is only stamped (HH-0672)
+		if (const auto found = m_entities.find(entry.object_id); found != m_entities.end() && found->second.is_player()) found->second.cast_ms = now;
+		break;
 	default:
-		break;   // magic: no tile change, no known target
+		break;
 	}
 }
 
@@ -244,7 +258,12 @@ void world_view::on_damage(const hb::net::entity_entry& entry, bot_time now)
 	if (found == m_entities.end()) return;
 	found->second.damaged_ms = now;
 	++found->second.hits_taken;
-	if (entry.damage.flags == hb::shared::action::damage_flag::none) found->second.damage_taken += std::max(entry.damage.damage, 0);
+	if (entry.damage.flags != hb::shared::action::damage_flag::none) return;
+	seen_entity& target = found->second;
+	const int damage = std::max(entry.damage.damage, 0);
+	target.damage_taken += damage;
+	target.recent_damage[target.next_damage] = {now, damage};
+	target.next_damage = static_cast<std::uint8_t>((target.next_damage + 1) % seen_entity::recent_damage_kept);
 }
 
 void world_view::on_attack(const hb::net::entity_entry& entry, bot_time now)
@@ -258,6 +277,11 @@ void world_view::on_attack(const hb::net::entity_entry& entry, bot_time now)
 
 void world_view::note_player_attack(std::uint16_t attacker, tile_pos target, bot_time now)
 {
+	if (target == m_self)
+	{
+		if (const auto found = m_entities.find(attacker); found != m_entities.end()) found->second.hit_me_ms = now;
+		return;   // the bot itself is never in m_entities: nothing else stands on its tile
+	}
 	for (auto& [id, entity] : m_entities)
 	{
 		if (id != attacker && !entity.is_player() && entity.tile == target) note_player_sign(entity, attacker, now);
@@ -397,14 +421,22 @@ std::vector<tile_pos> world_view::player_tiles() const
 	return tiles;
 }
 
-void world_view::name_player(std::uint16_t id, std::string_view name, bool combat_mode, const hb::shared::entity::PlayerStatus& status)
+void world_view::name_player(std::uint16_t id, std::string_view name, const hb::shared::entity::PlayerAppearance& appearance,
+	const hb::shared::entity::PlayerStatus& status)
 {
 	const auto found = m_entities.find(id);
 	if (found == m_entities.end()) return;
-	if (!name.empty()) found->second.name = name;
-	found->second.combat_mode = combat_mode;
+	seen_entity& player = found->second;
+	if (!name.empty()) player.name = name;
+	player.combat_mode = appearance.is_walking;
 	// The server refuses a party ask across sides (party_manager.cpp, reason 3); it sets these from m_side (entity_stream.cpp)
-	found->second.side = !status.citizen ? "none" : status.aresden ? "aresden" : "elvine";
+	player.side = !status.citizen ? "none" : status.aresden ? "aresden" : "elvine";
+	player.pk = status.pk;
+	player.hunter = status.hunter;
+	player.untouchable = status.gm_mode || status.slate_invincible;
+	// Read one by one: the struct is packed (map_data_compose.cpp fills these at every broadcast)
+	player.gear = {appearance.helm_item_id, appearance.armor_item_id, appearance.arm_item_id, appearance.pants_item_id, appearance.boots_item_id,
+		appearance.weapon_item_id, appearance.shield_item_id, appearance.mantle_item_id};
 }
 
 std::vector<const seen_entity*> world_view::players() const

@@ -6,6 +6,7 @@
 #include "bot_clock.h"
 #include "bot_map.h"
 #include "packet/packet_entity.h"
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -33,10 +34,22 @@ struct seen_entity
 	std::optional<bot_time> damaged_ms;          // when it last took damage, from anyone
 	std::optional<bot_time> swung_ms;            // an NPC's last swing, and the tile it swung at (the bot's own: it is under attack)
 	tile_pos swung_at;
-	std::optional<bot_time> hit_me_ms;           // an NPC's last swing at the bot's own tile then, from any range (HH-0693: a war unit
-	                                             // shoots from 3 tiles); stamped at the swing, so the bot's later steps do not lose it
+	std::optional<bot_time> hit_me_ms;           // an NPC's or a player's (HH-0672) last swing at the bot's own tile then, from any range
+	                                             // (HH-0693: a war unit shoots from 3 tiles); stamped at the swing, so the bot's later steps
+	                                             // do not lose it
+	std::optional<bot_time> cast_ms;             // a player's last spell (HH-0672): a magic entry names no target, so an HP fall with a
+	                                             // hostile caster in view is read as its hit
 	int hits_taken = 0;                          // damage entries seen on it while in view
 	int damage_taken = 0;                        // the damage those entries carried (0 for an absorbed hit or an immune target)
+	// The last recent_damage_kept damage entries (HH-0672), oldest overwritten: a player heals, so its HP reads from recent damage only
+	struct damage_mark
+	{
+		bot_time at_ms = 0;
+		int damage = 0;
+	};
+	static constexpr std::size_t recent_damage_kept = 16;
+	std::array<damage_mark, recent_damage_kept> recent_damage{};
+	std::uint8_t next_damage = 0;
 	std::uint32_t life = 0;                      // deaths seen of its object id before it came: a reused id is another monster
 	// An NPC's moves towards the bot (HH-0686): steps in a row that brought it nearer, and the last of them. A step away resets the run
 	int closing_steps = 0;
@@ -45,8 +58,16 @@ struct seen_entity
 	std::string name;
 	bool combat_mode = false;                    // appearance.is_walking: the server refuses a party ask or a trade with such a player
 	std::string_view side = "none";              // "aresden", "elvine" or "none" (status citizen and aresden, as bot_character::side names it)
+	// A player's PvP standing (HH-0672), from the same status: a criminal (PK count above 0), a Civilian (2.20 hunter mode, d-170), and
+	// a GM or a slate-invincible player the server never lets anyone hit
+	bool pk = false;
+	bool hunter = false;
+	bool untouchable = false;
+	std::array<std::int16_t, 8> gear{};          // the worn item ids the body shows (helm, armour, arms, pants, boots, weapon, shield, mantle)
 
 	bool is_player() const;
+	/// <summary>The damage of the kept entries at or after since_ms.</summary>
+	int damage_since(bot_time since_ms) const;
 };
 
 /// <summary>A death seen in view: who died where, and when the bot heard of it.</summary>
@@ -172,15 +193,17 @@ private:
 	/// the bot's tile adds to its closing run, a step away ends it.</summary>
 	void place(std::uint16_t id, tile_pos tile, bot_time now, int config_id = -1);
 	void remove(std::uint16_t id);
-	/// <summary>A player's name, combat mode and side from a body or a map block, when the player is in view.</summary>
-	void name_player(std::uint16_t id, std::string_view name, bool combat_mode, const hb::shared::entity::PlayerStatus& status);
+	/// <summary>A player's name, combat mode, side, PvP standing and worn gear from a body or a map block, when the player is in view.</summary>
+	void name_player(std::uint16_t id, std::string_view name, const hb::shared::entity::PlayerAppearance& appearance,
+		const hb::shared::entity::PlayerStatus& status);
 	void apply_entry(const hb::net::entity_entry& entry, bot_time now);
 	void apply_own_entry(const hb::net::entity_entry& entry);
 	/// <summary>A damage entry on an entity in view: its last damage time, hits and the damage they carried.</summary>
 	void on_damage(const hb::net::entity_entry& entry, bot_time now);
 	/// <summary>An attack entry: the swing's target tile, for player signs and attackers.</summary>
 	void on_attack(const hb::net::entity_entry& entry, bot_time now);
-	/// <summary>A player's swing at a tile: the NPC standing there gets a player sign.</summary>
+	/// <summary>A player's swing at a tile: the NPC standing there gets a player sign; a swing at the bot's own tile stamps the player as
+	/// hitting it (HH-0672).</summary>
 	void note_player_attack(std::uint16_t attacker, tile_pos target, bot_time now);
 	/// <summary>An NPC's swing at a tile: when another player stands there, the NPC gets a player sign (it fights them).</summary>
 	void note_npc_attack(std::uint16_t npc, tile_pos target, bot_time now);

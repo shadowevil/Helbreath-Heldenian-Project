@@ -145,14 +145,16 @@ personality personality::from_seed(int account_number, const brain_settings& set
 	traits.curiosity = draw(state, ranges.curiosity);
 	traits.session_minutes = draw(state, ranges.session_minutes);
 	traits.pause_scale = draw(state, ranges.pause_scale);
-	traits.intelligence = draw(state, ranges.intelligence);   // last: every trait before it keeps the value it had
+	traits.intelligence = draw(state, ranges.intelligence);   // after the older traits: each keeps the value it had
+	traits.aggression = draw(state, ranges.aggression);       // HH-0672, last for the same reason
 	return traits;
 }
 
 std::string personality::describe() const
 {
 	return std::format("{} caution {:.2f} sociability {:.2f} chattiness {:.2f} greed {:.2f} curiosity {:.2f} session {:.0f} min pauses x{:.2f} "
-		"intelligence {:.2f}", build_name(build), caution, sociability, chattiness, greed, curiosity, session_minutes, pause_scale, intelligence);
+		"intelligence {:.2f} aggression {:.2f}", build_name(build), caution, sociability, chattiness, greed, curiosity, session_minutes, pause_scale,
+		intelligence, aggression);
 }
 
 bot_knowledge::bot_knowledge(std::string account, int account_number, const brain_settings& settings)
@@ -190,6 +192,7 @@ void bot_knowledge::reset()
 	m_progress = {};
 	m_citizenship = {};
 	m_errands = {};
+	m_grudges.clear();
 }
 
 /// <summary>A stat block as a JSON object keyed by the stats' short names.</summary>
@@ -348,6 +351,16 @@ bool bot_knowledge::load(const std::filesystem::path& dir)
 			m_errands = {std::max(entry.value("errands", 0), 0), entry.value("sold_gold", std::int64_t{0}), entry.value("spent_gold", std::int64_t{0}),
 				entry.value("banked_gold", std::int64_t{0}), entry.value("last_unix", std::int64_t{0})};
 		});
+		read_key(root, "grudges", m_account, [this](const json& list)
+		{
+			std::vector<grudge_record> grudges;
+			for (const auto& entry : list)
+			{
+				grudges.push_back({entry.at("name").get<std::string>(), std::max(entry.value("attacks", 0.0), 0.0), std::max(entry.value("kills", 0.0), 0.0),
+					std::max(entry.value("wins", 0.0), 0.0), entry.value("play_seconds", 0.0), entry.value("unix", std::int64_t{0})});
+			}
+			m_grudges = std::move(grudges);   // whole or not at all: one bad entry drops the key
+		});
 	}
 	catch (const std::exception& failure)
 	{
@@ -403,6 +416,7 @@ bool bot_knowledge::save(const std::filesystem::path& dir) const
 			{"session_minutes", m_traits.session_minutes},
 			{"pause_scale", m_traits.pause_scale},
 			{"intelligence", m_traits.intelligence},
+			{"aggression", m_traits.aggression},
 		}},
 		{"sessions", m_sessions},
 		{"play_seconds", m_play_seconds},
@@ -423,6 +437,13 @@ bool bot_knowledge::save(const std::filesystem::path& dir) const
 		{"joined_unix", m_citizenship.joined_unix}, {"refusals", m_citizenship.refusals}, {"retry_after_unix", m_citizenship.retry_after_unix}};
 	root["errands"] = {{"errands", m_errands.errands}, {"sold_gold", m_errands.sold_gold}, {"spent_gold", m_errands.spent_gold},
 		{"banked_gold", m_errands.banked_gold}, {"last_unix", m_errands.last_unix}};
+	json grudges = json::array();
+	for (const grudge_record& grudge : m_grudges)
+	{
+		grudges.push_back({{"name", grudge.name}, {"attacks", grudge.attacks}, {"kills", grudge.kills}, {"wins", grudge.wins},
+			{"play_seconds", grudge.play_seconds}, {"unix", grudge.unix_time}});
+	}
+	root["grudges"] = grudges;
 
 	std::error_code ec;
 	std::filesystem::create_directories(dir, ec);

@@ -154,7 +154,8 @@ struct personality
 	double curiosity = 0.3;
 	double session_minutes = 90.0;
 	double pause_scale = 1.0;
-	double intelligence = 1.0;   // HH-0688: drawn last, so adding it dealt no older trait anew; 1 makes no deliberate mistake
+	double intelligence = 1.0;   // HH-0688: drawn after every older trait, so adding it dealt none of them anew; 1 makes no deliberate mistake
+	double aggression = 0.5;     // HH-0672: drawn after intelligence, for the same reason; how readily it picks a fight with a player
 
 	static personality from_seed(int account_number, const brain_settings& settings);
 	bool operator==(const personality&) const = default;
@@ -207,6 +208,20 @@ struct death_record
 	int killer_config = -1;      // the killer's npc_configs id; -1 a player or not known
 	std::int64_t unix_time = 0;  // when it died (system clock), for whoever reads the file
 	bool operator==(const death_record&) const = default;
+};
+
+/// <summary>What a bot remembers of one player it fought (HH-0672): the attacks it took from them, its deaths to them and its kills of
+/// them, each faded by e every pvp.grudge_memory_hours of play since play_seconds (bot_pvp.h fade_grudge), like the death memory.</summary>
+/// <tags>brain, knowledge, pvp, grudge</tags>
+struct grudge_record
+{
+	std::string name;            // the player's character name as the server shows it
+	double attacks = 0.0;        // fights they started on it
+	double kills = 0.0;          // its deaths to them
+	double wins = 0.0;           // its kills of them
+	double play_seconds = 0.0;   // the bot's play time when the counts above were last faded
+	std::int64_t unix_time = 0;  // the last event (system clock), for whoever reads the file
+	bool operator==(const grudge_record&) const = default;
 };
 
 /// <summary>One bot's brain file: build, personality, play totals and its learned records, versioned.</summary>
@@ -262,6 +277,9 @@ public:
 	const citizenship_record& citizenship() const { return m_citizenship; }
 	errand_record& errands() { return m_errands; }
 	const errand_record& errands() const { return m_errands; }
+	/// <summary>The players it fought (HH-0672), in the brain file as "grudges"; a file without it starts with none.</summary>
+	std::vector<grudge_record>& grudges() { return m_grudges; }
+	const std::vector<grudge_record>& grudges() const { return m_grudges; }
 
 private:
 	std::filesystem::path file_in(const std::filesystem::path& dir) const;
@@ -283,6 +301,7 @@ private:
 	stat_progress m_progress;
 	citizenship_record m_citizenship;
 	errand_record m_errands;
+	std::vector<grudge_record> m_grudges;
 };
 
 } // namespace hb::bot_host

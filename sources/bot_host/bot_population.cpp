@@ -317,6 +317,16 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 		agent.task = agent.brain->escape_task(context);
 		agent.logout_assigned = false;
 	}
+	else if (auto pvp = agent.brain->pvp_step(context, *agent.task, agent.leaving, m_invites, now))
+	{
+		// A player's fight (HH-0672): answered or started (a fight it starts only at a safe point), or run from; the task in hand is dropped
+		// as for an escape (a leaving bot's logout is chosen again afterwards)
+		if (session.navigation().status() == task_status::running) session.navigation().cancel();
+		agent.brain->social_escape(session, m_context.chat, now);
+		drop_task(agent, now, pvp->name() == "escape");
+		agent.task = std::move(pvp);
+		agent.logout_assigned = false;
+	}
 	else if (agent.leaving && !agent.logout_assigned)
 	{
 		agent.task->request_stop();

@@ -43,6 +43,12 @@ void check_social(check_list& checks, const game_data& data, const bot_config& c
 /// <summary>HH-0670's bots.json keys: defaults kept, tuned keys read, bad values refused.</summary>
 void check_social_config(check_list& checks, const std::filesystem::path& config_dir);
 
+/// <summary>HH-0672's checks (bot_pvp_check.cpp): the 2.20 rules table, the switches, odds and lines, answers, grudges and their brain
+/// file round trip, a player's swing on the wire, the slip at intelligence 1, and world.db's map rows.</summary>
+void check_pvp(check_list& checks, const game_data& data, const bot_config& config, const std::filesystem::path& config_dir);
+/// <summary>HH-0672's bots.json keys: defaults written, tuned keys read, bad values refused.</summary>
+void check_pvp_config(check_list& checks, const std::filesystem::path& config_dir);
+
 /// <summary>Loads the game data and checks it, the personalities, the build spends and the character parser on hand-built messages;
 /// one line per check. 0 when every check passed, 1 otherwise.</summary>
 /// <tags>brain, self test, brain check</tags>

@@ -8,6 +8,7 @@
 #include "bot_planner.h"
 #include "bot_session.h"
 #include "bot_tasks.h"
+#include "bot_tasks_pvp.h"
 #include "item/item_enums.h"
 #include "log.h"
 #include <algorithm>
@@ -237,18 +238,28 @@ int threat_round(const bot_session& session, const game_data& data, bot_time now
 	return total;
 }
 
-bool under_attack(const bot_session& session, bot_time now, bot_time memory_ms)
+bool under_attack(const bot_session& session, const game_data& data, bot_time now, bot_time memory_ms)
 {
-	return monster_attacks_me(session, now, memory_ms) ||last_attacker(session, now, memory_ms).has_value();
+	return monster_attacks_me(session, now, memory_ms) || last_attacker(session, data, now, memory_ms).has_value();
 }
 
-std::optional<tile_pos> last_attacker(const bot_session& session, bot_time now, bot_time memory_ms)
+std::optional<tile_pos> last_attacker(const bot_session& session, const game_data& data, bot_time now, bot_time memory_ms)
 {
 	const seen_entity* last = nullptr;
-	for (const seen_entity* npc : session.navigation().view().npcs())
+	const auto consider = [&](const std::vector<const seen_entity*>& entities, bool players)
 	{
-		if (hit_me_lately(*npc, now, memory_ms) && (!last || *npc->hit_me_ms > *last->hit_me_ms)) last = npc;
-	}
+		for (const seen_entity* entity : entities)
+		{
+			if (hit_me_lately(*entity, now, memory_ms) && (!last || *entity->hit_me_ms > *last->hit_me_ms)
+				&& (!players || player_swing_counts(session, data, *entity, now)))
+			{
+				last = entity;
+			}
+		}
+	};
+	const world_view& view = session.navigation().view();
+	consider(view.npcs(), false);
+	consider(view.players(), true);   // HH-0672: a player's swing at the bot is an attack too, when it can land
 	return last ? std::optional<tile_pos>(last->tile) : std::nullopt;
 }
 

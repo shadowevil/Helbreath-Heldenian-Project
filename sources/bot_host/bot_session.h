@@ -198,6 +198,7 @@ public:
 	bool use_item(int slot);
 	/// <summary>What the server said about chat, the party and trades (HH-0670); bot_social reads and drains it.</summary>
 	social_inbox& social() { return m_social; }
+	const social_inbox& social() const { return m_social; }
 	/// <summary>Says a line as the client's chat box does (CommandChatMsg: the bare header, then the NUL-terminated text): local chat,
 	/// a shout with its "!", or a slash command such as /to. Cut to max_chat_bytes. False when not in the game, dead or empty.</summary>
 	bool send_chat(std::string_view text);
@@ -221,6 +222,7 @@ public:
 		std::string map;
 		tile_pos tile;
 		int level = 0;
+		bool by_player = false;   // HH-0672: the notify named a player, not an NPC key
 	};
 	const std::optional<death_note>& last_death() const { return m_last_death; }
 	/// <summary>Init data while already in the game: a door, a recall, a restart, a force recall (HH-0666: a recall to the same map is seen

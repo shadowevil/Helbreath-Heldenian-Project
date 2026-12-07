@@ -152,6 +152,9 @@
     <ClCompile Include="bot_tasks_hunt.cpp" />
     <ClCompile Include="bot_tasks_survival.cpp" />
     <ClCompile Include="bot_survival.cpp" />
+    <ClCompile Include="bot_pvp.cpp" />
+    <ClCompile Include="bot_pvp_check.cpp" />
+    <ClCompile Include="bot_tasks_pvp.cpp" />
     <ClCompile Include="bot_planner.cpp" />
     <ClCompile Include="bot_stat_plan.cpp" />
     <ClCompile Include="bot_tasks_town.cpp" />
@@ -208,6 +211,8 @@
     <ClInclude Include="bot_tasks_hunt.h" />
     <ClInclude Include="bot_tasks_survival.h" />
     <ClInclude Include="bot_survival.h" />
+    <ClInclude Include="bot_pvp.h" />
+    <ClInclude Include="bot_tasks_pvp.h" />
     <ClInclude Include="bot_planner.h" />
     <ClInclude Include="bot_stat_plan.h" />
     <ClInclude Include="bot_tasks_town.h" />

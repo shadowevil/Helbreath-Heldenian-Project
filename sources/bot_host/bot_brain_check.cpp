@@ -3167,6 +3167,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_william(checks, *data);
 		check_social(checks, *data, config);
 		check_escape_threat(checks, *data);
+		check_pvp(checks, *data, config, config_dir);
 	}
 	check_social_config(checks, config_dir);
 	check_magic_config(checks, config_dir);
@@ -3194,6 +3195,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 	check_pack(checks);
 	check_pack_config(checks, config_dir);
 	check_escape_config(checks, config_dir);
+	check_pvp_config(checks, config_dir);
 	hb::logger::log("brain-check {}: {} of {} checks passed", checks.failures() == 0 ? "passed" : "FAILED", checks.checks() - checks.failures(),
 		checks.checks());
 	return checks.failures() == 0 ? 0 : 1;

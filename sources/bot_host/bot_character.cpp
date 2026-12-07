@@ -176,8 +176,16 @@ void character_parser::on_notify(std::uint16_t code, const char* data, std::size
 	case net::Notify::MagicEffectOff:         on_magic_effect(code, data, size); return;
 	case net::Notify::NoticeMsg:              on_notice(data, size); return;
 	case net::Notify::Killed:                 on_killed(); return;
+	case net::Notify::PkPenalty:              on_pk_penalty(data, size); return;
 	default:                                  return;
 	}
+}
+
+void character_parser::on_pk_penalty(const char* data, std::size_t size)
+{
+	const auto* penalty = hb::net::PacketCast<hb::net::PacketNotifyPKpenalty>(data, size);
+	if (!penalty) return malformed(net::MsgId::Notify, net::Notify::PkPenalty, size);
+	m_character.pk_count = static_cast<int>(penalty->pk_count);
 }
 
 void character_parser::on_character_contents(const char* data, std::size_t size)
@@ -191,6 +199,7 @@ void character_parser::on_character_contents(const char* data, std::size_t size)
 	m_character.mp = contents->mp;
 	m_character.sp = contents->sp;
 	m_character.location = read_fixed(contents->location);
+	m_character.pk_count = contents->pk_count;
 	m_character.max_stat_value = contents->max_stats;
 	m_character.max_level = contents->max_level;
 	m_character.max_bank_items = contents->max_bank_items;
@@ -582,6 +591,9 @@ void character_parser::on_killed()
 	m_character.frozen = false;
 	m_character.invisible = false;
 	m_character.protect_kind = 0;
+	// Every death takes one off a criminal's count (loot_manager.cpp apply_combat_killed_penalty); a fight zone's death does not, which
+	// the next login's contents put right
+	if (m_character.pk_count > 0) --m_character.pk_count;
 }
 
 void character_parser::on_notice(const char* data, std::size_t size)

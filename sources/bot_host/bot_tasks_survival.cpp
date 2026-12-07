@@ -100,7 +100,7 @@ void survival_task::track_hits(const task_context& context, bot_time now)
 {
 	const int hp = context.session.hp();
 	// An attack restarts the server's recall lock; a poison tick does not (it names no NPC swinging at the bot)
-	if (hp < m_checked_hp && (!context.session.character().poisoned || under_attack(context.session, now, context.config.escape.attacker_memory_ms)))
+	if (hp < m_checked_hp && (!context.session.character().poisoned || under_attack(context.session, context.data, now, context.config.escape.attacker_memory_ms)))
 	{
 		m_last_hit_ms = now;
 		m_last_damage_ms = now;
@@ -155,7 +155,7 @@ bool survival_task::flee_leg(task_context& context, bot_time now)
 	// off while the hits come from something it cannot see
 	if (m_flee_legs >= max_flee_legs || !reached(now, m_next_leg_try_ms)) return false;
 	const navigator& nav = context.session.navigation();
-	const auto away = flee_from(nav.position(), last_attacker(context.session, now, context.config.escape.attacker_memory_ms),
+	const auto away = flee_from(nav.position(), last_attacker(context.session, context.data, now, context.config.escape.attacker_memory_ms),
 		nearest_monster(context, 4), hit_lately(now));
 	if (!away) return false;
 	if (walk_away(context, *away, flee_distance))

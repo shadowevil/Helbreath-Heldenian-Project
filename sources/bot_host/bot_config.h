@@ -127,6 +127,7 @@ struct personality_ranges
 	trait_range intelligence{0.3, 0.9};     // HH-0688 (d-182): 1 plays perfectly, lower makes mistakes, 0 plays like a new player; within
 	                                        // 0..1. The default deals no perfect bot and no hopeless one: at 0.9 a mistake is rare (about 1
 	                                        // decision in 300 with the default curve), at 0.3 about 1 in 6
+	trait_range aggression{0.05, 0.95};     // HH-0672 (d-168): how readily it picks a fight with a player (bot_pvp.h); within 0..1
 };
 
 /// <summary>The one curve every deliberate mistake follows (HH-0688, d-182: a single intelligence slider, never one per aspect): the
@@ -406,6 +407,60 @@ struct escape_settings
 	                                      // (50..5000)
 };
 
+/// <summary>PvP (HH-0672, d-168: bots pick their fights as players do): when a bot starts a fight with a player, answers one or runs, and
+/// what it remembers of the players it fought (bot_pvp.h). Each key has its range; a value outside it fails the load with one line per bad
+/// key.</summary>
+/// <tags>bots.json, pvp, grudges</tags>
+/// <remarks>
+/// - Hoster switches: start_fights off stops every fight a bot would start (it still answers an attack); attack_bots off stops a bot
+///   starting one with another of the host's bots; allow_crimes on lets a bot whose aggression reaches crime_min_aggression kill where
+///   the kill is a crime (never on a map of its own town, where 2.20 jails, d-170).
+/// - The odds (pvp_odds): its power over the target's, each a product of level (the target's is read from its gear, never seen), worn
+///   gear (1 + the worn items' sell prices / gear_price_unit), HP (the target's from the damage seen on it), numbers on each side within
+///   numbers_radius, and its record against that player; each factor raised to its weight.
+/// - The lines: start_odds and answer_odds for a bot of middling aggression and caution, times exp(caution_weight x (caution - 0.5) -
+///   aggression_weight x (aggression - 0.5)); a grudge moves the start line by grudge_seek, down for an aggressive bot, up for a timid one.
+/// - A slip (HH-0688, d-182: the one intelligence curve) reads a target's odds misjudge_mild (a bright bot) up to misjudge_gross (a new
+///   player) times better than they are; intelligence 1 draws nothing.
+/// The 2.20 rules themselves (who may hit whom where, what is a crime) are facts, not behaviour, and stay in code (pvp_verdict_of).
+/// </remarks>
+struct pvp_settings
+{
+	bool start_fights = true;
+	bool attack_bots = true;
+	bool allow_crimes = false;
+	int scan_ms = 1500;                    // how often the players in view are weighed (250..60000)
+	int numbers_radius = 8;                // players this near count on each side (1..15)
+	double start_odds = 1.5;               // the odds a middling bot needs to start a fight (0.1..20)
+	double answer_odds = 0.8;              // the odds it needs to fight back rather than run (0.05..20)
+	double aggression_weight = 1.5;        // (0..10)
+	double caution_weight = 1.0;           // (0..10)
+	double min_aggression = 0.25;          // below this a bot never starts a fight (0..1)
+	double crime_min_aggression = 0.85;    // with allow_crimes, a bot this aggressive accepts a crime (0..1)
+	double level_weight = 1.0;             // the exponents of the odds' factors (0..5)
+	double gear_weight = 0.7;
+	double hp_weight = 1.0;
+	double numbers_weight = 1.0;
+	double record_weight = 0.5;            // its wins and losses against that player
+	double gear_price_unit = 20000.0;      // (1..10000000)
+	double grudge_seek = 0.5;              // (0..5)
+	double grudge_avoid = 1.0;             // a timid bot it would not fight leaves its hunt when a player with this much grudge is in view (0..100)
+	double grudge_memory_hours = 6.0;      // a grudge fades by e every this much play (0.1..1000)
+	int max_grudges = 30;                  // players remembered (1..1000)
+	int attack_memory_seconds = 60;        // hits from one player closer together than this are one attack in its grudge (5..3600)
+	int fight_cooldown_seconds = 30;       // after a fight it starts no new one this long (0..3600)
+	int target_cooldown_seconds = 300;     // nor one with the same player (0..86400)
+	int max_fight_seconds = 120;           // a fight is left after this (10..3600)
+	int approach_timeout_seconds = 20;     // a target not reached in this is left (2..300)
+	double leave_odds_share = 0.6;         // mid-fight, odds under this share of its line end the fight (0..1)
+	int kill_credit_ms = 3000;             // its target died this soon after its last blow: its kill (500..20000)
+	int loot_window_ms = 6000;             // after its kill, how long it picks up the victim's drop (500..60000)
+	int hit_landing_ms = 1200;             // its swing landed when the target's hits rise this soon after it (200..5000)
+	int damage_window_ms = 10000;         // a target's HP reads from the damage seen on it this recently: players drink and heal (1000..120000)
+	double misjudge_mild = 1.2;            // (1..10)
+	double misjudge_gross = 2.5;           // (1..20)
+};
+
 /// <summary>Chat (HH-0670, d-172, d-159: sparse and natural, never spam): shouts backed by the bot's real bag, needs and plans, idle local
 /// lines, and replies to whispers and to nearby lines that name it, all from bot-chat.json's templates. Each key has its range; a value
 /// outside it fails the load with one line per bad key.</summary>
@@ -564,6 +619,7 @@ struct bot_config
 	pack_settings pack;
 	hunt_settings hunt;
 	escape_settings escape;
+	pvp_settings pvp;
 	chat_settings chat;
 	party_settings party;
 	trade_settings trade;

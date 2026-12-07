@@ -26,6 +26,17 @@ struct teleport_row
 	tile_pos dest;
 };
 
+/// <summary>A map_no_attack_areas rectangle (HH-0672): no melee from or onto a tile inside it, no spell onto one (combat_manager.cpp);
+/// y == -10 covers the whole map (map.cpp).</summary>
+/// <tags>maps, world.db, pvp, safe zone</tags>
+struct no_attack_area
+{
+	int x = 0;
+	int y = 0;
+	int width = 0;
+	int height = 0;
+};
+
 /// <summary>The maps row fields a bot cares about.</summary>
 /// <tags>maps, world.db, level limit</tags>
 struct map_info
@@ -38,6 +49,12 @@ struct map_info
 	bool recall_impossible = false;
 	bool active = false;         // an active_maps row with active set: the server loads it
 	int maximum_object = 0;      // the map's object limit: its random generator keeps maximum_object - 30 alive (entity_manager.cpp)
+	// PvP (HH-0672, combat_manager.cpp): no attack at all with attack_enabled off; a fight zone or a map of type 1 (NoPenaltyNoReward,
+	// map.h) costs a death nothing and makes a kill no crime
+	bool attack_enabled = true;
+	bool fight_zone = false;
+	int map_type = 0;
+	std::vector<no_attack_area> no_attack;
 };
 
 /// <summary>The teleport rows and map rows of world.db, by lowercase map name.</summary>

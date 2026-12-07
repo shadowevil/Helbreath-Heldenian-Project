@@ -63,6 +63,7 @@ struct bot_character
 	int max_load = 0;
 	int hunger = -1;
 	std::string location;                // "NONE" (traveller), aresden, elvine, arehunter, elvhunter
+	int pk_count = 0;                    // HH-0672: its criminal count (contents, PkPenalty; one off at each death); above 0 it is a PK
 	std::optional<bool> combat_mode = false;   // nullopt: unknown until the server's next echo (bot_session::distrust_combat_mode)
 	/// <summary>The combat mode for the CSV: 1 on, 0 off, -1 unknown.</summary>
 	int combat_mode_code() const { return combat_mode ? (*combat_mode ? 1 : 0) : -1; }
@@ -203,8 +204,10 @@ private:
 	void on_skill_trained(const char* data, std::size_t size);
 	/// <summary>MagicEffectOn/Off: poison (the server's poison and its cure, combat_manager.cpp, item_manager.cpp), Ice and Invisibility.</summary>
 	void on_magic_effect(std::uint16_t code, const char* data, std::size_t size);
-	/// <summary>Notify::Killed: a death clears poison, ice and invisibility.</summary>
+	/// <summary>Notify::Killed: a death clears poison, ice and invisibility, and takes one off the criminal count.</summary>
 	void on_killed();
+	/// <summary>PkPenalty: a crime raised its criminal count (HH-0672).</summary>
+	void on_pk_penalty(const char* data, std::size_t size);
 	/// <summary>NoticeMsg: the poison tick and cure notices (they also tell a bot that logged in poisoned) and the recall refusal.</summary>
 	void on_notice(const char* data, std::size_t size);
 	void on_item_positions(const char* data, std::size_t size);
