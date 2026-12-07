@@ -150,6 +150,7 @@ set(SHARED_SOURCES
     ../dependencies/shared/log/log_backend.cpp
     ../dependencies/shared/util/sha256.cpp
     ../dependencies/shared/util/hmac.cpp
+    ../dependencies/shared/util/sleep_until_precise.cpp
     ../dependencies/shared/version.cpp
     ../dependencies/shared/game/formula_engine.cpp
 )

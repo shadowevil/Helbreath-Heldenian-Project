@@ -11,7 +11,8 @@ namespace hb::server::loop
 	/// <tags>tick, main loop, timing, late tick</tags>
 	/// <remarks>Windows stretches a short sleep to its timer granularity, about 15.6 ms by default (measured 2026-12-07). The old
 	/// "20 ms since the last tick" test therefore ran a tick every second wake-up, about every 31 ms (1923 ticks a minute instead of
-	/// 3000). On the deadline the rate stays at one tick a period, and gaps alternate around the granularity. At most one tick runs
+	/// 3000). On the deadline the rate stays at one tick a period; the loop waits with sleep_until_precise (HH-0742), which
+	/// does not stretch to the OS timer tick, so the gaps stay at one period. At most one tick runs
 	/// per call, and the loop skips its sleep while a tick is due, so a tick longer than the granularity still keeps the rate. When
 	/// the loop falls more than max_catch_up_ticks periods behind (a stall), the missed ticks are dropped and the schedule restarts
 	/// from now, so a backlog replays as at most max_catch_up_ticks + 1 back-to-back ticks. Main thread only.</remarks>
@@ -39,6 +40,9 @@ namespace hb::server::loop
 
 		/// <summary>True when the next tick is already due at now: the loop should not sleep before its next pass.</summary>
 		[[nodiscard]] bool tick_due(clock::time_point now) const { return now >= m_next; }
+
+		/// <summary>When the next tick is due.</summary>
+		[[nodiscard]] clock::time_point next_due() const { return m_next; }
 
 	private:
 		clock::duration m_period{};

@@ -24,6 +24,7 @@
 #include "server_perf.h"
 #include "tick_pacer.h"
 #include "version.h"
+#include "util/sleep_until_precise.h"
 #include "db/database_set.h"
 #include "db/logistics_log.h"
 #include "db/player_database.h"
@@ -430,6 +431,7 @@ static void start_listening()
 static void run_game_loop()
 {
 	constexpr std::chrono::milliseconds tick_interval(300 / GameTickMultiplier);
+	constexpr std::chrono::milliseconds max_poll_wait(5);
 	const auto& config = G_pGame->m_loaded_server_config.values;
 
 	using perf_clock = hb::server::perf::tick_perf::clock;
@@ -470,8 +472,13 @@ static void run_game_loop()
 		perf.add_pass(pass_end - pass_start);
 		perf.report_if_due(pass_end, config.perf.report_seconds);
 
-		// No sleep while the next tick is already due (a tick ran long): it runs on the next pass (HH-0721)
-		if (!pacer.tick_due(pass_end)) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		// No sleep while the next tick is already due (a tick ran long): it runs on the next pass (HH-0721). Otherwise wait for the
+		// tick, at most max_poll_wait so the sockets and the console are served in between (HH-0742)
+		if (!pacer.tick_due(pass_end))
+		{
+			const perf_clock::time_point poll_due = pass_end + max_poll_wait;
+			hb::shared::platform::sleep_until_precise(pacer.next_due() < poll_due ? pacer.next_due() : poll_due);
+		}
 	}
 }
 

@@ -1,7 +1,7 @@
 {
   "id": "HH-0742",
   "summary": "Precise tick wait: Windows high-resolution timer behind a portable function, for exact 20 ms server and bot host ticks (d-194)",
-  "status": "in_review",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "shared",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T22:24:09Z",
-  "updated": "2026-12-07T23:12:06Z",
+  "updated": "2026-12-07T23:31:18Z",
   "links": {
     "commits": [],
     "files": [],

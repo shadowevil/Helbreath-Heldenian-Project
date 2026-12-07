@@ -70,7 +70,7 @@
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
-      <AdditionalDependencies>ws2_32.lib;mswsock.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>winmm.lib;ws2_32.lib;mswsock.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <OutputFile>$(OutDir)$(TargetName)$(TargetExt)</OutputFile>
       <ProgramDatabaseFile>$(OutDir)$(TargetName).pdb</ProgramDatabaseFile>
       <SuppressStartupBanner>true</SuppressStartupBanner>
@@ -175,6 +175,7 @@
     <ClCompile Include="..\dependencies\shared\log\log_backend.cpp" />
     <ClCompile Include="..\dependencies\shared\game\formula_engine.cpp" />
     <ClCompile Include="..\dependencies\shared\util\hmac.cpp" />
+    <ClCompile Include="..\dependencies\shared\util\sleep_until_precise.cpp" />
     <ClCompile Include="..\dependencies\shared\util\sha256.cpp" />
     <ClCompile Include="..\dependencies\shared\version.cpp" />
     <!-- SQLite amalgamation, compiled as C (not the server's prebuilt sqlite3_x64.lib, whose CRT need not match /MT /MTd): world.db, read-only (HH-0653) -->

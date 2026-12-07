@@ -520,6 +520,7 @@
     <ClCompile Include="..\dependencies\shared\log\log_backend.cpp" />
     <ClCompile Include="..\dependencies\shared\util\sha256.cpp" />
     <ClCompile Include="..\dependencies\shared\util\hmac.cpp" />
+    <ClCompile Include="..\dependencies\shared\util\sleep_until_precise.cpp" />
     <ClCompile Include="..\dependencies\shared\version.cpp" />
     <ClCompile Include="..\dependencies\shared\game\formula_engine.cpp" />
     <ClCompile Include="server_log.cpp" />

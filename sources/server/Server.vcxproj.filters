@@ -838,6 +838,7 @@
     <ClCompile Include="war_manager.cpp" />
     <ClCompile Include="teleport_list_manager.cpp" />
     <ClCompile Include="status_effect_manager.cpp" />
+    <ClCompile Include="..\dependencies\shared\util\sleep_until_precise.cpp" />
   </ItemGroup>
   <ItemGroup>
     <Image Include="logo.bmp" />

@@ -64,6 +64,7 @@
     <ClCompile Include="..\dependencies\SQLite\sqlite3.c"><Filter>Shared</Filter></ClCompile>
     <ClCompile Include="..\dependencies\shared\log\log_backend.cpp"><Filter>Shared</Filter></ClCompile>
     <ClCompile Include="..\dependencies\shared\util\hmac.cpp"><Filter>Shared</Filter></ClCompile>
+    <ClCompile Include="..\dependencies\shared\util\sleep_until_precise.cpp"><Filter>Shared</Filter></ClCompile>
     <ClCompile Include="..\dependencies\shared\game\formula_engine.cpp"><Filter>Shared</Filter></ClCompile>
     <ClCompile Include="..\dependencies\shared\util\sha256.cpp"><Filter>Shared</Filter></ClCompile>
     <ClCompile Include="..\dependencies\shared\version.cpp"><Filter>Shared</Filter></ClCompile>

@@ -35,6 +35,7 @@
 #include "bot_thoughts.h"
 #include "bot_walk_test.h"
 #include "log.h"
+#include "util/sleep_until_precise.h"
 #include "version.h"
 #include <algorithm>
 #include <charconv>
@@ -70,7 +71,7 @@ public:
 		const auto now = std::chrono::steady_clock::now();
 		m_deadline += tick;
 		if (now - m_deadline > m_max_late) m_deadline = now;
-		std::this_thread::sleep_until(m_deadline);
+		hb::shared::platform::sleep_until_precise(m_deadline);
 	}
 
 private:
