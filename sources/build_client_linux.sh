@@ -92,6 +92,9 @@ echo "Build complete: $EXE_NAME"
 if [ "$DO_DEPLOY" = true ]; then
     echo ""
     # Client archives: staged/client/data -> build/hba/client/*.hba, which deploy ships as data/ (HH-0609).
-    python3 "$SCRIPT_DIR/build_tools/hba/build_archives.py" || { echo "ERROR: archives failed"; exit 1; }
+    # Debug rewrites a stale manifest (to be committed); other configs need a clean tree, so they refuse one
+    ARCHIVE_ARGS=""
+    if [ "$BUILD_TYPE" != "Debug" ]; then ARCHIVE_ARGS="--check-manifests"; fi
+    python3 "$SCRIPT_DIR/build_tools/hba/build_archives.py" $ARCHIVE_ARGS || { echo "ERROR: archives failed"; exit 1; }
     python3 "$SCRIPT_DIR/build_tools/deploy.py" --target client --config "$BUILD_TYPE" --platform linux $DEPLOY_DRY_RUN
 fi

@@ -1,0 +1,24 @@
+{
+  "id": "HH-0723",
+  "summary": "Client archives: the packer rewrites stale pack manifests (Debug), Release refuses them",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T21:02:09Z",
+  "updated": "2026-12-07T21:02:09Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0719"
+    ]
+  },
+  "body": "The user asked on 2026-12-07: \"Shouldn't the manifest be generated when we repack? Avoids the issue of manifests not being updated\", then \"If we find something is wrong we can always git revert\".\n\nSeen the same day: HH-0719 added a localization line to `staged/client/data/general/localization/client.jsonl` without regenerating `general/manifest.json`, so `build_archives.py` refused to pack.\n\n**Change:**\n- `build_archives.py` now rewrites any stale pack manifest from the tree, prints \"rewrote <pack>/manifest.json ... - commit it with the change\", and then packs.\n- `--check-manifests` keeps the old refusal. `build.ps1` and `build_client_linux.sh` pass it for every config but Debug, since Release needs a clean tree.\n- The write logic moved from `hba_pack.cmd_manifest` into `write_manifest`, unchanged.\n- `build.md` is updated.\n\n**Tests (measured, 2026-12-07):**\n- with general/manifest.json made stale, `--check-manifests` exits 1;\n- the default mode rewrites it to identical bytes (git shows no diff), reports 0 of 6 packed and exits 0;\n- a clean run is a no-op;\n- `hba_pack.py selftest` passes;\n- `bash -n` and the PowerShell parser accept the two build scripts.\n\nA Sonnet review passed with two notes, both applied: ASCII output for the pack name, and the clean-tree concern for Release builds.\n\n**Done when:** committed.\n\nSource: user request in chat, 2026-12-07.\n"
+}

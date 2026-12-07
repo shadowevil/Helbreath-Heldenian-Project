@@ -1,19 +1,19 @@
 """Build the client's .hba archives from the asset tree (HH-0609), the step before deploy.
 
 Usage:
-	python build_archives.py [--tree <staged/client/data>] [--out <build/hba/client>] [--jobs N] [--full]
+	python build_archives.py [--tree <staged/client/data>] [--out <build/hba/client>] [--jobs N] [--full] [--check-manifests]
 
 The tree (staged/client/data, the source of truth) holds one folder per pack and general/master.json; each pack
 folder carries manifest.json, the size and sha256 of every file in it. A pack is packed again only when its
 manifest.json changed since the last build (the stamp beside the archive). Packing again is per entry: the
 <archive>.entries file beside each archive keeps the source hash of every entry; an entry whose hash is
 unchanged is copied as stored from the old archive and only new or changed ones are encoded (--full encodes
-everything). A manifest that no longer matches its pack's files stops the build, since then the tree changed
-without `hba_pack.py manifest`. Each archive is written to <out>/.tmp first and moved into place, so a failed pack never leaves a half archive. Archives in <out> that no
+everything). A manifest that no longer matches its pack's files is rewritten from the tree first and named in
+the output, to be committed with the change (--check-manifests stops the build instead). Each archive is written to <out>/.tmp first and moved into place, so a failed pack never leaves a half archive. Archives in <out> that no
 pack names are removed. The client reads only these archives (user, 2026-12-01: "we can drop the uncompressed
 loading in favor of only using compressed format").
 
-Reads the tree, writes only <out>. Exit 0 when every archive is current, 1 on a problem.
+Reads the tree and writes <out>, plus any stale manifest.json in the tree. Exit 0 when every archive is current, 1 on a problem.
 """
 
 import argparse
@@ -52,13 +52,29 @@ def main():
 	p.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
 	p.add_argument("--level", type=int, default=9)
 	p.add_argument("--full", action="store_true", help="encode every entry again instead of reusing the unchanged ones")
+	p.add_argument("--check-manifests", action="store_true", help="fail on a stale manifest instead of rewriting it")
 	a = p.parse_args()
 	try:
 		packs = [name for name, _ in hba_pack.groups(a.tree, None, False)]
 	except hba.hba_error as err:
 		print("archives: %s" % err)
 		return 1
-	problems = [m for name in packs for m in hba_pack.manifest_problems(a.tree, name)]
+	problems = []
+	for name in packs:
+		stale = hba_pack.manifest_problems(a.tree, name)
+		if not stale:
+			continue
+		if a.check_manifests:
+			problems += stale
+			continue
+		# the manifest only records the tree, so a stale one is rewritten here (user, 2026-12-07: "Shouldn't the
+		# manifest be generated when we repack? Avoids the issue of manifests not being updated")
+		try:
+			hba_pack.write_manifest(a.tree, name, hba_pack.pack_manifest(a.tree, name))
+		except OSError as err:
+			problems.append("%s/%s: could not be rewritten (%s)" % (name, hba_pack.MANIFEST, err))
+			continue
+		print("archives: rewrote %s/%s (%s) - commit it with the change" % (ascii(name)[1:-1], hba_pack.MANIFEST, ascii(stale[0])[1:-1]))
 	with open(os.path.join(a.tree, hba_pack.MASTER), encoding="utf-8") as f:
 		named = {name: entry.get("archive") for name, entry in json.load(f)["packs"].items()}
 	problems += ["%s: pack %s names archive %s, the build writes %s.hba" % (hba_pack.MASTER, n, named[n], n)
@@ -66,7 +82,7 @@ def main():
 	if problems:
 		for m in problems:
 			print("archives: " + ascii(m)[1:-1])
-		print("archives: FAILED - a stale manifest is fixed by: python sources/build_tools/hba/hba_pack.py manifest %s" % a.tree)
+		print("archives: FAILED - run without --check-manifests to rewrite stale manifests, or: python sources/build_tools/hba/hba_pack.py manifest %s" % a.tree)
 		return 1
 	tmp = os.path.join(a.out, ".tmp")
 	os.makedirs(tmp, exist_ok=True)

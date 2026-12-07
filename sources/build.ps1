@@ -169,7 +169,10 @@ if ($exitCode -eq 0) {
 # deploy ships as the client's data\. Only after a good build, and only when the client is deployed.
 if ($exitCode -eq 0 -and -not $NoDeploy -and $Target -ne "Server" -and $Target -ne "BotHost") {
     Write-Host ""
-    & $pythonPath "$scriptDir\build_tools\hba\build_archives.py"
+    # Debug rewrites a stale manifest (to be committed); other configs need a clean tree, so they refuse one
+    $archiveArgs = @()
+    if ($Config -ne "Debug") { $archiveArgs += "--check-manifests" }
+    & $pythonPath "$scriptDir\build_tools\hba\build_archives.py" @archiveArgs
     if ($LASTEXITCODE -ne 0) {
         Write-Host "ARCHIVES FAILED (the build itself succeeded)" -ForegroundColor Red
         $exitCode = $LASTEXITCODE

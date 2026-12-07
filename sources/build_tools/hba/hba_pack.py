@@ -214,20 +214,25 @@ def manifest_problems(tree, pack):
 	return ["%s/%s: %d files differ from the tree, e.g. %s" % (pack, MANIFEST, len(changed), ", ".join(changed[:3]))] if changed else []
 
 
+def write_manifest(tree, pack, blob):
+	"""Writes a pack's manifest.json from pack_manifest's bytes."""
+	# written beside and moved into place: a truncating open of general/manifest.json failed on Windows
+	# with Errno 22 (2026-12-01, cause unknown) where this replace works, and no half manifest is left
+	path = os.path.join(tree, pack, MANIFEST)
+	try:
+		with open(path + ".tmp", "wb") as f:
+			f.write(blob)
+		os.replace(path + ".tmp", path)
+	except OSError:
+		if os.path.exists(path + ".tmp"):
+			os.remove(path + ".tmp")   # never left in the pack, where it would be listed and packed
+		raise
+
+
 def cmd_manifest(a):
 	for name, _ in groups(a.tree, a.only, False):
 		blob = pack_manifest(a.tree, name)
-		# written beside and moved into place: a truncating open of general/manifest.json failed on Windows
-		# with Errno 22 (2026-12-01, cause unknown) where this replace works, and no half manifest is left
-		path = os.path.join(a.tree, name, MANIFEST)
-		try:
-			with open(path + ".tmp", "wb") as f:
-				f.write(blob)
-			os.replace(path + ".tmp", path)
-		except OSError:
-			if os.path.exists(path + ".tmp"):
-				os.remove(path + ".tmp")   # never left in the pack, where it would be listed and packed
-			raise
+		write_manifest(a.tree, name, blob)
 		print("%-15s %5d files" % (name, len(json.loads(blob)["files"])))
 	return 0
 
