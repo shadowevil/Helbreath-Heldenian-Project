@@ -1,0 +1,27 @@
+{
+  "id": "HH-0700",
+  "summary": "Travelling bot loops for minutes on trivial prey at the view edge (pick, out of sight, travel, repeat)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T14:30:28Z",
+  "updated": "2026-12-07T14:30:28Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0655"
+    ],
+    "relates_to": [
+      "HH-0698"
+    ]
+  },
+  "body": "A travelling bot loops for minutes over trivial prey at the edge of its view. In the HH-0698 live run (2026-12-07, `.claude/scratch/pm/hh0698/live1.log`, bot-000012, 08:15:28-08:24:04; measured), a level 41 warrior was on its way to elvfarm (198,90) and got stuck near (77,213). The same cycle repeated about every 2 s for 8.6 minutes:\n\n1. It picks a slime or cat 7-12 tiles away (value 2-9, \"1.3 s to kill\").\n2. It starts an approach.\n3. 0.1-3.7 s later it logs \"left ... after 0 swings: out of sight\", and the walk is cancelled.\n4. It resumes travel to (200-213, 90-107).\n\nThe visit ended with \"8.6 min, 39 exp (274/h), 0 kills\". The targets sat at dy -8 to -10 from the bot. The server's view is about +-12 x +-9 tiles, so they likely sit on or past the vertical edge of view and drop out as soon as the bot steps (unverified).\n\n| fact | value | status |\n|---|---|---|\n| loop length | 8.6 min, 0 kills | measured |\n| target values | 2.1-9.4 (slime, cat) for a level 41 bot | measured |\n| time from pick to \"out of sight\" | 0.1-3.7 s | measured |\n| cause: targets at the vertical view edge | dy -8..-10 vs +-9 view | derived, unverified |\n\n**Done when:**\n- A travelling bot ignores prey too weak to be worth a detour for its level (a keyed value floor relative to its spot's prey), unless that prey attacks it.\n- A target that leaves view is not picked again from the same edge within a keyed cooldown.\n- No visit in a live run spends more than a few minutes with 0 kills while travel and approach alternate.\n- The thought stream raises a question when a bot cycles pick and lose on targets.\n\nSource: HH-0698 live run, found through the thought stream and the log, 2026-12-07.\n"
+}
