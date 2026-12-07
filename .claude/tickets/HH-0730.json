@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:37:40Z",
-  "updated": "2026-12-07T21:37:40Z",
+  "updated": "2026-12-07T21:49:30Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,5 @@
       "HH-0706"
     ]
   },
-  "body": "292 of 315 visits were flagged bad (measured); any flight or any \"broke off from N packs\" drop sets the flag (`bot_tasks_hunt.cpp:145, 862`), and `bad_end_weight` halves the spot score per bad visit (`bot_brain.cpp:1027-1047`, verified). Every spot is penalised, so the ranking loses its meaning. Partly a crowding symptom (HH-0706).\n\nFix: count only deaths and flights that cost real HP as bad ends; the rule and its weights in bots.json (d-167).\n\n**Done when:** the bad-end share reflects real failures (deaths, costly flights) in a side-server run.\n\nSource: researcher scan of the side server bot logs 14:53-15:33, 2026-12-07 (`.claude/scratch/researcher/side/*.f.log`); user rulings in chat the same day."
+  "body": "292 of 315 visits were flagged bad (measured); any flight or any \"broke off from N packs\" drop sets the flag (`bot_tasks_hunt.cpp:145, 862`), and `bad_end_weight` halves the spot score per bad visit (`bot_brain.cpp:1027-1047`, verified). Every spot is penalised, so the ranking loses its meaning. Partly a crowding symptom (HH-0706).\n\nFix: count only deaths and flights that cost real HP as bad ends; the rule and its weights in bots.json (d-167).\n\n**Done when:** the bad-end share reflects real failures (deaths, costly flights) in a side-server run.\n\nSource: researcher scan of the side server bot logs 14:53-15:33, 2026-12-07 (`.claude/scratch/researcher/side/*.f.log`); user rulings in chat the same day.\n\n**Feed evidence, 2026-12-07 (researcher):** 487 of 527 visits (92%) flagged ended badly; mean visit 2.8 min against a planned 14-50.\n"
 }

@@ -1,0 +1,24 @@
+{
+  "id": "HH-0740",
+  "summary": "Bots: pick-then-abandon churn (69% of leaves at 0 swings) and chasing prey far from the spot",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T21:49:29Z",
+  "updated": "2026-12-07T21:49:29Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0706"
+    ]
+  },
+  "body": "3,465 leaves against 7,954 kills; 2,377 leaves (69%) at 0 swings: pack aggroed 1,334, retreat 502, player has it 496, out of sight 455; 31 of 145 bots had 6 or more 0-swing leaves in 30 s (measured). Of 9 \"lost targets out of sight\" questions, 4 were over 40 tiles from the spot (45, 47, 52, 88), e.g. `bot-000041 ... the last at (172,74), 47 tiles from the spot arefarm 206,56`.\n\n**Steps:** do not pick a monster whose pack score already says aggroed; re-check the pack before the approach; skip monsters another player is fighting; a leash of spot radius plus `hunt.leash_tiles`, and back to the spot centre after repeated out-of-sight leaves; keys in bots.json (d-167); brain checks.\n\n**Done when:** the 0-swing leave share and far chases both fall in a side-server run.\n\nSource: researcher pass over the thought stream (37,647 lines), 256 questions and logs, side server 14:53-15:45, 2026-12-07 (`.claude/scratch/researcher/feeds/`); user asked to use the bots' live feeds to improve them (2026-12-07)."
+}

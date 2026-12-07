@@ -1,0 +1,24 @@
+{
+  "id": "HH-0736",
+  "summary": "Bots: a boxed-in bot re-picks the target it just left, every 30 ms (overrun loop)",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T21:49:27Z",
+  "updated": "2026-12-07T21:49:27Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0697"
+    ]
+  },
+  "body": "bot-000019 logged 437 of 459 report candidates and 237 \"left ... it does not die\" thoughts in about 3 minutes, always at 0 swings: `[15:37:40.190] bot-000019: report candidate: attack_dummy (14601) at (26,71) not dead after 114 s (expected 11.4 s); left, not taken again for 10 min`, repeating about every 30 ms (measured). It was boxed in, 0 of 8 sides free at (25,71) (`bot_sessions.log` 15:34-15:37). Wider: 817 of 3,742 leaves were re-picked within 30 s (\"ring closing\" 148 of 254, \"pack aggroed\" 316 of 1,427, \"does not die\" 241 of 261).\n\nCause (derived from code, verified locations): the ignore check `bot_tasks_hunt.cpp:1057-1064` is skipped when boxed; the same target is re-picked with its stored `m_fought_ms` (`:1289-1297`), so `fight_overrun` fires on the next tick; `bot_planner.cpp:192`.\n\n**Steps:** skip a candidate whose overrun or leave entry is live unless nothing else is adjacent; reset the fight clock for a break-out pick; a boxed-for-N-s rule (recall, or swing at the weakest neighbour); a per-target leave cooldown, longer after ring-closing and pack-aggroed; bots.json keys (d-167); brain checks.\n\n**Done when:** no bot logs the same leave more than a few times a minute, and the re-pick-within-30-s share falls sharply.\n\nSource: researcher pass over the thought stream (37,647 lines), 256 questions and logs, side server 14:53-15:45, 2026-12-07 (`.claude/scratch/researcher/feeds/`); user asked to use the bots' live feeds to improve them (2026-12-07)."
+}

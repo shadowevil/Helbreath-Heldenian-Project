@@ -1,0 +1,21 @@
+{
+  "id": "HH-0739",
+  "summary": "Bots: mages lose about 54% of casts (25% fizzled, 29% interrupted) and their kill-time estimate ignores it",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T21:49:28Z",
+  "updated": "2026-12-07T21:49:28Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "23 mages, 5,571 casts: landed 46%, fizzled 25% (1,376), interrupted 29% (1,621) (measured). Mage kill time against estimate (derived): slime x2.39, giant_ant x2.09, rabbit x1.48 slower; melee x0.6-1.24.\n\n**Steps:** when the interrupt share of the last N casts exceeds a bots.json share, step back before casting or switch to melee; scale the mage kill-time estimate by the measured landed share; find why 25% fizzle (level, magic skill, the formula) against the 2.20 baseline; brain checks.\n\n**Done when:** the landed share rises and mage kill times approach the estimate in a side-server run.\n\nSource: researcher pass over the thought stream (37,647 lines), 256 questions and logs, side server 14:53-15:45, 2026-12-07 (`.claude/scratch/researcher/feeds/`); user asked to use the bots' live feeds to improve them (2026-12-07)."
+}

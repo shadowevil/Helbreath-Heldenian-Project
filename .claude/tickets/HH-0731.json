@@ -11,11 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:37:41Z",
-  "updated": "2026-12-07T21:37:41Z",
+  "updated": "2026-12-07T21:49:30Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "33 \"item broke\" and 25 \"no usable weapon; hunts bare-handed\" lines in 40 min; `repaired 0` in all 149 `errand done` lines (measured). Bare-handed stretches last 45-90 s (bot-000001 15:11:33-15:12:18), then the bot rebuys (bot-000020 bastad_sword, 300 gold). A player repairs at the blacksmith before the weapon breaks.\n\nFix: a repair stop when durability falls below `errands.repair_below_durability` (bots.json, d-167). Code: `bot_errands.cpp`, `bot_tasks_errand.cpp` (located).\n\n**Done when:** errands show repairs and broken-weapon lines fall to near zero in a side-server run.\n\nSource: researcher scan of the side server bot logs 14:53-15:33, 2026-12-07 (`.claude/scratch/researcher/side/*.f.log`); user rulings in chat the same day."
+  "body": "33 \"item broke\" and 25 \"no usable weapon; hunts bare-handed\" lines in 40 min; `repaired 0` in all 149 `errand done` lines (measured). Bare-handed stretches last 45-90 s (bot-000001 15:11:33-15:12:18), then the bot rebuys (bot-000020 bastad_sword, 300 gold). A player repairs at the blacksmith before the weapon breaks.\n\nFix: a repair stop when durability falls below `errands.repair_below_durability` (bots.json, d-167). Code: `bot_errands.cpp`, `bot_tasks_errand.cpp` (located).\n\n**Done when:** errands show repairs and broken-weapon lines fall to near zero in a side-server run.\n\nSource: researcher scan of the side server bot logs 14:53-15:33, 2026-12-07 (`.claude/scratch/researcher/side/*.f.log`); user rulings in chat the same day.\n\n**Feed evidence, 2026-12-07 (researcher):** 36 bare-handed warnings and 42 \"weapon broken, urgent\" errand plans in the run.\n"
 }

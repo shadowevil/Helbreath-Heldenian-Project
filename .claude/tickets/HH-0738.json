@@ -1,0 +1,24 @@
+{
+  "id": "HH-0738",
+  "summary": "Bots: escapes with no recall rest where they fled on a monster map and get killed",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T21:49:28Z",
+  "updated": "2026-12-07T21:49:28Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0728"
+    ]
+  },
+  "body": "309 escapes: 261 rested, 41 died (measured); mean 45 s, p90 90 s. `escape: no recall scroll; rests where it fled to ... rests on elvfarm (149,188) from 21/124 HP`, then re-engaged a scorpion at 99 HP. 7 escapes ended at 1-7 HP after 78-157 s. The \"died during escape\" question blames hunger (\"regeneration stops at 0\") though hunger was 53-98: the text is wrong (poison is likelier, HH-0727).\n\n**Steps:** with no recall, walk toward the town or map exit and away from monsters before resting (distance key); never stand and defend below a bots.json HP share while resting; fix the question text to name the real causes; brain checks.\n\n**Done when:** deaths during escape fall in a side-server run.\n\nSource: researcher pass over the thought stream (37,647 lines), 256 questions and logs, side server 14:53-15:45, 2026-12-07 (`.claude/scratch/researcher/feeds/`); user asked to use the bots' live feeds to improve them (2026-12-07)."
+}
