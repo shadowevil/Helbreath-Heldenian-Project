@@ -1,7 +1,7 @@
 {
   "id": "HH-0695",
   "summary": "Bots walk into range of hostile war units (YW/XW...) and die in seconds; treat them as danger zones",
-  "status": "open",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T11:41:04Z",
-  "updated": "2026-12-07T11:41:04Z",
+  "updated": "2026-12-07T12:02:40Z",
   "links": {
     "commits": [],
     "files": [],
@@ -23,5 +23,35 @@
       "HH-0693"
     ]
   },
-  "body": "Bots hunt next to hostile war units and die to them in seconds. The server's random spawn table puts YW/YY/XB/XW/XY units of both sides on maps (`sources/server/entity_manager.cpp:3661` area, entries 52-61, as of 2026-12-07). One of them, YW-Aresden (npc config 93, attack range 3), has killed an Elvine bot on the elvine map in two runs. The first was a stand-still escape, fixed by HH-0693. The second was burst damage: 151 to 6 HP in about 1 s at level 41, measured in the HH-0693 live run. Bots never target these units (`check_prey` rejects them). They don't fear them either: spot danger and the pack logic count prey only, so a hunting spot next to one reads \"danger 0%\".\n\n| fact | value | status |\n|---|---|---|\n| deaths to YW-Aresden | 2 in 2 runs (50 min, 16 bots) | measured |\n| HP lost to it | about 145 in about 1 s (level 41 warrior) | measured |\n| whether 2.20 spawns these units at random on town maps | unknown | unverified |\n\n**Done when:** bots treat a hostile unit they cannot or will not fight (war units and enemy guards) as a danger zone. They keep out of its attack range plus a margin, a target or spot inside that range scores as dangerous, and a bot that sees one closing walks away before it is hit. Every distance goes in bots.json (d-167). In a live run, no bot dies to a war unit it walked up to.\n\nAlso needed: check against the 2.20 sources whether random spawns of enemy war units on town maps are 2.20 behaviour or a 3.82 addition (d-055). If they come from 3.82, that is a question for the user.\n\nSource: HH-0693 live run, `.claude/scratch/pm/hh0693/live1.log` 05:23:49, 2026-12-07.\n"
+  "body": "Bots hunt next to hostile war units and die to them in seconds. The server's random spawn table puts YW/YY/XB/XW/XY units of both sides on maps (`sources/server/entity_manager.cpp:3661` area, entries 52-61, as of 2026-12-07). One of them, YW-Aresden (npc config 93, attack range 3), has killed an Elvine bot on the elvine map in two runs. The first was a stand-still escape, fixed by HH-0693. The second was burst damage: 151 to 6 HP in about 1 s at level 41, measured in the HH-0693 live run. Bots never target these units (`check_prey` rejects them). They don't fear them either: spot danger and the pack logic count prey only, so a hunting spot next to one reads \"danger 0%\".\n\n| fact | value | status |\n|---|---|---|\n| deaths to YW-Aresden | 2 in 2 runs (50 min, 16 bots) | measured |\n| HP lost to it | about 145 in about 1 s (level 41 warrior) | measured |\n| whether 2.20 spawns these units at random on town maps | unknown | unverified |\n\n**Done when:** bots treat a hostile unit they cannot or will not fight (war units and enemy guards) as a danger zone. They keep out of its attack range plus a margin, a target or spot inside that range scores as dangerous, and a bot that sees one closing walks away before it is hit. Every distance goes in bots.json (d-167). In a live run, no bot dies to a war unit it walked up to.\n\nAlso needed: check against the 2.20 sources whether random spawns of enemy war units on town maps are 2.20 behaviour or a 3.82 addition (d-055). If they come from 3.82, that is a question for the user.\n\nSource: HH-0693 live run, `.claude/scratch/pm/hh0693/live1.log` 05:23:49, 2026-12-07.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Bots keep out of range of units they won't fight",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Danger zones around war units and enemy guards in targeting, spots, pathing and closing checks",
+          "status": "active",
+          "started": "2026-12-07T12:02:14Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Build, brain-check, review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Live: no death to a war unit the bot walked up to",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

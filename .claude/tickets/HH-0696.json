@@ -1,0 +1,47 @@
+{
+  "id": "HH-0696",
+  "summary": "Crusade town event spawns 3.82's five war-unit pairs (2.20: YB only); btfield level-20 roll gives YW-Elvine",
+  "status": "user_review",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-07T12:04:33Z",
+  "updated": "2026-12-07T12:04:48Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0695"
+    ]
+  },
+  "body": "The crusade special mob event on the `aresden` and `elvine` town maps spawns hostile war units. On those maps, our server rolls among five unit pairs (YW/YY/XB/XW/XY) with `dice(1,6)`. Official 2.20 spawns only YB-Aresden or YB-Elvine there (the opposite side's unit), with no roll. Our code is the 3.82 version (`sources/server/entity_manager.cpp` about 3560-3578, as of 2026-12-07). Under d-055 that is a 3.82 update to a 2.20 mechanism, so it may stay. It is much more dangerous, though: the event spawns at the sector with the most players. These units killed bots in town in two runs, burst-killing a level 41 warrior in about 1 s.\n\n| fact | source | status |\n|---|---|---|\n| 2.20: crusade event spawns YB only (aresden -> 20, elvine -> 19) | Original-Helbreath/2.20-Game-Server-Source `Game.cpp` 29550-29570 | verified |\n| 2.20 random table stops at entry 33 (Frost); no YW..XY | same, `MobGenerator` line 28988 | verified |\n| 3.82: `dice(1,6)` over six units, entries 52-61 in the table | third-party 3.82 refactor `EntityManager.cpp` 3463-3482, 3562-3571; the official 3.82 server source is not public | verified (code), unverified (as the official 3.82) |\n| conditions: crusade mode on, event type 1, event timer active, `dice(1,10)==3`, map exactly aresden/elvine | our `entity_manager.cpp` | verified |\n| was crusade mode on during the bot runs | - | unverified |\n| separate: `random_mob_generator_level` 20 gives result 53 (YW-Elvine) on 5% of rolls, on `btfield` only; likely a stale Beholder id (22); 2.20 falls to Orc | our `entity_manager.cpp` 3482-3490, same line in the 3.82 refactor | verified (code), intent unverified |\n\nResearch: `.claude/scratch/researcher/hh0695/random-war-units.md`.\n\n**For the user:**\n1. Keep the 3.82 six-unit crusade event, or restore 2.20's YB-only one?\n2. Level 20 (btfield): make the 5% roll a Beholder (22, likely the intent), or keep YW-Elvine?\n\n**Done when:** the user has ruled; the server matches the ruling (server editor, review, deploy); the decision is recorded.\n\nSource: HH-0695 research, 2026-12-07.\n\n**Crusade mode was on, 2026-12-07:** the running server logged \"Crusade mode enabled\" at its 01:01 start (structures created on middleland, aresden and elvine), so the bot runs met the crusade town event (measured, server log). Nobody started a crusade in this session, so it is probably a saved state; whether that was meant is unverified.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Crusade war-unit spawns follow the user's ruling",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "User rules: 3.82 six units or 2.20 YB; btfield roll",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Server change, review, deploy",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}
