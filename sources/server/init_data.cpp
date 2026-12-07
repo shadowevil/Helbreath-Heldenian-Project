@@ -102,7 +102,11 @@ static void fill_character_contents(const CGame& game, const CClient& client, hb
 /// <summary>Appends PlayerItemListContents: the bag, the bank and the mastery. False (logged) when a list has a hole
 /// before its count, a broken character the caller must not send.</summary>
 /// <tags>init data, snapshot, items, bank</tags>
-static bool append_item_lists(const CGame& game, int client_h, hb::net::PacketWriter& writer)
+/// <remarks>With keeps_slots (a snapshot of a player in play, HH-0679) holes are normal: a bag slot empties as its item
+/// is used up. The bag then goes up to its highest used slot, each hole an entry with item_id 0 that the client leaves
+/// empty, so every slot keeps the index the later item notifies name; the bank, which the server keeps packed, goes
+/// without its holes.</remarks>
+static bool append_item_lists(const CGame& game, int client_h, hb::net::PacketWriter& writer, bool keeps_slots = false)
 {
 	const CClient& client = *game.m_client_list[client_h];
 	auto* item_header = writer.Append<hb::net::PacketResponseItemListHeader>();
@@ -112,15 +116,16 @@ static bool append_item_lists(const CGame& game, int client_h, hb::net::PacketWr
 	int total_item_a = 0;
 	for (int i = 0; i < hb::shared::limits::MaxItems; i++)
 		if (client.m_item_list[i] != 0)
-			total_item_a++;
+			total_item_a = keeps_slots ? (i + 1) : (total_item_a + 1);
 	item_header->item_count = static_cast<std::uint8_t>(total_item_a);
 
 	for (int i = 0; i < total_item_a; i++) {
+		auto* entry = writer.Append<hb::net::PacketItemListEntry>();
 		if (client.m_item_list[i] == 0) {
+			if (keeps_slots) continue;   // the appended entry is zeroed: item_id 0, an empty slot
 			hb::logger::log<log_channel::events>("request_init_data_handler error: Client({}) Item({})", client.m_char_name, i);
 			return false;
 		}
-		auto* entry = writer.Append<hb::net::PacketItemListEntry>();
 		entry->item = ItemManager::item_instance_of(*client.m_item_list[i]);
 		entry->is_equipped = static_cast<std::uint8_t>(client.m_is_item_equipped[i]);
 	}
@@ -133,13 +138,15 @@ static bool append_item_lists(const CGame& game, int client_h, hb::net::PacketWr
 	auto* bank_header = writer.Append<hb::net::PacketResponseBankItemListHeader>();
 	bank_header->bank_item_count = static_cast<std::uint16_t>(total_item_b);
 
-	for (int i = 0; i < total_item_b; i++) {
+	for (int i = 0, sent = 0; sent < total_item_b; i++) {
 		if (client.m_item_in_bank_list[i] == 0) {
+			if (keeps_slots) continue;
 			hb::logger::log<log_channel::events>("request_init_data_handler error: Client({}) Bank-Item({})", client.m_char_name, i);
 			return false;
 		}
 		auto* entry = writer.Append<hb::net::PacketBankListEntry>();
 		entry->item = ItemManager::item_instance_of(*client.m_item_in_bank_list[i]);
+		sent++;
 	}
 
 	auto* mastery = writer.Append<hb::net::PacketResponseMasteryData>();
@@ -184,7 +191,7 @@ bool send_snapshot(CGame& game, int client_h, bool records_known)
 	if (socket.send_msg(writer.Data(), static_cast<int>(writer.size())) < 0) return false;
 
 	writer.Reset();
-	if (!append_item_lists(game, client_h, writer)) return false;
+	if (!append_item_lists(game, client_h, writer, true)) return false;
 	if (socket.send_msg(writer.Data(), static_cast<int>(writer.size())) < 0) return false;
 	game.send_notify_msg(0, client_h, Notify::ItemPosList, 0, 0, 0, 0);
 

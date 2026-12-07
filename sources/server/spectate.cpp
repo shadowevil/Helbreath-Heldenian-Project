@@ -11,6 +11,7 @@
 #include "forced_logout.h"
 #include "refusal_log.h"
 #include "admin_level.h"
+#include "game_cmd_invis.h"
 #include "log.h"
 #include "server_log_channels.h"
 #include "net_messages.h"
@@ -206,18 +207,6 @@ static void forward(CGame& game, int player_h, const char* data, std::size_t siz
 	}
 }
 
-/// <summary>Sets the GM's admin invisibility and tells everyone who sees it, as /invis does.</summary>
-static void set_invisible(CGame& game, int gm_h, bool invisible)
-{
-	CClient& gm = *game.m_client_list[gm_h];
-	const bool was_invisible = gm.m_is_admin_invisible;
-	gm.m_is_admin_invisible = invisible;
-	const hb::server::action::entity_ref self{static_cast<short>(gm_h), hb::shared::owner_class::Player};
-	hb::server::entity_stream::reconcile_subject(game, self);
-	hb::server::entity_stream::publish(game, self, {hb::shared::action::Type::NullAction});
-	hb::server::online_list::player_changed(game, gm_h, was_invisible);
-}
-
 /// <summary>Takes the GM off the player it watches; the player's tap goes when its last GM does.</summary>
 static void detach(CGame& game, int gm_h)
 {
@@ -272,19 +261,26 @@ static void move_on(CGame& game, int gm_h, int player_h, std::string_view why);
 
 /// <summary>Starts watching the player, or switches to it: SpectateBegin, then the player's snapshot diverted to the
 /// GM, then the GM joins the player's mirror.</summary>
+/// <remarks>A start turns on the GM's admin invisibility through the /invis path; when the GM may not use /invis the
+/// watch does not start and nothing about the GM changes (d-180).</remarks>
 static void start(CGame& game, int gm_h, int player_h, std::string_view why)
 {
 	CClient& gm = *game.m_client_list[gm_h];
 	CClient& player = *game.m_client_list[player_h];
 	if (!gm.m_spectating)
 	{
+		if (!gm.m_is_admin_invisible && !hb::server::admin::may_use_invis(game, gm))
+		{
+			send_end(game, gm_h, hb::net::spectate_end_reason::invis_refused, false);
+			return;
+		}
 		// A spectating GM is nobody's target: whoever watched it moves on
 		move_watchers_on(game, gm_h);
 		// An open trade would hold its partner while the GM can answer nothing: it is cancelled for both, the GM still
 		// unmuted so its client hears it too
 		if (gm.m_is_exchange_mode || (gm.m_exchange_h != 0)) game.m_item_manager->cancel_exchange_item(gm_h);
 		gm.m_spectate_was_invisible = gm.m_is_admin_invisible;
-		if (!gm.m_is_admin_invisible) set_invisible(game, gm_h, true);
+		hb::server::admin::set_admin_invisible(game, gm_h, true);
 		gm.m_socket->set_own_sends_muted(true, passes_own_mute);
 	}
 	else
@@ -464,9 +460,10 @@ void command(CGame& game, int gm_h, std::string_view args)
 	}
 	while (!args.empty() && ((args.back() == ' ') || (args.back() == '\t'))) args.remove_suffix(1);
 
-	if (args.empty())
+	// Bare, it watches the first player it may (the next one while watching), in the order next takes
+	if (args.empty() || is_keyword(args, "next") || is_keyword(args, "prev"))
 	{
-		send_end(game, gm_h, hb::net::spectate_end_reason::usage, false);
+		cycle(game, gm_h, is_keyword(args, "prev") ? -1 : 1);
 		return;
 	}
 	if (is_keyword(args, "leave"))
@@ -477,12 +474,6 @@ void command(CGame& game, int gm_h, std::string_view args)
 			send_end(game, gm_h, hb::net::spectate_end_reason::usage, false);
 		return;
 	}
-	if (is_keyword(args, "next") || is_keyword(args, "prev"))
-	{
-		cycle(game, gm_h, is_keyword(args, "next") ? 1 : -1);
-		return;
-	}
-
 	const int player_h = hb::server::admin::find_client_by_name(game, std::string(args).c_str());
 	// A player the GM's /online list would not show is not found either, so a hidden admin does not leak
 	if ((player_h == 0) || (game.m_client_list[player_h] == nullptr) || !listed_for(*gm, *game.m_client_list[player_h]))
@@ -506,7 +497,7 @@ void end(CGame& game, int gm_h, std::uint8_t reason)
 	detach(game, gm_h);
 	send_end(game, gm_h, reason, true);
 	gm->m_socket->set_own_sends_muted(false);
-	if (!gm->m_spectate_was_invisible && gm->m_is_admin_invisible) set_invisible(game, gm_h, false);
+	if (!gm->m_spectate_was_invisible) hb::server::admin::set_admin_invisible(game, gm_h, false);
 	// The GM's own view again, its known set rebuilt from it
 	hb::server::init_data::send_snapshot(game, gm_h, true);
 	hb::server::entity_stream::reconcile_viewer(game, gm_h);
@@ -522,7 +513,7 @@ void on_leave(CGame& game, int client_h)
 	{
 		detach(game, client_h);
 		client->m_socket->set_own_sends_muted(false);
-		if (!client->m_spectate_was_invisible && client->m_is_admin_invisible) set_invisible(game, client_h, false);
+		if (!client->m_spectate_was_invisible) hb::server::admin::set_admin_invisible(game, client_h, false);
 		hb::logger::log<log_channel::commands>("{}: spectate end (left the game)", client->m_char_name);
 	}
 	if (!client->m_spectators.empty()) move_watchers_on(game, client_h);

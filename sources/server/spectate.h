@@ -18,7 +18,8 @@ namespace hb::net
 /// and pages, a disconnect and the whispers addressed to it; what it gets besides is the watched
 /// player's snapshot on each start and switch, then everything the player's socket sends (the send tap), plus the
 /// player's own motion entries, which the player never receives (mirror_self_entry). The GM's body stays put, made
-/// admin-invisible; its previous invisibility comes back when the spectate ends. While watching, the GM may send only
+/// admin-invisible through the /invis path (admin::set_admin_invisible); its previous invisibility comes back when the
+/// spectate ends. While watching, the GM may send only
 /// the pings and /spectate (admits).</remarks>
 namespace hb::server::spectate
 {
@@ -42,7 +43,8 @@ namespace hb::server::spectate
 	[[nodiscard]] bool admits(CGame& game, int client_h, const char* data, std::size_t msg_size);
 
 	/// <summary>The /spectate command: a name starts (or switches to) watching that player; next and prev cycle (and start
-	/// when not watching); leave ends it. Refusals go back as SpectateEnd with ends = 0.</summary>
+	/// when not watching), and a bare /spectate is next; leave ends it. Refusals go back as SpectateEnd with ends = 0, a
+	/// GM who may not use /invis (which every start turns on) included (d-180).</summary>
 	/// <tags>spectate, chat command, game master</tags>
 	void command(CGame& game, int gm_h, std::string_view args);
 

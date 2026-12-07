@@ -773,9 +773,16 @@ namespace NetworkMessageHandlers {
 			}
 
 		const auto* itemEntries = reinterpret_cast<const hb::net::PacketItemListEntry*>(header + 1);
+		int order_count = 0;
 		for (int i = 0; i < total_items; i++)
 		{
 			const auto& entry = itemEntries[i];
+			// An empty slot of a snapshot (HH-0679), so the items after it keep the indexes the server names them by
+			if (entry.item.item_id == 0)
+			{
+				game->m_is_item_equipped[i] = false;
+				continue;
+			}
 			game->m_player->m_item_list[i] = std::make_unique<CItem>();
 			inventory_manager::get().slot_changed(i);
 			game->m_player->m_item_list[i]->m_id_num = entry.item.item_id;
@@ -794,7 +801,7 @@ namespace NetworkMessageHandlers {
 			game->m_player->m_item_list[i]->m_instance.special_effect_value1 = entry.item.special_effect_value1;
 			game->m_player->m_item_list[i]->m_instance.special_effect_value2 = entry.item.special_effect_value2;
 			game->m_player->m_item_list[i]->load_attributes_from(entry.item);
-			game->m_item_order[i] = i;
+			game->m_item_order[order_count++] = static_cast<char>(i);
 			set_angelic_bonus(game, i);
 		}
 

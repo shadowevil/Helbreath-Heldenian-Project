@@ -186,10 +186,10 @@ namespace hb::client::spectate
 	{
 		const auto* pkt = hb::net::PacketCast<hb::net::PacketNotifySpectateEnd>(data, msg_size);
 		if (!pkt) return;
-		static constexpr std::array<std::string_view, 7> reason_keys = {
+		static constexpr std::array<std::string_view, 8> reason_keys = {
 			"notice.spectate.end.left", "notice.spectate.end.no_players", "notice.spectate.end.gm_mode_off",
 			"notice.spectate.end.teleported", "notice.spectate.end.not_found", "notice.spectate.end.usage",
-			"notice.spectate.end.cannot_watch"};
+			"notice.spectate.end.cannot_watch", "notice.spectate.end.invis_refused"};
 		if (pkt->reason < reason_keys.size())
 			event_list_manager::get().add_event(hb::client::tr(reason_keys[pkt->reason]), 10);
 

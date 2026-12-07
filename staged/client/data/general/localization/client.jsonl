@@ -1197,8 +1197,9 @@
 {"key": "notice.spectate.end.gm_mode_off", "enUS": "Spectating needs GM mode on."}
 {"key": "notice.spectate.end.teleported", "enUS": "Your teleport ended the spectate."}
 {"key": "notice.spectate.end.not_found", "enUS": "No player by that name is online."}
-{"key": "notice.spectate.end.usage", "enUS": "Usage: /spectate <name>, next, prev or leave"}
+{"key": "notice.spectate.end.usage", "enUS": "Usage: /spectate [name], next, prev or leave"}
 {"key": "notice.spectate.end.cannot_watch", "enUS": "That player cannot be spectated."}
+{"key": "notice.spectate.end.invis_refused", "enUS": "Spectating needs admin invisibility, which your rank cannot use."}
 {"key": "ui.spectate.prev", "enUS": "<"}
 {"key": "ui.spectate.next", "enUS": ">"}
 {"key": "ui.spectate.leave", "enUS": "Leave"}

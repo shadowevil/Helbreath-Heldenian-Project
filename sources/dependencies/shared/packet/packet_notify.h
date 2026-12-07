@@ -889,8 +889,9 @@ namespace net {
 			gm_mode_off = 2,    // the GM is no longer a GM in GM mode
 			teleported = 3,     // the GM's own body was teleported (/goto)
 			not_found = 4,      // refused: no such player online
-			usage = 5,          // refused: /spectate <name> | next | prev | leave
-			cannot_watch = 6    // refused: the GM itself, a GM who is spectating, or a player not visible to the GM
+			usage = 5,          // refused: /spectate [name] | next | prev | leave
+			cannot_watch = 6,   // refused: the GM itself, a GM who is spectating, or a player not visible to the GM
+			invis_refused = 7   // refused: a start turns on admin invisibility, and the GM may not use /invis (d-180)
 		};
 	}
 
