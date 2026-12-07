@@ -1,7 +1,7 @@
 {
   "id": "HH-0697",
   "summary": "Bots die boxed in by attack dummies in barracks rooms (no path, 0 steps, stands)",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-12-07T12:36:50Z",
-  "updated": "2026-12-07T15:05:54Z",
+  "updated": "2026-12-07T15:41:47Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "5f32cbd6"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
@@ -23,12 +25,12 @@
       "HH-0686"
     ]
   },
-  "body": "Bots die boxed in by attack dummies in barracks rooms. In the HH-0672 live run (2026-12-07, `.claude/scratch/pm/hh0672/live1.log` 06:25:19-06:25:47, measured), bot-000008 on elvbrk22 (80,76) could not move. A walk failed with \"no path after 16 tries\" (15.5 s, 0 steps sent), then a flee to (72,66) was cancelled after 12.2 s with 0 steps. It was killed by `npc.attack_dummy.name` at 3 HP. The HH-0686 combined run 1 had the same kind of death in elvbrk21, and that run found barracks dummy rooms had the most time with 4+ adjacent attackers.\n\n**Done when:** a bot does not enter or hunt in a room where it can be boxed in, or leaves it before it is. When boxed in with no path, it fights the weakest adjacent attacker to open a way out (or reads recall when allowed) instead of standing. Spot memory marks such rooms as bad. In a live run, no bot dies standing still with 0 steps sent in a barracks room.\n\nSource: HH-0672 live run 1, 2026-12-07; HH-0686 notes.\n\n**2026-12-07 - root cause and fix (editor)**\n\nRoot cause, three links (live1.log 06:22:27-06:25:47, bot-000008):\n1. The hunt's wrap-up cancelled its own break-off: the pack disengage at 06:22:27.551 started a flee walk; check_leave set m_leaving and update_roam cancelled any running walk when wrapping up (bot_tasks_hunt.cpp update_roam), 31 ms in, 0 steps. The hunt ended at (80,76) with 3 adjacent, 15 closing (measured from log order).\n2. A defence keeps no pack rules (check_disengage/check_back_off return on m_defend): three errand defences fought ~75 s each with up to 8 attackers next to it and drank all 6 potions (measured, pack summaries).\n3. The escape waited on walks that could not start: walk_to checks only static reachability; plan() treats entities as blockers (right: the server refuses those steps) and retried 16 times a second apart (bot_navigator.cpp plan); update_flee waits while the walk runs, so 15.5 s + 12.2 s standing, 0 steps; the cornered defence in update_recall was never reached, and its scan returns nothing when too hurt.\nRing closure: terrain round (80,76) is open on all 8 sides (measured from elvbrk22.amd); both flight goals failed with 0 plans, so all 8 neighbours were entity-blocked (derived). The no-path failure line now prints the free sides.\nSpot memory: the visit closed well (55k exp/h, 0.0 bad ends); the death came 200 s later, past bad_end_seconds 180, so nothing was charged (measured).\n\nFix: navigator free_sides and a fast \"boxed in\" failure for flee walks; hunt never cancels a flee walk on wrap-up, walks out of a closing ring (check_box_in, defence too), and boxed in takes only the weakest adjacent attacker without retreating; escape break_out phase (weakest adjacent, slip via wits, run through the first side that opens, recall after the lock); box-ins are bad ends (visit, or the last spot via bot_brain::note_box_in / charge_bad_end). New bots.json keys: pack.box_in_free_sides 2 (0..7), pack.box_in_min_adjacent 3 (1..8). Brain-check 501/501.\n\n**2026-12-07 - second pass (editor, after advisor review)**\n\n- Navigator: any flee walk with no confirmed step fails at its first failed search (\"no first step ... N of 8 sides free\"), not only a closed ring.\n- Escape: a leg that took no step under the hits, or legs spent while an adjacent monster still hits, starts the break-out; it runs when more sides are free than at its start or its target died/left.\n- Hunt: box_in_risk no longer needs closers (the live run's refills were 7+0 and 6+1 adjacent+closing); not checked while holding at a back-off tile; after a closed ring any side that opens is walked through; boxed in, the fight skips the wrap-up's grace drop and the disengage.\n- Not done: a spot-density term in the ranking (box-ins reach the ranking through bad ends only).\n- Unverified: the navigator fast-fail, the break-out phase, the wrap-up change and check_box_in run only in a live run; brain-check covers the pure functions (501/501).\n",
+  "body": "Bots die boxed in by attack dummies in barracks rooms. In the HH-0672 live run (2026-12-07, `.claude/scratch/pm/hh0672/live1.log` 06:25:19-06:25:47, measured), bot-000008 on elvbrk22 (80,76) could not move. A walk failed with \"no path after 16 tries\" (15.5 s, 0 steps sent), then a flee to (72,66) was cancelled after 12.2 s with 0 steps. It was killed by `npc.attack_dummy.name` at 3 HP. The HH-0686 combined run 1 had the same kind of death in elvbrk21, and that run found barracks dummy rooms had the most time with 4+ adjacent attackers.\n\n**Done when:** a bot does not enter or hunt in a room where it can be boxed in, or leaves it before it is. When boxed in with no path, it fights the weakest adjacent attacker to open a way out (or reads recall when allowed) instead of standing. Spot memory marks such rooms as bad. In a live run, no bot dies standing still with 0 steps sent in a barracks room.\n\nSource: HH-0672 live run 1, 2026-12-07; HH-0686 notes.\n\n**2026-12-07 - root cause and fix (editor)**\n\nRoot cause, three links (live1.log 06:22:27-06:25:47, bot-000008):\n1. The hunt's wrap-up cancelled its own break-off: the pack disengage at 06:22:27.551 started a flee walk; check_leave set m_leaving and update_roam cancelled any running walk when wrapping up (bot_tasks_hunt.cpp update_roam), 31 ms in, 0 steps. The hunt ended at (80,76) with 3 adjacent, 15 closing (measured from log order).\n2. A defence keeps no pack rules (check_disengage/check_back_off return on m_defend): three errand defences fought ~75 s each with up to 8 attackers next to it and drank all 6 potions (measured, pack summaries).\n3. The escape waited on walks that could not start: walk_to checks only static reachability; plan() treats entities as blockers (right: the server refuses those steps) and retried 16 times a second apart (bot_navigator.cpp plan); update_flee waits while the walk runs, so 15.5 s + 12.2 s standing, 0 steps; the cornered defence in update_recall was never reached, and its scan returns nothing when too hurt.\nRing closure: terrain round (80,76) is open on all 8 sides (measured from elvbrk22.amd); both flight goals failed with 0 plans, so all 8 neighbours were entity-blocked (derived). The no-path failure line now prints the free sides.\nSpot memory: the visit closed well (55k exp/h, 0.0 bad ends); the death came 200 s later, past bad_end_seconds 180, so nothing was charged (measured).\n\nFix: navigator free_sides and a fast \"boxed in\" failure for flee walks; hunt never cancels a flee walk on wrap-up, walks out of a closing ring (check_box_in, defence too), and boxed in takes only the weakest adjacent attacker without retreating; escape break_out phase (weakest adjacent, slip via wits, run through the first side that opens, recall after the lock); box-ins are bad ends (visit, or the last spot via bot_brain::note_box_in / charge_bad_end). New bots.json keys: pack.box_in_free_sides 2 (0..7), pack.box_in_min_adjacent 3 (1..8). Brain-check 501/501.\n\n**2026-12-07 - second pass (editor, after advisor review)**\n\n- Navigator: any flee walk with no confirmed step fails at its first failed search (\"no first step ... N of 8 sides free\"), not only a closed ring.\n- Escape: a leg that took no step under the hits, or legs spent while an adjacent monster still hits, starts the break-out; it runs when more sides are free than at its start or its target died/left.\n- Hunt: box_in_risk no longer needs closers (the live run's refills were 7+0 and 6+1 adjacent+closing); not checked while holding at a back-off tile; after a closed ring any side that opens is walked through; boxed in, the fight skips the wrap-up's grace drop and the disengage.\n- Not done: a spot-density term in the ranking (box-ins reach the ranking through bad ends only).\n- Unverified: the navigator fast-fail, the break-out phase, the wrap-up change and check_box_in run only in a live run; brain-check covers the pure functions (501/501).\n\n**Live run, 2026-12-07** (5f32cbd6; 16 bots, 30 min; `.claude/scratch/pm/hh0697/live1.log`; measured): 4 deaths, **none in a barracks room and none standing boxed in**: 3 helhounds on 2ndmiddle and a rudolph on huntzone1. There were 306 box-in log lines. Bots reported being nearly boxed in (2 of 8 sides free, 3-5 attackers next to them) and walked out of closing rings in elvbrk21, elvbrk22 and 2ndmiddle. No escape logged \"no first step\". 3124 kill lines. The helhound deaths are a different fault, filed as HH-0701: a leaving walk that never starts an escape. Goal met; closing.\n",
   "goals": [
     {
       "id": "G1",
       "title": "Bots never die boxed in, standing still",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -47,9 +49,9 @@
         {
           "id": "S3",
           "title": "Live: no 0-step standing death in a barracks room",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-07T15:05:54Z",
-          "done": null
+          "done": "2026-12-07T15:41:47Z"
         }
       ]
     }
