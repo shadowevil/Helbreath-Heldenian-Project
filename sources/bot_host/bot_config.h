@@ -372,6 +372,21 @@ struct pack_settings
 	int summary_seconds = 300;               // the debug line of attackers-next-to-it counts comes this often, and at a hunt's end (10..86400)
 };
 
+/// <summary>The hunt between fights (HH-0670): a player puts the weapon away while walking or waiting at a spot, and draws it to fight.
+/// Combat mode makes the server refuse a party ask and a trade (party_manager.cpp, item_manager.cpp), so a bot that keeps it on is never
+/// asked. Each key has its range; a value outside it fails the load.</summary>
+/// <tags>bots.json, hunt, combat mode</tags>
+/// <remarks>Never while a monster attacks or closes in (the pack threat count) and never inside a danger zone; a hit while sheathed is
+/// answered at once (the swing draws the weapon). Which bots sheathe comes from sociability: a bot sheathes when its sociability is at
+/// least 1 - sheathe_share, so some keep the weapon out as players do. The delay is sheathe_idle_ms x (1 + caution): a careful bot waits
+/// longer, and the bots do not all sheathe at once.</remarks>
+struct hunt_settings
+{
+	bool sheathe_between_fights = true;
+	int sheathe_idle_ms = 4000;           // idle (no fight, no hit) this long before the weapon goes away, times 1 + caution (500..120000)
+	double sheathe_share = 0.7;           // about this share of bots sheathe: those with sociability at least 1 - share (0..1)
+};
+
 /// <summary>Chat (HH-0670, d-172, d-159: sparse and natural, never spam): shouts backed by the bot's real bag, needs and plans, idle local
 /// lines, and replies to whispers and to nearby lines that name it, all from bot-chat.json's templates. Each key has its range; a value
 /// outside it fails the load with one line per bad key.</summary>
@@ -521,6 +536,7 @@ struct bot_config
 	magic_settings magic;
 	travel_settings travel;
 	pack_settings pack;
+	hunt_settings hunt;
 	chat_settings chat;
 	party_settings party;
 	trade_settings trade;

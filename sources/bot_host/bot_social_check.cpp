@@ -9,6 +9,7 @@
 #include "bot_party.h"
 #include "bot_social.h"
 #include "bot_survival.h"
+#include "bot_tasks_hunt.h"
 #include "bot_trade.h"
 #include "bot_wire.h"
 #include "item/item_enums.h"
@@ -617,8 +618,35 @@ void check_social(check_list& checks, const game_data& data, const bot_config& c
 		"(what a player calls them)", dagger ? std::format("{} -> {}", dagger->name, dagger->display_name) : std::string("no item 1"));
 }
 
+/// <summary>The hunt's sheathe between fights (HH-0670): after the idle delay, never while a monster attacks or closes in or inside a danger
+/// zone, never for a bot of low sociability, and an engage (no idle time) re-arms it.</summary>
+static void check_sheathe(check_list& checks)
+{
+	const hunt_settings hunt;   // 4000 ms idle, share 0.7: sociability 0.3 or more sheathes
+	const threat_count calm;
+	threat_count attacked;
+	attacked.adjacent = 1;
+	threat_count closing;
+	closing.closing = 1;
+	const bot_time start = 10000;
+	const double social = 0.8;
+	const double caution = 0.5;   // delay 4000 x 1.5 = 6000 ms
+	checks.expect(!sheathe_now(hunt, social, caution, start, start + 5999, calm, false) && sheathe_now(hunt, social, caution, start, start + 6000, calm, false),
+		"hunt: a bot sheathes once idle between fights for the delay times 1 + caution, not before");
+	checks.expect(!sheathe_now(hunt, social, caution, start, start + 60000, attacked, false) && !sheathe_now(hunt, social, caution, start, start + 60000, closing, false),
+		"hunt: it never sheathes while a monster attacks it or closes in");
+	checks.expect(!sheathe_now(hunt, social, caution, start, start + 60000, calm, true), "hunt: it never sheathes inside a danger zone");
+	checks.expect(!sheathe_now(hunt, social, caution, std::nullopt, start + 60000, calm, false), "hunt: an engage clears the idle time, so it re-arms "
+		"(the swing turns combat mode on) and does not sheathe again until idle anew");
+	hunt_settings off = hunt;
+	off.sheathe_between_fights = false;
+	checks.expect(!sheathe_now(hunt, 0.2, caution, start, start + 60000, calm, false) && !sheathe_now(off, social, caution, start, start + 60000, calm, false),
+		"hunt: a bot of low sociability (below 1 - sheathe_share) keeps its weapon out, and so does every bot with sheathing off");
+}
+
 void check_social_config(check_list& checks, const std::filesystem::path& config_dir)
 {
+	check_sheathe(checks);
 	check_chat_book_file(checks, config_dir);
 	const std::filesystem::path dir = config_dir / "brain-check-social-config";
 	std::error_code ec;
@@ -640,6 +668,14 @@ void check_social_config(check_list& checks, const std::filesystem::path& config
 	const auto bad_ratio = load("{\"trade\": {\"fair_ratio\": 0.5}}");
 	const auto crossed = load("{\"party\": {\"answer_delay_min_ms\": 9000, \"answer_delay_max_ms\": 1000}}");
 	const auto crossed_rarity = load("{\"trade\": {\"rarity_common_drop\": 0.01, \"rarity_rare_drop\": 0.05}}");
+	const auto hunt_tuned = load("{\"hunt\": {\"sheathe_between_fights\": false, \"sheathe_idle_ms\": 9000, \"sheathe_share\": 0.25}}");
+	const auto bad_idle = load("{\"hunt\": {\"sheathe_idle_ms\": 100}}");
+	const auto bad_share = load("{\"hunt\": {\"sheathe_share\": 1.5}}");
+	const hunt_settings hunt;
+	checks.expect(missing && missing->hunt.sheathe_between_fights == hunt.sheathe_between_fights && missing->hunt.sheathe_idle_ms == hunt.sheathe_idle_ms
+		&& missing->hunt.sheathe_share == hunt.sheathe_share && hunt_tuned && !hunt_tuned->hunt.sheathe_between_fights
+		&& hunt_tuned->hunt.sheathe_idle_ms == 9000 && hunt_tuned->hunt.sheathe_share == 0.25 && !bad_idle && !bad_share,
+		"hunt config: missing sheathe keys keep their defaults, tuned ones are read; an idle delay under 500 ms or a share past 1 fails the load");
 	const chat_settings chat;
 	const trade_settings trade;
 	const bool missing_ok = missing && missing->chat.shout_chance == chat.shout_chance && missing->trade.rarity_source == trade.rarity_source

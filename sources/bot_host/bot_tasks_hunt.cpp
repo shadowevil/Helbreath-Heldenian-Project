@@ -34,6 +34,14 @@ constexpr bot_time loot_settle_ms = 1500;         // after a kill, how long a dr
 constexpr bot_time pack_reject_log_ms = 5000;     // one "passes over" line this often at most (scans come every 500 ms)
 constexpr bot_time pack_sample_ms = 1000;         // the attackers next to it are sampled once a second in a fight
 
+bool sheathe_now(const hunt_settings& settings, double sociability, double caution, std::optional<bot_time> idle_since_ms, bot_time now,
+	const threat_count& threat, bool in_danger_zone)
+{
+	if (!settings.sheathe_between_fights || sociability < 1.0 - settings.sheathe_share || !idle_since_ms) return false;
+	if (threat.engaged() > 0 || in_danger_zone) return false;
+	return reached(now, *idle_since_ms + static_cast<bot_time>(settings.sheathe_idle_ms * (1.0 + caution)));
+}
+
 /// <summary>A monster's name for the logs: its npc_configs name, else its config id.</summary>
 static std::string npc_name(const game_data& data, int config_id)
 {
@@ -445,9 +453,14 @@ void hunt_task::update_roam(task_context& context, bot_time now)
 	if (reached(now, m_next_scan_ms) && !context.brain.social_hold(now))
 	{
 		m_next_scan_ms = now + scan_interval_ms;
-		if (!wrapping_up(now) && scan(context, now)) return;
+		if (!wrapping_up(now) && scan(context, now))
+		{
+			m_idle_since_ms.reset();
+			return;
+		}
 	}
 	note_hit(context);   // a hit mid-walk is kept for the walk's end
+	maybe_sheathe(context, now);
 	if (nav.status() == task_status::running)
 	{
 		if (wrapping_up(now) && !nav.busy()) nav.cancel();   // a stop does not wait for a plain walk
@@ -488,8 +501,13 @@ void hunt_task::update_pause(task_context& context, bot_time now)
 	if (reached(now, m_next_scan_ms) && !context.brain.social_hold(now))
 	{
 		m_next_scan_ms = now + scan_interval_ms;
-		if (scan(context, now)) return;
+		if (scan(context, now))
+		{
+			m_idle_since_ms.reset();
+			return;
+		}
 	}
+	maybe_sheathe(context, now);
 	// At hunger 0 nothing regenerates and the brain would choose no rest: it stands here as before rather than wander between hunts
 	// A mage with free hands heals by spell between fights (a weapon in hand would make the server refuse it)
 	if (cast_on_self(context, heal_to_cast(context.config.magic, context.data, context.session.character(), context.session.hp()), now)) return;
@@ -618,6 +636,23 @@ void hunt_task::note_hit(const task_context& context)
 	const int hp = context.session.hp();
 	if (hp < m_idle_hp) m_hit_pending = true;
 	m_idle_hp = hp;
+	if (m_hit_pending) m_idle_since_ms.reset();   // a hit is no idle time: the sheathe delay starts again after it
+}
+
+void hunt_task::maybe_sheathe(task_context& context, bot_time now)
+{
+	bot_session& session = context.session;
+	if (m_defend || m_hit_pending || session.character().combat_mode == false) return;
+	if (!m_idle_since_ms) m_idle_since_ms = now;
+	const auto& traits = context.brain.knowledge().traits();
+	const navigator& nav = session.navigation();
+	const threat_count threat = count_threat(pack_of(context, now), nav.position());
+	if (!sheathe_now(context.config.hunt, traits.sociability, traits.caution, m_idle_since_ms, now, threat,
+		in_danger(m_zones, nav.map_name(), nav.position())))
+	{
+		return;
+	}
+	if (session.set_combat_mode(false)) hb::logger::debug<hb::log_channel::brain>("{}: idle between fights; puts its weapon away", session.account());
 }
 
 bool hunt_task::take_hit(const task_context& context)

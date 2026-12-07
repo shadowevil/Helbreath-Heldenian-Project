@@ -18,6 +18,13 @@
 namespace hb::bot_host
 {
 
+/// <summary>Whether a hunting bot puts its weapon away now (hunt_settings): sheathing is on, the bot is one that sheathes (sociability at
+/// least 1 - sheathe_share), it has been idle (no fight, no hit) for sheathe_idle_ms x (1 + caution), nothing attacks it or closes in,
+/// and it stands outside every danger zone.</summary>
+/// <tags>hunt, combat mode, party, trade</tags>
+bool sheathe_now(const hunt_settings& settings, double sociability, double caution, std::optional<bot_time> idle_since_ms, bot_time now,
+	const threat_count& threat, bool in_danger_zone);
+
 /// <summary>Hunts at one spot for a while: travels there, roams it, fights the best monster in view with the plain swing, picks up what
 /// its own kills drop, and goes on until its time is up.</summary>
 /// <tags>bot task, hunt, combat, loot</tags>
@@ -179,6 +186,8 @@ private:
 	bot_time fought_ms(bot_time now) const;
 	/// <summary>Hit while not fighting: fights back when it can (scan favours its attacker), else walks on, away from it.</summary>
 	void on_hit_idle(task_context& context, bot_time now);
+	/// <summary>Between fights (roam, pause): puts the weapon away once sheathe_now says so, so players and bots can party or trade.</summary>
+	void maybe_sheathe(task_context& context, bot_time now);
 	/// <summary>Stands for a moment (1-5 s, now and then up to 15, scaled by the pause trait), scanning for prey.</summary>
 	void pause(task_context& context, bot_time now);
 	/// <summary>Picks the best prey in view and starts the approach; false when there is none.</summary>
@@ -306,6 +315,7 @@ private:
 	bot_time m_next_scan_ms = 0;
 	bot_time m_prey_seen_ms = 0;        // the last time it had a target (or arrived)
 	std::optional<bot_time> m_hurt_since_ms;   // when scan first found it too hurt for prey, this run
+	std::optional<bot_time> m_idle_since_ms;   // between fights since (no target, no hit); cleared on an engage or a hit
 	std::map<std::uint16_t, ignore_entry> m_ignored;   // npc id -> left alone until
 
 	// The target

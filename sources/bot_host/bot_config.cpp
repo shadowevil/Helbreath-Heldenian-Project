@@ -286,6 +286,16 @@ static void for_each_pack_key(settings_type& s, visitor&& visit)
 	visit("summary_seconds", s.summary_seconds, 10, 86400);
 }
 
+/// <summary>The hunt keys with their ranges (d-167, HH-0670), in one place for writing, reading and checking.</summary>
+/// <tags>bots.json, hunt</tags>
+template <typename settings_type, typename visitor>
+static void for_each_hunt_key(settings_type& s, visitor&& visit)
+{
+	visit("sheathe_between_fights", s.sheathe_between_fights, false, true);
+	visit("sheathe_idle_ms", s.sheathe_idle_ms, 500, 120000);
+	visit("sheathe_share", s.sheathe_share, 0.0, 1.0);
+}
+
 /// <summary>The chat keys with their ranges (d-167, HH-0670), in one place for writing, reading and checking: visit(name, field, low,
 /// high).</summary>
 /// <tags>bots.json, chat</tags>
@@ -452,6 +462,8 @@ static ordered_json to_json(const bot_config& config)
 	for_each_travel_key(config.travel, [&travel](const char* name, const auto& field, auto, auto) { travel[name] = field; });
 	ordered_json pack = ordered_json::object();
 	for_each_pack_key(config.pack, [&pack](const char* name, const auto& field, auto, auto) { pack[name] = field; });
+	ordered_json hunt = ordered_json::object();
+	for_each_hunt_key(config.hunt, [&hunt](const char* name, const auto& field, auto, auto) { hunt[name] = field; });
 	ordered_json chat = ordered_json::object();
 	for_each_chat_key(config.chat, [&chat](const char* name, const auto& field, auto, auto) { chat[name] = field; });
 	ordered_json party = ordered_json::object();
@@ -518,6 +530,7 @@ static ordered_json to_json(const bot_config& config)
 		{"magic", magic},
 		{"travel", travel},
 		{"pack", pack},
+		{"hunt", hunt},
 		{"chat", chat},
 		{"party", party},
 		{"trade", trade},
@@ -772,6 +785,7 @@ static bot_config from_json(const ordered_json& root)
 		});
 		return object;
 	};
+	read_section("hunt", config.hunt, [](auto& s, auto&& visit) { for_each_hunt_key(s, visit); });
 	const chat_settings& c = config.chat;
 	read_section("chat", config.chat, [](auto& s, auto&& visit) { for_each_chat_key(s, visit); });
 	if (c.reply_delay_min_ms > c.reply_delay_max_ms) bad += std::format("{}chat.reply_delay_min_ms is above reply_delay_max_ms", bad.empty() ? "" : "; ");
