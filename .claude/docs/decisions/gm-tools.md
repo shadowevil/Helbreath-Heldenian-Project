@@ -5,7 +5,7 @@
 ## Contents (one line per entry; "Before ..." is WHEN to read it)
 
 - d-177 /spectate refuses a target of a higher admin rank than the GM. Before changing who a GM may spectate.
-- d-181 Spectating stays read-only for now; later GM item actions come from a right-click context menu, each behind a confirmation dialog. Before adding any GM action on a watched player.
+- d-181 Spectating stays read-only for now; later GM item actions (remove, take, unequip, equip, adjust quantity) come from a right-click context menu, each behind a confirmation dialog. Before adding any GM action on a watched player.
 - d-180 Bare /spectate starts on the first watchable player; spectating turns on admin invis; the action bar stays, with the cycle dialog above it. Before changing /spectate.
 
 ## d-177 /spectate refuses higher ranks
@@ -27,4 +27,5 @@
 - Date: 2026-12-06.
 - Quote: "Read only for now. We will want to eventually add right click GM commands such as remove item with reason, move item to GM's inventory, unequip item, equip item, all done through a confirmation dialog so nothing is accidentally done. However a right click context menu sounds like a good option so it's always a right click".
 - Decided: for now spectating changes nothing on the watched player (the local view moves of d-180 send nothing). Later, GM actions on a watched player's items (remove with a reason, move to the GM's bag, unequip, equip) open from a right-click context menu, always a right click, and each runs only after a confirmation dialog.
+- Then, the same day: "Also adjust quantity such as gold, potion etc..." - the menu also offers adjusting a stack's quantity (gold, potions and other stacked items), behind the same confirmation.
 - Recorded in: HH-0679 (now), HH-0685 (the later menu).
