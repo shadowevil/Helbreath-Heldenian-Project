@@ -1,0 +1,27 @@
+{
+  "id": "HH-0697",
+  "summary": "Bots die boxed in by attack dummies in barracks rooms (no path, 0 steps, stands)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T12:36:50Z",
+  "updated": "2026-12-07T12:36:50Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0655"
+    ],
+    "relates_to": [
+      "HH-0686"
+    ]
+  },
+  "body": "Bots die boxed in by attack dummies in barracks rooms. In the HH-0672 live run (2026-12-07, `.claude/scratch/pm/hh0672/live1.log` 06:25:19-06:25:47, measured), bot-000008 on elvbrk22 (80,76) could not move. A walk failed with \"no path after 16 tries\" (15.5 s, 0 steps sent), then a flee to (72,66) was cancelled after 12.2 s with 0 steps. It was killed by `npc.attack_dummy.name` at 3 HP. The HH-0686 combined run 1 had the same kind of death in elvbrk21, and that run found barracks dummy rooms had the most time with 4+ adjacent attackers.\n\n**Done when:** a bot does not enter or hunt in a room where it can be boxed in, or leaves it before it is. When boxed in with no path, it fights the weakest adjacent attacker to open a way out (or reads recall when allowed) instead of standing. Spot memory marks such rooms as bad. In a live run, no bot dies standing still with 0 steps sent in a barracks room.\n\nSource: HH-0672 live run 1, 2026-12-07; HH-0686 notes.\n"
+}

@@ -1,7 +1,7 @@
 {
   "id": "HH-0695",
   "summary": "Bots walk into range of hostile war units (YW/XW...) and die in seconds; treat them as danger zones",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T11:41:04Z",
-  "updated": "2026-12-07T12:02:40Z",
+  "updated": "2026-12-07T12:33:36Z",
   "links": {
     "commits": [],
     "files": [],
@@ -23,7 +23,7 @@
       "HH-0693"
     ]
   },
-  "body": "Bots hunt next to hostile war units and die to them in seconds. The server's random spawn table puts YW/YY/XB/XW/XY units of both sides on maps (`sources/server/entity_manager.cpp:3661` area, entries 52-61, as of 2026-12-07). One of them, YW-Aresden (npc config 93, attack range 3), has killed an Elvine bot on the elvine map in two runs. The first was a stand-still escape, fixed by HH-0693. The second was burst damage: 151 to 6 HP in about 1 s at level 41, measured in the HH-0693 live run. Bots never target these units (`check_prey` rejects them). They don't fear them either: spot danger and the pack logic count prey only, so a hunting spot next to one reads \"danger 0%\".\n\n| fact | value | status |\n|---|---|---|\n| deaths to YW-Aresden | 2 in 2 runs (50 min, 16 bots) | measured |\n| HP lost to it | about 145 in about 1 s (level 41 warrior) | measured |\n| whether 2.20 spawns these units at random on town maps | unknown | unverified |\n\n**Done when:** bots treat a hostile unit they cannot or will not fight (war units and enemy guards) as a danger zone. They keep out of its attack range plus a margin, a target or spot inside that range scores as dangerous, and a bot that sees one closing walks away before it is hit. Every distance goes in bots.json (d-167). In a live run, no bot dies to a war unit it walked up to.\n\nAlso needed: check against the 2.20 sources whether random spawns of enemy war units on town maps are 2.20 behaviour or a 3.82 addition (d-055). If they come from 3.82, that is a question for the user.\n\nSource: HH-0693 live run, `.claude/scratch/pm/hh0693/live1.log` 05:23:49, 2026-12-07.\n",
+  "body": "Bots hunt next to hostile war units and die to them in seconds. The server's random spawn table puts YW/YY/XB/XW/XY units of both sides on maps (`sources/server/entity_manager.cpp:3661` area, entries 52-61, as of 2026-12-07). One of them, YW-Aresden (npc config 93, attack range 3), has killed an Elvine bot on the elvine map in two runs. The first was a stand-still escape, fixed by HH-0693. The second was burst damage: 151 to 6 HP in about 1 s at level 41, measured in the HH-0693 live run. Bots never target these units (`check_prey` rejects them). They don't fear them either: spot danger and the pack logic count prey only, so a hunting spot next to one reads \"danger 0%\".\n\n| fact | value | status |\n|---|---|---|\n| deaths to YW-Aresden | 2 in 2 runs (50 min, 16 bots) | measured |\n| HP lost to it | about 145 in about 1 s (level 41 warrior) | measured |\n| whether 2.20 spawns these units at random on town maps | unknown | unverified |\n\n**Done when:** bots treat a hostile unit they cannot or will not fight (war units and enemy guards) as a danger zone. They keep out of its attack range plus a margin, a target or spot inside that range scores as dangerous, and a bot that sees one closing walks away before it is hit. Every distance goes in bots.json (d-167). In a live run, no bot dies to a war unit it walked up to.\n\nAlso needed: check against the 2.20 sources whether random spawns of enemy war units on town maps are 2.20 behaviour or a 3.82 addition (d-055). If they come from 3.82, that is a question for the user.\n\nSource: HH-0693 live run, `.claude/scratch/pm/hh0693/live1.log` 05:23:49, 2026-12-07.\n\n**2026-12-07 editor (S1 code done, bak checkpoint 3931e238, not committed):**\n\n- Hostility is the server's `target_search` rule (`bot_planner.cpp hostile_unit`): an NPC of side 1-9 that deals damage and is no prey is hostile to a citizen of the other side, to its own side's criminals, and (side 0 guard) to a criminal traveller only. No hard-coded config list; towers and Heldenian units are covered too.\n- The zone radius is the unit's `target_search_range` (now loaded into `npc_info`; 7 for war units, 8 for guards) or its attack range when `hazard.keep_out_of_notice` is off, plus `hazard.margin_tiles`. Default: 8 tiles round a war unit.\n- The brain reads the zones every 200 ms (`bot_brain::update_hazards`) and hands them to the navigator. Every walk plans round them (travel, errands and PvP included) unless it starts inside one or every goal is inside; it replans when a unit steps onto the next tile, and falls back to the plain path when no way round exists.\n- Hunt: no target in or next to a zone, no approach, roam, walk-away or back-off tile inside one. A bot in a zone, or with a unit closing from within `closing_buffer_tiles` of its edge, drops its target and walks to `flee_slack_tiles` past the edge (`hunt_task::check_hazard`). Each such flight counts with the pack break-offs toward `pack.disengage_leave_count`, so a spot it keeps being driven off ends as a fled visit (a persistent bad end in `spot_stats`).\n- Tasks other than hunt, defend, escape, pvp, logout and civil_right are dropped for a defence that walks out (`hazard_step_aside`), at most every `step_aside_cooldown_ms`.\n- Slip (d-182): judged radius is short by 1 tile (bright) up to radius-1 (new player), rolled once per unit sighting; intelligence 1 draws nothing (brain-checked).\n- New bots.json section `hazard`: margin_tiles 1, keep_out_of_notice true, closing_buffer_tiles 3, flee_slack_tiles 2, step_aside_cooldown_ms 10000.\n- Not done: a separate persistent sighting memory (the fled-visit bad end stands in for it); the d-055 question whether 2.20 spawns enemy war units at random on town maps is still open (not researched here).\n\n**2026-12-07 editor (after advisor review):** the slip now reads a zone short down to the unit's attack range + 1 at most (a new player gets chased, never stands in reach); a walk planned before a unit came into view is replanned when the unit steps onto its next tile. Brain-check 472 of 472 passed (Windows Debug). Unverified until the live run: spot ranking still reads a spot beside a unit as danger 0% until 3 flights in 300 s make it a fled visit (the log line then says \"broke off from N packs\"); the hunt's travel phase, a logout walk and a citizenship walk only have path avoidance, not the walk-away; the server's view is +-12 x +-9 tiles, so a guard's 9-tile zone can first be seen at its edge on the vertical axis.\n",
   "goals": [
     {
       "id": "G1",
@@ -33,15 +33,15 @@
         {
           "id": "S1",
           "title": "Danger zones around war units and enemy guards in targeting, spots, pathing and closing checks",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-07T12:02:14Z",
-          "done": null
+          "done": "2026-12-07T12:23:50Z"
         },
         {
           "id": "S2",
           "title": "Build, brain-check, review",
-          "status": "pending",
-          "started": null,
+          "status": "active",
+          "started": "2026-12-07T12:33:36Z",
           "done": null
         },
         {
