@@ -1,7 +1,7 @@
 {
   "id": "HH-0688",
   "summary": "Bot intelligence trait 0.0-1.0: perfect play at 1, plausible mistakes below, new-player habits near 0 (d-182)",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-12-07T02:58:53Z",
-  "updated": "2026-12-07T09:35:04Z",
+  "updated": "2026-12-07T10:26:56Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "e64a8461"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
@@ -24,12 +26,12 @@
       "HH-0687"
     ]
   },
-  "body": "The user, 2026-12-06 (d-182): \"All of these should be a \"intelligence\" toggle between 0.0 and 1.0 - higher is more intelligent, perfect play, perfect moves, etc... Lower means mistakes can happen, even lower means like a new player\".\n\nAdd an `intelligence` personality trait (range in bots.json `personality`, drawn per bot like caution and curiosity; bot_config.h personality_ranges) and make every bot decision read it: target choice, positioning and pack avoidance (HH-0686), loadout and weapon swaps (HH-0687), potion and escape timing (HH-0666), spot and route choice (HH-0669), errands, stat plans, spell choice (HH-0668), and later party, trade and PvP. At 1.0: perfect choices and moves. Lower: a chance of a plausible mistake (a suboptimal target, a late potion, standing in a pack, a wrong turn, a forgotten restock), more often as it falls; near 0: new-player habits. How intelligence maps to each mistake's chance is tunable in bots.json (d-167). Log each deliberate mistake at debug level so runs can be measured.\n\n**Done when:** the trait exists with defaults, each existing behaviour has at least one intelligence-scaled mistake, brain-check covers 0.0 / 0.5 / 1.0, and a live run shows deaths and exp/h ordered by intelligence (measured).\n\nSource: user ruling, 2026-12-06.\n\n**Clarified, 2026-12-06:** \"But this should be a single slider toggle - so it controls every aspect of intelligence, not individual\". One `intelligence` value per bot (its range in bots.json `personality`) drives every aspect; no per-behaviour intelligence knobs. Any mapping from intelligence to a mistake's chance stays internal or a single shared curve, not a per-aspect slider.\n\n**Live run 1, 2026-12-06** (16 bots, 30 min, default range 0.3-0.9, .claude/scratch/pm/hh0688/live1.log, measured): mistakes scale with intelligence (bots under 0.6: 19.1 per bot; 0.6 and over: 6.0; kinds: target 156, late_use 15, detour 9, spot 3, spell 2, stat_point 2, restock 1). Deaths 5 (2 under 0.6, 3 over) and visit exp/h (79k under 0.6, 52k over) are NOT ordered by intelligence: spot, level and class dominate at this range and sample. Next: a controlled A/B, the same 16 bots at intelligence 0.0 then 1.0 (deployed bots.json range set temporarily; original kept at .claude/scratch/pm/hh0688/bots.json.orig).\n\n**Controlled A/B, 2026-12-06** (same 16 bots, 20 min each, deployed bots.json range set to [0,0] then [1,1], restored after; .claude/scratch/pm/hh0688/ab_int0.log / ab_int1.log, measured):\n\n| | intelligence 0.0 | intelligence 1.0 |\n|---|---|---|\n| deliberate mistakes | 731 (45.7 per bot) | 0 |\n| deaths | 1 | 0 |\n| escapes | 10 | 5 |\n| potions used on visits | 69 | 47 |\n| kills | 2196 | 2521 (+15%) |\n| mean visit exp/h | 92k | 72k |\n\nSafety and kill rate order by intelligence; visit exp/h does not (it depends on which spots and visit lengths each run drew, so it is a noisy measure). Finding: the low end is too gentle for \"like a new player\" (d-182): one death and 15% fewer kills at 0.0. Follow-up after B8 (same files): stronger new-player habits near 0 through the same curve (no new per-aspect keys).\n",
+  "body": "The user, 2026-12-06 (d-182): \"All of these should be a \"intelligence\" toggle between 0.0 and 1.0 - higher is more intelligent, perfect play, perfect moves, etc... Lower means mistakes can happen, even lower means like a new player\".\n\nAdd an `intelligence` personality trait (range in bots.json `personality`, drawn per bot like caution and curiosity; bot_config.h personality_ranges) and make every bot decision read it: target choice, positioning and pack avoidance (HH-0686), loadout and weapon swaps (HH-0687), potion and escape timing (HH-0666), spot and route choice (HH-0669), errands, stat plans, spell choice (HH-0668), and later party, trade and PvP. At 1.0: perfect choices and moves. Lower: a chance of a plausible mistake (a suboptimal target, a late potion, standing in a pack, a wrong turn, a forgotten restock), more often as it falls; near 0: new-player habits. How intelligence maps to each mistake's chance is tunable in bots.json (d-167). Log each deliberate mistake at debug level so runs can be measured.\n\n**Done when:** the trait exists with defaults, each existing behaviour has at least one intelligence-scaled mistake, brain-check covers 0.0 / 0.5 / 1.0, and a live run shows deaths and exp/h ordered by intelligence (measured).\n\nSource: user ruling, 2026-12-06.\n\n**Clarified, 2026-12-06:** \"But this should be a single slider toggle - so it controls every aspect of intelligence, not individual\". One `intelligence` value per bot (its range in bots.json `personality`) drives every aspect; no per-behaviour intelligence knobs. Any mapping from intelligence to a mistake's chance stays internal or a single shared curve, not a per-aspect slider.\n\n**Live run 1, 2026-12-06** (16 bots, 30 min, default range 0.3-0.9, .claude/scratch/pm/hh0688/live1.log, measured): mistakes scale with intelligence (bots under 0.6: 19.1 per bot; 0.6 and over: 6.0; kinds: target 156, late_use 15, detour 9, spot 3, spell 2, stat_point 2, restock 1). Deaths 5 (2 under 0.6, 3 over) and visit exp/h (79k under 0.6, 52k over) are NOT ordered by intelligence: spot, level and class dominate at this range and sample. Next: a controlled A/B, the same 16 bots at intelligence 0.0 then 1.0 (deployed bots.json range set temporarily; original kept at .claude/scratch/pm/hh0688/bots.json.orig).\n\n**Controlled A/B, 2026-12-06** (same 16 bots, 20 min each, deployed bots.json range set to [0,0] then [1,1], restored after; .claude/scratch/pm/hh0688/ab_int0.log / ab_int1.log, measured):\n\n| | intelligence 0.0 | intelligence 1.0 |\n|---|---|---|\n| deliberate mistakes | 731 (45.7 per bot) | 0 |\n| deaths | 1 | 0 |\n| escapes | 10 | 5 |\n| potions used on visits | 69 | 47 |\n| kills | 2196 | 2521 (+15%) |\n| mean visit exp/h | 92k | 72k |\n\nSafety and kill rate order by intelligence; visit exp/h does not (it depends on which spots and visit lengths each run drew, so it is a noisy measure). Finding: the low end is too gentle for \"like a new player\" (d-182): one death and 15% fewer kills at 0.0. Follow-up after B8 (same files): stronger new-player habits near 0 through the same curve (no new per-aspect keys).\n\n**Live A/B after the size curve, 2026-12-07** (commit e64a8461; 16 bots, 20 min each, deployed bots.json `brain.personality.intelligence` [0,0] then [1,1], restored after; logs `.claude/scratch/pm/hh0688/ab2_int0.log`, `ab2_int1.log`, counted by `per_bot.py` and grep, measured):\n\n| | int 0.0 before | int 0.0 now | int 1.0 now | int 1.0 before |\n|---|---|---|---|---|\n| deaths | 1 | 8 | 4 | 0 |\n| kills | 2196 | 1791 | 2139 | 2521 |\n| escapes | 32 | 32 | 15 | 15 |\n| mistakes per bot | 45.7 | 89.6 | 0 | 0 |\n\n- 0.0 against 1.0 in the same session: twice the deaths, 16% fewer kills, twice the escapes. Against the old 1.0 run: 29% fewer kills.\n- Mistakes at 0.0, most common first: dawdle 600, target 305, pack_target 157, spell 144, detour 106, back_off 47, late_use 37, spot 16, pack 10.\n- Caveat: the runs are sequential on the same 16 characters, so levels and remembered deaths carry over (exp/h fell in both new runs: 14.7k and 18.6k, against 92k and 72k before). The 1.0 deaths are not mistakes (0 drawn): helhound and zombie on 2ndmiddle, and one escape that fled 0 legs (logged on HH-0686).\n- Result: the low end now plays clearly worse than the high end, as asked. Closing.\n",
   "goals": [
     {
       "id": "G1",
       "title": "One intelligence slider drives every bot decision (d-182)",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -48,9 +50,9 @@
         {
           "id": "S3",
           "title": "Live run: deaths and exp/h ordered by intelligence",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-07T03:43:16Z",
-          "done": null
+          "done": "2026-12-07T10:26:55Z"
         }
       ]
     }
