@@ -15,6 +15,7 @@
 - d-175 Every player-facing feature gets a blocking bot-support sub-task. Before filing or closing a feature ticket.
 - d-182 Every bot has an intelligence from 0.0 (a new player) to 1.0 (perfect play) that scales how well it decides and moves. Before writing or tuning any bot decision.
 - d-190 Bots run until they cannot run any more, then refill SP: mages with the stamina spell, and some bots with stamina potions. Before changing bot movement or stamina use.
+- d-192 Poison does not send a bot away: it cures with a potion, keeps HP up with health potions and gets back into the fight. Before changing how bots react to poison or use potions.
 
 ## d-159 Bots behave like real players
 
@@ -93,3 +94,10 @@
 - Quotes: "The average player is going to run and run until they cannot run anymore, a mage with stamina recovery will run indefinitely and fill up with the spell when needed.", then "Some players even use stamina potions".
 - Decided: a bot runs until its SP runs out, with no rest-to-a-share pause while travelling. A mage that knows Staminar Recovery refills SP with it when needed and so runs indefinitely. Some bots, by personality, refill with stamina (revitalizing) potions. This narrows d-171 on where a bot walks.
 - Recorded in: HH-0718.
+
+## d-192 Poisoned bots cure and keep fighting
+
+- Date: 2026-12-07.
+- Quote: "Seems like the trend for when getting poisoned is to run away and wait. However we should prioritize getting back in the fight as quick as possible as fighting scorpions and such will come with poison. Reduces overall productivity if they just perpetually run away. Also they should be using poison curing potions and health potions regularly".
+- Decided: being poisoned is not a reason to run away and wait it out. A poisoned bot cures with a poison-curing potion when it has one, drinks health potions regularly to stay in the fight, and returns to fighting as soon as possible. Bots carry and restock these potions, since poisoning monsters such as scorpions are part of normal hunting.
+- Recorded in: HH-0727.
