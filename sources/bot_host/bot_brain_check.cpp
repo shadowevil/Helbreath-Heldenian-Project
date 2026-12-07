@@ -3515,6 +3515,58 @@ static void check_detours(check_list& checks, const game_data& data, const bot_c
 		"a new player's slip chases some", std::format("{} of 200 new-player rolls chase", dim_slips));
 }
 
+static void check_chasers(check_list& checks, const bot_config& config)
+{
+	// HH-0701 (live run: a level 30 mage left 2ndmiddle 20,70 (50x50) from (130,220) hit at 79/130 HP; on_hit_idle walked it at flee
+	// pace to the spot tile (28,93), 59 s and 134 steps, and it died to a helhound at 0 SP, holding two revitalizing potions)
+	const hunt_settings rules;
+	checks.expect(!within_flee_reach({130, 220}, {28, 93}, rules.flee_walk_max_tiles) && within_flee_reach({130, 220}, {138, 210}, rules.flee_walk_max_tiles)
+		&& !within_flee_reach({130, 220}, {130, 237}, rules.flee_walk_max_tiles), "chaser: the logged walk away to (28,93), 127 tiles off, is "
+		"refused for a tile round the bot; a spot tile within flee_walk_max_tiles (16) is taken");
+	// Wrapping up, the scans answer what hits it once noticed, a slip's wait later
+	// Review items 1 and 6: a wrap-up scan takes what hits it from range too, and only that; outside a wrap-up a ranged hitter is no attacker
+	checks.expect(wrap_up_hitter(true, false, true) && wrap_up_hitter(true, true, false) && !wrap_up_hitter(true, false, false)
+		&& !wrap_up_hitter(false, false, true) && wrap_up_hitter(false, true, false), "chaser: wrapping up, a monster that hit it from range "
+		"counts as hitting it (skips the view-edge, lost-place, detour and pack checks); one that did not is passed over; outside a wrap-up "
+		"only the swing from next to it counts");
+	checks.expect(!chaser_answer_due(std::nullopt, 0, 5000) && chaser_answer_due(5000, 0, 5000) && !chaser_answer_due(5000, 2000, 6999)
+		&& chaser_answer_due(5000, 2000, 7000), "chaser: nothing noticed is no answer; on time it answers at once, a slip's wait later");
+	std::mt19937 random(11);
+	const std::mt19937 before = random;
+	const wits sharp{1.0, config.brain.intelligence};
+	const bool sharp_on_time = !sharp.slips(random) && random == before;
+	int dim_late = 0;
+	for (int i = 0; i < 200; ++i) dim_late += wits{0.0, config.brain.intelligence}.slips(random) ? 1 : 0;
+	checks.expect(sharp_on_time && dim_late > 0 && dim_late < 200, "chaser: intelligence 1 turns on a chaser on time and draws nothing; a new "
+		"player turns late now and then", std::format("{} of 200 new-player rolls late", dim_late));
+	// The item uses go by a fight while something attacks it: the chased mage drinks its SP potion and its health potion at the fight line
+	checks.expect(items_as_fighting(false, true) && items_as_fighting(true, false) && !items_as_fighting(false, false), "chaser: attacked on a "
+		"walk, the item uses go by a fight");
+	const survival_thresholds limits = survival_thresholds_for(0.5);
+	survival_view chased;
+	chased.hp = 79;
+	chased.max_hp = 130;
+	chased.mp = 7;
+	chased.max_mp = 166;
+	chased.sp = 0;
+	chased.max_sp = 75;
+	chased.hunger = 48;
+	chased.mage = true;
+	chased.threat = 35;
+	chased.stamina_items = 2;
+	chased.fighting = items_as_fighting(false, true);
+	survival_view walking = chased;
+	walking.fighting = false;
+	const bool sp_ok = next_item_use(chased, limits) == item_use::stamina && next_item_use(walking, limits) != item_use::stamina;
+	chased.health_items = 1;
+	chased.smallest_health = 30.0;
+	walking.health_items = 1;
+	walking.smallest_health = 30.0;
+	const bool wound_ok = next_item_use(chased, limits) == item_use::health && next_item_use(walking, limits) != item_use::health;
+	checks.expect(sp_ok && wound_ok, "chaser: chased at 79/130 HP and 0 SP by a 35-damage helhound, it drinks a revitalizing potion for SP and "
+		"a health potion at the fight-wound line (HP under 2.5 hits); walking unhurried it does neither");
+}
+
 static void check_hunt_config(check_list& checks, const std::filesystem::path& config_dir)
 {
 	// d-167: the HH-0700 hunt keys are range-checked; a bots.json without them loads the defaults
@@ -3531,19 +3583,26 @@ static void check_hunt_config(check_list& checks, const std::filesystem::path& c
 	};
 	const auto missing = load("{\"brain\": {\"seed\": 3}}");
 	const auto tuned = load("{\"hunt\": {\"detour_from_spot_tiles\": 30, \"detour_value_floor\": 0.3, \"view_edge_tiles\": 2, \"lost_place_tiles\": 4, "
-		"\"lost_place_cooldown_ms\": 0, \"lost_loop_count\": 6, \"lost_loop_window_ms\": 90000}}");
+		"\"lost_place_cooldown_ms\": 0, \"lost_loop_count\": 6, \"lost_loop_window_ms\": 90000, \"flee_walk_max_tiles\": 24, \"chaser_late_ms\": 500}}");
+	const auto bad_flee = load("{\"hunt\": {\"flee_walk_max_tiles\": 5}}");
+	const auto raised = load("{\"hunt\": {\"flee_walk_max_tiles\": 10}, \"pack\": {\"disengage_tiles\": 15}}");
+	checks.expect(raised && raised->hunt.flee_walk_max_tiles == 15, "hunt config: a flee_walk_max_tiles below pack.disengage_tiles is raised to "
+		"it at load (HH-0701 review)");
+	const auto bad_late = load("{\"hunt\": {\"chaser_late_ms\": 3000}}");
 	const auto bad_floor = load("{\"hunt\": {\"detour_value_floor\": 1.5}}");
 	const auto bad_edge = load("{\"hunt\": {\"view_edge_tiles\": 6}}");
 	const auto bad_count = load("{\"hunt\": {\"lost_loop_count\": 1}}");
 	const auto bad_window = load("{\"hunt\": {\"lost_loop_window_ms\": 1000}}");
 	const bool missing_ok = missing && missing->hunt.detour_from_spot_tiles == 15 && missing->hunt.detour_value_floor == 0.6
 		&& missing->hunt.view_edge_tiles == 1 && missing->hunt.lost_place_tiles == 6 && missing->hunt.lost_place_cooldown_ms == 120000
-		&& missing->hunt.lost_loop_count == 4 && missing->hunt.lost_loop_window_ms == 60000;
+		&& missing->hunt.lost_loop_count == 4 && missing->hunt.lost_loop_window_ms == 60000 && missing->hunt.flee_walk_max_tiles == 16
+		&& missing->hunt.chaser_late_ms == 2000;
 	const bool tuned_ok = tuned && tuned->hunt.detour_from_spot_tiles == 30 && tuned->hunt.detour_value_floor == 0.3 && tuned->hunt.view_edge_tiles == 2
 		&& tuned->hunt.lost_place_tiles == 4 && tuned->hunt.lost_place_cooldown_ms == 0 && tuned->hunt.lost_loop_count == 6
-		&& tuned->hunt.lost_loop_window_ms == 90000;
-	checks.expect(missing_ok && tuned_ok && !bad_floor && !bad_edge && !bad_count && !bad_window, "hunt config: missing detour and lost-prey "
-		"keys keep their defaults, tuned keys are read; a floor past 1, 6 edge tiles, a loop count of 1 or a 1 s window fail the load");
+		&& tuned->hunt.lost_loop_window_ms == 90000 && tuned->hunt.flee_walk_max_tiles == 24 && tuned->hunt.chaser_late_ms == 500;
+	checks.expect(missing_ok && tuned_ok && !bad_floor && !bad_edge && !bad_count && !bad_window && !bad_flee && !bad_late, "hunt config: "
+		"missing detour, lost-prey and chaser keys keep their defaults, tuned keys are read; a floor past 1, 6 edge tiles, a loop count of 1, "
+		"a 1 s window, a flee walk under 10 tiles or a chaser wait over 2.5 s (5 s at its slowest) fail the load");
 	std::filesystem::remove(dir / "bots.json", ec);
 	std::filesystem::remove(dir, ec);
 }
@@ -3657,6 +3716,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 	check_box_in(checks);
 	check_pack_config(checks, config_dir);
 	check_hunt_config(checks, config_dir);
+	check_chasers(checks, config);
 	check_escape_config(checks, config_dir);
 	check_hazard_config(checks, config_dir);
 	check_pvp_config(checks, config_dir);

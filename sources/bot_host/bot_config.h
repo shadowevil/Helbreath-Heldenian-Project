@@ -406,6 +406,12 @@ struct hunt_settings
 	int lost_place_cooldown_ms = 120000;  // ... for this long, unless it attacks (0..600000; 0 off)
 	int lost_loop_count = 4;              // targets lost out of sight with no swing within lost_loop_window_ms that make it ask (2..50)
 	int lost_loop_window_ms = 60000;      // (5000..600000)
+	// Chased (HH-0701): see bot_tasks_hunt.h's Chasers remark
+	int flee_walk_max_tiles = 16;         // a walk away from what hits it (or from a pack) takes a spot tile at most this far from the bot,
+	                                      // else a tile round it its walk's own distance + 3 off (10..100; raised to pack.disengage_tiles
+	                                      // at load when below it)
+	int chaser_late_ms = 2000;            // a slip answers a chaser while the hunt wraps up this much late, times 0.5..2 (0..2500: at most
+	                                      // 5 s late)
 };
 
 /// <summary>The escape (HH-0693): how long an NPC's swing at the bot's own tile, from any range, marks it as an attacker. That attacker

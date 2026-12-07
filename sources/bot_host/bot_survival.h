@@ -150,6 +150,12 @@ bool use_due(item_use::type wanted, bot_time now, const use_timing& timing, int 
 /// <tags>survival, escape</tags>
 bool should_escape(const survival_view& view, const survival_thresholds& limits, bool attacked);
 
+/// <summary>Whether the item uses go by a fight (HH-0701): its task fights, or something attacks it (under_attack), so a bot chased on a
+/// walk drinks at the fight-wound line and takes its revitalizing potion for SP as one fighting does (the live run: it died at 0 SP
+/// holding two).</summary>
+/// <tags>survival, items</tags>
+constexpr bool items_as_fighting(bool busy_fighting, bool attacked) { return busy_fighting || attacked; }
+
 constexpr bot_time escape_cooldown_ms = 20000;   // no new escape this soon after the last, whatever it is doing now
 constexpr bot_time escape_min_rest_ms = 10000;   // an escape that broke contact rests this long before another may replace it
 

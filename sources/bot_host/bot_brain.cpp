@@ -407,8 +407,11 @@ personality bot_brain::social_traits() const
 void bot_brain::update_survival(bot_session& session, bool fighting, bot_time now)
 {
 	if (!m_character_known) return;
-	m_survival.update(session, m_data, m_knowledge.traits(), m_knowledge.build() == build_kind::mage, fighting,
-		threat_round(session, m_data, now, m_config.escape.attacker_memory_ms), m_random, now, mind());
+	const bot_time memory_ms = m_config.escape.attacker_memory_ms;
+	// Chased on a walk is fighting for its potions (HH-0701: a leaving mage drank nothing and ran itself to 0 SP)
+	const bool pressed = items_as_fighting(fighting, !fighting && under_attack(session, m_data, now, memory_ms));
+	m_survival.update(session, m_data, m_knowledge.traits(), m_knowledge.build() == build_kind::mage, pressed,
+		threat_round(session, m_data, now, memory_ms), m_random, now, mind());
 }
 
 bool bot_brain::wants_escape(const bot_session& session, const bot_task& task, bot_time now) const

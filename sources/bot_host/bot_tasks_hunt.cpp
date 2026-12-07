@@ -202,6 +202,7 @@ void hunt_task::forget_area(task_context& context)
 	m_lost_places.clear();
 	m_losses.clear();
 	m_detour_slips.clear();
+	m_chaser_noticed_ms.reset();
 	// The packs of the last place are not here (a death or another map)
 	m_wary_until_ms = 0;
 	m_crowded_since_ms.reset();
@@ -409,14 +410,16 @@ void hunt_task::roam(task_context& context, bot_time now, std::optional<tile_pos
 			const tile_pos tile{m_spot.x + random_between(context.random, 0, m_spot.width - 1), m_spot.y + random_between(context.random, 0,
 				m_spot.height - 1)};
 			if (chebyshev(from, tile) < 3 || avoid(tile.x, tile.y) || !standable(*grid, nav, from, tile)) continue;
-			if (away_from && chebyshev(*away_from, tile) < min_from) continue;
+			// Walking away goes a bounded way, never across the map with what hits it behind it (HH-0701)
+			if (away_from && (chebyshev(*away_from, tile) < min_from || !within_flee_reach(from, tile, context.config.hunt.flee_walk_max_tiles))) continue;
 			if (nav.walk_to(m_spot.map, tile.x, tile.y, pace, avoid))
 			{
 				m_phase = phase::roam;
 				return;
 			}
 		}
-		// Walking away and the spot is too small: any tile round the bot, out of the danger zones (never stand still under attack)
+		// Walking away and the spot is too small or too far: any tile round the bot, out of the danger zones (never stand still under
+		// attack)
 		if (away_from)
 		{
 			if (walk_away(context, *away_from, min_from, min_from + walk_away_slack, pace, shun, clear_tiles))
@@ -473,11 +476,16 @@ void hunt_task::update_roam(task_context& context, bot_time now)
 {
 	navigator& nav = context.session.navigation();
 	check_leave(context, now);
+	if (wrapping_up(now))
+	{
+		// Wrapping up, it still turns on what hits it when it can beat it (HH-0701: a leaving mage walked 59 s with a chaser behind it)
+		if (answer_chaser(context, now, false)) return;
+	}
 	// A player's trade or party request holds it (HH-0670): no new fight, so its weapon can stay away
-	if (reached(now, m_next_scan_ms) && !context.brain.social_hold(now))
+	else if (reached(now, m_next_scan_ms) && !context.brain.social_hold(now))
 	{
 		m_next_scan_ms = now + scan_interval_ms;
-		if (!wrapping_up(now) && scan(context, now))
+		if (scan(context, now))
 		{
 			m_idle_since_ms.reset();
 			return;
@@ -500,10 +508,53 @@ void hunt_task::update_roam(task_context& context, bot_time now)
 	// A defence ends once it has walked away untouched, never while a ring holds round it (HH-0697 review: a walk-out that failed)
 	if ((m_defend || wrapping_up(now)) && !nav.busy() && !(m_defend && ringed()))
 	{
+		if (!m_defend && chaser_holds_ending(context, now)) return;
 		m_phase = phase::ending;
 		return;
 	}
 	pause(context, now);
+}
+
+bool hunt_task::answer_chaser(task_context& context, bot_time now, bool force)
+{
+	notice_chaser(context, now);
+	if (!chaser_answer_due(m_chaser_noticed_ms, m_chaser_late_ms, now) || context.brain.social_hold(now)) return false;
+	if (!force && !reached(now, m_next_scan_ms)) return false;
+	m_next_scan_ms = now + scan_interval_ms;
+	if (!scan(context, now)) return false;
+	m_idle_since_ms.reset();
+	return true;
+}
+
+bool hunt_task::chaser_holds_ending(task_context& context, bot_time now)
+{
+	if (answer_chaser(context, now, true)) return true;
+	// A slip's late turn is waited out before the hunt ends: it reacts late, never not at all
+	return m_chaser_noticed_ms && !chaser_answer_due(m_chaser_noticed_ms, m_chaser_late_ms, now);
+}
+
+void hunt_task::notice_chaser(task_context& context, bot_time now)
+{
+	if (m_defend || m_chaser_noticed_ms) return;
+	const bot_session& session = context.session;
+	// A monster's hit only (HH-0701 review): the scan fights monsters, a player's hit is the pvp step's
+	const bot_time memory_ms = context.config.escape.attacker_memory_ms;
+	bool monster_hit = monster_attacks_me(session, now, memory_ms);
+	for (const seen_entity* npc : session.navigation().view().npcs())
+	{
+		if (monster_hit) break;
+		monster_hit = hit_me_lately(*npc, now, memory_ms);
+	}
+	if (!monster_hit) return;
+	// One decision a wrap-up: a slip turns late (d-182; intelligence 1 draws nothing)
+	m_chaser_noticed_ms = now;
+	const wits wit = context.brain.mind();
+	m_chaser_late_ms = wit.slips(context.random) ? static_cast<bot_time>(context.config.hunt.chaser_late_ms * wit.grow(0.5, 2.0)) : 0;
+	const navigator& nav = session.navigation();
+	think(thought_kind::fight, session.account(), std::format("hit at {}/{} HP while the hunt wraps up ({}); answers what hits it when it can "
+		"beat it{}", session.hp(), session.character().max_hp, nav.status() == task_status::running ? "walking" : "standing",
+		m_chaser_late_ms > 0 ? std::format(", {} ms late", m_chaser_late_ms) : std::string()));
+	if (m_chaser_late_ms > 0) wit.note(session.account(), "chaser", std::format("turns {} ms late at {} HP", m_chaser_late_ms, session.hp()));
 }
 
 void hunt_task::update_pause(task_context& context, bot_time now)
@@ -512,7 +563,9 @@ void hunt_task::update_pause(task_context& context, bot_time now)
 	const bool held = m_defend && ringed();   // a ringed defence stays open (HH-0697 review)
 	if (wrapping_up(now) && !held)
 	{
-		if (!context.session.navigation().busy()) m_phase = phase::ending;
+		if (context.session.navigation().busy()) return;
+		if (!m_defend && chaser_holds_ending(context, now)) return;   // what hits it is answered first (HH-0701 review)
+		m_phase = phase::ending;
 		return;
 	}
 	if (take_hit(context))
@@ -588,6 +641,12 @@ engagement hunt_task::engagement_of(const task_context& context, const seen_enti
 bool hunt_task::attacks_me(const seen_entity& npc, tile_pos self, bot_time now, bot_time memory_ms)
 {
 	return npc.swung_ms && now - *npc.swung_ms <= memory_ms && npc.swung_at == self && chebyshev(npc.tile, self) <= 1;
+}
+
+bool hunt_task::hits_me(const task_context& context, const seen_entity& npc, bot_time now) const
+{
+	const bot_time memory_ms = context.config.escape.attacker_memory_ms;
+	return attacks_me(npc, context.session.navigation().position(), now, memory_ms) || hit_me_lately(npc, now, memory_ms);
 }
 
 bool hunt_task::should_retreat_now(const task_context& context, const seen_entity& target, bot_time now) const
@@ -777,6 +836,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	// Broke off from a pack a moment ago (HH-0686): it re-engages later, but answers anything hitting it now
 	const bool wary = !m_defend && !boxed && !reached(now, m_wary_until_ms);
 	if (wary) m_prey_seen_ms = now;   // no want of prey
+	const bool wrapping = !m_defend && wrapping_up(now);
 
 	const bot_character& character = session.character();
 	const weapon_arm arm = weapon_of(context.data, character);
@@ -851,6 +911,9 @@ bool hunt_task::scan(task_context& context, bot_time now)
 			else if (!(attacker && ignored->second.attacker_overrides) && !boxed) continue;   // ringed, any of them is a way out
 		}
 		if ((m_defend || wary) && !attacker) continue;   // a defence (or a break-off's cooldown) answers what hits it, nothing else
+		// Wrapping up, only what hits it, next to it or from range (HH-0701); such a hitter skips the place, detour and pack checks below
+		const bool hitter = wrap_up_hitter(wrapping, attacker, hit_me_lately(*npc, now, attacker_window_ms));
+		if (wrapping && !hitter) continue;
 		if (std::find(m_zone_configs.begin(), m_zone_configs.end(), npc->config_id) != m_zone_configs.end()) continue;   // wandered out
 		const int distance = chebyshev(from, npc->tile);
 		const auto in_pack = std::find_if(pack.begin(), pack.end(), [npc](const pack_npc& other) { return other.id == npc->id; });
@@ -862,15 +925,8 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		if (!attacker && in_hazard(nav.hazards(), npc->tile, 1)) continue;
 		// At the edge of view, or near where a target went out of sight (HH-0700): it is lost at the first step away. One hitting the bot
 		// is still answered
-		if (!attacker && !m_defend && !boxed)
-		{
-			if (near_view_edge(from, npc->tile, hunt_rules.view_edge_tiles)) continue;
-			if (near_lost_place(m_lost_places, npc->tile, hunt_rules.lost_place_tiles, now))
-			{
-				++lost_skipped;   // prey it waits on, not a want of prey (a lost slime in its own spot's pen must not end the hunt)
-				continue;
-			}
-		}
+		const bool weighs_place = !hitter && !m_defend && !boxed;
+		if (weighs_place && near_view_edge(from, npc->tile, hunt_rules.view_edge_tiles)) continue;
 		if (!grid->statically_reachable(from, npc->tile)) continue;
 		const npc_info* info = context.data.npc(npc->config_id);
 		if (!info) continue;
@@ -895,7 +951,13 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		const prey_check check = check_prey(*info, learned, mine, distance, others);
 		if (check.held_back_by_hp) ++held_back;
 		if (!(check.score.eligible || boxed) || player_engaged(engagement_of(context, *npc), now)) continue;
-		if (detour && !attacker && spot_prey)
+		// Only prey it could take counts as waited on (HH-0700 review): prey it never could must not hold off the no-prey timeout
+		if (weighs_place && near_lost_place(m_lost_places, npc->tile, hunt_rules.lost_place_tiles, now))
+		{
+			++lost_skipped;   // prey it waits on, not a want of prey (a lost slime in its own spot's pen must not end the hunt)
+			continue;
+		}
+		if (detour && !hitter && spot_prey)
 		{
 			const double spot_value = check_prey(*spot_prey, spot_learned, spot_mine, distance, others).score.value;
 			if (!worth_detour(check.score.value, spot_value, hunt_rules.detour_value_floor) && !detour_slip(context, wit, *npc, check.score.value,
@@ -908,7 +970,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		const double remembered = danger_factor(kind_danger(context.brain.knowledge().deaths(), npc->config_id,
 			context.brain.knowledge().play_seconds()), me.caution);
 		const double value = boxed ? way_out : check.score.value * hurts * remembered * mana_factor * (attacker ? attacker_bonus : 1.0);
-		const bool weighed = !m_defend && !boxed && !attacker && in_pack != pack.end();
+		const bool weighed = !m_defend && !boxed && !hitter && in_pack != pack.end();
 		const pack_neighbours around = weighed ? neighbours_of(pack, *in_pack, pack_rules) : pack_neighbours{};
 		candidates.push_back({npc, check.score});
 		raw_values.push_back(value);
@@ -1127,7 +1189,7 @@ void hunt_task::update_approach(task_context& context, bot_time now)
 		return;
 	}
 	m_target_tile = target->tile;
-	if (wrapping_up(now))
+	if (wrapping_up(now) && !hits_me(context, *target, now))   // what hits it is answered to the end (HH-0701)
 	{
 		drop_target(context, now, ignore_lost_ms, give_up::ending, "the hunt is ending");   // no new fight once it should stop
 		return;
@@ -1205,8 +1267,9 @@ void hunt_task::update_fight(task_context& context, bot_time now)
 		return;
 	}
 	m_target_tile = target->tile;
-	// Boxed in, the stop waits: leaving the target mid-ring stands it among the pack (HH-0697: each defence left one at 75 s)
-	if (grace_over(now) && nav.free_sides(now) > 0)
+	// Boxed in, the stop waits: leaving the target mid-ring stands it among the pack (HH-0697: each defence left one at 75 s). A target
+	// hitting it is fought to the end, never turned from with the chaser behind it (HH-0701; a losing fight is the retreat's and escape's)
+	if (grace_over(now) && nav.free_sides(now) > 0 && !hits_me(context, *target, now))
 	{
 		drop_target(context, now, ignore_lost_ms, give_up::ending, std::format("the hunt is ending ({} s past the stop)", stop_grace_ms / 1000));
 		return;

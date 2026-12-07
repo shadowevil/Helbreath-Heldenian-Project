@@ -305,6 +305,8 @@ static void for_each_hunt_key(settings_type& s, visitor&& visit)
 	visit("lost_place_cooldown_ms", s.lost_place_cooldown_ms, 0, 600000);
 	visit("lost_loop_count", s.lost_loop_count, 2, 50);
 	visit("lost_loop_window_ms", s.lost_loop_window_ms, 5000, 600000);
+	visit("flee_walk_max_tiles", s.flee_walk_max_tiles, 10, 100);
+	visit("chaser_late_ms", s.chaser_late_ms, 0, 2500);
 }
 
 /// <summary>The escape keys with their ranges (d-167, HH-0693), in one place for writing, reading and checking.</summary>
@@ -903,6 +905,13 @@ static bot_config from_json(const ordered_json& root)
 		return object;
 	};
 	read_section("hunt", config.hunt, [](auto& s, auto&& visit) { for_each_hunt_key(s, visit); });
+	// A break-off walks at least disengage_tiles: a walk away's bound is never shorter (HH-0701 review)
+	if (config.hunt.flee_walk_max_tiles < config.pack.disengage_tiles)
+	{
+		hb::logger::warn("bots.json: hunt.flee_walk_max_tiles {} is below pack.disengage_tiles {}; {} is used", config.hunt.flee_walk_max_tiles,
+			config.pack.disengage_tiles, config.pack.disengage_tiles);
+		config.hunt.flee_walk_max_tiles = config.pack.disengage_tiles;
+	}
 	read_section("escape", config.escape, [](auto& s, auto&& visit) { for_each_escape_key(s, visit); });
 	read_section("hazard", config.hazard, [](auto& s, auto&& visit) { for_each_hazard_key(s, visit); });
 	read_section("pvp", config.pvp, [](auto& s, auto&& visit) { for_each_pvp_key(s, visit); });

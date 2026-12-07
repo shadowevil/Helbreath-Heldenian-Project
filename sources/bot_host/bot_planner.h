@@ -214,6 +214,22 @@ constexpr int max_zero_damage_hits = 5;   // landed hits in a row that did 0 dam
 std::vector<tile_pos> walk_away_tiles(tile_pos from, tile_pos away_from, int min_from, int reach,
 	const std::function<bool(tile_pos)>& usable);
 
+/// <summary>Whether a spot tile is near enough for a walk away (HH-0701): within max_tiles of the bot. A spot tile farther off is a walk
+/// across the map with the chaser behind it (59 s and 134 steps in the live run); walk_away_tiles round the bot is taken instead.</summary>
+/// <tags>planner, retreat, walk away</tags>
+bool within_flee_reach(tile_pos from, tile_pos tile, int max_tiles);
+
+/// <summary>Whether a hunt answers an attacker now while it wraps up (HH-0701): the hit was first noticed at noticed_ms, and a slip's
+/// late_ms (0 for none) has passed since. Nothing noticed, no answer.</summary>
+/// <tags>planner, chaser, intelligence</tags>
+bool chaser_answer_due(std::optional<bot_time> noticed_ms, bot_time late_ms, bot_time now);
+
+/// <summary>Whether a monster counts as hitting the bot for a scan (HH-0701 review): it swung at it from next to it, or, while the hunt
+/// wraps up, hit it from any range. A wrap-up scan takes only these, and they skip the view-edge, lost-place, detour and pack-pull checks
+/// (the hazard check stays on the swing from next to it).</summary>
+/// <tags>planner, chaser</tags>
+constexpr bool wrap_up_hitter(bool wrapping, bool attacker, bool hit_lately) { return attacker || (wrapping && hit_lately); }
+
 /// <summary>A scan's view of one monster: a target it may take, or one its HP holds it back from (it rests, which is no want of
 /// prey), or neither.</summary>
 /// <tags>planner, target score, retreat</tags>

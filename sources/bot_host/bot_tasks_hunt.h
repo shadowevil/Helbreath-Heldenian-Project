@@ -114,6 +114,13 @@ void fill_pack(const task_context& context, bot_time now, std::vector<pack_npc>&
 ///   before a swing for lost_place_cooldown_ms (near_lost_place). Each exempts what attacks the bot, a defence and a box-in. A slip (d-182) chases a
 ///   worthless detour now and then, rolled once a monster; intelligence 1 draws nothing. lost_loop_count targets lost with no swing
 ///   within lost_loop_window_ms raise a question (loss_loop).
+/// - Chasers (HH-0701, bots.json hunt): a walk away from what hits it (on_hit_idle, a retreat, a break-off, a walk out of a ring) takes a
+///   spot tile only within flee_walk_max_tiles of the bot, else a tile round it (walk_away). Wrapping up (a leave, a stop, the end) it
+///   still scans for what hits it, a monster next to it or hitting it from range (wrap_up_hitter), mid-walk, in a pause and once more
+///   before the hunt ends (chaser_holds_ending), and fights it when it can beat it (the scan's own prey checks); such a
+///   target is neither dropped for the wrap-up nor for the stop's grace while it keeps hitting. A slip (d-182) answers chaser_late_ms
+///   late, rolled once a wrap-up; intelligence 1 draws nothing. The item uses go by a fight while anything attacks it
+///   (items_as_fighting, bot_brain::update_survival).
 /// </remarks>
 class hunt_task : public bot_task
 {
@@ -212,6 +219,18 @@ private:
 	/// <summary>should_retreat against the target's best hit plus the rest of the threat round the bot (threat_round: every other monster
 	/// next to it and any NPC hitting it from range).</summary>
 	bool should_retreat_now(const task_context& context, const seen_entity& target, bot_time now) const;
+	/// <summary>Whether a monster hits the bot: it swung at it from next to it (attacks_me) or hit it from any range, within
+	/// escape.attacker_memory_ms.</summary>
+	bool hits_me(const task_context& context, const seen_entity& npc, bot_time now) const;
+	/// <summary>Wrapping up (HH-0701): the first time something attacks it, thinks it and rolls once whether a slip turns on it late
+	/// (hunt.chaser_late_ms); the scans then answer only what hits it (chaser_answer_due).</summary>
+	void notice_chaser(task_context& context, bot_time now);
+	/// <summary>Wrapping up: notice_chaser, then, once its answer is due, a scan (on a scan-due tick, or at once with force) for what hits
+	/// it. True when it took a target.</summary>
+	bool answer_chaser(task_context& context, bot_time now, bool force);
+	/// <summary>Before a wrap-up ends the hunt (roam's walk over, or a pause): true while it answers a chaser (a forced scan took one) or
+	/// waits out a slip's late turn.</summary>
+	bool chaser_holds_ending(task_context& context, bot_time now);
 	/// <summary>Keeps a hit taken since the last idle check (roam or pause), walking or not; the check moves on.</summary>
 	void note_hit(const task_context& context);
 	/// <summary>note_hit, then whether a hit is pending; the mark is cleared.</summary>
@@ -333,6 +352,8 @@ private:
 
 	bool m_defend = false;
 	std::optional<bot_time> m_wrap_since_ms;            // when it first saw it should wrap up
+	std::optional<bot_time> m_chaser_noticed_ms;        // wrapping up, when something first attacked it (notice_chaser)
+	bot_time m_chaser_late_ms = 0;                      // a slip's wait from then before it answers (0: on time)
 
 	// Travel (HH-0669)
 	int m_depth = 0;

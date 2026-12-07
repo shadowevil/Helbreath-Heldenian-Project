@@ -282,6 +282,16 @@ bool worth_detour(double value, double spot_value, double floor_share)
 	return spot_value <= 0.0 || value >= floor_share * spot_value;
 }
 
+bool within_flee_reach(tile_pos from, tile_pos tile, int max_tiles)
+{
+	return std::max(std::abs(tile.x - from.x), std::abs(tile.y - from.y)) <= max_tiles;
+}
+
+bool chaser_answer_due(std::optional<bot_time> noticed_ms, bot_time late_ms, bot_time now)
+{
+	return noticed_ms && reached(now, *noticed_ms + late_ms);
+}
+
 bool on_the_way(bool on_spot_map, int tiles_from_spot, int detour_tiles)
 {
 	return on_spot_map && tiles_from_spot > detour_tiles;
