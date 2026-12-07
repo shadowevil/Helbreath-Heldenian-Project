@@ -1,7 +1,7 @@
 {
   "id": "HH-0744",
   "summary": "Bots: shared pools stay read-only up to 10 min after every bot host restart (lock has no pid check)",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T22:37:43Z",
-  "updated": "2026-12-07T22:39:27Z",
+  "updated": "2026-12-07T22:42:12Z",
   "links": {
     "commits": [],
     "files": [],
@@ -25,21 +25,21 @@
     {
       "id": "G1",
       "title": "A shared pool lock whose process is gone is taken at once, on Windows and Linux alike",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Record the pid in the shared lock; read_lock uses process_alive",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T22:41:21Z",
+          "done": "2026-12-07T22:41:21Z"
         },
         {
           "id": "S2",
           "title": "Brain check, build, review",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T22:41:59Z",
+          "done": "2026-12-07T22:41:59Z"
         }
       ]
     },
