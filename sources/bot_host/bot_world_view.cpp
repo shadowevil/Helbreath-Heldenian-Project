@@ -37,14 +37,28 @@ bool seen_entity::is_player() const
 	return hb::shared::object_id::is_player_id(id);
 }
 
-int seen_entity::damage_since(bot_time since_ms) const
+void damage_ring::add(bot_time at_ms, int damage)
+{
+	marks[next] = {at_ms, damage};
+	next = static_cast<std::uint8_t>((next + 1) % kept);
+}
+
+int damage_ring::damage_since(bot_time since_ms) const
 {
 	int total = 0;
-	for (const damage_mark& mark : recent_damage)
+	for (const mark& entry : marks)
 	{
-		if (mark.damage > 0 && mark.at_ms >= since_ms) total += mark.damage;
+		if (entry.damage > 0 && entry.at_ms >= since_ms) total += entry.damage;
 	}
 	return total;
+}
+
+int damage_ring::hits_since(bot_time since_ms) const
+{
+	return static_cast<int>(std::count_if(marks.begin(), marks.end(), [since_ms](const mark& entry)
+	{
+		return entry.damage > 0 && entry.at_ms >= since_ms;
+	}));
 }
 
 void world_view::note_step(seen_entity& npc, tile_pos from, tile_pos to, tile_pos self, bot_time now)
@@ -262,8 +276,7 @@ void world_view::on_damage(const hb::net::entity_entry& entry, bot_time now)
 	seen_entity& target = found->second;
 	const int damage = std::max(entry.damage.damage, 0);
 	target.damage_taken += damage;
-	target.recent_damage[target.next_damage] = {now, damage};
-	target.next_damage = static_cast<std::uint8_t>((target.next_damage + 1) % seen_entity::recent_damage_kept);
+	target.recent_damage.add(now, damage);
 }
 
 void world_view::on_attack(const hb::net::entity_entry& entry, bot_time now)

@@ -768,6 +768,19 @@ static void check_escape_config(check_list& checks, const std::filesystem::path&
 	checks.expect(created_ok && tuned_ok && !short_memory && !long_memory && !bad_retry, "escape config: a first run writes "
 		"escape.attacker_memory_ms and leg_retry_ms with their defaults, tuned keys are read; a memory under 500 or over 15000 ms or a retry "
 		"of 0 fails the load");
+	const auto burst_tuned = load("{\"escape\": {\"burst_lookahead_rounds\": 0, \"burst_min_hits\": 5, \"burst_threat_weight\": 0.3}}");
+	const auto bad_lookahead = load("{\"escape\": {\"burst_lookahead_rounds\": 6}}");
+	const auto bad_share = load("{\"escape\": {\"burst_min_share\": 0}}");
+	const bool burst_written = written.find("\"burst_lookahead_rounds\"") != std::string::npos && written.find("\"burst_round_ms\"") != std::string::npos
+		&& written.find("\"burst_window_ms\"") != std::string::npos && written.find("\"burst_min_share\"") != std::string::npos
+		&& written.find("\"burst_min_hits\"") != std::string::npos && written.find("\"burst_threat_weight\"") != std::string::npos
+		&& written.find("\"burst_closing_weight\"") != std::string::npos;
+	const bool burst_defaults = created && created->escape.burst_lookahead_rounds == defaults.burst_lookahead_rounds
+		&& created->escape.burst_min_share == defaults.burst_min_share && created->escape.burst_min_hits == defaults.burst_min_hits;
+	checks.expect(burst_written && burst_defaults && burst_tuned && burst_tuned->escape.burst_lookahead_rounds == 0.0
+		&& burst_tuned->escape.burst_min_hits == 5 && burst_tuned->escape.burst_threat_weight == 0.3 && !bad_lookahead && !bad_share,
+		"escape config (HH-0702): a first run writes the seven burst keys with their defaults, tuned ones are read (a look-ahead of 0 turns it "
+		"off); a look-ahead over 5 or a min share of 0 fails the load");
 	std::filesystem::remove(dir / "bots.json", ec);
 	std::filesystem::remove(dir, ec);
 }
@@ -883,6 +896,108 @@ static void check_survival_thresholds(check_list& checks)
 	checks.expect(bold.potion_hp < mid.potion_hp && mid.potion_hp < careful.potion_hp && bold.rest_below_hp < careful.rest_below_hp
 		&& bold.logout_hp < careful.logout_hp && bold.eat_hunger < careful.eat_hunger, "survival: a cautious bot drinks, rests and eats sooner");
 	checks.expect(over.potion_hp == careful.potion_hp && over.eat_hunger == careful.eat_hunger, "survival: caution is clamped to 0..1");
+}
+
+/// <summary>The burst rule (HH-0702) on the live run's cases: a burst moves the escape and the potion up, small hits in a winning fight
+/// move nothing, and a look-ahead of 0 is the old rule exactly.</summary>
+static void check_survival_burst(check_list& checks)
+{
+	const escape_settings rules;   // look-ahead 2 rounds of 1000 ms, window 2000 ms, min share 0.2, min hits 3, weights 0.5 and 0.25
+	const survival_thresholds limits = survival_thresholds_for(0.5);   // potion 50%, flee 30%
+	const auto view_of = [](int hp, int max_hp, int threat, int health_items, int burst)
+	{
+		survival_view view;
+		view.hp = hp;
+		view.max_hp = max_hp;
+		view.hunger = 80;
+		view.fighting = true;
+		view.threat = threat;
+		view.health_items = health_items;
+		view.smallest_health = health_items > 0 ? 23.0 : 0.0;
+		view.burst_damage = burst;
+		return view;
+	};
+
+	damage_ring ring;
+	ring.add(1000, 40);
+	ring.add(1500, 0);
+	ring.add(2500, 30);
+	checks.expect(ring.damage_since(1000) == 70 && ring.hits_since(1000) == 2 && ring.hits_since(2000) == 1 && ring.hits_since(3000) == 0,
+		"burst: the bot's own damage ring sums and counts the hits within a window (a 0 entry is no hit)");
+
+	// bot-000010 (HH-0697 live run): 109/267 HP, threat 80, a 60 HP hit just in, 2 health potions; it died 0.6 s later at 20 HP
+	const burst_read warrior{60, 1, 80, 0, 267};
+	const int warrior_burst = burst_damage(warrior, rules);
+	checks.expect(burst_armed(warrior, rules) && warrior_burst == 80, "burst: one 60 HP hit on 267 HP arms it; the threat prior (0.5 x 80 a round) "
+		"beats the measured rate (30 a round): 80 over 2 rounds", std::format("{} foreseen", warrior_burst));
+	checks.expect(should_escape(view_of(109, 267, 80, 2, warrior_burst), limits, true) && !should_escape(view_of(109, 267, 80, 2, 0), limits, true),
+		"burst: at 109/267 with 2 potions it runs now (109 - 80 = 29, under half the flight line); the HP line alone waited until it was dead");
+
+	// A level 41 warrior against a YW war unit: 151 -> 79 in one hit, then 6
+	const burst_read war_unit{72, 1, 80, 0, 151};
+	const int war_unit_burst = burst_damage(war_unit, rules);
+	checks.expect(should_escape(view_of(79, 151, 80, 3, war_unit_burst), limits, true) && !should_escape(view_of(79, 151, 80, 3, 0), limits, true),
+		"burst: 79/151 after a 72 HP war unit hit runs with potions held (it foresees under 0); the HP line alone would not",
+		std::format("{} foreseen", war_unit_burst));
+
+	// A mage of 130 HP and a helhound (best hit 35): one hit takes it to 95
+	const burst_read one_hound{35, 1, 35, 0, 130};
+	const int hound_burst = burst_damage(one_hound, rules);
+	checks.expect(hound_burst == 35 && !should_escape(view_of(95, 130, 35, 0, hound_burst), limits, true),
+		"burst: one 35 HP helhound hit at 95/130 foresees 35 (95 - 35 = 60, over the flight line 39): it fights on",
+		std::format("{} foreseen", hound_burst));
+	checks.expect(next_item_use(view_of(95, 130, 35, 3, hound_burst), limits) == item_use::health
+		&& !next_item_use(view_of(95, 130, 35, 3, 0), limits), "burst: ... and with potions it drinks now (60 under its potion line 65), "
+		"where the HP rules waited");
+	const burst_read two_hits{70, 2, 35, 0, 130};
+	const int two_burst = burst_damage(two_hits, rules);
+	checks.expect(two_burst == 70 && should_escape(view_of(60, 130, 35, 0, two_burst), limits, true),
+		"burst: a second hit within 2 s (70 lost, 35 a round measured) at 60/130 with no potion: it runs before the next two",
+		std::format("{} foreseen", two_burst));
+	checks.expect(should_escape(view_of(60, 130, 35, 5, two_burst), limits, true) && !should_escape(view_of(60, 130, 35, 5, 0), limits, true),
+		"burst: ... and holding 5 potions it runs too (60 - 70 is under half the flight line: 23 HP potions do not keep up with 35 a round)");
+
+	// The attacker died: a fall with nothing left to deal more is no burst (it does not run from an empty field)
+	const burst_read killed{60, 1, 0, 0, 267};
+	burst_read still_hit = killed;
+	still_hit.attacked = true;
+	checks.expect(!burst_armed(killed, rules) && !should_escape(view_of(109, 267, 0, 0, burst_damage(killed, rules)), limits, true)
+		&& burst_armed(still_hit, rules), "burst: 109/267 after a 60 HP hit from a monster it then killed (no threat, nothing closing, no "
+		"attacker) arms nothing and it stays; an attacker still hitting it arms it");
+
+	// A fight it is winning: small hits never arm the rule
+	const burst_read scratch{12, 1, 15, 0, 130};
+	checks.expect(!burst_armed(scratch, rules) && burst_damage(scratch, rules) == 0, "burst: a 12 HP hit on 130 HP (under the 20% share) "
+		"arms nothing: no line moves");
+	const burst_read chip{27, 3, 15, 0, 130};
+	const int chip_burst = burst_damage(chip, rules);
+	checks.expect(chip_burst == 27 && !should_escape(view_of(80, 130, 15, 0, chip_burst), limits, true),
+		"burst: three 9 HP hits within 2 s at 80/130 foresee 27 (measured, 3 hits): 53 left, over the flight line; no flight",
+		std::format("{} foreseen", chip_burst));
+
+	// The measured rate replaces the threat prior once min_hits hits measure it (best hits overstate)
+	const burst_read misses{30, 3, 70, 0, 130};
+	checks.expect(burst_damage(misses, rules) == 30, "burst: two helhounds (threat 70) landing 30 in 3 hits foresee the measured 30, not the "
+		"prior's 70");
+	// Monsters closing in count in the prior
+	const burst_read closing{30, 1, 0, 80, 130};
+	checks.expect(burst_damage(closing, rules) == 40, "burst: a 30 HP hit with 80 of best hits closing foresees 2 x max(15, 0.25 x 80) = 40");
+	// The window reads as at least one round
+	escape_settings short_window = rules;
+	short_window.burst_window_ms = 500;
+	checks.expect(burst_damage(misses, short_window) == 60, "burst: a window shorter than a round reads as one round (30 a round)");
+	// A look-ahead of 0 is the old rule exactly
+	escape_settings off = rules;
+	off.burst_lookahead_rounds = 0.0;
+	checks.expect(!burst_armed(warrior, off) && burst_damage(warrior, off) == 0 && burst_damage(war_unit, off) == 0,
+		"burst: a look-ahead of 0 turns the rule off");
+	// One round of a burst that could kill it brings a held or late potion back to the unslipped reaction (use_due's lethal test)
+	const use_timing late{3000, 1000, 70};
+	const int warrior_round = burst_round_damage(warrior_burst, rules);
+	checks.expect(warrior_round == 40 && burst_round_damage(warrior_burst, off) == 0 && use_due(item_use::health, 1000, late, 35, std::max(10, warrior_round))
+		&& !use_due(item_use::health, 1000, late, 60, std::max(10, warrior_round)) && !use_due(item_use::health, 1000, late, 35, 10),
+		"burst: one round of a foreseen 80 over 2 rounds is 40 (0 with the rule off): at 35 HP it is lethal (the slip's lateness and hold "
+		"drop), at 60 HP not; a threat of 10 alone keeps them");
 }
 
 static void check_survival_choices(check_list& checks)
@@ -3703,6 +3818,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 	check_errand_config(checks, config_dir);
 	check_survival_thresholds(checks);
 	check_survival_choices(checks);
+	check_survival_burst(checks);
 	check_personalities(checks, config.brain);
 	check_creation(checks);
 	check_stat_plans(checks, config.brain);

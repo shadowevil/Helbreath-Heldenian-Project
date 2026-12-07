@@ -19,6 +19,28 @@
 namespace hb::bot_host
 {
 
+/// <summary>The last kept damage entries, oldest overwritten (HH-0672: a seen player's; HH-0702: the bot's own intake). Fixed size, so
+/// a push allocates nothing.</summary>
+/// <tags>world view, damage, ring buffer</tags>
+struct damage_ring
+{
+	struct mark
+	{
+		bot_time at_ms = 0;
+		int damage = 0;
+	};
+	static constexpr std::size_t kept = 16;
+	std::array<mark, kept> marks{};
+	std::uint8_t next = 0;
+
+	/// <summary>Keeps one entry, over the oldest when full.</summary>
+	void add(bot_time at_ms, int damage);
+	/// <summary>The damage of the kept entries at or after since_ms.</summary>
+	int damage_since(bot_time since_ms) const;
+	/// <summary>How many kept entries with damage came at or after since_ms.</summary>
+	int hits_since(bot_time since_ms) const;
+};
+
 /// <summary>A living player or NPC in view.</summary>
 /// <tags>world view, entities</tags>
 struct seen_entity
@@ -41,15 +63,7 @@ struct seen_entity
 	                                             // hostile caster in view is read as its hit
 	int hits_taken = 0;                          // damage entries seen on it while in view
 	int damage_taken = 0;                        // the damage those entries carried (0 for an absorbed hit or an immune target)
-	// The last recent_damage_kept damage entries (HH-0672), oldest overwritten: a player heals, so its HP reads from recent damage only
-	struct damage_mark
-	{
-		bot_time at_ms = 0;
-		int damage = 0;
-	};
-	static constexpr std::size_t recent_damage_kept = 16;
-	std::array<damage_mark, recent_damage_kept> recent_damage{};
-	std::uint8_t next_damage = 0;
+	damage_ring recent_damage;                   // the last damage entries (HH-0672): a player heals, so its HP reads from recent damage only
 	std::uint32_t life = 0;                      // deaths seen of its object id before it came: a reused id is another monster
 	// An NPC's moves towards the bot (HH-0686): steps in a row that brought it nearer, and the last of them. A step away resets the run
 	int closing_steps = 0;
@@ -67,7 +81,7 @@ struct seen_entity
 
 	bool is_player() const;
 	/// <summary>The damage of the kept entries at or after since_ms.</summary>
-	int damage_since(bot_time since_ms) const;
+	int damage_since(bot_time since_ms) const { return recent_damage.damage_since(since_ms); }
 };
 
 /// <summary>A death seen in view: who died where, and when the bot heard of it.</summary>

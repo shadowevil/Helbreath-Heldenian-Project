@@ -1008,6 +1008,7 @@ void bot_session::on_init_data(const char* data, std::size_t size)
 	if (m_dead)
 	{
 		m_dead = false;   // the restart's teleport
+		m_hp_drops = {};  // the fall that killed it is no burst of the new life (HH-0702)
 		hb::logger::log<hb::log_channel::sessions>("{}: restarted after death {}", m_account, m_deaths);
 	}
 	const tile_pos pos = m_nav.position();
@@ -1110,6 +1111,7 @@ void bot_session::set_hp(int hp, bool baseline)
 	if (m_have_hp && !baseline && hp < m_stats.hp)
 	{
 		m_last_hp_drop_ms = now_ms();
+		m_hp_drops.add(*m_last_hp_drop_ms, m_stats.hp - hp);
 		if (m_state == state::logging_out)
 		{
 			hb::logger::log<hb::log_channel::sessions>("{}: hurt ({} -> {} hp) while logging out; the wait starts again", m_account, m_stats.hp, hp);

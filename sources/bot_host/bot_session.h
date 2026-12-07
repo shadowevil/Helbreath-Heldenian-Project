@@ -10,6 +10,7 @@
 #include "bot_navigator.h"
 #include "bot_net.h"
 #include "bot_social.h"
+#include "bot_world_view.h"
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -103,6 +104,8 @@ public:
 	int level() const { return m_stats.level; }
 	/// <summary>When the hit points last went down (bot clock); nullopt when they never did.</summary>
 	std::optional<bot_time> last_hp_drop_ms() const { return m_last_hp_drop_ms; }
+	/// <summary>The last HP drops (HH-0702): each fall's size and time, poison ticks included (an HP notify names no cause).</summary>
+	const damage_ring& hp_drops() const { return m_hp_drops; }
 	/// <summary>Killed and not yet restarted; the session sends RequestRestart on its own.</summary>
 	bool dead() const { return m_dead; }
 	int deaths() const { return m_deaths; }
@@ -324,6 +327,7 @@ private:
 	social_inbox m_social;
 	bool m_have_hp = false;
 	std::optional<bot_time> m_last_hp_drop_ms;
+	damage_ring m_hp_drops;
 	bool m_logout_hurt = false;   // hurt during the logout wait, not yet taken
 	bool m_no_weapon_noted = false;
 	/// <summary>An equip waiting for its first wear: the slot, its durability then, and the landed hits since.</summary>

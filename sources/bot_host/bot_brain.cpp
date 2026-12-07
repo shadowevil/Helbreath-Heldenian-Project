@@ -73,6 +73,12 @@ void bot_brain::on_login()
 	m_logout_rest_done = false;
 	m_starving_warned = false;
 	m_last_escape_ms.reset();
+	m_burst = {};
+	m_burst_damage = 0;
+	m_burst_round = 0;
+	m_burst_seen = 1.0;
+	m_burst_episode = false;
+	m_burst_quiet_since_ms.reset();
 	m_last_errand_ms.reset();
 	m_errand_failed_ms.reset();
 	m_cannot_carry_seen = 0;
@@ -317,7 +323,7 @@ void bot_brain::note_citizenship_trip_failed(std::string_view why)
 survival_view bot_brain::view_of(const bot_session& session, bool fighting) const
 {
 	return survival_view_of(m_data, session.character(), m_knowledge.build() == build_kind::mage, fighting,
-		threat_round(session, m_data, now_ms(), m_config.escape.attacker_memory_ms));
+		threat_round(session, m_data, now_ms(), m_config.escape.attacker_memory_ms), m_burst_damage, m_burst_round);
 }
 
 void bot_brain::update_hazards(bot_session& session, bot_time now)
@@ -410,8 +416,44 @@ void bot_brain::update_survival(bot_session& session, bool fighting, bot_time no
 	const bot_time memory_ms = m_config.escape.attacker_memory_ms;
 	// Chased on a walk is fighting for its potions (HH-0701: a leaving mage drank nothing and ran itself to 0 SP)
 	const bool pressed = items_as_fighting(fighting, !fighting && under_attack(session, m_data, now, memory_ms));
-	m_survival.update(session, m_data, m_knowledge.traits(), m_knowledge.build() == build_kind::mage, pressed,
-		threat_round(session, m_data, now, memory_ms), m_random, now, mind());
+	const int threat = threat_round(session, m_data, now, memory_ms);
+	update_burst(session, threat, now);
+	m_survival.update(session, m_data, m_knowledge.traits(), m_knowledge.build() == build_kind::mage, pressed, threat, m_burst_damage, m_burst_round,
+		m_random, now, mind());
+}
+
+void bot_brain::update_burst(const bot_session& session, int threat, bot_time now)
+{
+	const escape_settings& rules = m_config.escape;
+	m_burst = burst_read_of(session, m_data, now, threat, m_config);
+	if (!burst_armed(m_burst, rules))
+	{
+		m_burst_damage = 0;
+		m_burst_round = 0;
+		// The episode (and its slip roll) ends only after a window without a burst, so a burst that flickers does not roll again
+		if (!m_burst_quiet_since_ms) m_burst_quiet_since_ms = now;
+		if (m_burst_episode && reached(now, *m_burst_quiet_since_ms + rules.burst_window_ms))
+		{
+			m_burst_episode = false;
+			m_burst_seen = 1.0;
+		}
+		return;
+	}
+	m_burst_quiet_since_ms.reset();
+	if (!m_burst_episode)
+	{
+		// One read of a burst as it starts: a slip sees three quarters of it (a bright bot) down to none (a new player)
+		m_burst_episode = true;
+		const wits wit = mind();
+		m_burst_seen = wit.slips(m_random) ? wit.grow(0.75, 0.0) : 1.0;
+		if (m_burst_seen < 1.0)
+		{
+			wit.note(m_knowledge.account(), "burst", std::format("reads a burst of {} HP in {} ms as {:.0f}% of it", m_burst.window_damage,
+				rules.burst_window_ms, m_burst_seen * 100.0));
+		}
+	}
+	m_burst_damage = static_cast<int>(std::lround(burst_damage(m_burst, rules) * m_burst_seen));
+	m_burst_round = burst_round_damage(m_burst_damage, rules);
 }
 
 bool bot_brain::wants_escape(const bot_session& session, const bot_task& task, bot_time now) const
@@ -432,7 +474,7 @@ bool bot_brain::wants_escape(const bot_session& session, const bot_task& task, b
 	const survival_view view = view_of(session, true);
 	const survival_thresholds limits = thresholds();
 	// A citizenship request out loses its refusal back-off if dropped: it holds unless the HP is critical
-	if (const auto* civil = dynamic_cast<const civil_right_task*>(&task); civil && civil->awaiting_answer() && view.hp >= view.max_hp * limits.flee_hp / 2.0)
+	if (const auto* civil = dynamic_cast<const civil_right_task*>(&task); civil && civil->awaiting_answer() && foreseen_hp(view) >= view.max_hp * limits.flee_hp / 2.0)
 	{
 		return false;
 	}
@@ -444,12 +486,25 @@ std::unique_ptr<bot_task> bot_brain::escape_task(task_context& context)
 	++m_counters.escapes;
 	m_last_escape_ms = now_ms();
 	const survival_view view = view_of(context.session, true);
-	const std::string reason = std::format("HP {}/{} under {:.0f}%, {} health potions, {} recall scrolls, threat {}", view.hp, view.max_hp,
-		thresholds().flee_hp * 100.0, view.health_items, view.recall_items, view.threat);
+	const survival_thresholds limits = thresholds();
+	survival_view plain = view;
+	plain.burst_damage = 0;
+	// Only the foreseen burst put it under the line (HH-0702); a run from a player (answer_attack) is neither
+	const bool by_burst = should_escape(view, limits, true) && !should_escape(plain, limits, true);
+	const std::string burst = view.burst_damage > 0 ? std::format(" less a burst of {} foreseen = {}", view.burst_damage, foreseen_hp(view)) : std::string();
+	const std::string reason = std::format("HP {}/{}{} under {:.0f}%, {} health potions, {} recall scrolls, threat {}", view.hp, view.max_hp, burst,
+		limits.flee_hp * 100.0, view.health_items, view.recall_items, view.threat);
 	log_decision(context, std::format("escape 1.00 ({})", reason));
-	// HP for many more rounds of what hits it: perhaps a fight it could have won (HH-0698)
+	if (by_burst)
+	{
+		think(thought_kind::escape, m_knowledge.account(), std::format("runs early at HP {}/{}: lost {} HP in {} hits within {} ms, threat {}, closing {}; "
+			"foresees {} over {:.1f} rounds, leaving {}", view.hp, view.max_hp, m_burst.window_damage, m_burst.window_hits, m_config.escape.burst_window_ms,
+			m_burst.threat, m_burst.closing_threat, view.burst_damage, m_config.escape.burst_lookahead_rounds, foreseen_hp(view)));
+	}
+	// HP for many more rounds of what hits it: perhaps a fight it could have won (HH-0698). Not asked of a burst's early run, whose own
+	// thought says why (the question would flood)
 	const int rounds = m_config.thoughts.beatable_rounds;
-	if (view.threat > 0 && view.hp >= rounds * view.threat)
+	if (!by_burst && view.threat > 0 && view.hp >= rounds * view.threat)
 	{
 		ask(m_knowledge.account(), "escape_beatable", [&]
 		{

@@ -148,16 +148,12 @@ static void check_pvp_odds(check_list& checks, const game_data& data)
 
 	// A target's HP reads from recent damage only (pvp.damage_window_ms): players drink and heal, so a strong player hit long ago is whole
 	seen_entity hit;
-	for (std::size_t i = 0; i < seen_entity::recent_damage_kept + 4; ++i)
-	{
-		hit.recent_damage[hit.next_damage] = {static_cast<bot_time>(1000 * i), 10};
-		hit.next_damage = static_cast<std::uint8_t>((hit.next_damage + 1) % seen_entity::recent_damage_kept);
-	}
-	const bot_time last_hit = 1000 * static_cast<bot_time>(seen_entity::recent_damage_kept + 3);
+	for (std::size_t i = 0; i < damage_ring::kept + 4; ++i) hit.recent_damage.add(static_cast<bot_time>(1000 * i), 10);
+	const bot_time last_hit = 1000 * static_cast<bot_time>(damage_ring::kept + 3);
 	const int window = settings.damage_window_ms;
 	const int recent = hit.damage_since(last_hit - window);
 	const int long_after = hit.damage_since(last_hit + 60000 - window);
-	checks.expect(recent == 10 * (window / 1000 + 1) && long_after == 0 && hit.damage_since(0) == 10 * static_cast<int>(seen_entity::recent_damage_kept),
+	checks.expect(recent == 10 * (window / 1000 + 1) && long_after == 0 && hit.damage_since(0) == 10 * static_cast<int>(damage_ring::kept),
 		"pvp odds: a target's damage counts only within damage_window_ms (and the last 16 hits); a minute later none",
 		std::format("{} recent, {} a minute on", recent, long_after));
 	checks.expect(estimate_hp_share(long_after, 100, 10, 10) == 1.0 && estimate_hp_share(recent, 100, 10, 10) < 1.0,

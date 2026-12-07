@@ -5,10 +5,12 @@
 #include "bot_game_data.h"
 #include "bot_knowledge.h"
 #include "bot_log_channels.h"
+#include "bot_pack.h"
 #include "bot_planner.h"
 #include "bot_session.h"
 #include "bot_tasks.h"
 #include "bot_tasks_pvp.h"
+#include "bot_thoughts.h"
 #include "item/item_enums.h"
 #include "log.h"
 #include <algorithm>
@@ -115,7 +117,8 @@ int pick_item(const game_data& data, const bot_character& character, item_use::t
 	return best;
 }
 
-survival_view survival_view_of(const game_data& data, const bot_character& character, bool mage, bool fighting, int threat)
+survival_view survival_view_of(const game_data& data, const bot_character& character, bool mage, bool fighting, int threat, int burst_damage,
+	int burst_round)
 {
 	survival_view view;
 	view.hp = character.hp;
@@ -129,6 +132,8 @@ survival_view survival_view_of(const game_data& data, const bot_character& chara
 	view.mage = mage;
 	view.fighting = fighting;
 	view.threat = threat;
+	view.burst_damage = std::max(burst_damage, 0);
+	view.burst_round = std::max(burst_round, 0);
 	// One pass over the bag (it runs every tick for every bot)
 	for (const item_slot& slot : character.bag)
 	{
@@ -153,8 +158,10 @@ survival_view survival_view_of(const game_data& data, const bot_character& chara
 std::optional<item_use::type> next_item_use(const survival_view& view, const survival_thresholds& limits, std::uint8_t blocked)
 {
 	const auto open = [blocked](item_use::type use) { return (blocked & use_bit(use)) == 0; };
-	const bool fight_wound = view.fighting && view.threat > 0 && view.hp < 2.5 * view.threat && view.max_hp - view.hp >= view.smallest_health / 2.0;
-	const bool low_hp = view.hp < view.max_hp * limits.potion_hp || fight_wound;
+	const bool wound = view.max_hp - view.hp >= view.smallest_health / 2.0;   // no potion for a scratch
+	const bool fight_wound = view.fighting && view.threat > 0 && view.hp < 2.5 * view.threat && wound;
+	const bool burst_wound = view.burst_damage > 0 && foreseen_hp(view) < view.max_hp * limits.potion_hp && wound;
+	const bool low_hp = view.hp < view.max_hp * limits.potion_hp || fight_wound || burst_wound;
 	if (open(item_use::health) && view.health_items > 0 && view.hp < view.max_hp && low_hp) return item_use::health;
 	if (open(item_use::cure) && view.poisoned && view.stamina_items > 0) return item_use::cure;
 	if (open(item_use::stamina) && view.fighting && view.stamina_items > 0 && view.max_sp > 0 && view.sp < view.max_sp * limits.stamina)
@@ -182,7 +189,67 @@ bool should_escape(const survival_view& view, const survival_thresholds& limits,
 {
 	if (!attacked || view.hp <= 0) return false;
 	const double flee_at = view.max_hp * limits.flee_hp;
-	return view.hp < flee_at && (view.health_items == 0 || view.hp < flee_at / 2.0);
+	const int hp = foreseen_hp(view);
+	return hp < flee_at && (view.health_items == 0 || hp < flee_at / 2.0);
+}
+
+/// <summary>The burst's size test alone: the rule on and the window's damage at least burst_min_share of the maximum.</summary>
+static bool burst_sized(const burst_read& read, const escape_settings& settings)
+{
+	return settings.burst_lookahead_rounds > 0.0 && read.window_damage > 0
+		&& read.window_damage >= settings.burst_min_share * std::max(read.max_hp, 1);
+}
+
+bool burst_armed(const burst_read& read, const escape_settings& settings)
+{
+	return burst_sized(read, settings) && (read.threat > 0 || read.closing_threat > 0 || read.attacked);
+}
+
+int burst_damage(const burst_read& read, const escape_settings& settings)
+{
+	if (!burst_armed(read, settings)) return 0;
+	const double round_ms = std::max(settings.burst_round_ms, 1);
+	const double rate = read.window_damage * round_ms / std::max<double>(settings.burst_window_ms, round_ms);
+	const double prior = settings.burst_threat_weight * read.threat + settings.burst_closing_weight * read.closing_threat;
+	const double per_round = read.window_hits >= settings.burst_min_hits ? rate : std::max(rate, prior);
+	return static_cast<int>(std::lround(per_round * settings.burst_lookahead_rounds));
+}
+
+int burst_round_damage(int burst_damage, const escape_settings& settings)
+{
+	if (settings.burst_lookahead_rounds <= 0.0) return 0;
+	return static_cast<int>(std::lround(std::max(burst_damage, 0) / settings.burst_lookahead_rounds));
+}
+
+int closing_threat(const bot_session& session, const game_data& data, bot_time now, bot_time memory_ms, const pack_settings& pack)
+{
+	const navigator& nav = session.navigation();
+	const tile_pos self = nav.position();
+	int total = 0;
+	for (const seen_entity* npc : nav.view().npcs())
+	{
+		if (chebyshev(npc->tile, self) <= 1 || hit_me_lately(*npc, now, memory_ms) || !closing_in(*npc, self, now, pack)) continue;
+		if (const npc_info* info = data.npc(npc->config_id); info && is_prey(*info)) total += info->max_damage;
+	}
+	return total;
+}
+
+burst_read burst_read_of(const bot_session& session, const game_data& data, bot_time now, int threat, const bot_config& config)
+{
+	const escape_settings& rules = config.escape;
+	const bot_time since = now - std::max(rules.burst_window_ms, rules.burst_round_ms);
+	burst_read read;
+	read.window_damage = session.hp_drops().damage_since(since);
+	read.window_hits = session.hp_drops().hits_since(since);
+	read.threat = threat;
+	read.max_hp = std::max(session.character().max_hp, 1);
+	// The closing walk and the attackers are only read once a burst-sized fall came (scans of the view)
+	if (burst_sized(read, rules))
+	{
+		read.closing_threat = closing_threat(session, data, now, rules.attacker_memory_ms, config.pack);
+		read.attacked = under_attack(session, data, now, rules.attacker_memory_ms);
+	}
+	return read;
 }
 
 bool may_escape_again(bool task_is_escape, bool broke_contact, std::optional<bot_time> resting_since_ms, std::optional<bot_time> last_escape_ms,
@@ -348,6 +415,7 @@ void survival_guard::reset()
 	m_wanted.reset();
 	m_act_at_ms = 0;
 	m_prompt_at_ms = 0;
+	m_critical = false;
 	m_hold_hp = 0;
 	m_next_use_ms = 0;
 	m_blocked_until = {};
@@ -366,7 +434,7 @@ std::uint8_t survival_guard::blocked(bot_time now) const
 }
 
 void survival_guard::update(bot_session& session, const game_data& data, const personality& traits, bool mage, bool fighting, int threat,
-	std::mt19937& random, bot_time now, const wits& mind)
+	int burst_damage, int burst_round, std::mt19937& random, bot_time now, const wits& mind)
 {
 	if (session.dead() || session.current_state() != bot_session::state::in_game)
 	{
@@ -382,7 +450,7 @@ void survival_guard::update(bot_session& session, const game_data& data, const p
 	if (!reached(now, m_next_use_ms)) return;
 
 	const bot_character& character = session.character();
-	const survival_view view = survival_view_of(data, character, mage, fighting, threat);
+	const survival_view view = survival_view_of(data, character, mage, fighting, threat, burst_damage, burst_round);
 	const survival_thresholds limits = survival_thresholds_for(traits.caution);
 	const auto wanted = next_item_use(view, limits, blocked(now));
 	if (!wanted)
@@ -390,17 +458,33 @@ void survival_guard::update(bot_session& session, const game_data& data, const p
 		m_wanted.reset();
 		return;
 	}
+	const bool critical = foreseen_hp(view) < view.max_hp * limits.flee_hp;
+	const auto quick_reaction = [&random] { return static_cast<bot_time>(std::uniform_int_distribution<int>(150, 450)(random)); };
+	if (m_wanted == wanted && *wanted == item_use::health && view.burst_damage > 0 && critical && !m_critical)
+	{
+		// A potion wanted calm turned critical by a burst (HH-0702): the quick reaction from now, a slip's lateness kept. Only a burst does
+		// this, so with the burst rule off the guard is the old one exactly
+		m_critical = true;
+		const bot_time quick = now + quick_reaction();
+		if (quick < m_prompt_at_ms)
+		{
+			m_act_at_ms -= m_prompt_at_ms - quick;
+			m_prompt_at_ms = quick;
+			think(thought_kind::fight, session.account(), std::format("reaches for its potion sooner at HP {}/{}: a burst foreseen at {} leaves {}, "
+				"under its flee line {:.0f}", view.hp, view.max_hp, view.burst_damage, foreseen_hp(view), view.max_hp * limits.flee_hp));
+		}
+	}
 	if (m_wanted != wanted)
 	{
 		// A player sees the need, then reaches for the item: quicker when it is bad
 		m_wanted = wanted;
-		const bool critical = view.hp < view.max_hp * limits.flee_hp;
+		m_critical = critical;
 		const double pause_scale = std::clamp(traits.pause_scale, 0.5, 3.0);
 		const auto calm_reaction = [&random, pause_scale]
 		{
 			return static_cast<bot_time>(std::uniform_int_distribution<int>(300, 1200)(random) * pause_scale);
 		};
-		m_act_at_ms = now + (critical ? std::uniform_int_distribution<int>(150, 450)(random) : calm_reaction());
+		m_act_at_ms = now + (critical ? quick_reaction() : calm_reaction());
 		m_prompt_at_ms = m_act_at_ms;
 		// A slip of mind (HH-0688): it notices the need late, one more ordinary reaction time later for a bright bot, up to three for a new
 		// player (critical or not); a health potion it also holds back, fighting on until its HP falls to a lower line: its potion line for
@@ -415,7 +499,7 @@ void survival_guard::update(bot_session& session, const game_data& data, const p
 				view.max_hp, view.mp, view.max_mp, m_hold_hp > 0 ? std::format(", holds the potion to hp {}", m_hold_hp) : std::string()));
 		}
 	}
-	if (!use_due(*wanted, now, {m_act_at_ms, m_prompt_at_ms, m_hold_hp}, view.hp, view.threat)) return;
+	if (!use_due(*wanted, now, {m_act_at_ms, m_prompt_at_ms, m_hold_hp}, view.hp, std::max(view.threat, view.burst_round))) return;
 
 	int need = 0;
 	switch (*wanted)
@@ -435,6 +519,17 @@ void survival_guard::update(bot_session& session, const game_data& data, const p
 		hb::logger::log<hb::log_channel::brain>("{}: uses {} ({}, slot {}) at hp {}/{} mp {}/{} sp {}/{} hunger {}{}; {} of that kind left after it",
 			session.account(), item_use_name(*wanted), info ? info->name : "?", slot, view.hp, view.max_hp, view.mp, view.max_mp, view.sp, view.max_sp,
 			view.hunger, view.poisoned ? ", poisoned" : "", count_for(data, character, *wanted) - 1);
+		if (*wanted == item_use::health && view.burst_damage > 0)
+		{
+			// A potion only the burst called for (HH-0702), for tuning live
+			survival_view plain = view;
+			plain.burst_damage = 0;
+			if (next_item_use(plain, limits) != item_use::health)
+			{
+				think(thought_kind::fight, session.account(), std::format("drinks early at HP {}/{}: a burst foreseen at {} over the next rounds "
+					"leaves {}, under its potion line {:.0f}", view.hp, view.max_hp, view.burst_damage, foreseen_hp(view), view.max_hp * limits.potion_hp));
+			}
+		}
 	}
 	m_wanted.reset();
 }

@@ -420,12 +420,27 @@ struct hunt_settings
 /// (hunt_task::attacks_me). A key outside its range fails the load.</summary>
 /// <tags>bots.json, survival, escape</tags>
 /// <remarks>Facts that are not behaviour stay in code: the server's 10 s recall lock after a hit (item_manager.cpp), the flight's leg
-/// lengths (bot_tasks_survival.h). No intelligence slip reads this key: a bright bot and a new player see the same attackers.</remarks>
+/// lengths (bot_tasks_survival.h). No intelligence slip reads attacker_memory_ms: a bright bot and a new player see the same attackers.
+/// The burst keys (HH-0702) let the escape and the health potion weigh the damage coming in, not only the HP left: once the HP lost
+/// within burst_window_ms reaches burst_min_share of the maximum (a burst; smaller hits never move a line), the rules read HP minus the
+/// damage expected over burst_lookahead_rounds. That expectation is the window's damage rate, floored by a prior from the threat (the
+/// best hits next to it and hitting it, times burst_threat_weight, plus those of monsters closing in, times burst_closing_weight) until
+/// burst_min_hits hits measure it (best hits overstate). A fall with nothing left to deal more (no threat, nothing closing, no attacker)
+/// is no burst. A slip (d-182, the one intelligence curve) misreads a burst once per episode (an episode ends after burst_window_ms with
+/// no burst): it sees three quarters of it for a bright bot, none for a new player; intelligence 1 draws nothing. The potion's lethal
+/// test reads one round of the foreseen damage. burst_lookahead_rounds 0 turns the rule off.</remarks>
 struct escape_settings
 {
 	int attacker_memory_ms = 3000;        // an NPC that swung at the bot this recently is an attacker wherever it stands (500..15000)
 	int leg_retry_ms = 250;               // boxed in (no tile to flee to), the next flight leg is tried this much later, not every tick
 	                                      // (50..5000)
+	double burst_lookahead_rounds = 2.0;  // rounds of expected damage the escape and the potion look ahead; 0 turns the burst rule off (0..5)
+	int burst_round_ms = 1000;            // one round of blows, for the rate and the threat prior (300..3000)
+	int burst_window_ms = 2000;           // the damage taken within this long is measured; read as at least one round (500..10000)
+	double burst_min_share = 0.2;         // a burst: HP lost within the window at least this share of the maximum (0.01..1)
+	int burst_min_hits = 3;               // hits within the window before the measured rate replaces the threat prior (1..16)
+	double burst_threat_weight = 0.5;     // the prior's share of the best hits next to it and hitting it (0..2)
+	double burst_closing_weight = 0.25;   // ... and of the best hits of monsters closing in (0..2)
 };
 
 /// <summary>Hostile units it will not fight (HH-0695): a war unit or guard of the other town (of any town once it is a criminal) is a

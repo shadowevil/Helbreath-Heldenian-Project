@@ -316,6 +316,13 @@ static void for_each_escape_key(settings_type& s, visitor&& visit)
 {
 	visit("attacker_memory_ms", s.attacker_memory_ms, 500, 15000);
 	visit("leg_retry_ms", s.leg_retry_ms, 50, 5000);
+	visit("burst_lookahead_rounds", s.burst_lookahead_rounds, 0.0, 5.0);
+	visit("burst_round_ms", s.burst_round_ms, 300, 3000);
+	visit("burst_window_ms", s.burst_window_ms, 500, 10000);
+	visit("burst_min_share", s.burst_min_share, 0.01, 1.0);
+	visit("burst_min_hits", s.burst_min_hits, 1, 16);
+	visit("burst_threat_weight", s.burst_threat_weight, 0.0, 2.0);
+	visit("burst_closing_weight", s.burst_closing_weight, 0.0, 2.0);
 }
 
 /// <summary>The hazard keys with their ranges (d-167, HH-0695), in one place for writing, reading and checking.</summary>

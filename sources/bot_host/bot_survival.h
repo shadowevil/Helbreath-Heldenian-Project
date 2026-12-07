@@ -4,6 +4,7 @@
 #pragma once
 
 #include "bot_clock.h"
+#include "bot_config.h"
 #include "bot_intelligence.h"
 #include "bot_map.h"
 #include <array>
@@ -97,6 +98,8 @@ struct survival_view
 	bool mage = false;
 	bool fighting = false;
 	int threat = 0;            // the summed best hits of the monsters next to it and of any NPC hitting it (threat_round)
+	int burst_damage = 0;      // the damage a burst is expected to deal over the look-ahead (burst_damage, HH-0702); 0 with no burst
+	int burst_round = 0;       // one round of it (burst_round_damage): use_due's lethal test
 	int health_items = 0;
 	int mana_items = 0;
 	int stamina_items = 0;     // revitalizing potions: stamina and the poison cure
@@ -106,14 +109,57 @@ struct survival_view
 };
 
 /// <summary>The view of a character now: its pools, hunger, poison, what it holds, and the fight it is in.</summary>
-survival_view survival_view_of(const game_data& data, const bot_character& character, bool mage, bool fighting, int threat);
+survival_view survival_view_of(const game_data& data, const bot_character& character, bool mage, bool fighting, int threat, int burst_damage = 0,
+	int burst_round = 0);
+
+/// <summary>The HP the survival rules weigh (HH-0702): HP now less the damage a burst is expected to deal over the look-ahead.</summary>
+/// <tags>survival, burst</tags>
+constexpr int foreseen_hp(const survival_view& view) { return view.hp - view.burst_damage; }
+
+/// <summary>What the burst rule reads of the damage coming in (HH-0702).</summary>
+/// <tags>survival, burst, threat</tags>
+struct burst_read
+{
+	int window_damage = 0;    // HP lost within escape.burst_window_ms
+	int window_hits = 0;      // HP drops within it
+	int threat = 0;           // threat_round: best hits next to it and hitting it
+	int closing_threat = 0;   // closing_threat: best hits of monsters walking at it, not yet counted in threat
+	int max_hp = 1;
+	bool attacked = false;    // under_attack: something hit it within escape.attacker_memory_ms
+};
+
+/// <summary>Whether the damage coming in is a burst: the rule on (a look-ahead above 0), the HP lost within the window at least
+/// burst_min_share of the maximum, and something still there to deal more (a threat, a monster closing in, or an attacker). A small hit
+/// never arms it, so it never moves a line in a fight the bot is winning; nor does a hit from a monster it has since killed.</summary>
+/// <tags>survival, burst</tags>
+bool burst_armed(const burst_read& read, const escape_settings& settings);
+
+/// <summary>The damage expected over the look-ahead when armed, else 0: the window's damage rate per round, floored by the threat prior
+/// (burst_threat_weight x threat + burst_closing_weight x closing_threat) until burst_min_hits hits measure it, times the look-ahead.
+/// The window reads as at least one round.</summary>
+/// <tags>survival, burst</tags>
+int burst_damage(const burst_read& read, const escape_settings& settings);
+
+/// <summary>One round of a burst's foreseen damage: burst_damage over the look-ahead; 0 when the rule is off.</summary>
+/// <tags>survival, burst</tags>
+int burst_round_damage(int burst_damage, const escape_settings& settings);
+
+/// <summary>The best hits of the monsters (prey) closing in on the bot (bot_pack.h closing_in) that threat_round does not count yet: not
+/// next to it, and not hitting it within memory_ms.</summary>
+/// <tags>survival, burst, threat</tags>
+int closing_threat(const bot_session& session, const game_data& data, bot_time now, bot_time memory_ms, const pack_settings& pack);
+
+/// <summary>The burst read of the bot now: its HP drops within the window (bot_session::hp_drops), the threat given and the closing threat.</summary>
+/// <tags>survival, burst</tags>
+burst_read burst_read_of(const bot_session& session, const game_data& data, bot_time now, int threat, const bot_config& config);
 
 /// <summary>What to use now, most urgent first; nullopt for nothing.</summary>
 /// <tags>survival, items, choice</tags>
 /// <remarks>
 /// - A use kind in blocked (a bit per item_use::type, survival_guard's back-off after a refusal) is passed over.
 /// - health: HP below potion_hp, or in a fight below 2.5 of the threat's best hits (before the hunt's own retreat rule at 2) with at
-///   least half the smallest potion's average effect missing (no potion for a scratch).
+///   least half the smallest potion's average effect missing (no potion for a scratch); or, in a burst (HH-0702), foreseen_hp below
+///   potion_hp with the same half potion missing.
 /// - cure: poisoned (a tick every 8 s, regen_manager.cpp) and holding a revitalizing potion.
 /// - stamina: in a fight with SP below its share (no swing at 0 SP).
 /// - mana: a mage below its share (B6 casts; warriors never drink it).
@@ -141,12 +187,13 @@ struct use_timing
 
 /// <summary>Whether the wanted use goes ahead now (HH-0688): at act_at_ms, and a held health potion only once HP is under hold_hp. With
 /// HP at or under the threat next to it (blows that could kill it) a health potion drops both the slip's lateness and its hold: it goes at
-/// prompt_at_ms, the reaction time an unslipped bot has, so a bot at intelligence 1 acts exactly as before.</summary>
+/// prompt_at_ms, the reaction time an unslipped bot has, so a bot at intelligence 1 acts exactly as before. The caller passes as threat
+/// the larger of the threat and one round of a burst's expected damage (HH-0702).</summary>
 /// <tags>survival, intelligence, mistakes</tags>
 bool use_due(item_use::type wanted, bot_time now, const use_timing& timing, int hp, int threat);
 
-/// <summary>Whether to break off and run (flee, then recall): attacked, HP below flee_hp, and no health potion to drink, or below half
-/// of flee_hp whatever it holds (the potions do not keep up).</summary>
+/// <summary>Whether to break off and run (flee, then recall): attacked, foreseen_hp (HP less a burst's expected damage, HH-0702) below
+/// flee_hp, and no health potion to drink, or below half of flee_hp whatever it holds (the potions do not keep up).</summary>
 /// <tags>survival, escape</tags>
 bool should_escape(const survival_view& view, const survival_thresholds& limits, bool attacked);
 
@@ -299,9 +346,11 @@ public:
 	/// <summary>Every tick in the game while alive: follows a use out, else uses what next_item_use wants once its reaction time passed.
 	/// A need newly seen may be a slip of mind (HH-0688): the bot notices it late, one more ordinary reaction time later for a bright bot,
 	/// up to three for a new player, even when HP is critical; a health potion is also held until HP falls to a line between its potion
-	/// line (bright) and its flee line (a new player), never while the threat next to it could kill it.</summary>
+	/// line (bright) and its flee line (a new player), never while the threat next to it could kill it. burst_damage and burst_round are
+	/// the brain's burst read (HH-0702, 0 for none): a burst that foresees HP under the flee line takes the quick reaction, one round of it
+	/// that could kill counts as lethal, and a potion only the burst called for is a thought.</summary>
 	void update(bot_session& session, const game_data& data, const personality& traits, bool mage, bool fighting, int threat,
-		std::mt19937& random, bot_time now, const wits& mind = {});
+		int burst_damage, int burst_round, std::mt19937& random, bot_time now, const wits& mind = {});
 	/// <summary>Reads a recall scroll now when one is held and no use is out; true when the request went out.</summary>
 	bool use_recall(bot_session& session, const game_data& data, bot_time now);
 	/// <summary>Reads the manual in a bag slot now when no use is out (on the potions' channel, so their pacing holds); true when the
@@ -331,6 +380,7 @@ private:
 	std::optional<item_use::type> m_wanted;   // a need seen, waiting out the reaction time
 	bot_time m_act_at_ms = 0;
 	bot_time m_prompt_at_ms = 0;              // m_act_at_ms without a slip's lateness: a lethal threat brings a potion back to it
+	bool m_critical = false;                  // the need was timed with the quick reaction (foreseen HP under the flee line)
 	int m_hold_hp = 0;                        // a slip's held health potion waits until HP falls under this (0: no hold)
 	bot_time m_next_use_ms = 0;
 	std::array<bot_time, item_use::manual + 1> m_blocked_until{};

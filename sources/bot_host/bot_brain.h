@@ -128,7 +128,9 @@ public:
 	/// <summary>A city hall trip that could not be made: no new one this session for trip_backoff_ms.</summary>
 	void note_citizenship_trip_failed(std::string_view why);
 
-	/// <summary>Every tick in the game while alive (HH-0666): potions, food and the cure by survival_guard, beside the task.</summary>
+	/// <summary>Every tick in the game while alive (HH-0666): potions, food and the cure by survival_guard, beside the task. First it reads
+	/// the damage coming in (HH-0702, burst_read_of and burst_damage), which the potions and wants_escape weigh this tick; as a burst starts
+	/// a slip (d-182) may misread it, once for the burst (escape_settings).</summary>
 	void update_survival(bot_session& session, bool fighting, bot_time now);
 	/// <summary>Every tick in the game while alive (HH-0687): a caster's hands, once every magic.loadout_check_ms, the one owner of them
 	/// beside spell_caster::free_hands (which frees them at a cast). caster_hands decides: its wand or empty hands, a melee weapon only in a
@@ -181,7 +183,7 @@ public:
 	/// <summary>An errand ended (errand_task): its totals counted this session and in the brain file, which is saved; a failure backs
 	/// off errands for errands.failure_backoff_minutes.</summary>
 	void note_errand(bool ok, const errand_totals& totals, const bot_session& session, bot_time now);
-	/// <summary>The survival view of the character now: mage by build, the threat round it (threat_round).</summary>
+	/// <summary>The survival view of the character now: mage by build, the threat round it (threat_round), this tick's burst damage.</summary>
 	survival_view view_of(const bot_session& session, bool fighting) const;
 	/// <summary>The thresholds its caution sets.</summary>
 	survival_thresholds thresholds() const { return survival_thresholds_for(m_knowledge.traits().caution); }
@@ -271,6 +273,9 @@ private:
 	/// forgotten, and the file saved at once. With no visit open, a death on the last visited spot's map within travel.bad_end_seconds
 	/// of the visit's close is charged to that spot (died_leaving, charge_death).</summary>
 	void record_death(const bot_session& session, bot_time now);
+	/// <summary>The burst read for this tick (HH-0702): m_burst, and m_burst_damage and m_burst_round scaled by the share a slip sees. The
+	/// slip is rolled once per episode, which ends after escape.burst_window_ms unarmed.</summary>
+	void update_burst(const bot_session& session, int threat, bot_time now);
 	/// <summary>What a task wants before the next goal (HH-0666): a rest when hurt, or the logout's rest when hurt or poisoned; nullptr
 	/// otherwise.</summary>
 	std::unique_ptr<bot_task> make_survival(task_context& context, bool leaving);
@@ -335,6 +340,12 @@ private:
 	bool m_logout_rest_done = false;              // a leave rests at most once
 	bool m_starving_warned = false;
 	std::optional<bot_time> m_last_escape_ms;     // the last escape's start (may_escape_again's cooldown)
+	burst_read m_burst;                           // the damage coming in (HH-0702), read by update_survival each tick
+	int m_burst_damage = 0;                       // its expected damage over the look-ahead as the bot judges it; 0 with no burst
+	int m_burst_round = 0;                        // one round of it (burst_round_damage)
+	double m_burst_seen = 1.0;                    // the share of a burst it sees: below 1 after a slip, rolled once per episode
+	bool m_burst_episode = false;                 // a burst episode is open: armed, or disarmed for less than escape.burst_window_ms
+	std::optional<bot_time> m_burst_quiet_since_ms;   // when the burst last went unarmed; nullopt while armed
 
 	// Errands (HH-0667); reset at each login
 	std::optional<bot_time> m_last_errand_ms;     // the last errand's end
