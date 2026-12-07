@@ -13,6 +13,7 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <random>
 #include <set>
 #include <system_error>
@@ -34,6 +35,7 @@ constexpr std::int64_t write_warn_every_ms = 5 * 60 * 1000;
 constexpr std::int64_t min_lock_stale_ms = 60 * 1000;
 constexpr std::string_view writing_folder = ".writing";
 constexpr std::string_view lock_name = "host.lock";
+constexpr double never_judged = std::numeric_limits<double>::infinity();   // a ratio no rate is above: the rate only joins its norm
 
 std::string_view report_kind_name(report_kind::type kind)
 {
@@ -231,6 +233,14 @@ struct report_book::state
 	std::optional<std::int64_t> last_flush_ms;
 	bool full_warned = false;
 	std::optional<std::int64_t> last_write_warn_ms;   // cleared by a flush that wrote everything
+	bool waiting_for_lock = false;   // configured, but another host holds the folder: each due flush tries to take it
+
+	/// <summary>Takes dir's host lock unless a live host holds it: written, then read back to make sure the token is ours.</summary>
+	bool take_lock(std::int64_t now_ms);
+	/// <summary>Loads the report files in dir into records (cleared first) and turns the book on.</summary>
+	void load_files();
+	/// <summary>The error line for a folder another host holds; the book waits for the lock.</summary>
+	void lose_lock(std::string_view why);
 
 	/// <summary>The gate for account and what with its times past the window dropped; every gate_prune_every calls the gates whose newest
 	/// time is past the window go.</summary>
@@ -436,21 +446,38 @@ void report_book::configure(const report_settings& settings, const std::filesyst
 	s.configured_ms = unix_ms_now();
 	std::error_code ec;
 	std::filesystem::create_directories(dir / writing_folder, ec);
-
 	// One host per folder: two would overwrite each other's counts
-	if (const auto held = read_lock(dir); held && held_elsewhere(*held, s.token, s.configured_ms, settings))
-	{
-		hb::logger::error("Reports: {} is held by another bot host (process {}, lock {} refreshed {} s ago); this host files NO reports. Give "
-			"it its own reports.dir, or stop the other host", dir.string(), held->pid, (dir / writing_folder / lock_name).string(),
-			(s.configured_ms - held->unix_ms) / 1000);
-		return;
-	}
-	if (!write_lock(dir, s.token, s.configured_ms))
-	{
-		hb::logger::error("Reports: cannot take the lock {}; this host files NO reports", (dir / writing_folder / lock_name).string());
-		return;
-	}
+	if (s.take_lock(s.configured_ms)) s.load_files();
+	else s.lose_lock("held by another bot host (or its lock cannot be written)");
+}
 
+bool report_book::state::take_lock(std::int64_t now_ms)
+{
+	if (const auto held = read_lock(dir); held && held_elsewhere(*held, token, now_ms, settings)) return false;
+	if (!write_lock(dir, token, now_ms)) return false;
+	const auto mine = read_lock(dir);   // two hosts starting at once: the last rename wins, and only its host goes on
+	return mine && mine->token == token;
+}
+
+void report_book::state::lose_lock(std::string_view why)
+{
+	const auto held = read_lock(dir);
+	hb::logger::error("Reports: {} is {} (process {}, lock {}); this host files NO reports until the lock is free (tried every {} s). Give "
+		"it its own reports.dir, or stop the other host", dir.string(), why, held ? held->pid : 0, (dir / writing_folder / lock_name).string(),
+		settings.flush_seconds);
+	enabled = false;
+	waiting_for_lock = true;
+	// The folder's reports are the other host's now: reloaded from its files when the lock comes back. The norms and the detector gates
+	// stay: they count this host's own bots, not the folder. The warnings re-arm for the next owner's folder state
+	records.clear();
+	full_warned = false;
+	last_write_warn_ms.reset();
+}
+
+void report_book::state::load_files()
+{
+	records.clear();
+	std::error_code ec;
 	int skipped = 0;
 	for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
 	{
@@ -473,22 +500,23 @@ void report_book::configure(const report_settings& settings, const std::filesyst
 				++skipped;
 				continue;
 			}
-			if (const auto found = s.records.find(record->key); found != s.records.end())
+			if (const auto found = records.find(record->key); found != records.end())
 			{
 				hb::logger::warn("Reports: {} has the same key as {}; it is left alone", name, found->second.file);
 				++skipped;
 				continue;
 			}
 			std::string key = record->key;
-			s.records.emplace(std::move(key), std::move(*record));
+			records.emplace(std::move(key), std::move(*record));
 		}
 		catch (const std::exception&)
 		{
 			++skipped;
 		}
 	}
-	s.enabled = true;
-	hb::logger::log("Reports: {} loaded from {}{}", s.records.size(), dir.string(),
+	enabled = true;
+	waiting_for_lock = false;
+	hb::logger::log("Reports: {} loaded from {}{}", records.size(), dir.string(),
 		skipped > 0 ? std::format(" ({} files left alone)", skipped) : std::string());
 }
 
@@ -499,6 +527,7 @@ void report_book::close() noexcept
 	{
 		const std::lock_guard lock(m_mutex);
 		state& s = *m_state;
+		s.waiting_for_lock = false;
 		if (!s.enabled) return;
 		const auto held = read_lock(s.dir);
 		std::error_code ec;
@@ -633,10 +662,10 @@ bool report_book::first_in_window(std::string_view account, std::string_view wha
 std::optional<double> report_book::judge_rate(std::string_view what, double rate, double ratio, int min_samples, std::int64_t unix_ms)
 {
 	const std::lock_guard lock(m_mutex);
-	const state& s = *m_state;
+	state& s = *m_state;
 	if (!s.enabled) return std::nullopt;
-	auto found = m_state->norms.find(what);
-	if (found == m_state->norms.end()) found = m_state->norms.emplace(std::string(what), rate_norm{}).first;
+	auto found = s.norms.find(what);
+	if (found == s.norms.end()) found = s.norms.emplace(std::string(what), rate_norm{}).first;
 	std::deque<double>& rates = found->second.rates;
 	std::optional<double> median;
 	if (static_cast<int>(rates.size()) >= min_samples)
@@ -655,20 +684,40 @@ std::optional<double> report_book::judge_rate(std::string_view what, double rate
 
 void report_book::flush_if_due(std::int64_t unix_ms) noexcept
 {
+	try
 	{
 		const std::lock_guard lock(m_mutex);
-		const state& s = *m_state;
-		if (!s.enabled) return;
+		state& s = *m_state;
+		if (!s.enabled && !s.waiting_for_lock) return;
 		if (s.last_flush_ms && unix_ms - *s.last_flush_ms < static_cast<std::int64_t>(s.settings.flush_seconds) * 1000) return;
-		m_state->last_flush_ms = unix_ms;
-		try
+		s.last_flush_ms = unix_ms;
+		if (s.waiting_for_lock)
 		{
-			write_lock(s.dir, s.token, unix_ms);   // the heartbeat: a lock not refreshed goes stale for the next host
+			// The other host may have stopped: take the folder and its files now
+			if (!s.take_lock(unix_ms)) return;
+			hb::logger::log("Reports: took the lock of {}", s.dir.string());
+			s.load_files();
 		}
-		catch (...)
+		else if (const auto held = read_lock(s.dir); held && held->token != s.token)
 		{
-			// Retried at the next flush
+			s.lose_lock("now held by another bot host");
+			return;
 		}
+		else
+		{
+			// The heartbeat: a lock not refreshed goes stale for the next host. A failed refresh is not a lost lock yet (flush() checks
+			// that), but it is said, as a failed report write is
+			if (!write_lock(s.dir, s.token, unix_ms) && (!s.last_write_warn_ms || unix_ms - *s.last_write_warn_ms >= write_warn_every_ms))
+			{
+				s.last_write_warn_ms = unix_ms;
+				hb::logger::warn("Reports: cannot refresh the lock {}; another host may take the folder once it is stale",
+					(s.dir / writing_folder / lock_name).string());
+			}
+		}
+	}
+	catch (...)
+	{
+		return;   // tried again at the next due flush
 	}
 	flush();
 }
@@ -681,6 +730,12 @@ std::size_t report_book::flush() noexcept
 		const std::lock_guard lock(m_mutex);
 		state& s = *m_state;
 		if (!s.enabled) return 0;
+		// Only the lock's holder writes (close() included): a host that stalled past the stale time may have lost the folder to another
+		if (const auto held = read_lock(s.dir); !held || held->token != s.token)
+		{
+			s.lose_lock(held ? "now held by another bot host" : "without its lock (removed by someone else)");
+			return 0;
+		}
 		const std::filesystem::path writing = s.dir / writing_folder;
 		std::error_code ec;
 		std::filesystem::create_directories(writing, ec);
@@ -820,7 +875,7 @@ void note_visit_rates(std::string_view account, int level, std::string_view map,
 	// A rate below its floor is never judged (a little over a tiny median is no finding) but still joins the norm
 	const auto judge = [&](std::string_view what, double rate, double ratio, double floor)
 	{
-		const auto median = book.judge_rate(std::format("{}|{}", what, band), rate, rate >= floor ? ratio : 1e300, settings.balance_min_samples,
+		const auto median = book.judge_rate(std::format("{}|{}", what, band), rate, rate >= floor ? ratio : never_judged, settings.balance_min_samples,
 			now);
 		if (!median) return;
 		const std::string fact = std::format("a visit on {} made {:.0f} {}/h at level {}, {:.1f} times the median {:.0f}/h of levels {}-{} this "

@@ -40,7 +40,7 @@ std::string_view report_kind_name(report_kind::type kind);
 /// <summary>A kind from its name; nullopt for an unknown one.</summary>
 std::optional<report_kind::type> report_kind_of(std::string_view name);
 /// <summary>The kind of a report_candidate topic: "refused:", "unanswered:" and "terrain:" topics and the server-facing ones (odd_location,
-/// stat_cap, casts_unpaid, tower, unread_message) are game bugs, "balance:" balance, "exploit:" exploits; every other topic is the bot's own
+/// stat_cap, casts_unpaid, tower, unread_message, william) are game bugs, "balance:" balance, "exploit:" exploits; every other topic is the bot's own
 /// (exception, task_failures, unkillable, no_spot, ...): a bot bug.</summary>
 report_kind::type classify_report(std::string_view topic);
 
@@ -84,7 +84,11 @@ struct report_input
 /// .writing subfolder and renamed over the old one, so a reader never sees half a file and skips the temporaries (they are not in the
 /// folder itself). One host per folder: configure takes .writing/host.lock (token, time, process id), refreshed at each due flush and let
 /// go by close(); a lock another host refreshed within max(60 s, 3 flush_seconds) whose process still runs leaves this book off, with an
-/// error line. A killed host's lock (no close()) is free at once: its process is gone. configure loads the files already
+/// error line, and each due flush tries to take it again (then loads the files). A taken lock is read back to make sure it is ours, and
+/// every heartbeat and every flush (close() included) reads it first: a lock another host has taken turns this book off the same way and
+/// drops its reports unwritten. A killed host's lock (no close()) is free at once: its process is gone. The lock is best-effort: a read
+/// and the write after it are not one atomic step, so two hosts can overlap for up to one flush_seconds before one of them sees the
+/// other's token and stops. configure loads the files already
 /// there, so counts and first-seen survive a restart and max_files counts them; one that does not parse, is over 1 MB or repeats another's
 /// key is left alone and not counted. At max_files a new finding is only logged (a warning once per run); its existing reports still update. Unconfigured (the
 /// brain check, a disabled bots.json) every call is a no-op.</remarks>
@@ -104,7 +108,8 @@ public:
 	/// <summary>The settings configure took; they change only in configure and reset, which run before (or after) any other thread.</summary>
 	const report_settings& settings() const;
 
-	/// <summary>The function that says where a bot is (the population sets it; empty clears it). Called under the book's lock.</summary>
+	/// <summary>The function that says where a bot is (the population sets it; empty clears it). file() copies it under the book's lock
+	/// and calls it outside, on the thread that files (the main thread), so it may read the population without the book's lock held.</summary>
 	void set_locator(std::function<std::optional<report_where>(std::string_view)> locator);
 
 	/// <summary>Files a finding for account at unix_ms.</summary>

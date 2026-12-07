@@ -12,6 +12,7 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -168,14 +169,21 @@ static void check_report_merging(check_list& checks, const std::filesystem::path
 	checks.expect(held == 5 && written_later == 6, "reports: changes are written every flush_seconds, not on every repeat",
 		std::format("count on disk {} inside the window, {} after", held, written_later));
 
-	// One host per folder: a second book is refused while the first holds the lock, and takes it once the first closes
+	// One host per folder: a second book is refused while the first holds the lock, keeps trying at each due flush, and takes the lock
+	// (and the files) once the first closes
 	report_book again;
 	again.configure(settings, dir);
 	const bool refused = !again.enabled();
+	const std::int64_t now = unix_ms_now();
+	again.flush_if_due(now);
+	const bool still_refused = !again.enabled();
 	book.close();
 	const bool released = !std::filesystem::exists(dir / ".writing" / "host.lock") && !book.enabled();
-	again.configure(settings, dir);
-	checks.expect(refused && released && again.enabled(), "reports: a folder whose lock another book holds is refused; close() lets the lock go");
+	again.flush_if_due(now + 1000);   // inside flush_seconds: no try yet
+	const bool waited = !again.enabled();
+	again.flush_if_due(now + 6000);
+	checks.expect(refused && still_refused && released && waited && again.enabled() && again.size() == 2, "reports: a folder whose lock "
+		"another book holds is refused; close() lets the lock go and the waiting book takes it at its next due flush, with the files");
 
 	// The 2-hourly recycle kills the host (no close()) and starts the next within a minute: a fresh lock whose process is gone is free
 	constexpr std::uint32_t gone_pid = 4'000'000'001u;   // above every pid_max and every Windows process id seen
@@ -187,9 +195,36 @@ static void check_report_merging(check_list& checks, const std::filesystem::path
 	}
 	report_book successor;
 	successor.configure(settings, killed_dir);
-	checks.expect(process_alive(current_process_id()) && !process_alive(gone_pid) && successor.enabled(), "reports: a host killed 20 s ago "
-		"(its lock fresh, its process gone) does not keep the next host's reports off");
+	// INT32_MAX - 1 fits a pid_t, so on Linux the answer comes from kill() itself (above it the helper answers before the call)
+	constexpr std::uint32_t free_pid = static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max() - 1);
+	checks.expect(process_alive(current_process_id()) && !process_alive(gone_pid) && !process_alive(free_pid) && !process_alive(0)
+		&& successor.enabled(), "reports: a host killed 20 s ago (its lock fresh, its process gone) does not keep the next host's reports off");
+
+	// Every heartbeat reads the lock first: one another host has taken turns this book off (and it waits for the lock again)
+	{
+		std::ofstream lock(killed_dir / ".writing" / "host.lock", std::ios::binary | std::ios::trunc);
+		lock << "fedcba9876543210 " << unix_ms_now() << ' ' << current_process_id() << '\n';
+	}
+	successor.flush_if_due(unix_ms_now() + 10000);
+	checks.expect(!successor.enabled(), "reports: a book whose lock another host has taken stops filing at its next heartbeat");
+
+	// ... and takes it back at a due flush once that host's process is gone
+	const auto steal = [&killed_dir](std::uint32_t pid)
+	{
+		std::ofstream lock(killed_dir / ".writing" / "host.lock", std::ios::binary | std::ios::trunc);
+		lock << "fedcba9876543210 " << unix_ms_now() << ' ' << pid << '\n';
+	};
+	steal(gone_pid);
+	successor.flush_if_due(unix_ms_now() + 20000);
+	const bool taken_back = successor.enabled();
+
+	// A host that lost the folder while it stalled writes nothing at close(): the new holder's files stay as they are
+	successor.file("bot-000009", report_input{report_kind::bot_bug, "stalled", "found while stalled", {}, {}, {}, {}}, unix_ms_now());
+	steal(current_process_id());
 	successor.close();
+	checks.expect(taken_back && !successor.enabled() && report_files_in(killed_dir).empty(), "reports: a book takes its folder back once the "
+		"other host's process is gone, and a book that lost the lock writes nothing at close()",
+		std::format("taken back {}, {} files", taken_back, report_files_in(killed_dir).size()));
 
 	// A restart loads the files: the count goes on and no second file appears
 	again.file("bot-000004", report_input{report_kind::game_bug, "refused:stat", "stat request +2 str refused (pool now 3)", {}, {}, {}, {}},

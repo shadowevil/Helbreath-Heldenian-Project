@@ -12,7 +12,9 @@ namespace hb::bot_host
 std::uint32_t current_process_id();
 
 /// <summary>Whether a process with this id is running now. 0 is never a process. A process the host may not inspect counts as running
-/// (the safe answer for a lock).</summary>
+/// (the safe answer for a lock). Both platforms answer alike for an ended process: Windows by its handle's signal, Linux by kill(pid, 0)
+/// and then the state in /proc/&lt;pid&gt;/stat, because kill() succeeds on a zombie (ended, not yet reaped) that Windows calls gone.
+/// Linux without /proc, or a stat it cannot read, counts a zombie as running.</summary>
 /// <tags>platform, process, locks</tags>
 bool process_alive(std::uint32_t pid);
 
