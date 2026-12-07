@@ -1,7 +1,7 @@
 {
   "id": "HH-0740",
   "summary": "Bots: pick-then-abandon churn (69% of leaves at 0 swings) and chasing prey far from the spot",
-  "status": "in_review",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:49:29Z",
-  "updated": "2026-12-07T23:48:28Z",
+  "updated": "2026-12-07T23:50:09Z",
   "links": {
     "commits": [],
     "files": [],
