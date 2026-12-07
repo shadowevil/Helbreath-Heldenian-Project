@@ -1,7 +1,7 @@
 {
   "id": "HH-0742",
   "summary": "Precise tick wait: Windows high-resolution timer behind a portable function, for exact 20 ms server and bot host ticks (d-194)",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "shared",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T22:24:09Z",
-  "updated": "2026-12-07T22:50:14Z",
+  "updated": "2026-12-07T23:12:06Z",
   "links": {
     "commits": [],
     "files": [],
@@ -25,21 +25,21 @@
     {
       "id": "G1",
       "title": "Tick gaps about 20 ms each on Windows (p95 under 22 ms at light load) with no extra CPU",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
           "title": "Shared sleep_until_precise: Windows high-resolution waitable timer in one platform file",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T23:03:40Z",
+          "done": "2026-12-07T23:03:40Z"
         },
         {
           "id": "S2",
           "title": "Server tick pacer and bot host loop use it",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T23:03:41Z",
+          "done": "2026-12-07T23:03:41Z"
         },
         {
           "id": "S3",
@@ -53,21 +53,21 @@
     {
       "id": "G2",
       "title": "Linux at parity: clock_nanosleep TIMER_ABSTIME, compiled and measured",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Linux version with clock_nanosleep, EINTR retry",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T23:03:42Z",
+          "done": "2026-12-07T23:03:42Z"
         },
         {
           "id": "S2",
           "title": "Linux compile check and gap measurement",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T23:11:13Z",
+          "done": "2026-12-07T23:11:13Z"
         }
       ]
     }
