@@ -1,0 +1,27 @@
+{
+  "id": "HH-0702",
+  "summary": "Escape fires too late against burst damage: weigh incoming damage per round, not only the HP line",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T16:00:15Z",
+  "updated": "2026-12-07T16:00:15Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0655"
+    ],
+    "relates_to": [
+      "HH-0701"
+    ]
+  },
+  "body": "The escape fires only once HP is under the flee line. Against burst damage the bot drops from well above the line to nearly dead between two checks, so the escape starts too late:\n- bot-000010 went from 109 to 20 HP in 0.6 s against threat 80 (HH-0697 live run, 2026-12-07).\n- bot-000013 started its escape at 3/130 HP.\n- In an earlier run, a level 41 warrior went from 151 to 6 HP in about 1 s against a YW-Aresden.\n\nHelhound packs deal about 35 per hit. The HH-0701 editor found this while fixing chased bots and left it out of scope, because it changes escapes for every bot.\n\n| fact | value | status |\n|---|---|---|\n| 109 to 20 HP in 0.6 s (threat 80) | bot-000010, `.claude/scratch/pm/hh0697/live1.log` | measured |\n| escape started at 3/130 HP | bot-000013, same log | measured |\n| helhound hit size | about 35 | derived (editor) |\n\n**Done when:**\n- The escape decision also weighs incoming damage per round, and the threat from what is adjacent and closing. It fires while the bot can still survive the next round or two: HP minus expected damage over the next N rounds is under the line, with N keyed.\n- Bots with health potions drink earlier against a burst for the same reason.\n- Every constant is in bots.json (d-167). Intelligence below 1 may misjudge through the shared curve (d-182).\n- In a live run, no escape starts below about 10% HP after a fall from above the flee line within one second.\n- Deaths do not rise, and needless escapes do not jump: compare escape counts against the HH-0697 and HH-0700 runs.\n\nSource: HH-0701 editor findings and the HH-0697 live run, 2026-12-07.\n"
+}
