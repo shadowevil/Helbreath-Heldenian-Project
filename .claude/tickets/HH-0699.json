@@ -1,0 +1,27 @@
+{
+  "id": "HH-0699",
+  "summary": "Bots share what they learn (spots, routes, dangers) with every bot; intelligence governs how well each uses it (d-186)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T13:24:28Z",
+  "updated": "2026-12-07T13:24:28Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0655"
+    ],
+    "relates_to": [
+      "HH-0698"
+    ]
+  },
+  "body": "The user ruled on 2026-12-07 (d-186) that bots learn from each other, not only from themselves (\"it's easier to get there from here than there\"), with intelligence deciding how well each bot uses what others learned. Today every bot keeps its own record of spot exp rates, deaths, bad visits and flights in its own brain file (`sources/bot_host/bot_knowledge.*`, as of 2026-12-07), so 200 bots each relearn every danger by dying to it.\n\nScope (the Coordinator's recommended plan; the user accepted adding it):\n1. **Pooled spot knowledge and dangers.** Pool each spot's measured exp/h, deaths, flights and bad ends, tagged with the level band and build that measured it. Pool hazard sightings (war units, HH-0695), death tiles and box-in rooms (HH-0697). Everything fades over time like death memory. Pools are kept per faction to start with.\n2. **Learned route costs.** Record each trip's actual time against its planned cost, per door, teleport and segment. Pathfinding uses the learned cost, so \"easier from here\" becomes a number every bot reads.\n3. **Later, optional:** social spreading. Party members and same-town bots pass tips on through chat, instead of a global pool.\n\nRules:\n- A bot weighs its own experience above shared knowledge, by personality (curiosity, caution), so bots don't all crowd the best spot.\n- Intelligence (d-182): how well a bot applies a tip scales through the shared mistake curve, with no new per-aspect keys. A low-intelligence bot takes tips for the wrong level, trusts one lucky report, ignores a warning or follows the crowd into a packed spot. At 1.0 it weighs fit, age and support correctly.\n- Every weight, decay and threshold lives in bots.json with a default (d-167). The shared store sits beside the brain files in `game/server/bots/` and survives a bot host restart.\n- The thought stream (HH-0698) shows when a choice came from shared knowledge.\n\n**Done when:**\n- In a live run, a danger one bot met is avoided by other bots of its faction without their dying to it first.\n- Route costs measured by one bot change another bot's route.\n- A rerun of the HH-0688 A/B (16 bots, 20 minutes, intelligence 0 against 1) still shows intelligence 0 clearly worse, with more deaths and fewer kills.\n\nSource: user ruling d-186, 2026-12-07.\n"
+}
