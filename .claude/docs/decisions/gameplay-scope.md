@@ -16,6 +16,7 @@
 - d-086 Crafting gets an overhaul later; the Magin names are Magic. Before changing crafting recipes or gem names.
 - d-087 Items that exist only in 3.82 take their 3.82 price. Before pricing an item that is not in the original data.
 - d-088 Holiday shop items are on sale only in December. Before adding seasonal or event stock.
+- d-184 The barracks upper level limit stays 50, between 2.20's 40 and 3.82's 60. Before changing a barracks level limit.
 
 ## d-054 The 3.82 chat commands the server never registered stay out
 
@@ -117,3 +118,10 @@
 - Quote: "These should only be enabled when it's December - so we might need a holiday enable/disable on the shop or a script to add/remove them during the times" (answering HH-0325: Santa Costume 770, 771 and Crafting Vessel 1107 are stocked but priced 0).
 - Decided: those items are sold only in December, by a seasonal switch on shop stock or a script that adds and removes them. The mechanism is decided in HH-0325.
 - Recorded in: HH-0325.
+
+## d-184 Barracks upper level limit stays 50
+
+- Date: 2026-12-06.
+- Quote: "I would keep the 50, as it's a natural middle." (told that the 2.20 map files set the barracks upper level limit to 40, the 3.82 community bundle to 60, and our data to 50).
+- Decided: the eight barracks maps (arebrk11/12/21/22, elvbrk11/12/21/22) keep upper_level_limit 50 in sources/database/mapinfo, an exception to d-055 that follows neither version.
+- Recorded in: decision only (no ticket; no data change).
