@@ -9,6 +9,7 @@
 - d-183 A GM viewer still sees the GM tag on an invisible GM in the online list. Before changing how GMs are tagged or listed.
 - d-185 The /online list gets a right-click menu: whisper and ignore for players, every GM action on a player for GMs. Before changing the online list or adding a player-targeted action.
 - d-180 Bare /spectate starts on the first watchable player; spectating turns on admin invis; the action bar stays, with the cycle dialog above it. Before changing /spectate.
+- d-191 A spectator sees everything the watched player sees, shown as theirs and never as the spectator's own; the watched inventory resets to the real layout on reopen. Before changing what spectate mirrors or shows.
 
 ## d-177 /spectate refuses higher ranks
 
@@ -45,3 +46,10 @@
 - Quote: "Regarding the /online command - we will also want to eventually add the right click context menu for GM's and players. So players can right click to whisper or ignore. GM's will want the ability to ban, teleport, kick and any other GM ability toward a player".
 - Decided: later, right-clicking a player in the /online list opens the UI kit context menu (d-181): players get whisper and ignore; GMs get ban, teleport, kick and every other GM ability that targets a player.
 - Recorded in: HH-0692 (backlog, blocked by HH-0685).
+
+## d-191 Spectate shows the watched player's view, as theirs
+
+- Date: 2026-12-07.
+- Quote: "We should see everything the player sees but not as if it's our own - as if it's theirs - so check for other gaps like that - I also noticed when I moved something around in the specatee's inventory, closing and reopening did not restore the original - we should add that in".
+- Decided: a spectator sees everything the watched player sees, dialogs and notices included, presented as the watched player's and never as a prompt or state of the spectator's own (no answering their party invite, no party or trade state of the spectator's). All such gaps are audited. A spectator's local changes to the watched player's windows, such as moving inventory items, are undone: reopening shows the watched player's real layout.
+- Recorded in: HH-0724.
