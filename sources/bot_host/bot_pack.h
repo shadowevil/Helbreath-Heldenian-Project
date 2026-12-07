@@ -110,8 +110,9 @@ std::optional<tile_pos> back_off_tile(tile_pos self, const std::vector<tile_pos>
 /// <summary>The open sides of a tile: those of its 8 neighbours open says can be stood on.</summary>
 int open_sides(tile_pos tile, const std::function<bool(tile_pos)>& open);
 
-/// <summary>The slip of a break-off decision (HH-0688): one closing monster not counted, rolled once when the pack first reaches the
-/// limit; 0 without a roll when nothing is closing (there is none to miss) or at intelligence 1.</summary>
+/// <summary>The slip of a break-off decision (HH-0688): closing monsters not counted, rolled once when the pack first reaches the limit;
+/// one for a bright bot, up to every one closing for a new player (wits::count). 0 without a roll when nothing is closing (there is none
+/// to miss) or at intelligence 1. Its HP is the net: the escape still comes at its flee line.</summary>
 /// <tags>hunt, pack, intelligence, mistakes</tags>
 int missed_closers(const wits& mind, std::mt19937& random, const threat_count& threat);
 

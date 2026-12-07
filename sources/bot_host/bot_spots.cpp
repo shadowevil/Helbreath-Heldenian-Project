@@ -446,6 +446,8 @@ std::vector<spot_rank> rank_spots(const travel_settings& settings, const game_da
 	const std::string enemy(enemy_town_of(input.location));
 	const std::string farm = home_farm_of(input.home_town);
 	const double caution = std::clamp(input.me.caution, 0.0, 1.0);
+	const double danger_limit = settings.max_danger_share * (settings.danger_caution_base - caution);
+	const double danger_cap = danger_limit + std::clamp(input.danger_slack, 0.0, 1.0) * std::max(1.0 - danger_limit, 0.0);
 	const std::vector<spot_stats> none;
 	const std::vector<spot_stats>& learned = input.learned ? *input.learned : none;
 	int total_visits = 0;
@@ -527,7 +529,7 @@ std::vector<spot_rank> rank_spots(const travel_settings& settings, const game_da
 			continue;
 		}
 		out.danger_share = dangerous_share(data, spot, input.me, input.monster, input.by_spell);
-		if (out.danger_share > settings.max_danger_share * (settings.danger_caution_base - caution))
+		if (out.danger_share > danger_cap)
 		{
 			out.why_not = "too many of the monsters about it are too strong for it";
 			continue;
@@ -566,7 +568,9 @@ std::vector<spot_rank> rank_spots(const travel_settings& settings, const game_da
 	{
 		travel_input by_weapon = input;
 		by_weapon.by_spell = {};
-		return rank_spots(settings, data, spots, by_weapon);
+		std::vector<spot_rank> weapon_ranks = rank_spots(settings, data, spots, by_weapon);
+		for (spot_rank& rank : weapon_ranks) rank.by_weapon = true;
+		return weapon_ranks;
 	}
 	return ranks;
 }

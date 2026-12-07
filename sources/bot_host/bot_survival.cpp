@@ -165,6 +165,18 @@ std::optional<item_use::type> next_item_use(const survival_view& view, const sur
 	return std::nullopt;
 }
 
+int potion_hold_hp(const survival_thresholds& limits, int max_hp, const wits& mind)
+{
+	return static_cast<int>(std::max(max_hp, 0) * mind.grow(limits.potion_hp, limits.flee_hp));
+}
+
+bool use_due(item_use::type wanted, bot_time now, const use_timing& timing, int hp, int threat)
+{
+	const bool lethal = wanted == item_use::health && hp <= threat;
+	if (!reached(now, lethal ? timing.prompt_at_ms : timing.act_at_ms)) return false;
+	return wanted != item_use::health || timing.hold_hp <= 0 || hp < timing.hold_hp || lethal;
+}
+
 bool should_escape(const survival_view& view, const survival_thresholds& limits, bool attacked)
 {
 	if (!attacked || view.hp <= 0) return false;
@@ -276,6 +288,8 @@ void survival_guard::reset()
 	m_pending.reset();
 	m_wanted.reset();
 	m_act_at_ms = 0;
+	m_prompt_at_ms = 0;
+	m_hold_hp = 0;
 	m_next_use_ms = 0;
 	m_blocked_until = {};
 	m_next_refusal_log_ms = 0;
@@ -328,16 +342,21 @@ void survival_guard::update(bot_session& session, const game_data& data, const p
 			return static_cast<bot_time>(std::uniform_int_distribution<int>(300, 1200)(random) * pause_scale);
 		};
 		m_act_at_ms = now + (critical ? std::uniform_int_distribution<int>(150, 450)(random) : calm_reaction());
-		// A slip of mind (HH-0688): it notices the need late, one more ordinary reaction time later (a late potion, critical or not)
+		m_prompt_at_ms = m_act_at_ms;
+		// A slip of mind (HH-0688): it notices the need late, one more ordinary reaction time later for a bright bot, up to three for a new
+		// player (critical or not); a health potion it also holds back, fighting on until its HP falls to a lower line: its potion line for
+		// a bright bot, its flee line for a new player
+		m_hold_hp = 0;
 		if (mind.slips(random))
 		{
-			const bot_time late = calm_reaction();
+			const bot_time late = static_cast<bot_time>(calm_reaction() * mind.grow(1.0, 3.0));
 			m_act_at_ms += late;
-			mind.note(session.account(), "late_use", std::format("{} {} ms late at hp {}/{} mp {}/{}", item_use_name(*wanted), late, view.hp,
-				view.max_hp, view.mp, view.max_mp));
+			if (*wanted == item_use::health) m_hold_hp = potion_hold_hp(limits, view.max_hp, mind);
+			mind.note(session.account(), "late_use", std::format("{} {} ms late at hp {}/{} mp {}/{}{}", item_use_name(*wanted), late, view.hp,
+				view.max_hp, view.mp, view.max_mp, m_hold_hp > 0 ? std::format(", holds the potion to hp {}", m_hold_hp) : std::string()));
 		}
 	}
-	if (!reached(now, m_act_at_ms)) return;
+	if (!use_due(*wanted, now, {m_act_at_ms, m_prompt_at_ms, m_hold_hp}, view.hp, view.threat)) return;
 
 	int need = 0;
 	switch (*wanted)

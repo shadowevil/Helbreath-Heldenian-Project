@@ -174,7 +174,8 @@ std::optional<tile_pos> back_off_tile(tile_pos self, const std::vector<tile_pos>
 
 int missed_closers(const wits& mind, std::mt19937& random, const threat_count& threat)
 {
-	return threat.closing > 0 && mind.slips(random) ? 1 : 0;
+	if (threat.closing <= 0 || !mind.slips(random)) return 0;
+	return mind.count(random, threat.closing);
 }
 
 } // namespace hb::bot_host

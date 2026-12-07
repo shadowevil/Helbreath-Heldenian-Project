@@ -122,12 +122,18 @@ struct supply_limits
 std::vector<purchase> plan_supplies(const game_data& data, const bot_character& character, const supply_targets& targets,
 	const std::vector<int>& stock, const supply_limits& limits);
 
-/// <summary>A deliberate mistake (HH-0688): every line of one supply kind dropped from a plan (a forgotten restock item), the kind
-/// drawn at random among those it holds. Never food (hunger is a need: a starving bot that forgot it would only come back for it) and
-/// never health potions (the one supply a hunt cannot do without); a cure, mana or recall may be forgotten. The kind dropped; nullopt
+/// <summary>A deliberate mistake (HH-0688): every line of some supply kinds dropped from a plan (forgotten restock items), one kind for a
+/// bright bot, up to every one it may forget for a new player (wits::count), each drawn at random among those it holds. Never food
+/// (hunger is a need: a starving bot that forgot it would only come back for it) and never health potions (the one supply a hunt cannot
+/// do without; short_health buys fewer of them instead); a cure, mana or recall may be forgotten. The kinds dropped; empty, with no draw,
 /// when the plan holds no other kind.</summary>
 /// <tags>errands, supplies, intelligence, mistakes</tags>
-std::optional<item_use::type> forget_supply(std::vector<purchase>& plan, std::mt19937& random);
+std::vector<item_use::type> forget_supplies(std::vector<purchase>& plan, const wits& mind, std::mt19937& random);
+
+/// <summary>A deliberate mistake (HH-0688): each health potion line of a plan cut by share (0..1) of its quantity, rounded down, never to
+/// fewer than one, so a hunt never starts without a potion it meant to buy. The potions dropped; 0 at a share of 0.</summary>
+/// <tags>errands, supplies, intelligence, mistakes</tags>
+int short_health(std::vector<purchase>& plan, double share);
 
 /// <summary>What to do with a bag slot on an errand.</summary>
 enum class bag_verdict : std::uint8_t
@@ -183,14 +189,15 @@ std::optional<weapon_offer> choose_weapon(const errand_settings& settings, const
 /// <summary>A caster's cast gear on offer in a stock ((item id, +N) pairs), best first (HH-0687): +0 only, cast-allowing (bot_magic.h
 /// casting_value) and better than current_value (what the best it holds is worth; 0 for none), one it can wear (the shop's MS0 needs
 /// level 30), within budget and its carry limit; the higher value first, the cheaper on a tie. Empty when none. offer.rate holds the
-/// casting value; no manual (a wand casts with its skill at 0). The first is the choice, the others a slip's (HH-0688 runner_up). An
+/// casting value; no manual (a wand casts with its skill at 0). The first is the choice, the others a slip's (HH-0688 worse_pick). An
 /// item in refused_items (one the server refused to equip, bot_brain::refused_cast_gear) is never offered again.</summary>
 /// <tags>errands, wand, magic, upgrade</tags>
 std::vector<weapon_offer> cast_gear_offers(const game_data& data, const bot_character& character, const std::vector<std::pair<int, int>>& stock,
 	std::int64_t budget, double current_value, const std::vector<int>& refused_items = {});
 
-/// <summary>Which of cast_gear_offers (best first) an errand buys: the first, or by a slip (HH-0688) the runner-up, a worse one it could
-/// afford. One roll a decision, and only with two or more on offer, so intelligence 1 draws nothing. nullopt for none.</summary>
+/// <summary>Which of cast_gear_offers (best first) an errand buys: the first, or by a slip (HH-0688) a worse one it could afford, the
+/// runner-up for a bright bot, any of them for a new player (wits::worse_pick). One roll a decision, and only with two or more on offer,
+/// so intelligence 1 draws nothing. nullopt for none.</summary>
 /// <tags>errands, wand, intelligence, mistakes</tags>
 std::optional<std::size_t> pick_cast_gear(const std::vector<weapon_offer>& offers, const wits& wit, std::mt19937& random);
 

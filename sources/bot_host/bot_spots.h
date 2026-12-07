@@ -104,6 +104,7 @@ struct travel_input
 	double play_seconds = 0.0;
 	std::string last_spot;            // the key of the spot it last hunted, if that hunt went well (hysteresis)
 	std::function<const monster_stats*(int)> monster;   // what it learned of a monster kind; may be empty
+	double danger_slack = 0.0;        // HH-0688: a slip's share (0..1) of the way from its danger-share limit to 1 it also takes; 0 normally
 };
 
 /// <summary>One spot as rank_spots judged it.</summary>
@@ -124,6 +125,7 @@ struct spot_rank
 	int route_cost = 0;               // find_map_route's cost from where it stands
 	int depth = 0;                    // doors from its town
 	double score = 0.0;               // before the random stretch
+	bool by_weapon = false;           // a caster ranked by its weapon, no spot being open by its spells (HH-0687 fallback)
 };
 
 /// <summary>The exp per hour a fighter expects from a spot's mix: per spawn met, the mix's average exp of the kinds it would take
@@ -205,11 +207,12 @@ std::string_view drained(const travel_settings& settings, int depth, int health_
 /// <summary>Ranks every spot of the catalogue for a bot (HH-0669): not eligible on an avoided, recall-impossible or enemy-town map, a map
 /// whose level band excludes it (level_band_margin below the upper limit), unreachable, too deep (too_deep; doors from its town, else
 /// from where it stands), a spawn area whose own kind is is_dangerous or that overlaps a danger zone (danger_zones), a spot whose
-/// dangerous share (dangerous_share, roaming monsters counted) passes max_danger_share x (danger_caution_base - caution), or a mix it
-/// would take nothing of. The score: the blended exp per hour, x (1 - dangerous share)^danger_weight, x its death factor, / (1 +
-/// bad_end_weight x its bad ends there), x (1 + curiosity bonus), / (1 + route cost x door_penalty), x the bonuses for the map it stands
-/// on, its home farm and the spot it just hunted well. A caster (by_spell) with no spot open by its spells is ranked by its weapon
-/// instead (HH-0687), so it always has somewhere to hunt.</summary>
+/// dangerous share (dangerous_share, roaming monsters counted) passes max_danger_share x (danger_caution_base - caution) (that limit moved
+/// input.danger_slack of the way to 1 for a slip, HH-0688; the other rules stay absolute), or a mix it would take nothing of. The
+/// score: the blended exp per hour, x (1 - dangerous share)^danger_weight, x its death factor, / (1 + bad_end_weight x its bad ends
+/// there), x (1 + curiosity bonus), / (1 + route cost x door_penalty), x the bonuses for the map it stands on, its home farm and the spot
+/// it just hunted well. A caster (by_spell) with no spot open by its spells is ranked by its weapon instead (HH-0687, every rank marked
+/// by_weapon), so it always has somewhere to hunt.</summary>
 /// <tags>spots, ranking</tags>
 std::vector<spot_rank> rank_spots(const travel_settings& settings, const game_data& data, const std::vector<hunting_spot>& spots,
 	const travel_input& input);

@@ -100,6 +100,7 @@ static void for_each_intelligence_key(settings_type& s, visitor&& visit)
 {
 	visit("peak_mistake_chance", s.peak_mistake_chance, 0.0, 1.0);
 	visit("curve_exponent", s.curve_exponent, 0.1, 10.0);
+	visit("size_exponent", s.size_exponent, 0.1, 10.0);
 }
 
 /// <summary>The errand keys with their ranges (d-167), in one place for writing, reading and checking: visit(name, field, low, high).</summary>

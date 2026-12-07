@@ -212,17 +212,39 @@ std::vector<purchase> plan_supplies(const game_data& data, const bot_character& 
 	return plan;
 }
 
-std::optional<item_use::type> forget_supply(std::vector<purchase>& plan, std::mt19937& random)
+std::vector<item_use::type> forget_supplies(std::vector<purchase>& plan, const wits& mind, std::mt19937& random)
 {
 	std::vector<item_use::type> kinds;
 	for (const purchase& line : plan)
 	{
 		if (line.use && *line.use != item_use::food && *line.use != item_use::health && std::find(kinds.begin(), kinds.end(), *line.use) == kinds.end()) kinds.push_back(*line.use);
 	}
-	if (kinds.empty()) return std::nullopt;
-	const item_use::type forgotten = kinds[std::uniform_int_distribution<std::size_t>(0, kinds.size() - 1)(random)];
-	std::erase_if(plan, [forgotten](const purchase& line) { return line.use == forgotten; });
+	std::vector<item_use::type> forgotten;
+	if (kinds.empty()) return forgotten;
+	const int count = mind.count(random, static_cast<int>(kinds.size()));
+	for (int i = 0; i < count && !kinds.empty(); ++i)
+	{
+		const auto at = kinds.begin() + static_cast<std::ptrdiff_t>(std::uniform_int_distribution<std::size_t>(0, kinds.size() - 1)(random));
+		const item_use::type kind = *at;
+		kinds.erase(at);
+		std::erase_if(plan, [kind](const purchase& line) { return line.use == kind; });
+		forgotten.push_back(kind);
+	}
 	return forgotten;
+}
+
+int short_health(std::vector<purchase>& plan, double share)
+{
+	const double cut = std::clamp(share, 0.0, 1.0);
+	int dropped = 0;
+	for (purchase& line : plan)
+	{
+		if (line.use != item_use::health || line.quantity <= 1) continue;
+		const int fewer = std::min(static_cast<int>(line.quantity * cut), line.quantity - 1);
+		line.quantity -= fewer;
+		dropped += fewer;
+	}
+	return dropped;
 }
 
 bool worn_on(const game_data& data, const bot_character& character, EquipPos place)
@@ -454,8 +476,8 @@ std::optional<std::size_t> pick_cast_gear(const std::vector<weapon_offer>& offer
 	std::vector<double> values;
 	values.reserve(offers.size());
 	for (const weapon_offer& offer : offers) values.push_back(offer.rate);
-	const auto other = runner_up(values, 0);
-	return other && wit.slips(random) ? *other : 0;
+	if (!wit.slips(random)) return 0;
+	return wit.worse_pick(values, 0, random).value_or(0);
 }
 
 double current_casting_value(const game_data& data, const bot_character& character, const std::vector<int>& refused)

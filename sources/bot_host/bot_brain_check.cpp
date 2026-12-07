@@ -1818,11 +1818,11 @@ static void check_caster_loadout(check_list& checks, const game_data& data, cons
 	std::mt19937 single(5);
 	const std::mt19937 single_before = single;
 	const auto lone = pick_cast_gear(poor, dull, single);
-	checks.expect(sharp_pick == std::size_t{0} && sharp_linger == 0 && untouched && dull_pick == std::size_t{1}
-		&& dull_linger == static_cast<bot_time>(magic.melee_linger_seconds) * 1000 && lone == std::size_t{0} && single == single_before
+	checks.expect(sharp_pick == std::size_t{0} && sharp_linger == 0 && untouched && dull_pick && *dull_pick >= 1 && *dull_pick < rich.size()
+		&& dull_linger == static_cast<bot_time>(magic.melee_linger_seconds) * 3000 && lone == std::size_t{0} && single == single_before
 		&& !pick_cast_gear({}, dull, single),
-		"caster intelligence: 1.0 buys the best wand and keeps no melee weapon, drawing nothing; a slip buys the runner-up or keeps the weapon "
-		"melee_linger_seconds; one wand on offer draws nothing");
+		"caster intelligence: 1.0 buys the best wand and keeps no melee weapon, drawing nothing; a new player's slip buys a worse wand on offer "
+		"or keeps the weapon three times melee_linger_seconds; one wand on offer draws nothing");
 }
 
 static void check_magic_parser(check_list& checks, const game_data& data)
@@ -2097,6 +2097,53 @@ static void check_caster_sweep(check_list& checks, const game_data& data, const 
 		always ? std::format("{} casting levels; maps by level:{}", casting_levels, path) : std::format("none at levels{}; maps by level:{}", gaps, path));
 	hb::logger::log("brain-check NOTE caster sweep: aresden mage by spell: first off the town and its farm by prior alone: {}",
 		off_town ? std::format("level {}", *off_town) : std::string("never"));
+
+	// A spot slip's wider ranking (HH-0688): every spot open before stays open with the same score, and a spot it opens was closed only
+	// by the danger share; the level, depth, recall, side and kill-fast rules stay absolute. A caster keeps the narrow ranking's mode, by
+	// spell or by its weapon (as the brain's spot slip does). Warriors at every 7th level, then mages, then mages whose spells pay for no
+	// kill (so ranked by their weapon)
+	bool slack_ok = true;
+	int opened = 0;
+	int weapon_mode = 0;
+	for (int pass = 0; pass < 3 * 26; ++pass)
+	{
+		const int group = pass / 26;
+		const bool mage = group > 0;
+		const int level = 1 + 7 * (pass % 26);
+		travel_input strict = sweep_input(data, config, "aresden", level, mage);
+		if (mage)
+		{
+			const bot_character caster = sweep_caster(data, config.magic, level);
+			if (!is_caster(data, caster, build_kind::mage)) continue;
+			strict.me.max_hp = caster.max_hp;
+			strict.me.hp = caster.max_hp;
+			strict.by_spell = caster_fit(config.magic, data, caster, strict.me, cast_cycle_ms(config.magic, 1000), true);
+			if (group == 2) strict.by_spell = [](const npc_info&) { return std::optional<spell_fit>(spell_fit{{}, false}); };
+		}
+		const std::vector<spot_rank> narrow = rank_spots(config.travel, data, spots, strict);
+		travel_input bold = strict;
+		bold.danger_slack = 1.0;
+		if (!narrow.empty() && narrow.front().by_weapon)
+		{
+			bold.by_spell = {};
+			++weapon_mode;
+		}
+		const std::vector<spot_rank> wide = rank_spots(config.travel, data, spots, bold);
+		slack_ok = slack_ok && narrow.size() == wide.size();   // the same scores below show the same mode
+		for (std::size_t i = 0; slack_ok && i < narrow.size(); ++i)
+		{
+			if (narrow[i].eligible) slack_ok = wide[i].eligible && wide[i].score == narrow[i].score;
+			else if (wide[i].eligible)
+			{
+				++opened;
+				slack_ok = narrow[i].why_not == "too many of the monsters about it are too strong for it"
+					&& map_admits_level(data.world(), spots[wide[i].index].map, level);
+			}
+		}
+	}
+	checks.expect(slack_ok && weapon_mode > 0, "intelligence spot slip: the wider ranking keeps every open spot and its score, and opens only "
+		"spots the danger share closed, inside the level band; a caster keeps its mode, by spell or by its weapon (warrior and mage)", std::format("{} spot-levels opened, {} mage levels "
+			"ranked by weapon", opened, weapon_mode));
 
 	// A new mage whose MP pays one cast: still a spot (by spell, or by its weapon when no kind is open by spell); and with every kind
 	// closed by mana, rank_spots falls back to its weapon
@@ -2451,6 +2498,69 @@ static void check_intelligence_curve(check_list& checks, const bot_config& confi
 		&& !runner_up(std::vector<double>{-1.0, 4.0, -1.0}, 1) && !runner_up(std::vector<double>{}, 0);
 	checks.expect(runner_ok, "intelligence: the runner-up is the best other candidate, never a non-candidate (target and spot slips)");
 
+	// The size (HH-0688 follow-up): 0 at 1, 1 at 0, growing as intelligence falls; grow is exactly mild at 1
+	const bool size_ok = mistake_size(curve, 1.0) == 0.0 && mistake_size(curve, 0.0) == 1.0 && mistake_size(curve, 0.3) > mistake_size(curve, 0.6)
+		&& mistake_size(curve, 0.6) > mistake_size(curve, 0.9) && mistake_size(curve, 2.0) == 0.0 && wits{}.grow(0.5, 2.0) == 0.5
+		&& wits{0.0, curve}.grow(0.5, 2.0) == 2.0 && wits{0.5, curve}.grow(0.5, 2.0) > 0.5 && wits{0.5, curve}.grow(0.5, 2.0) < 2.0;
+	checks.expect(size_ok, "intelligence size: 0 at 1, 1 at 0, larger as intelligence falls; a measure is exactly the mild one at 1, the "
+		"gross one at 0", std::format("size at 0.3 {:.2f}, 0.6 {:.2f}, 0.9 {:.3f}", mistake_size(curve, 0.3), mistake_size(curve, 0.6),
+			mistake_size(curve, 0.9)));
+
+	// At 1 (size 0) count and worse_pick are the old mistake and draw nothing; the depth and the count grow as intelligence falls, and
+	// every pick is a real other candidate
+	const std::vector<double> ranked{9.0, 8.0, 7.0, -1.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0};
+	std::mt19937 size_random(41);
+	const std::mt19937 size_before = size_random;
+	const wits sharp_wits{};
+	const bool sharp_same = sharp_wits.count(size_random, 10) == 1 && sharp_wits.worse_pick(ranked, 0, size_random) == runner_up(ranked, 0)
+		&& size_random == size_before;
+	const auto depth_and_count = [&](double intelligence)
+	{
+		const wits wit{intelligence, curve};
+		double depth = 0.0;
+		double count = 0.0;
+		bool valid = true;
+		for (int i = 0; i < 4000; ++i)
+		{
+			const auto pick = wit.worse_pick(ranked, 0, size_random);
+			valid = valid && pick && *pick != 0 && *pick < ranked.size() && ranked[*pick] >= 0.0;
+			depth += pick ? ranked[0] - ranked[*pick] : 0.0;
+			const int n = wit.count(size_random, 6);
+			valid = valid && n >= 1 && n <= 6;
+			count += n;
+		}
+		return std::tuple{depth / 4000.0, count / 4000.0, valid};
+	};
+	const auto [depth_9, count_9, valid_9] = depth_and_count(0.9);
+	const auto [depth_5, count_5, valid_5] = depth_and_count(0.5);
+	const auto [depth_0, count_0, valid_0] = depth_and_count(0.0);
+	const bool none_other = !wits{0.0, curve}.worse_pick(std::vector<double>{3.0, -1.0}, 0, size_random)
+		&& wits{0.0, curve}.worse_pick(std::vector<double>{3.0, 1.0}, 0, size_random) == std::size_t{1};
+	checks.expect(sharp_same && valid_9 && valid_5 && valid_0 && depth_9 < depth_5 && depth_5 < depth_0 && count_9 <= count_5 && count_5 < count_0
+		&& none_other, "intelligence size: at 1.0 a slip is the runner-up and one thing, drawing nothing; lower, a slip picks deeper in the "
+		"ranking and gets more things wrong; every pick is another real candidate", std::format("mean depth (score lost) 0.9 {:.2f}, 0.5 {:.2f}, "
+			"0.0 {:.2f}; mean count of 6: {:.2f}, {:.2f}, {:.2f}", depth_9, depth_5, depth_0, count_9, count_5, count_0));
+
+	// The held potion's line: the potion line at 1, the flee line at 0, never below the flee line
+	const survival_thresholds limits = survival_thresholds_for(0.5);
+	const bool hold_ok = potion_hold_hp(limits, 200, wits{}) == static_cast<int>(200 * limits.potion_hp)
+		&& potion_hold_hp(limits, 200, wits{0.0, curve}) == static_cast<int>(200 * limits.flee_hp)
+		&& potion_hold_hp(limits, 200, wits{0.5, curve}) < potion_hold_hp(limits, 200, wits{})
+		&& potion_hold_hp(limits, 200, wits{0.5, curve}) >= potion_hold_hp(limits, 200, wits{0.0, curve});
+	// The gate: a slipped bot (late to 5000, held to 60 HP) waits at 100 HP with a threat of 30, drinks at once at 25 HP under the same
+	// threat once its unslipped reaction (1000) passed, never before it; an unslipped bot keeps its one reaction time
+	const use_timing slipped{5000, 1000, 60};
+	const use_timing plain{1000, 1000, 0};
+	const bool gate_ok = !use_due(item_use::health, 2000, slipped, 100, 30) && use_due(item_use::health, 2000, slipped, 25, 30)
+		&& !use_due(item_use::health, 500, slipped, 25, 30) && !use_due(item_use::health, 5500, slipped, 80, 30)
+		&& use_due(item_use::health, 5500, slipped, 50, 30) && !use_due(item_use::mana, 2000, slipped, 25, 30)
+		&& !use_due(item_use::health, 500, plain, 25, 30) && use_due(item_use::health, 1000, plain, 150, 0);
+	checks.expect(gate_ok, "intelligence late potion gate: a lethal threat next to it brings a slipped health potion back to its unslipped "
+		"reaction time and drops the hold; otherwise the lateness and the hold stand; an unslipped bot keeps its reaction time");
+	checks.expect(hold_ok, "intelligence late potion: the held line falls from the potion line (1.0) towards the flee line (0.0), never below it",
+		std::format("at 200 HP: {}, {}, {}", potion_hold_hp(limits, 200, wits{}), potion_hold_hp(limits, 200, wits{0.5, curve}),
+			potion_hold_hp(limits, 200, wits{0.0, curve})));
+
 	bool dealt_ok = true;
 	for (int account = 1; account <= 60; ++account)
 	{
@@ -2492,21 +2602,73 @@ static void check_intelligence_mistakes(check_list& checks, const game_data& dat
 	checks.expect(stats_ok && cap_ok && moved_count == 100, "intelligence stat slip: one point moves to another stat the plan weights, the total "
 		"and every cap kept (a valid request); unchanged when no planned stat can take it");
 
+	// A new player's slip moves up to the whole batch: still a valid request inside the plan; at 1.0 (count 1) the old single point
+	bool many_ok = true;
+	int most_moved = 0;
+	const wits newbie_stats{0.0, config.brain.intelligence};
+	for (const build_kind build : {build_kind::warrior, build_kind::mage})
+	{
+		const stat_plan plan = make_stat_plan(build, 1, config.brain.seed, personality{});
+		for (int trial = 0; trial < 100; ++trial)
+		{
+			const stat_block stats{10, 10, 10, 10, 10, 10};
+			const stat_block added = allocate_points(plan, stats, 9, 10, 200);
+			const stat_block moved = misplace_points(plan, stats, added, 200, newbie_stats.count(random, added.total()), random);
+			int shifted = 0;
+			for (int i = 0; i < stat_block::count; ++i)
+			{
+				shifted += std::max(moved.value(i) - added.value(i), 0);
+				many_ok = many_ok && (moved.value(i) == 0 || plan.weights.value(i) > 0);
+			}
+			most_moved = std::max(most_moved, shifted);
+			many_ok = many_ok && request_valid(stats, moved, 9, 200) && moved.total() == added.total();
+		}
+	}
+	std::mt19937 one_random(3);
+	std::mt19937 one_random_copy(3);
+	const stat_plan mage_plan = make_stat_plan(build_kind::mage, 1, config.brain.seed, personality{});
+	const stat_block base{10, 10, 10, 10, 10, 10};
+	const stat_block mage_added = allocate_points(mage_plan, base, 9, 10, 200);
+	many_ok = many_ok && misplace_points(mage_plan, base, mage_added, 200, wits{}.count(one_random, 9), one_random)
+		== misplace_point(mage_plan, base, mage_added, 200, one_random_copy);
+	checks.expect(many_ok && most_moved >= 3, "intelligence stat slip size: a new player misplaces up to the whole batch, every request valid "
+		"and inside the plan; at 1.0 the single point as before", std::format("up to {} of 9 points moved", most_moved));
+
 	std::vector<purchase> plan{{1, 3, 10, item_use::health}, {2, 2, 5, item_use::food}, {3, 2, 10, item_use::mana}, {4, 1, 10, item_use::health}};
+	const intelligence_settings curve = config.brain.intelligence;
+	const wits bright{0.95, curve};
+	const wits newbie{0.0, curve};
 	bool restock_ok = true;
 	for (int trial = 0; trial < 50; ++trial)
 	{
 		std::vector<purchase> copy = plan;
-		const auto forgotten = forget_supply(copy, random);
+		const auto forgotten = forget_supplies(copy, bright, random);
 		const bool food_left = std::any_of(copy.begin(), copy.end(), [](const purchase& line) { return line.use == item_use::food; });
 		const bool health_left = std::count_if(copy.begin(), copy.end(), [](const purchase& line) { return line.use == item_use::health; }) == 2;
-		const bool kind_gone = forgotten && std::none_of(copy.begin(), copy.end(), [&](const purchase& line) { return line.use == forgotten; });
-		restock_ok = restock_ok && forgotten == item_use::mana && food_left && health_left && kind_gone;
+		const bool kind_gone = forgotten.size() == 1
+			&& std::none_of(copy.begin(), copy.end(), [&](const purchase& line) { return line.use == forgotten.front(); });
+		restock_ok = restock_ok && forgotten.size() == 1 && forgotten.front() == item_use::mana && food_left && health_left && kind_gone;
 	}
 	std::vector<purchase> needs_only{{2, 2, 5, item_use::food}, {1, 3, 10, item_use::health}};
-	restock_ok = restock_ok && !forget_supply(needs_only, random) && needs_only.size() == 2;
-	checks.expect(restock_ok, "intelligence restock slip: one whole supply kind is forgotten, never food nor health potions; a plan of only "
-		"those is kept");
+	restock_ok = restock_ok && forget_supplies(needs_only, newbie, random).empty() && needs_only.size() == 2;
+	// A new player forgets several kinds at times, never food nor health; and buys fewer health potions, never none
+	const std::vector<purchase> wide{{1, 6, 10, item_use::health}, {2, 2, 5, item_use::food}, {3, 2, 10, item_use::mana},
+		{5, 1, 10, item_use::cure}, {6, 1, 10, item_use::recall}, {7, 1, 10, item_use::health}};
+	std::size_t most_forgotten = 0;
+	for (int trial = 0; trial < 200; ++trial)
+	{
+		std::vector<purchase> copy = wide;
+		most_forgotten = std::max(most_forgotten, forget_supplies(copy, newbie, random).size());
+		const int fewer = short_health(copy, newbie.grow(0.0, 0.5));
+		const auto health_lines = std::count_if(copy.begin(), copy.end(), [](const purchase& line) { return line.use == item_use::health && line.quantity >= 1; });
+		const bool food_left = std::any_of(copy.begin(), copy.end(), [](const purchase& line) { return line.use == item_use::food && line.quantity == 2; });
+		restock_ok = restock_ok && fewer == 3 && health_lines == 2 && food_left;
+	}
+	std::vector<purchase> untouched_plan = wide;
+	restock_ok = restock_ok && short_health(untouched_plan, wits{}.grow(0.0, 0.5)) == 0 && most_forgotten >= 2;
+	checks.expect(restock_ok, "intelligence restock slip: one whole supply kind forgotten for a bright bot, up to all for a new player, never "
+		"food nor health potions; a new player buys half the health potions, never none of a line; a plan of only needs is kept",
+		std::format("a new player forgot up to {} kinds", most_forgotten));
 
 	// The target slip: never past a candidate worth nothing, and while anything attacks the bot only another attacker
 	const std::vector<double> values{4.0, 3.0, 0.0, 2.0};
@@ -2597,9 +2759,10 @@ static void check_intelligence_config(check_list& checks, const std::filesystem:
 	};
 	const auto missing = load("{\"brain\": {\"seed\": 3}}");
 	const auto tuned = load("{\"brain\": {\"personality\": {\"intelligence\": [0.0, 1.0]}, \"intelligence\": {\"peak_mistake_chance\": 0.5, "
-		"\"curve_exponent\": 1.5}}}");
+		"\"curve_exponent\": 1.5, \"size_exponent\": 2.5}}}");
 	const auto bad_peak = load("{\"brain\": {\"intelligence\": {\"peak_mistake_chance\": 1.5}}}");
 	const auto bad_exponent = load("{\"brain\": {\"intelligence\": {\"curve_exponent\": 0}}}");
+	const auto bad_size = load("{\"brain\": {\"intelligence\": {\"size_exponent\": 11}}}");
 	const auto bad_range = load("{\"brain\": {\"personality\": {\"intelligence\": [0.5, 1.2]}}}");
 	const auto wander_tuned = load("{\"wander\": {\"detour_min_degrees\": 30, \"detour_max_degrees\": 90, \"detour_left_chance\": 0.25, "
 		"\"detour_tries\": 4}}");
@@ -2614,13 +2777,15 @@ static void check_intelligence_config(check_list& checks, const std::filesystem:
 	const brain_settings defaults;
 	const bool missing_ok = missing && missing->brain.intelligence.peak_mistake_chance == defaults.intelligence.peak_mistake_chance
 		&& missing->brain.intelligence.curve_exponent == defaults.intelligence.curve_exponent
+		&& missing->brain.intelligence.size_exponent == defaults.intelligence.size_exponent
 		&& missing->brain.personality.intelligence.min == defaults.personality.intelligence.min
 		&& missing->brain.personality.intelligence.max == defaults.personality.intelligence.max;
 	const bool tuned_ok = tuned && tuned->brain.intelligence.peak_mistake_chance == 0.5 && tuned->brain.intelligence.curve_exponent == 1.5
+		&& tuned->brain.intelligence.size_exponent == 2.5
 		&& tuned->brain.personality.intelligence.min == 0.0 && tuned->brain.personality.intelligence.max == 1.0;
-	checks.expect(missing_ok && tuned_ok && !bad_peak && !bad_exponent && !bad_range,
-		"intelligence config: missing keys keep their defaults, tuned keys are read; a peak past 1, an exponent under 0.1 or an intelligence "
-		"range outside 0..1 fail the load");
+	checks.expect(missing_ok && tuned_ok && !bad_peak && !bad_exponent && !bad_size && !bad_range,
+		"intelligence config: missing keys keep their defaults, tuned keys are read; a peak past 1, an exponent under 0.1, a size exponent past "
+		"10 or an intelligence range outside 0..1 fail the load");
 	std::filesystem::remove(dir / "bots.json", ec);
 	std::filesystem::remove(dir, ec);
 }

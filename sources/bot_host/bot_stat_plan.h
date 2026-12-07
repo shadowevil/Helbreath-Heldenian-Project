@@ -44,4 +44,9 @@ constexpr int batch_whole_pool = 9;
 /// <tags>brain, stat plan, intelligence, mistakes</tags>
 stat_block misplace_point(const stat_plan& plan, const stat_block& stats, const stat_block& added, int cap, std::mt19937& random);
 
+/// <summary>misplace_point count times over (HH-0688: one point for a bright bot's slip, up to the whole batch for a new player's): each
+/// keeps the sum and every cap, so the request stays one the server takes.</summary>
+/// <tags>brain, stat plan, intelligence, mistakes</tags>
+stat_block misplace_points(const stat_plan& plan, const stat_block& stats, const stat_block& added, int cap, int count, std::mt19937& random);
+
 } // namespace hb::bot_host

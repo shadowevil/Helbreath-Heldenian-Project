@@ -163,7 +163,8 @@ double spell_target_factor(const magic_settings& settings, int mana_needed, int 
 bool casting_mode(const magic_settings& settings, bool casting_now, int mp, int max_mp, int cheapest_mana, int mana_potions);
 
 /// <summary>The slip at a caster's change back to casting (HH-0687, HH-0688): how long it keeps its melee weapon in hand though its MP
-/// came back, melee_linger_seconds when wit slips (one roll), else 0. Intelligence 1 (or a linger of 0) draws nothing.</summary>
+/// came back, when wit slips (one roll) melee_linger_seconds for a bright bot up to three times it for a new player, else 0.
+/// Intelligence 1 (or a linger of 0) draws nothing.</summary>
 /// <tags>magic, weapon, intelligence, mistakes</tags>
 bot_time melee_linger(const magic_settings& settings, const wits& wit, std::mt19937& random);
 

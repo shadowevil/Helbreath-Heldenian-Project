@@ -130,13 +130,17 @@ struct personality_ranges
 };
 
 /// <summary>The one curve every deliberate mistake follows (HH-0688, d-182: a single intelligence slider, never one per aspect): the
-/// chance of a mistake at a decision is peak_mistake_chance x (1 - intelligence) ^ curve_exponent, so 0 at intelligence 1.</summary>
+/// chance of a mistake at a decision is peak_mistake_chance x (1 - intelligence) ^ curve_exponent, so 0 at intelligence 1; how big a
+/// mistake made is, (1 - intelligence) ^ size_exponent, from 0 (the mildest slip) at 1 to 1 (a new player's gross one) at 0.</summary>
 /// <tags>bots.json, brain, intelligence, mistakes</tags>
-/// <remarks>Each key has its range; a value outside it fails the load. Every behaviour rolls this same chance (bot_intelligence.h).</remarks>
+/// <remarks>Each key has its range; a value outside it fails the load. Every behaviour rolls this same chance and grows its mistakes by
+/// this same size (bot_intelligence.h): a deeper pick from its ranking, a longer lapse, more things forgotten or misspent.</remarks>
 struct intelligence_settings
 {
 	double peak_mistake_chance = 0.35;   // the chance at intelligence 0, a new player: about one decision in three goes wrong (0..1)
 	double curve_exponent = 2.0;         // above 1 keeps the clever bots nearly clean while the weak ones err often (0.1..10)
+	double size_exponent = 1.5;          // a mistake's size: above 1 keeps the clever bots' slips mild (0.9: size 0.03, 0.3: 0.59, 0: 1)
+	                                     // (0.1..10)
 };
 
 /// <summary>The brain (HH-0655): the seed its personalities come from, the build weights, the trait ranges, where each bot's knowledge
@@ -342,8 +346,9 @@ struct travel_settings
 /// within closing_memory_ms (the stream names no aggro target, so closing is read from the moves). A threat share is the summed best
 /// hits of those monsters against its HP now: weak monsters never count as a pack. The intelligence trait's mistakes here (a late
 /// back-off, a closing monster missed, a target pulled from inside a pack) use these settings, no key of their own (d-182): a late
-/// back-off waits half of back_off_cooldown_ms. A pack or crowd episode (one slip roll) ends only after closing_memory_ms with the
-/// condition gone, so a count that flickers does not roll again.</remarks>
+/// back-off waits half of back_off_cooldown_ms for a bright bot, up to twice it for a new player (the intelligence mistake size). A
+/// pack or crowd episode (one slip roll) ends only after closing_memory_ms with the condition gone, so a count that flickers does not
+/// roll again.</remarks>
 struct pack_settings
 {
 	double max_adjacent_base = 3.0;          // attackers next to it a bold bot (caution 0) lets stand; it backs off past the limit (0.5..8)

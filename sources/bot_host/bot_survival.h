@@ -121,6 +121,27 @@ std::optional<item_use::type> next_item_use(const survival_view& view, const sur
 /// <summary>The bit of a use kind in next_item_use's blocked mask.</summary>
 constexpr std::uint8_t use_bit(item_use::type use) { return static_cast<std::uint8_t>(1u << use); }
 
+/// <summary>The HP a slip's held health potion waits for (HH-0688): a line between its potion line (a bright bot) and its flee line (a
+/// new player), by its mistake size; so never below the flee line, where the escape rules take over.</summary>
+/// <tags>survival, intelligence, mistakes</tags>
+int potion_hold_hp(const survival_thresholds& limits, int max_hp, const wits& mind);
+
+/// <summary>When a need seen goes ahead: act_at_ms is its reaction time (a slip's lateness included), prompt_at_ms the same without the
+/// lateness, hold_hp a slip's held-potion line (0: none).</summary>
+/// <tags>survival, intelligence, mistakes</tags>
+struct use_timing
+{
+	bot_time act_at_ms = 0;
+	bot_time prompt_at_ms = 0;
+	int hold_hp = 0;
+};
+
+/// <summary>Whether the wanted use goes ahead now (HH-0688): at act_at_ms, and a held health potion only once HP is under hold_hp. With
+/// HP at or under the threat next to it (blows that could kill it) a health potion drops both the slip's lateness and its hold: it goes at
+/// prompt_at_ms, the reaction time an unslipped bot has, so a bot at intelligence 1 acts exactly as before.</summary>
+/// <tags>survival, intelligence, mistakes</tags>
+bool use_due(item_use::type wanted, bot_time now, const use_timing& timing, int hp, int threat);
+
 /// <summary>Whether to break off and run (flee, then recall): attacked, HP below flee_hp, and no health potion to drink, or below half
 /// of flee_hp whatever it holds (the potions do not keep up).</summary>
 /// <tags>survival, escape</tags>
@@ -218,8 +239,9 @@ public:
 	/// <summary>At login: nothing out, nothing wanted, the counts at 0.</summary>
 	void reset();
 	/// <summary>Every tick in the game while alive: follows a use out, else uses what next_item_use wants once its reaction time passed.
-	/// A need newly seen may be a slip of mind (HH-0688): the bot notices it late, one more ordinary reaction time later, even when HP is
-	/// critical.</summary>
+	/// A need newly seen may be a slip of mind (HH-0688): the bot notices it late, one more ordinary reaction time later for a bright bot,
+	/// up to three for a new player, even when HP is critical; a health potion is also held until HP falls to a line between its potion
+	/// line (bright) and its flee line (a new player), never while the threat next to it could kill it.</summary>
 	void update(bot_session& session, const game_data& data, const personality& traits, bool mage, bool fighting, int threat,
 		std::mt19937& random, bot_time now, const wits& mind = {});
 	/// <summary>Reads a recall scroll now when one is held and no use is out; true when the request went out.</summary>
@@ -250,6 +272,8 @@ private:
 	std::optional<pending_use> m_pending;
 	std::optional<item_use::type> m_wanted;   // a need seen, waiting out the reaction time
 	bot_time m_act_at_ms = 0;
+	bot_time m_prompt_at_ms = 0;              // m_act_at_ms without a slip's lateness: a lethal threat brings a potion back to it
+	int m_hold_hp = 0;                        // a slip's held health potion waits until HP falls under this (0: no hold)
 	bot_time m_next_use_ms = 0;
 	std::array<bot_time, item_use::manual + 1> m_blocked_until{};
 	bot_time m_next_refusal_log_ms = 0;

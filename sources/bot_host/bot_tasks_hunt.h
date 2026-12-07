@@ -85,9 +85,10 @@ bool sheathe_now(const hunt_settings& settings, double sociability, double cauti
 ///   walks disengage_tiles away from the pack to a tile disengage_clear_tiles from the monsters outside it (any tile away when none is),
 ///   and for disengage_cooldown_ms takes no new target but what hits it, nor breaks off again; disengage_leave_count break-offs in
 ///   disengage_window_seconds end the hunt once the walk away is done (a fled visit). An episode (one slip roll) ends after
-///   closing_memory_ms quiet. A defence keeps none of these. Slips (HH-0688), each rolled once a decision: a late back-off (half the
-///   cooldown), a closing monster not counted (missed_closers, rolled when the pack first reaches the limit), and a target slip that
-///   takes the runner-up by its value without the pack's discount, which may pull from inside a pack.
+///   closing_memory_ms quiet. A defence keeps none of these. Slips (HH-0688), each rolled once a decision and as big as the bot's
+///   mistake size (wits): a late back-off (half the cooldown for a bright bot, up to twice it for a new player), closing monsters not
+///   counted (missed_closers, rolled when the pack first reaches the limit), a target slip that takes a worse target by its value without
+///   the pack's discount (wits::worse_pick), which may pull from inside a pack, and a slow look round after a kill (m_dawdle_ms).
 /// </remarks>
 class hunt_task : public bot_task
 {
@@ -313,6 +314,7 @@ private:
 	int m_seen_deaths = 0;
 	bot_time m_pause_until_ms = 0;
 	bot_time m_next_scan_ms = 0;
+	bot_time m_dawdle_ms = 0;           // HH-0688: a slow reaction's stand after the loot before the next scan (0: none)
 	bot_time m_prey_seen_ms = 0;        // the last time it had a target (or arrived)
 	std::optional<bot_time> m_hurt_since_ms;   // when scan first found it too hurt for prey, this run
 	std::optional<bot_time> m_idle_since_ms;   // between fights since (no target, no hit); cleared on an engage or a hit
@@ -352,14 +354,14 @@ private:
 	int m_cast_distance = 1;          // drawn per target
 	int m_interrupts_in_row = 0;
 	int m_spell_roll_cast = -1;       // HH-0688: the release (m_casts) the slip below was rolled for: one roll a cast, -1 none yet
-	bool m_weaker_spell = false;      // that cast goes out with a weaker spell than the best
+	int m_weaker_casts = 0;           // releases, this one included, that go out with a weaker spell than the best (a slip's run)
 
 	// Packs (HH-0686)
 	bot_time m_back_off_ready_ms = 0;                  // no back-off before this (back_off_cooldown_ms)
 	std::optional<bot_time> m_crowded_since_ms;        // the crowd episode's start: its late slip is rolled then
 	std::optional<bot_time> m_crowd_quiet_ms;          // since when the crowd is gone (the episode ends closing_memory_ms later)
 	std::optional<bot_time> m_pack_quiet_ms;           // the same for the pack episode
-	bool m_back_off_late = false;
+	bot_time m_back_off_wait_ms = 0;                   // the late slip's wait from the crowd episode's start (0: on time)
 	std::optional<bot_time> m_hold_until_ms;           // at the back-off tile: waits for the target until then
 	std::optional<bot_time> m_packed_since_ms;         // the pack episode's start: its missed-closer slip is rolled then
 	int m_missed_closers = 0;

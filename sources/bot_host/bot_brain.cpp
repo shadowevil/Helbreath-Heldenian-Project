@@ -211,11 +211,12 @@ void bot_brain::send_stat_batch(bot_session& session, bot_time now)
 	const int pool = character.stat_points;
 	const int batch = batch_points(pool, std::uniform_real_distribution<double>(0.0, 1.0)(m_random));
 	stat_block added = allocate_points(plan, character.stats, batch, session.base_stat(), character.max_stat_value);
-	// A slip puts one point in another stat of the plan than the best (HH-0688)
+	// A slip puts points in other stats of the plan than the best (HH-0688): one for a bright bot, up to the whole batch for a new player
 	const wits wit = mind();
 	if (added.total() > 0 && wit.slips(m_random))
 	{
-		const stat_block moved = misplace_point(plan, character.stats, added, character.max_stat_value, m_random);
+		const stat_block moved = misplace_points(plan, character.stats, added, character.max_stat_value, wit.count(m_random, added.total()),
+			m_random);
 		if (moved != added)
 		{
 			wit.note(m_knowledge.account(), "stat_point", std::format("spends {} instead of {}", describe_added(moved), describe_added(added)));
@@ -685,24 +686,32 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 
 	// The whole world's spots (HH-0669), ranked
 	const std::vector<hunting_spot>& spots = context.world.spots.spots();
-	const std::vector<spot_rank> ranks = rank_spots(travel, m_data, spots, input);
+	std::vector<spot_rank> ranks = rank_spots(travel, m_data, spots, input);
 	auto choice = pick_spot(ranks, traits.curiosity, context.random);
+	const auto eligible = std::count_if(ranks.begin(), ranks.end(), [](const spot_rank& rank) { return rank.eligible; });
 	const wits wit = mind();
-	if (choice)
+	if (choice && wit.slips(context.random))
 	{
-		// A slip takes the next-best open spot (HH-0688): every open spot already passed the danger, level and depth rules
+		// A slip takes a worse spot (HH-0688), ranked with its danger-share limit moved its mistake size of the way to 1: a bright bot takes
+		// the next-best open spot, a new player any open one, perhaps where many monsters are too strong for it. The level, depth, recall,
+		// side and kill-fast rules stay absolute, and a spot it remembers dying near (death factor under 1) is never a slip's choice. A caster
+		// ranked by its weapon (no spot open by its spells) stays ranked by it
+		travel_input bolder = input;
+		bolder.danger_slack = wit.size();
+		if (!ranks.empty() && ranks.front().by_weapon) bolder.by_spell = {};
+		std::vector<spot_rank> wider = rank_spots(travel, m_data, spots, bolder);
 		std::vector<double> scores;
-		scores.reserve(ranks.size());
-		for (const spot_rank& rank : ranks) scores.push_back(rank.eligible ? rank.score : -1.0);
-		const auto other = runner_up(scores, *choice);
-		if (other && wit.slips(context.random))
+		scores.reserve(wider.size());
+		for (const spot_rank& rank : wider) scores.push_back(rank.eligible && rank.death_factor >= 1.0 ? rank.score : -1.0);
+		if (const auto other = wit.worse_pick(scores, *choice, context.random))
 		{
-			wit.note(m_knowledge.account(), "spot", std::format("hunts {} (score {:.0f}) instead of {} ({:.0f})", spots[ranks[*other].index].key(),
-				ranks[*other].score, spots[ranks[*choice].index].key(), ranks[*choice].score));
+			wit.note(m_knowledge.account(), "spot", std::format("hunts {} (score {:.0f}, danger {:.0f}%) instead of {} ({:.0f})",
+				spots[wider[*other].index].key(), wider[*other].score, wider[*other].danger_share * 100.0, spots[ranks[*choice].index].key(),
+				ranks[*choice].score));
+			ranks = std::move(wider);
 			choice = other;
 		}
 	}
-	const auto eligible = std::count_if(ranks.begin(), ranks.end(), [](const spot_rank& rank) { return rank.eligible; });
 	if (!choice)
 	{
 		// Once per no_spot_warning_ms at warn (it holds until the bot levels or moves); the repeats on debug
@@ -787,8 +796,8 @@ bool bot_brain::casting(const bot_session& session, bot_time now)
 		if (const bot_time linger = melee_fallback ? melee_linger(magic, wit, m_random) : 0; linger > 0)
 		{
 			m_melee_linger_until_ms = now + linger;
-			wit.note(m_knowledge.account(), "melee_linger", std::format("keeps fighting with its weapon {} s more at {}/{} MP",
-				magic.melee_linger_seconds, character.mp, character.max_mp));
+			wit.note(m_knowledge.account(), "melee_linger", std::format("keeps fighting with its weapon {:.1f} s more at {}/{} MP",
+				linger / 1000.0, character.mp, character.max_mp));
 		}
 	}
 	return m_casting && reached(now, m_melee_linger_until_ms);

@@ -246,7 +246,7 @@ bool casting_mode(const magic_settings& settings, bool casting_now, int mp, int 
 bot_time melee_linger(const magic_settings& settings, const wits& wit, std::mt19937& random)
 {
 	if (settings.melee_linger_seconds <= 0 || !wit.slips(random)) return 0;
-	return static_cast<bot_time>(settings.melee_linger_seconds) * 1000;
+	return static_cast<bot_time>(settings.melee_linger_seconds * 1000 * wit.grow(1.0, 3.0));
 }
 
 bool wants_heal_spell(const magic_settings& settings, int hp, int max_hp, int mp, int heal_mana, int cheapest_mana)

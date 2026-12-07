@@ -814,11 +814,15 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		if (held_back > 0) m_prey_seen_ms = now;
 		return false;
 	}
-	// A slip takes the next-best monster it could fight instead (HH-0688): it passed the same prey checks, so it is never one it must not
-	// take, and while anything attacks the bot only another attacker (slip_target_scores). It goes by the values before the pack's
-	// discount (HH-0686), so a slip may pull a monster from inside a pack
+	// A slip takes a worse monster it could fight instead (HH-0688): the next-best for a bright bot, any of them for a new player
+	// (worse_pick). Each passed the same prey checks, so it is never one it must not take, and while anything attacks the bot only another
+	// attacker (slip_target_scores). It goes by the values before the pack's discount (HH-0686), so a slip may pull a monster from inside a
+	// pack
 	const wits wit = context.brain.mind();
-	if (const auto other = runner_up(slip_target_scores(raw_values, attacking), chosen); other && wit.slips(context.random))
+	const std::vector<double> slip_scores = slip_target_scores(raw_values, attacking);
+	std::optional<std::size_t> other;
+	if (runner_up(slip_scores, chosen) && wit.slips(context.random)) other = wit.worse_pick(slip_scores, chosen, context.random);
+	if (other)
 	{
 		const bool packed = values[*other] < 0.0 || neighbour_counts[*other] > 0;
 		wit.note(session.account(), packed ? "pack_target" : "target", std::format("{} ({}, value {:.2f}, {} neighbours) instead of {} ({}, value {:.2f})",
@@ -862,6 +866,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	m_shield_tried = false;
 	m_interrupts_in_row = 0;
 	m_spell_roll_cast = -1;
+	m_weaker_casts = 0;
 	m_hold_until_ms.reset();
 	m_fight_max_adjacent = threat.adjacent;
 	hb::logger::debug<hb::log_channel::brain>("{}: target {} ({}) at ({},{}), {} tiles: value {:.2f}, risk {:.2f}, {:.1f} s to kill{}; pack: {} "
@@ -1244,19 +1249,19 @@ bool hunt_task::check_back_off(task_context& context, const std::vector<pack_npc
 	if (episode_quiet(m_crowd_quiet_ms, crowded, context, now)) m_crowded_since_ms.reset();   // thinned a while: the next is a new decision
 	if (!crowded) return false;
 	if (!reached(now, m_back_off_ready_ms) || m_caster.active()) return false;   // a cast out holds it still
-	// One decision a crowd episode: a slip backs off late, half the cooldown after it saw the crowd (HH-0688)
+	// One decision a crowd episode: a slip backs off late after it saw the crowd (HH-0688), half the cooldown for a bright bot, up to twice
+	// it for a new player
 	const wits wit = context.brain.mind();
 	if (!m_crowded_since_ms)
 	{
 		m_crowded_since_ms = now;
-		m_back_off_late = wit.slips(context.random);
-		if (m_back_off_late)
+		m_back_off_wait_ms = wit.slips(context.random) ? static_cast<bot_time>(rules.back_off_cooldown_ms * wit.grow(0.5, 2.0)) : 0;
+		if (m_back_off_wait_ms > 0)
 		{
-			wit.note(session.account(), "back_off", std::format("waits {} ms with {} attackers next to it", rules.back_off_cooldown_ms / 2,
-				threat.adjacent));
+			wit.note(session.account(), "back_off", std::format("waits {} ms with {} attackers next to it", m_back_off_wait_ms, threat.adjacent));
 		}
 	}
-	if (m_back_off_late && !reached(now, *m_crowded_since_ms + rules.back_off_cooldown_ms / 2)) return false;
+	if (m_back_off_wait_ms > 0 && !reached(now, *m_crowded_since_ms + m_back_off_wait_ms)) return false;
 	m_back_off_ready_ms = now + rules.back_off_cooldown_ms;   // tried or not, not again before the cooldown
 	m_crowded_since_ms.reset();
 
@@ -1283,7 +1288,7 @@ bool hunt_task::check_back_off(task_context& context, const std::vector<pack_npc
 	++m_back_off_count;
 	hb::logger::debug<hb::log_channel::brain>("{}: pack: backs off from {} attackers next to it ({} closing) at ({},{}) to ({},{}), {} open sides "
 		"there{}", session.account(), threat.adjacent, threat.closing, from.x, from.y, tile->x, tile->y, open_sides(*tile, open),
-		m_back_off_late ? ", late" : "");
+		m_back_off_wait_ms > 0 ? ", late" : "");
 	m_hold_until_ms.reset();
 	m_target_since_ms = now;   // the step back gets hold_ms (update_back_off)
 	m_phase = phase::back_off;
@@ -1428,15 +1433,18 @@ void hunt_task::fight_by_spell(task_context& context, const seen_entity& target,
 		if (!area_clear(target.tile, reach, magic.area_clearance_tiles, from, others)) choice = choose_attack_spell(magic, context.data, character, *info, false);
 	}
 	if (!choice) return;   // no MP for one: survival_guard drinks, or casting() turns to the weapon
-	// A slip casts a weaker spell (HH-0688), rolled once a release; the weaker one is never an area spell, so the area rule above holds
+	// A slip casts a weaker spell (HH-0688), rolled once a release while no run of them is on: one release for a bright bot, a run of up to
+	// the casts its best spell needs to kill this kind for a new player (wits::count). The weaker one is never an area spell, so the area
+	// rule above holds
 	const wits wit = context.brain.mind();
 	if (m_spell_roll_cast != m_casts)
 	{
 		m_spell_roll_cast = m_casts;
-		m_weaker_spell = wit.slips(context.random);
+		if (m_weaker_casts > 0) --m_weaker_casts;
+		if (m_weaker_casts == 0 && wit.slips(context.random)) m_weaker_casts = wit.count(context.random, choice->casts);
 	}
 	const std::optional<spell_choice> best_choice = choice;
-	if (m_weaker_spell)
+	if (m_weaker_casts > 0)
 	{
 		if (const auto weaker = weaker_attack_spell(magic, context.data, character, *info, *choice)) choice = weaker;
 	}
@@ -1500,6 +1508,7 @@ void hunt_task::on_target_died(task_context& context, const seen_death& death, b
 {
 	abandon_cast(context);
 	close_fight_pack(context);
+	m_dawdle_ms = 0;   // a dawdle from a loot run cut short is not carried to this one
 	m_fought_ms.erase(m_target);   // dead: its id may come back as another monster
 	const std::string& account = context.session.account();
 	const bool credited = m_swings > 0 && m_last_swing_ms && death.at_ms - *m_last_swing_ms <= kill_credit_ms;
@@ -1525,6 +1534,15 @@ void hunt_task::on_target_died(task_context& context, const seen_death& death, b
 	m_idle_hp = context.session.hp();   // hits from the fight are not hits on the loot run
 	m_hit_pending = false;
 	m_phase = phase::loot;
+	// A slow reaction (HH-0688): after the loot it stands a while before it looks for the next monster, one of its own idle pauses (1-5 s
+	// at its pause_scale) from half one for a bright bot to two for a new player; a hit is answered at once all the same (on_hit_idle)
+	const wits wit = context.brain.mind();
+	if (wit.slips(context.random))
+	{
+		const double scale = context.brain.knowledge().traits().pause_scale;
+		m_dawdle_ms = static_cast<bot_time>(random_between(context.random, 1000, 5000) * scale * wit.grow(0.5, 2.0));
+		wit.note(account, "dawdle", std::format("stands {} ms after the kill before it looks for the next monster", m_dawdle_ms));
+	}
 }
 
 std::optional<tile_pos> hunt_task::next_loot_tile(task_context& context, bot_time now)
@@ -1606,13 +1624,22 @@ void hunt_task::update_loot(task_context& context, bot_time now)
 		if (!settled) return;
 		m_loot_tile.reset();
 		m_loot_skipped.clear();
-		m_next_scan_ms = now;
+		const bot_time dawdle = std::exchange(m_dawdle_ms, 0);
+		m_next_scan_ms = now + dawdle;
 		if (wrapping_up(now))
 		{
 			m_phase = phase::ending;
 			return;
 		}
-		if (!scan(context, now)) pause(context, now);
+		if (dawdle > 0)
+		{
+			pause(context, now);
+			m_pause_until_ms = std::max(m_pause_until_ms, m_next_scan_ms);
+		}
+		else if (!scan(context, now))
+		{
+			pause(context, now);
+		}
 		return;
 	}
 	if (m_loot_tile != tile)

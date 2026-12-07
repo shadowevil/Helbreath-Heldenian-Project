@@ -132,4 +132,11 @@ stat_block misplace_point(const stat_plan& plan, const stat_block& stats, const 
 	return moved;
 }
 
+stat_block misplace_points(const stat_plan& plan, const stat_block& stats, const stat_block& added, int cap, int count, std::mt19937& random)
+{
+	stat_block moved = added;
+	for (int i = 0; i < count; ++i) moved = misplace_point(plan, stats, moved, cap, random);
+	return moved;
+}
+
 } // namespace hb::bot_host
