@@ -11,13 +11,16 @@
   ],
   "author": "pm",
   "created": "2026-12-07T18:38:09Z",
-  "updated": "2026-12-07T18:38:09Z",
+  "updated": "2026-12-07T19:27:34Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0699"
+    ],
+    "blocked_by": [
+      "HH-0713"
     ]
   },
   "body": "Phase P2 of HH-0699; plan `.claude/design/plans/hh-0699-shared-learning.md`, section 2. Feed the pool from `note_spot_visit`, `book_route_flee`, `record_death`, `note_box_in`, `update_hazards` (first sight), `route_walker::update` (leg times) and `william_task`; occupancy on pick, vacate on visit end, abandon and logout. Thought lines per section 7.\n\n**Done when:** every event lands in its record (brain-check where pure); an 8-bot 15-min live run shows visits, deaths and hazards from several bots in the faction file.\n\nSource: HH-0699 plan, 2026-12-07."

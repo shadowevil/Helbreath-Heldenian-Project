@@ -1,0 +1,28 @@
+{
+  "id": "HH-0713",
+  "summary": "Shared pool save stalls the main thread (1.7 s Debug at caps): faster or background save",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    6,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T19:27:34Z",
+  "updated": "2026-12-07T19:27:34Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0706"
+    ],
+    "relates_to": [
+      "HH-0705"
+    ]
+  },
+  "body": "The HH-0705 shared pool saves both faction files on the main thread. A pool at every cap is about 3.0 MB, and saving both factions took 1672 ms on Windows Debug and 603 ms on WSL Debug (measured, the HH-0705 brain-check timing case). While a save runs, every bot freezes. That happens once every `shared.save_seconds` (120 s) once HH-0706 fills the pool. Release timing has not been measured.\n\n**Order, per the HH-0705 review:**\n1. Measure Release at the caps.\n2. Write the JSON text straight into a reserved `std::string` instead of building an `ordered_json` tree.\n3. Save the two factions on alternate upkeeps.\n4. Only if still too slow: copy the records on the main thread and serialize and rename on a worker thread. The pool's main-thread-only rule and the lock refresh need care.\n\n**Done when:** a save of a capped pool costs under about 50 ms on the main thread in a Debug build (or a stated Release figure the user accepts), measured, with brain-check passing.\n\nSource: HH-0705 review, 2026-12-07.\n"
+}

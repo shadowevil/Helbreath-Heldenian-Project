@@ -1,7 +1,7 @@
 {
   "id": "HH-0705",
   "summary": "HH-0699 P1: shared pool store and faction files",
-  "status": "in_progress",
+  "status": "done",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,84 +11,103 @@
   ],
   "author": "pm",
   "created": "2026-12-07T18:38:09Z",
-  "updated": "2026-12-07T18:40:36Z",
+  "updated": "2026-12-07T19:55:58Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "835090a9"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0699"
     ]
   },
-  "body": "Phase P1 of HH-0699 (d-186); the plan is `.claude/design/plans/hh-0699-shared-learning.md`, sections 1, 6 and 8. Add `bot_shared.h/.cpp` with one pool per faction (spot, death, hazard, box-in and leg records, fading on a saved pool clock, caps), the `shared` bots.json section (d-167), and load/save beside `brains/` (`.tmp` + rename, `.corrupt-<unix>` on a bad file, a lock file with a read-only fallback). `bot_population` owns it. No writes or reads by bots yet.\n\n**Done when:** brain-check covers load, save, fade, caps, corrupt and lock; a 4-bot 5-min live run writes both faction files, and after a restart the counts survive.\n\nSource: HH-0699 plan, 2026-12-07.",
+  "body": "Phase P1 of HH-0699 (d-186); the plan is `.claude/design/plans/hh-0699-shared-learning.md`, sections 1, 6 and 8. Add `bot_shared.h/.cpp` with one pool per faction (spot, death, hazard, box-in and leg records, fading on a saved pool clock, caps), the `shared` bots.json section (d-167), and load/save beside `brains/` (`.tmp` + rename, `.corrupt-<unix>` on a bad file, a lock file with a read-only fallback). `bot_population` owns it. No writes or reads by bots yet.\n\n**Done when:** brain-check covers load, save, fade, caps, corrupt and lock; a 4-bot 5-min live run writes both faction files, and after a restart the counts survive.\n\nSource: HH-0699 plan, 2026-12-07.\n\n**Review, 2026-12-07:** PASS with fixes (Opus). Must fix: an unopenable pool file is treated as corrupt and later overwritten by an empty pool; an unreadable lock is taken as stale, so a live lock can be stolen. Plus hostile-input bounds, a stronger takeover test, malformed-input cases, heartbeat clamping, warning once on lock I/O errors, timing the save, a constructor try/catch, and missing includes. Sent back to the editor.\n\n**Live check, 2026-12-07 (measured):** a 4-bot 5-min run (`.claude/scratch/pm/hh0705/live1.log`) started with no files, then wrote aresden.json and elvine.json (141 and 140 bytes, 1 ms each) with pool clock 390 s. A restart (2 bots, `live2.log`) read both files, took the locks (no read-only warning) and carried the clock on to 556 s. Records stay at 0 until HH-0706 writes them, so 'counts survive' is shown only for the clock; brain-check covers the record round trip (595/595). The kill-and-restart lock case was not run live; brain-check covers it.\n",
+  "comments": [
+    {
+      "author": "tooling",
+      "at": "2026-12-07T19:07:08Z",
+      "body": "Editor: checkpoint 9986fde2. New bot_shared.h/.cpp (shared_pool per faction: spot/death/hazard/box-in/leg records, fade on a saved pool_clock, prune by min_weight and caps, add/query API, live occupancy) and shared_store (aresden.json/elvine.json under shared.dir, .tmp+rename, .corrupt-<unix> + report candidate on a bad file or version, heartbeat lock with read-only fallback and retry every save_seconds). bots.json \"shared\": the 36 plan keys plus lock_stale_seconds (600, 30..86400, at least 2x save_seconds). bot_population owns the store (load in ctor, save when dirty every save_seconds, save_all + release at the end of run_wave); --once never builds one. New bot_shared_check.cpp: 21 checks. Windows and WSL Debug builds clean (measured). Brain-check 585/585 on Windows from a fresh folder (measured); on WSL the 21 shared checks pass, but world.db fails to load over /mnt/c (SQLite disk I/O error, environment). Live notes: P1 never dirties a pool, so files appear only at a graceful end (a killed run leaves none); a restart after a kill stays read-only up to lock_stale_seconds (600 s by default; lower save_seconds/lock_stale_seconds to 10/30 for the live check, or remove the .lock). Not committed."
+    },
+    {
+      "author": "tooling",
+      "at": "2026-12-07T19:24:34Z",
+      "body": "Editor, review fixes (checkpoint 9986fde2). M1: a pool file that exists but cannot be checked, opened, read or moved aside makes the faction unsafe: its lock is let go, the pool runs read-only and is retried every save_seconds; only a good load, no file, or a bad file moved aside makes a faction writable; the corrupt path is for parse/format failures and files over 8 MB. M2: a lock that cannot be opened counts as live (lock_attempt::failed); one that opens but does not parse is stale only when its last_write_time is older than lock_stale_seconds. L1: non-finite or non-number amounts throw, ints via a whole-number helper with clamps (tiles 0..1023, radius 0..64, band 0..1000), lists must be arrays, pool_clock <= 1e10, file_size checked before reading, reporters folded in one sort. L2-L3: takeover test proves the reload; malformed-input and clamp cases added. L4: heartbeat clamped to 0..now+86400. L5: try_lock returns taken/live/failed; I/O warned once. L6: save timed at debug; a capped pool measured 3,042,823 bytes and save_all 1672 ms on Windows Debug (603 ms WSL Debug), both factions. L7: store construction wrapped; a throw runs without shared learning. L8: includes. Leftover lock .tmp files older than lock_stale_seconds removed at start. The WSL run also found a Linux-only crash (an ifstream on a folder throws on read), now caught in one read helper. Builds clean on both (measured); brain-check 593/593 on Windows from a fresh folder; on WSL all 29 shared checks pass, world.db again fails over /mnt/c (SQLite disk I/O, environment). Not committed."
+    },
+    {
+      "author": "tooling",
+      "at": "2026-12-07T19:45:06Z",
+      "body": "Editor, re-review fixes (checkpoint 9986fde2). N1: save() refuses a pool whose text is over max_file_bytes (old file kept, pool stays dirty, one report candidate until a save works); and the cap ranges are narrowed so the worst case stays under it: max_reporters 1..8, max_spot_records 100..3500, max_deaths 10..3000, max_hazards 10..1000, max_box_ins 10..1000, max_legs 10..3000 (defaults unchanged). A brain-check builds that worst case: 5,411,200 bytes of 8,388,608 (measured); the first narrowing (16 reporters, 4000 spots) measured 10.57 MB and failed, hence the tighter one. N2: the max_file_bytes comment says 3.0 MB measured at the defaults. N3: the constructor's faction loop releases its locks and rethrows on a throw (entries go into the list first); the stale lock .tmp loop logs and carries on per entry and around the listing. N4: a read shorter or longer than file_size is unsafe, not corrupt. N5: a lock written but not read back is dropped if it carries this host's token, else marked and dropped at the end if it does. Builds clean on both (measured); brain-check 595/595 on Windows from a fresh folder (measured); WSL: all 31 shared checks pass, world.db fails over /mnt/c (environment). Not committed."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
       "title": "Shared pool store (bot_shared.h/.cpp): records, fading on pool_clock, caps, add/query API",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "S1 Write bot_shared.h/.cpp",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-07T18:40:36Z",
-          "done": null
+          "done": "2026-12-07T18:49:24Z"
         }
       ]
     },
     {
       "id": "G2",
       "title": "bots.json shared section (d-167) with every plan key, defaults and ranges",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "S2 Add shared_settings and for_each_shared_key",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T18:49:24Z",
+          "done": "2026-12-07T18:49:24Z"
         }
       ]
     },
     {
       "id": "G3",
       "title": "Persistence: load in bot_population, save every save_seconds and at run_wave end, .tmp+rename, .corrupt, lock with read-only fallback",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "S3 Wire shared_store into bot_population and main",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T18:49:24Z",
+          "done": "2026-12-07T18:49:24Z"
         },
         {
           "id": "S2",
           "title": "S4 Add to CMakeLists and BotHost.vcxproj",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T18:49:25Z",
+          "done": "2026-12-07T18:49:25Z"
         }
       ]
     },
     {
       "id": "G4",
       "title": "Verified: both builds clean, brain-check covers round trip, fade, caps, corrupt, lock",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "S5 Windows and WSL Debug builds",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T18:49:25Z",
+          "done": "2026-12-07T19:06:44Z"
         },
         {
           "id": "S2",
           "title": "S6 Brain-check from a fresh folder",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T19:06:44Z",
+          "done": "2026-12-07T19:06:45Z"
         }
       ]
     }
