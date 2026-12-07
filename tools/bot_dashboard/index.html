@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bot Dashboard - Helbreath</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+	<div class="brand"><span class="dot" id="status-dot"></span><h1>Bot Dashboard</h1><span class="sub" id="status-text">loading</span></div>
+	<div class="controls">
+		<label>Run <select id="run-select"></select></label>
+		<label>Log window
+			<select id="hours-select">
+				<option value="0">All</option><option value="1">1 h</option><option value="3">3 h</option><option value="6">6 h</option><option value="24">24 h</option>
+			</select>
+		</label>
+		<span class="live reconnecting" id="live">Connecting</span>
+		<span class="stamp" id="stamp"></span>
+	</div>
+</header>
+<main>
+	<section class="tiles" id="tiles-main"></section>
+
+	<h2>Best exp per hour: where the exp is</h2>
+	<p class="note" id="best-note"></p>
+	<section class="tiles" id="tiles-best"></section>
+	<section class="grid">
+		<article class="card wide" id="c-best-visits"></article>
+		<article class="card wide" id="c-spots"></article>
+		<article class="card" id="c-spot-chart"></article>
+	</section>
+
+	<h2>Progress</h2>
+	<section class="grid">
+		<article class="card wide" id="c-exp"></article>
+		<article class="card" id="c-levels"></article>
+		<article class="card" id="c-pop"></article>
+		<article class="card" id="c-kills"></article>
+		<article class="card" id="c-deaths"></article>
+		<article class="card" id="c-hist"></article>
+		<article class="card" id="c-class"></article>
+		<article class="card" id="c-top-level"></article>
+		<article class="card" id="c-top-exp"></article>
+		<article class="card" id="c-killers"></article>
+	</section>
+
+	<h2>Network and responsiveness</h2>
+	<p class="note" id="net-note"></p>
+	<section class="tiles" id="tiles-net"></section>
+	<section class="grid">
+		<article class="card" id="c-lat-avg"></article>
+		<article class="card" id="c-lat-p95"></article>
+		<article class="card" id="c-refused"></article>
+		<article class="card" id="c-taskfail"></article>
+		<article class="card" id="c-loginfail"></article>
+		<article class="card" id="c-reasons"></article>
+	</section>
+
+	<h2>Server and bot host performance</h2>
+	<section class="grid">
+		<article class="card" id="c-tick"></article>
+		<article class="card" id="c-late"></article>
+		<article class="card" id="c-gap"></article>
+		<article class="card" id="c-update"></article>
+	</section>
+
+	<h2>Bug and exploit reports</h2>
+	<section class="grid">
+		<article class="card wide" id="c-live"><h3>Live thought stream <span class="pill" id="live-status">waiting</span></h3><div class="desc">Newest first, pushed from 127.0.0.1:9921/thoughts as the bots think. Shows a notice when the stream is down.</div><div class="mono scroll" id="live-feed" style="max-height:320px"></div></article>
+		<article class="card wide" id="c-reports"></article>
+		<article class="card" id="c-cands"></article>
+		<article class="card" id="c-questions"></article>
+	</section>
+	<footer>Read-only view of game/bot_server logs, CSVs and brain files. Nothing here controls a server or bot host.</footer>
+</main>
+<div id="tip" class="tip" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>

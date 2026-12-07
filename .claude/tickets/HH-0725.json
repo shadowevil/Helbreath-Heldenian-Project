@@ -1,7 +1,7 @@
 {
   "id": "HH-0725",
   "summary": "Bot metrics dashboard: local web page with exp/h, level, population, perf and reports",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "low",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:17:12Z",
-  "updated": "2026-12-07T21:17:19Z",
+  "updated": "2026-12-07T21:31:22Z",
   "links": {
     "commits": [],
     "files": [],
@@ -25,28 +25,28 @@
     {
       "id": "G1",
       "title": "Dashboard served locally",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "Parsers for CSV, brains, logs, reports",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-07T21:17:19Z",
-          "done": null
+          "done": "2026-12-07T21:22:02Z"
         },
         {
           "id": "S2",
           "title": "Server and page with charts",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T21:22:03Z",
+          "done": "2026-12-07T21:22:03Z"
         },
         {
           "id": "S3",
           "title": "Open in the in-app browser",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T21:31:22Z",
+          "done": "2026-12-07T21:31:22Z"
         }
       ]
     }
