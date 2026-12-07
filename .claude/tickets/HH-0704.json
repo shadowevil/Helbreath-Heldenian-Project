@@ -1,0 +1,27 @@
+{
+  "id": "HH-0704",
+  "summary": "Rest walk after an escape heads back toward the attacker",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-07T17:34:07Z",
+  "updated": "2026-12-07T17:34:07Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0655"
+    ],
+    "relates_to": [
+      "HH-0702"
+    ]
+  },
+  "body": "After an escape with no recall scroll, the bot \"rests where it fled to\", but the first walk of the rest went back toward the attacker it had just fled. From the HH-0702 live run (2026-12-07, `.claude/scratch/pm/hh0702/live1.log`, bot-000009, a level 41 warrior on dglv2, measured):\n\n- 11:29:47: it escapes from (236,326) at 46/257 HP, threat 15, with 0 potions and 0 scrolls.\n- It flees 2 legs to (226,316) and arrives at 13 HP.\n- 11:29:51: \"no recall scroll; rests where it fled to\", then \"walk to (232,326) from (226,316), flee\". That walk heads back toward (236,326).\n- 11:29:55: the walk is cancelled at (230,323), and a stone golem kills it.\n\n| fact | value | status |\n|---|---|---|\n| distance from the escape start to the rest walk's target | about 4 tiles (232,326 vs 236,326) | measured |\n| distance from the flee end to the escape start | about 14 tiles | measured |\n| why the rest walk picks a tile toward the attacker | - | unverified |\n\nThis was the only death in that run.\n\n**Done when:**\n- The rest walk after an escape never takes a tile closer to the known attacker, or to the escape's start, than the place the bot fled to.\n- The walk keeps its distance from the attacker, or the bot stays put.\n- A brain-check covers the tile choice.\n\nSource: HH-0702 live run, 2026-12-07.\n"
+}
