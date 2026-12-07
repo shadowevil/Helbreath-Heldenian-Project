@@ -12,7 +12,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T20:56:42Z",
-  "updated": "2026-12-07T22:07:31Z",
+  "updated": "2026-12-07T22:15:06Z",
   "links": {
     "commits": [],
     "files": [],
@@ -22,11 +22,23 @@
     ]
   },
   "body": "The server's 20 ms game tick and the bot host's 20 ms loop both actually run at about 31 ms on Windows. Found by HH-0716's new perf lines on the side server, 2026-12-07 (measured):\n\n| | expected | measured |\n|---|---|---|\n| server ticks per 60 s | 3000 | 1923, 1928 |\n| bot host population update period (ms, min/avg/p95/max) | 20 | 25.5 / 31.2 / 32.2 / 47.1 |\n| bot step request-to-reply (ms) | - | 28 / 45 / 63 / 64 |\n\n- Server: `run_game_loop` (`sources/server/wmain.cpp`) sleeps 1 ms per pass and runs a tick when 20 ms have passed.\n- Bot host: `main.cpp` sleeps 20 ms after `population.update()`.\n\nOn Windows a short sleep rounds up to the system timer granularity (about 15.6 ms by default), so both loops overshoot, to about 31 ms (unverified as the exact cause; the numbers fit two 15.6 ms quanta).\n\nUnknown: which server systems count ticks rather than read the clock. Where they count ticks, game time runs about 35% slow on Windows. The round trip also carries up to a loop's delay on each side.\n\n**Steps:**\n1. Confirm the cause. For example, measure with `timeBeginPeriod(1)` in a scratch build, or with a high-resolution waitable timer. Note that d-089 forbids new Windows API in shared code, so a Windows-only call needs a cross-platform wrapper in one place.\n2. Find the tick-counting systems on the server.\n3. Fix the scheduling so ticks run on time: sleep until the next deadline, and catch up on a missed tick or count it as late. Linux must behave the same.\n4. Re-measure: 3000 ticks per 60 s, and a bot loop period of about 20 ms.\n\n**Done when:** the HH-0716 perf lines on the side server show about 3000 ticks a minute and a bot host loop period averaging about 20 ms.\n\nSource: side-server perf lines, 2026-12-07 14:54-14:55, game/bot_server log and `.claude/scratch/pm/side/bothost.log`.\n\n**200-bot reading, 2026-12-07 16:04-16:07 (measured, side server, 200 in game):** server 1,807-1,906 ticks a minute (target 3,000; HH-0721), tick ms avg 3.4-5.6, p95 23.7-32.2, max 60.8-99.8; late ticks 40-141 a minute, longest gap 78-110 ms; npc_process p95 28.8-29.6 ms (most of the tick). Bot host: update avg 12.9 ms, p95 25.4, max 303.6, over the 20 ms tick 6.4% of passes, period avg 39.3 ms; step latency 27/43/67/327 ms (refused 11 of 6,789), swing 28/45/77/198, pickup 30/46/65/154, precast 28/42/64/198. Brain update cost rounds to 0.00 ms; gaps between decisions per bot median 110 s.\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-12-07T22:11:06Z",
+      "body": "Editor report (2026-12-07). Server part done and compile-checked; bot host part is a proposed diff for the PM (main.cpp is held by HH-0735).\n\n**Root cause (measured):** on this machine `std::this_thread::sleep_for(1 ms)` takes 13.8 / 15.5 / 16.5 ms (min/median/max over 100 calls). The old server test, \"20 ms since the last tick, last = now\", therefore ran a tick on every second wake-up. A scratch copy of that loop gives 1919-1926 ticks per 60 s, which matches the live 1923. The bot host loop (sleep_for(20 ms) after the update) gives 1930 in the same test.\n\n**Fix:** `sources/server/tick_pacer.h` (new). The deadline moves on one period from the last deadline, not from when the tick ran. At most one tick runs per pass, and the loop skips its 1 ms sleep while a tick is due. After a stall longer than `tick.max_catch_up_ticks` periods (new live key, default 2) the backlog is dropped. No spin, no yield, no Windows API.\n\n**Scratch test of the shipped header** (Windows, 10 s per case):\n\n| case | ticks/60 s | gaps | CPU |\n|---|---|---|---|\n| old loop, 1 ms work | 1920 | avg 31.2 | 3.2% |\n| new loop, 1 ms work | 2992 | avg 20.0, mix of 15.6 and 31 ms gaps, max 33 | 4.9% (more ticks; the loop's own cost is the same, 0.1% with no work) |\n| new loop, 15 ms work | 2993 | - | - |\n\nOn Windows, single gaps still alternate between about 15.6 and 31 ms. Making each gap exactly 20 ms needs a finer OS timer resolution (timeBeginPeriod), which is a question for the PM. A yield tail costs 42% of a core.\n\n**Tick-counting systems:** none found at the on_timer/game_process level. Every timer in game_timer.cpp, npc_process (300 ms), force_recall and msg_process reads the clock, so game time did not run slow; only the tick granularity and message latency suffered."
+    },
+    {
+      "author": "server",
+      "at": "2026-12-07T22:15:06Z",
+      "body": "Follow-up measurements (scratch, Windows, measured):\n\n**Server burst at the default.** With a 50 ms stall and `tick.max_catch_up_ticks` = 2, the loop runs 3 ticks back to back (gaps after the stall: 51.0, 1.0, 1.0, 23.9). At 0 there is no burst (51.0, 27.1, 15.0) and the dropped time is lost.\n\n**Proposed bot host loop** (update, deadline += 20 ms, drop the backlog past N ticks, `sleep_until` the deadline), with update times like the 200-bot run (mean 12.9 ms, p95 25.4 ms):\n\n| N | updates per 60 s | average period |\n|---|---|---|\n| 0 (restart the schedule on any lateness) | 2623 | 22.9 ms |\n| 2 | 2999 | 20.0 ms |\n\nThe live loop's sleep_for(20 ms) after each update gives the 39 ms the PM measured. With a constant 25 ms update the loop is bound by the work: 2400 a minute.\n\nThe proposed diff needs a bots.json key (d-167), so it touches bot_config.* and main.cpp. Both are held by HH-0735."
+    }
+  ],
   "goals": [
     {
       "id": "G1",
       "title": "Server and bot host loops run on a 20 ms deadline (3000 ticks a minute) without burning CPU",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -45,30 +57,30 @@
         {
           "id": "S3",
           "title": "Server: deadline pacer header plus catch-up limit config key, wired into run_game_loop",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-07T22:00:04Z",
-          "done": null
+          "done": "2026-12-07T22:08:14Z"
         },
         {
           "id": "S4",
           "title": "Test the shipped pacer: steady, long stall, heavy work, fine-grained pass; CPU before and after",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T22:08:15Z",
+          "done": "2026-12-07T22:08:15Z"
         },
         {
           "id": "S5",
           "title": "Bot host: proposed diff for main.cpp and bots.json (files held by HH-0735)",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T22:10:48Z",
+          "done": "2026-12-07T22:11:07Z"
         },
         {
           "id": "S6",
           "title": "Build Server compile check and report",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-07T22:08:15Z",
+          "done": "2026-12-07T22:10:47Z"
         }
       ]
     }

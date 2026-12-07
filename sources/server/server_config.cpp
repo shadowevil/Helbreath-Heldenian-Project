@@ -220,6 +220,9 @@ namespace hb::server::config
 				"Seconds between the performance log lines (tick, pass and split times, late ticks); 0 turns them off."),
 			integer_key("perf.window_ticks", 3000, 100, 100000, "ticks", restart,
 				"Ticks (20 ms each) the 95th percentile of the performance lines is taken over."),
+
+			integer_key("tick.max_catch_up_ticks", 2, 0, 50, "ticks", live,
+				"Ticks the main loop may fall behind and still make up, back to back; after a longer stall the missed ticks are dropped."),
 		};
 		for (std::string_view kind : database_keys)
 		{
@@ -240,6 +243,7 @@ namespace hb::server::config
 			{"realm", "The realm's name and sockets: read once at boot."},
 			{"bots", "The bot host's admission port (d-153): off unless the server's host turns it on."},
 			{"perf", "Performance log lines (HH-0716): tick time, whole-pass time, late ticks and the split of a tick."},
+			{"tick", "The main loop's 20 ms tick schedule (HH-0721)."},
 			{"paths", "Files the server opens at boot."},
 		}, {
 			// the pre-HH-0145 server_config.json layout and the gamedata.db table the schedule came from
@@ -434,6 +438,8 @@ namespace hb::server::config
 
 		cfg.perf.report_seconds = number("perf.report_seconds");
 		cfg.perf.window_ticks = number("perf.window_ticks");
+
+		cfg.tick.max_catch_up_ticks = number("tick.max_catch_up_ticks");
 
 		for (std::size_t i = 0; i < database_keys.size(); ++i)
 			cfg.paths.databases[i] = text(std::format("paths.databases.{}", database_keys[i]));

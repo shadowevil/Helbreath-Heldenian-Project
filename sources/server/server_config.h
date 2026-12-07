@@ -225,6 +225,12 @@ namespace hb::server::config
 			int window_ticks = 3000;
 		} perf;
 
+		/// <summary>The main loop's tick schedule (HH-0721, tick_pacer.h).</summary>
+		struct
+		{
+			int max_catch_up_ticks = 2;
+		} tick;
+
 		struct
 		{
 			// gamedata, player, world, logistics (hb::server::db::schema_kind order)

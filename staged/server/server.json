@@ -164,6 +164,11 @@
 		// Ticks (20 ms each) the 95th percentile of the performance lines is taken over. Unit: ticks. Range: 100 to 100000. [needs a restart]
 		"window_ticks": 3000
 	},
+	// The main loop's 20 ms tick schedule (HH-0721).
+	"tick": {
+		// Ticks the main loop may fall behind and still make up, back to back; after a longer stall the missed ticks are dropped. Unit: ticks. Range: 0 to 50. [live]
+		"max_catch_up_ticks": 2
+	},
 	// Files the server opens at boot.
 	"paths": {
 		"databases": {

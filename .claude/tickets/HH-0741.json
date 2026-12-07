@@ -1,0 +1,24 @@
+{
+  "id": "HH-0741",
+  "summary": "Server: the 300 ms NPC pass overruns the 20 ms tick at 200 bots (npc_process p95 ~29 ms)",
+  "status": "open",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-07T22:16:21Z",
+  "updated": "2026-12-07T22:16:21Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0721"
+    ]
+  },
+  "body": "At 200 bots on the side server (2026-12-07, measured) `npc_process` takes 28.8-29.6 ms at p95, more than the whole 20 ms tick; it runs every 15th tick (the 300 ms NPC pass), so its cost lands as long ticks and late-tick gaps up to 110 ms.\n\nSuspect (HH-0721 editor, by reading, unverified): inside the NPC pass `CEntityManager::process_entities` (`sources/server/entity_manager.cpp:1082`) calls `PollAllSockets()` every 10th NPC, which drains the accept and error queues and polls login clients, all counted inside `npc_process`. Longer fix: spread the NPC pass across ticks (a slice each tick) instead of one 300 ms batch. Also noted: the deadline pattern in `npc_process` and `game_timer.cpp` could reuse `tick_pacer` (HH-0721).\n\n**Steps:** profile one NPC pass at 200 bots (split socket polling from NPC work); move socket polling out of the NPC pass or bound it; if still over budget, slice the NPC pass across ticks; measure p95 before and after from the Perf lines.\n\n**Done when:** npc_process p95 is under 10 ms at 200 bots and late ticks fall, measured from the side server Perf lines.\n\nSource: HH-0716 perf lines and the HH-0721 editor report, 2026-12-07.\n"
+}
