@@ -114,7 +114,7 @@ void hit_answer::reset(const bot_session& session)
 	m_seen_deaths = session.deaths();
 }
 
-hit_answer::result hit_answer::update(task_context& context, std::string_view task, bot_time now, const leg_bounds& walk_bounds)
+hit_answer::result hit_answer::update(task_context& context, std::string_view task, bot_time now, const leg_bounds& walk_bounds, bool cornered)
 {
 	bot_session& session = context.session;
 	if (session.deaths() != m_seen_deaths)
@@ -132,14 +132,19 @@ hit_answer::result hit_answer::update(task_context& context, std::string_view ta
 	const int hp = session.hp();
 	const bool hit = hp < m_checked_hp;
 	m_checked_hp = hp;
-	if (!hit || m_answers >= max_answers || !under_attack(session, context.data, now, context.config.escape.attacker_memory_ms)) return result::none;
+	// A cornered answer is not counted (HH-0712 part 2): with no leg to take, a spent count would stand it under the hits again
+	if (!hit || (m_answers >= max_answers && !cornered) || !under_attack(session, context.data, now, context.config.escape.attacker_memory_ms))
+	{
+		return result::none;
+	}
 
 	navigator& nav = session.navigation();
 	if (nav.status() == task_status::running) nav.cancel();
-	++m_answers;
+	if (!cornered) ++m_answers;
 	hb::logger::log<hb::log_channel::sessions>("{}: hit during its {} task ({} HP); answers it before going on ({} of {})", session.account(), task,
 		hp, m_answers, max_answers);
-	m_defence = hunt_task::defend(context, walk_bounds);
+	m_defence = hunt_task::defend(context, walk_bounds, cornered);
+	m_cornered = cornered;
 	return result::defending;
 }
 

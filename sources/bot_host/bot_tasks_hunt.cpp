@@ -76,13 +76,14 @@ void hunt_task::set_prey_gate(fighter& me, const travel_settings& settings, bool
 	if (!gate_dropped) apply_prey_gate(me, settings);
 }
 
-std::unique_ptr<hunt_task> hunt_task::defend(task_context& context, const leg_bounds& walk_bounds)
+std::unique_ptr<hunt_task> hunt_task::defend(task_context& context, const leg_bounds& walk_bounds, bool cornered)
 {
 	const navigator& nav = context.session.navigation();
 	const tile_pos at = nav.position();
 	hunting_spot round{nav.map_name(), at.x - defend_radius, at.y - defend_radius, 2 * defend_radius + 1, 2 * defend_radius + 1, -1, 0};
 	auto task = std::make_unique<hunt_task>(context, std::move(round), defend_duration_ms);
 	task->m_defend = true;
+	task->m_cornered = cornered;
 	task->m_walk_bounds = walk_bounds;
 	return task;
 }
@@ -120,8 +121,9 @@ task_result hunt_task::update(task_context& context, bot_time now)
 		m_end_ms = now + m_duration_ms;
 		if (m_defend)
 		{
-			think(thought_kind::fight, session.account(), std::format("defends itself on {} ({},{}) at {} HP", m_spot.map,
-				session.navigation().position().x, session.navigation().position().y, session.hp()));
+			think(thought_kind::fight, session.account(), std::format("defends itself on {} ({},{}) at {} HP{}", m_spot.map,
+				session.navigation().position().x, session.navigation().position().y, session.hp(),
+				m_cornered ? ", cornered (no flight leg): fights what hits it whatever the odds" : ""));
 		}
 		else
 		{
@@ -926,6 +928,8 @@ bool hunt_task::hits_me(const task_context& context, const seen_entity& npc, bot
 
 bool hunt_task::should_retreat_now(const task_context& context, const seen_entity& target, bot_time now) const
 {
+	// Cornered there is nowhere to retreat to (HH-0712 part 2): it fights on; the escape ends the defence once a flight leg opens
+	if (m_cornered) return false;
 	// The target's best hit and the rest of the threat round the bot
 	const npc_info* info = context.data.npc(target.config_id);
 	const int threat = (info ? info->max_damage : 0)
@@ -1190,7 +1194,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		m_prey_seen_ms = now;   // a walk out of a ring is no want of prey, and no pick cuts it short (HH-0736)
 		return false;
 	}
-	if (too_hurt(context) && !boxed)
+	if (too_hurt(context) && !boxed && !m_cornered)
 	{
 		m_prey_seen_ms = now;   // resting is not a want of prey
 		if (!m_hurt_since_ms) m_hurt_since_ms = now;
@@ -1305,6 +1309,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		bool held_by_entry = false;
 		// Such a hitter skips the place, detour and pack checks below
 		const bool hitter = wrap_up_hitter(hitters_only, attacker, hit_me_lately(*npc, now, attacker_window_ms));
+		const bool taken_anyway = cornered_takes(m_cornered, hitter);   // no flight leg: none of the refusals below stands it under the hits
 		if (const auto ignored = m_ignored.find(npc->id); ignored != m_ignored.end())
 		{
 			if (ignored->second.life != npc->life) m_ignored.erase(ignored);   // its id came back as another monster
@@ -1315,7 +1320,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 				const leave_hold hold = leave_entry_hold(boxed, attacker && ignored->second.attacker_overrides,
 					!reached(now, ignored->second.cooldown_until_ms));
 				held_by_entry = hold == leave_hold::soft;
-				if (hold == leave_hold::hard)
+				if (hold == leave_hold::hard && !taken_anyway)
 				{
 					if (hitter) reject_hitter(*npc, "left alone after a give-up", -1.0, false);
 					continue;
@@ -1324,7 +1329,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		}
 		if (hitters_only && !hitter) continue;
 		if (wary && !attacker) continue;   // a break-off's cooldown answers what hits it from next to it, nothing else
-		if (std::find(m_zone_configs.begin(), m_zone_configs.end(), npc->config_id) != m_zone_configs.end())
+		if (!taken_anyway && std::find(m_zone_configs.begin(), m_zone_configs.end(), npc->config_id) != m_zone_configs.end())
 		{
 			if (hitter) reject_hitter(*npc, "a kind too strong for it here");
 			continue;   // wandered out
@@ -1336,7 +1341,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		if (boxed && way_out < 0.0) continue;
 		// A hitter in a danger zone next to it is judged as any other (HH-0712): a zone alone is no reason to stand under its hits
 		const bool zoned = in_danger(m_zones, nav.map_name(), npc->tile);
-		if (distance > max_target_range || danger_zone_refuses(zoned, hitter, distance <= 1))
+		if (distance > max_target_range || scan_zone_refuses(taken_anyway, zoned, hitter, distance <= 1))
 		{
 			if (hitter) reject_hitter(*npc, distance > max_target_range ? "out of its target range" : "in a danger zone");
 			continue;
@@ -1393,13 +1398,13 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		if (hitter || attacker || m_defend || boxed) mine.max_hit_share = mine.max_kill_risk = mine.min_damage_over_regen = 0.0;
 		const prey_check check = check_prey(*info, learned, mine, distance, others);
 		if (check.held_back_by_hp) ++held_back;
-		if (!(check.score.eligible || boxed))
+		if (!scan_takes(check.score.eligible, boxed, taken_anyway))
 		{
 			// Too risky for it (a helhound for a level 41 warrior: risk 0.67-1.07 against 0.585, HH-0703), or one hit could kill it
 			if (hitter) reject_hitter(*npc, check.score.why_not, check.score.risk, !check.held_back_by_hp);   // too hurt: its own state
 			continue;
 		}
-		if (player_engaged(engagement_of(context, *npc), now)) continue;
+		if (!taken_anyway && player_engaged(engagement_of(context, *npc), now)) continue;
 		// What the approach's first tick would leave at 0 swings is no candidate (HH-0740); it counts as no prey, so a dense spawn does not
 		// hold the hunt open (no_prey_timeout_ms). What hits it is exempt
 		if (!boxed && !m_defend && !attacker && !hitter)
@@ -1694,7 +1699,9 @@ void hunt_task::update_approach(task_context& context, bot_time now)
 		drop_target(context, now, ignore_lost_ms, give_up::lost, std::format("it went {} tiles from the spot, beyond the leash", tiles_from_spot(m_spot, target->tile)));
 		return;
 	}
-	if (const engagement seen = engagement_of(context, *target); player_engaged(seen, now))
+	// Cornered (HH-0712 part 2): what hits it is fought whoever else fights it and wherever it stands
+	const bool cornered_hitter = cornered_takes(m_cornered, hits_me(context, *target, now));
+	if (const engagement seen = engagement_of(context, *target); !cornered_hitter && player_engaged(seen, now))
 	{
 		drop_target(context, now, ignore_courtesy_ms, give_up::courtesy, courtesy_reason(seen, now));
 		return;
@@ -1718,7 +1725,7 @@ void hunt_task::update_approach(task_context& context, bot_time now)
 		return;
 	}
 	// Out of reach in a danger zone (a hitter next to it taken there, HH-0712, that stepped off): not followed into the zone
-	if (in_danger(m_zones, nav.map_name(), target->tile))
+	if (!cornered_hitter && in_danger(m_zones, nav.map_name(), target->tile))
 	{
 		drop_target(context, now, ignore_lost_ms, give_up::lost, "it went into a danger zone");
 		return;
@@ -1812,7 +1819,7 @@ void hunt_task::update_fight(task_context& context, bot_time now)
 	}
 	engagement seen = engagement_of(context, *target);
 	seen.player_adjacent = false;   // it stands at its target already: one who walks up after it joins later
-	if (player_engaged(seen, now))
+	if (!cornered_takes(m_cornered, hits_me(context, *target, now)) && player_engaged(seen, now))   // cornered, what hits it is fought (HH-0712)
 	{
 		drop_target(context, now, ignore_courtesy_ms, give_up::courtesy, courtesy_reason(seen, now));
 		return;

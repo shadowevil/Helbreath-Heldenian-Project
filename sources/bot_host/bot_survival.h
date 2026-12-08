@@ -11,6 +11,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <random>
 #include <string>
@@ -435,6 +436,29 @@ struct leg_bounds
 /// <tags>survival, escape, flee</tags>
 leg_bounds flight_leg_bounds(int legs_started, std::optional<tile_pos> threat, std::optional<tile_pos> escape_start);
 
+/// <summary>A monster in view that an escape's walk keeps clear of (HH-0738): where it stands and how near is too near (its target
+/// search range, capped by escape.leg_shun_max_tiles).</summary>
+/// <tags>survival, escape, flee</tags>
+struct leg_shun
+{
+	tile_pos tile;
+	int radius = 0;
+};
+
+/// <summary>Whether a walk from from to tile keeps clear of every shunned monster (HH-0738: in 26 of the 53 escapes that died after more
+/// than 5 s on 2026-12-08 a spell landed from a caster more than 14 tiles from where the escape began, met on the way, mostly helhounds
+/// and cyclopes): the tile and every step of the straight line to it lie outside each one's radius.</summary>
+/// <tags>survival, escape, flee</tags>
+bool leg_clear(tile_pos from, tile_pos tile, const std::vector<leg_shun>& shun);
+
+/// <summary>The tiles of an escape's walk away from away_from, in the order its passes are tried (HH-0738): first, when anything is
+/// shunned, the usable tiles a full min_from or more from away_from (never fewer: a short leg in a crowd would stay in the attacker's
+/// reach) whose line keeps clear of the shunned (leg_clear); then walk_away_tiles' own search (min_from lowered to 2 until a tile
+/// passes). A pass with no tile is left out, so the result may be empty. usable is called at most once per tile.</summary>
+/// <tags>survival, escape, flee</tags>
+std::vector<std::vector<tile_pos>> flight_leg_passes(tile_pos from, tile_pos away_from, int min_from, int reach,
+	const std::function<bool(tile_pos)>& usable, const std::vector<leg_shun>& shun);
+
 /// <summary>What a settle leg measures its length from: the nearest monster, else its own tile (out of a danger zone, a full leg any
 /// way keeps_distance allows). Never the threat itself (HH-0704 review): from a threat far off every tile near the bot is far enough,
 /// and the leg could end two steps away.</summary>
@@ -453,6 +477,12 @@ bool runs_again(bool hit_lately, bool defending);
 /// can beat).</summary>
 /// <tags>survival, escape, break-out</tags>
 bool breaks_out(bool hit_lately, bool defending, bool legs_spent, bool no_leg, bool too_hurt);
+
+/// <summary>Whether an escape's defence starts as a cornered one (HH-0712 part 2: hit_answer, hunt_task::defend): its last leg search
+/// found no tile, it was hit lately, and the escape's time (escape_limit_ms) is not up; past it new defences are ordinary ones and the
+/// escape settles.</summary>
+/// <tags>survival, escape, defence</tags>
+constexpr bool escape_cornered(bool no_leg, bool hit_lately, bool escape_time_up) { return no_leg && hit_lately && !escape_time_up; }
 
 // Death memory (HH-0666). A death weighs 1 when it happens and exp(-age / memory_seconds) after, age in play seconds (the bot's
 // own time online, so a death is not forgotten while it is logged out).

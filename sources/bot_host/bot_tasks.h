@@ -124,14 +124,19 @@ public:
 	/// <summary>Takes the HP now as the baseline (at the task's start).</summary>
 	void reset(const bot_session& session);
 	/// <summary>Runs or starts a defence; call every tick the bot is alive. A death drops a running defence. A defence it starts walks
-	/// nowhere walk_bounds refuses (an escape's later flight legs, HH-0712).</summary>
-	result update(task_context& context, std::string_view task, bot_time now, const leg_bounds& walk_bounds = {});
+	/// nowhere walk_bounds refuses (an escape's later flight legs, HH-0712); cornered (an escape with no flight leg, HH-0712 part 2), it
+	/// fights what hits it whatever the odds (hunt_task::defend) and is not counted against max_answers (the escape bounds it by
+	/// escape_limit_ms).</summary>
+	result update(task_context& context, std::string_view task, bot_time now, const leg_bounds& walk_bounds = {}, bool cornered = false);
 	bool active() const { return m_defence != nullptr; }
+	/// <summary>Whether a cornered defence runs now.</summary>
+	bool cornered() const { return m_defence != nullptr && m_cornered; }
 
 private:
 	static constexpr int max_answers = 12;
 
 	std::unique_ptr<bot_task> m_defence;
+	bool m_cornered = false;
 	int m_checked_hp = 0;
 	int m_seen_deaths = 0;
 	int m_answers = 0;

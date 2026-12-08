@@ -169,8 +169,9 @@ public:
 	static void set_prey_gate(fighter& me, const travel_settings& settings, bool gate_dropped);
 
 	/// <summary>A defence where the bot stands: fights back at what hits it when it can beat it, else walks away (see remarks), never to
-	/// a tile walk_bounds refuses (an escape's later flight legs, HH-0712).</summary>
-	static std::unique_ptr<hunt_task> defend(task_context& context, const leg_bounds& walk_bounds = {});
+	/// a tile walk_bounds refuses (an escape's later flight legs, HH-0712). Cornered (an escape with no flight leg, HH-0712 part 2), it
+	/// fights what hits it whatever the odds (cornered_takes) and never retreats from it.</summary>
+	static std::unique_ptr<hunt_task> defend(task_context& context, const leg_bounds& walk_bounds = {}, bool cornered = false);
 
 	std::string_view name() const override { return m_defend ? "defend" : "hunt"; }
 	std::string_view phase_name() const override;
@@ -474,6 +475,7 @@ private:
 	};
 
 	bool m_defend = false;
+	bool m_cornered = false;                            // a defence with no flight leg to take: fights what hits it whatever the odds (HH-0712)
 	leg_bounds m_walk_bounds;                           // a defence's walks away keep their distance from these (HH-0712)
 	std::uint16_t m_zone_hitter_noted = 0;              // the hitter in a danger zone it last thought about taking (HH-0712)
 	std::optional<bot_time> m_wrap_since_ms;            // when it first saw it should wrap up

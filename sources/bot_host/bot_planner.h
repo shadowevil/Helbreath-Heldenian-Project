@@ -429,6 +429,26 @@ constexpr bool counts_as_unbeatable(bool judged_hitter, bool held_by_self, bool 
 /// <tags>planner, danger, defence</tags>
 constexpr bool danger_zone_refuses(bool target_in_zone, bool hitter, bool adjacent) { return target_in_zone && !(hitter && adjacent); }
 
+/// <summary>Whether a defence takes a hitter past the scan's refusals (HH-0712 part 2): cornered (an escape with no flight leg to take) and
+/// the monster hits it. Too risky, a kind too strong here, in a danger zone, a give-up, too hurt: none of them stands it under the hits
+/// any more (live: a level 36 mage with 190 MP stood 15 s under an ogre it judged too risky, cast nothing and died). It still needs a
+/// path to the hitter.</summary>
+/// <tags>planner, defence, escape</tags>
+constexpr bool cornered_takes(bool cornered, bool hitter) { return cornered && hitter; }
+
+/// <summary>Whether the scan takes a monster check_prey judged: eligible, boxed in (the break-out's pick, HH-0697), or a cornered
+/// defence's hitter (taken_anyway: cornered_takes).</summary>
+/// <tags>planner, defence, escape</tags>
+constexpr bool scan_takes(bool eligible, bool boxed, bool taken_anyway) { return eligible || boxed || taken_anyway; }
+
+/// <summary>Whether the scan passes over a monster for standing in a danger zone (danger_zone_refuses), never a cornered defence's hitter
+/// (taken_anyway: cornered_takes).</summary>
+/// <tags>planner, defence, danger</tags>
+constexpr bool scan_zone_refuses(bool taken_anyway, bool target_in_zone, bool hitter, bool adjacent)
+{
+	return !taken_anyway && danger_zone_refuses(target_in_zone, hitter, adjacent);
+}
+
 /// <summary>How far from what hits it a walk away ends (HH-0703): retreat_tiles, and past the hitter's target search range, so it does not
 /// walk up again at once (search_range 0 for none seen).</summary>
 /// <tags>planner, defence, retreat</tags>

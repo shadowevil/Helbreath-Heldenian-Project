@@ -444,6 +444,58 @@ leg_bounds flight_leg_bounds(int legs_started, std::optional<tile_pos> threat, s
 	return {threat, escape_start};
 }
 
+bool leg_clear(tile_pos from, tile_pos tile, const std::vector<leg_shun>& shun)
+{
+	const int steps = chebyshev(from, tile);
+	for (int step = 1; step <= steps; ++step)
+	{
+		// The straight line's tile at this step, rounded to the nearest
+		const tile_pos at{from.x + static_cast<int>(std::lround(static_cast<double>(tile.x - from.x) * step / steps)),
+			from.y + static_cast<int>(std::lround(static_cast<double>(tile.y - from.y) * step / steps))};
+		for (const leg_shun& monster : shun)
+		{
+			if (chebyshev(at, monster.tile) <= monster.radius) return false;
+		}
+	}
+	return true;
+}
+
+std::vector<std::vector<tile_pos>> flight_leg_passes(tile_pos from, tile_pos away_from, int min_from, int reach,
+	const std::function<bool(tile_pos)>& usable, const std::vector<leg_shun>& shun)
+{
+	// Each tile's usable answer once, across both passes (-1 not asked yet)
+	const int side = 2 * reach + 1;
+	std::vector<int> known(static_cast<std::size_t>(side * side), -1);
+	const auto usable_once = [&](tile_pos tile)
+	{
+		const int dx = tile.x - from.x + reach;
+		const int dy = tile.y - from.y + reach;
+		if (dx < 0 || dy < 0 || dx >= side || dy >= side) return usable(tile);
+		int& answer = known[static_cast<std::size_t>(dy * side + dx)];
+		if (answer < 0) answer = usable(tile) ? 1 : 0;
+		return answer == 1;
+	};
+	std::vector<std::vector<tile_pos>> passes;
+	if (!shun.empty())
+	{
+		std::vector<tile_pos> clear;
+		for (int dy = -reach; dy <= reach; ++dy)
+		{
+			for (int dx = -reach; dx <= reach; ++dx)
+			{
+				const tile_pos tile{from.x + dx, from.y + dy};
+				if (chebyshev(from, tile) >= 2 && chebyshev(away_from, tile) >= min_from && usable_once(tile) && leg_clear(from, tile, shun))
+				{
+					clear.push_back(tile);
+				}
+			}
+		}
+		if (!clear.empty()) passes.push_back(std::move(clear));
+	}
+	if (auto any = walk_away_tiles(from, away_from, min_from, reach, usable_once); !any.empty()) passes.push_back(std::move(any));
+	return passes;
+}
+
 tile_pos settle_away_from(std::optional<tile_pos> monster, tile_pos self)
 {
 	return monster.value_or(self);

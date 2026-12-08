@@ -51,8 +51,11 @@ namespace hb::bot_host
 ///   fails a flight with no first step at once), or its legs spent while still hit. It breaks out: it swings at the attacker next to it
 ///   with the least HP left (bot_pack break_out_scores) and runs once a side opens (more free than when it began, or its target died or
 ///   left); it recalls instead once the recall lock runs out. A leg that walked no step is no contact broken.
-/// - Cornered (no flight leg, waiting out the recall lock): a monster hitting it is answered (hit_answer) rather than stood under; a
-///   new escape replaces this one only after may_escape_again (it broke contact and rested; never within escape.escape_cooldown_ms).
+/// - Cornered (no flight leg, waiting out the recall lock): a monster hitting it is answered (hit_answer) rather than stood under; the
+///   defence is a cornered one (HH-0712 part 2: a mage stood 15 s under an ogre it judged too risky, casting nothing), which fights what
+///   hits it whatever the odds, the zone or its HP, casting when it casts. A flight leg is looked for again every escape.leg_retry_ms and
+///   ends that defence when one starts. A new escape replaces this one only after may_escape_again (it broke contact and rested; never
+///   within escape.escape_cooldown_ms).
 /// - No waiting to regenerate (HH-0728, d-193): a rest (not a logout's) ends after escape.rest_max_seconds ("rest cap"); the brain then starts
 ///   no rest for escape.rest_pause_seconds (note_rest_capped), so the planner restocks or hunts on. A rest of idle.log_seconds or more logs
 ///   one "idle rest" line (note_idle). With no potion, a shop whose first door is within escape.rest_shop_tiles is a trip, not a rest.
@@ -159,8 +162,16 @@ private:
 	std::optional<tile_pos> nearest_monster(const task_context& context, int reach) const;
 	/// <summary>Walks to one of tiles away from away_from, min_from or more steps, none of them closer to what bounds holds than it
 	/// stands (leg_bounds: a settle leg the threat, a flight leg after the first the threat and the escape's start, flight_leg_bounds);
-	/// false when none could start.</summary>
-	bool walk_away(task_context& context, tile_pos away_from, int min_from, const leg_bounds& bounds = {});
+	/// false when none could start. The first walk that starts wins, in order: a tile out of the danger zones a full min_from off whose
+	/// straight line keeps clear of the monsters it would meet (shunned_monsters, flight_leg_passes; HH-0738); any tile out of the danger
+	/// zones, min_from lowered as walk_away_tiles does; from inside a hostile unit's zone its tiles too, bounds or not (HH-0695); for a
+	/// flight leg (flight), from inside a danger zone its tiles too (HH-0712: middleland's zones left bots no tile at all, and they stood
+	/// under the hits).</summary>
+	bool walk_away(task_context& context, tile_pos away_from, int min_from, const leg_bounds& bounds = {}, bool flight = false);
+	/// <summary>The monsters in view an escape's walk keeps clear of (HH-0738): each (bosses included) that looks for targets and stands
+	/// farther off than it looks (the ones already on it are what the leg runs from), its radius that range capped by
+	/// escape.leg_shun_max_tiles.</summary>
+	std::vector<leg_shun> shunned_monsters(const task_context& context) const;
 	/// <summary>Notes the attacker's tile its rest walks keep their distance from; on another map than the noted tiles the escape's start
 	/// is dropped (HH-0704 review).</summary>
 	void note_fled_from(const navigator& nav, tile_pos attacker);

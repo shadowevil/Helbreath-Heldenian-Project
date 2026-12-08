@@ -697,6 +697,9 @@ struct escape_settings
 	int attacker_memory_ms = 3000;        // an NPC that swung at the bot this recently is an attacker wherever it stands (500..15000)
 	int leg_retry_ms = 250;               // boxed in (no tile to flee to), the next flight leg is tried this much later, not every tick
 	                                      // (50..5000)
+	int leg_shun_max_tiles = 7;           // HH-0738: a flight leg keeps its tile and its straight line clear of each monster in view it does not
+	                                      // run from by that monster's target search range, at most this many tiles (a helhound looks 7); with
+	                                      // no such leg it takes one as before; 0 turns it off (0..15)
 	double burst_lookahead_rounds = 2.0;  // rounds of expected damage the escape and the potion look ahead; 0 turns the burst rule off (0..5)
 	int burst_round_ms = 1000;            // one round of blows, for the rate and the threat prior (300..3000)
 	int burst_window_ms = 2000;           // the damage taken within this long is measured; read as at least one round (500..10000)

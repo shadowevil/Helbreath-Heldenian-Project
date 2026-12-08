@@ -959,6 +959,80 @@ static void check_escape_legs(check_list& checks, const game_data& data)
 		&& !danger_zone_refuses(orc_zoned, true, true), "escape legs: the orc next to it stands in the zone and is no danger kind for a level "
 		"30 mage; the scan passed it over before and now judges it as a hitter",
 		orc ? std::format("orc max damage {}", orc->max_damage) : std::string("no orc in the data"));
+
+	// HH-0712 part 2 replay: bot-000004, a level 36 mage (157 HP, 190 MP) on middleland (89,66), judged the ogre hitting it too risky,
+	// then in a danger zone (read 3 tiles off), then itself too hurt; no flight leg, and it stood 15 s under 12 hits, casting nothing
+	const std::vector<danger_zone> zones36 = danger_zones(data, {"middleland"}, 36, 157);
+	const tile_pos stood{89, 66};
+	const auto zone_free = walk_away_tiles(stood, stood, leg, leg + 3, [&](tile_pos tile) { return !in_danger(zones36, "middleland", tile); });
+	checks.expect(in_danger(zones36, "middleland", stood) && zone_free.empty(), "escape legs: the live tile lies in a middleland danger zone "
+		"with no flight tile outside every zone (walk_away's first passes find none there)",
+		std::format("in a zone: {}, tiles out: {}", in_danger(zones36, "middleland", stood), zone_free.size()));
+	// The scan's verdict on that ogre, from the real npc row: too risky for the mage at 119/157 HP, standing in the zone 3 tiles off
+	const npc_info* ogre = nullptr;
+	for (const auto& [id, info] : data.npcs())
+	{
+		if (info.name == "ogre") ogre = &info;
+	}
+	fighter mage;
+	mage.level = 36;
+	mage.hp = 119;
+	mage.max_hp = 157;
+	mage.damage_per_swing = 4.0;
+	mage.swing_ms = 900;
+	const target_score judged = ogre ? score_target(*ogre, nullptr, mage, 3) : target_score{};
+	const bool ogre_zoned = in_danger(zones36, "middleland", stood);
+	// No leg, hit lately, the escape's time not up: the defence is cornered and takes the ogre past both refusals
+	const bool cornered = escape_cornered(true, true, false);
+	const bool taken = cornered_takes(cornered, true);
+	checks.expect(ogre && !judged.eligible && cornered && scan_takes(judged.eligible, false, taken) && !scan_zone_refuses(taken, ogre_zoned, true, false),
+		"escape legs: with no leg and hit lately the defence is cornered and takes the live ogre past the scan's too-risky and danger-zone "
+		"refusals", std::format("ogre judged: {} (risk {:.2f})", judged.why_not, judged.risk));
+	// With a leg (or unhit, or the escape's time up) the defence is an ordinary one and refuses the ogre as before
+	const bool with_leg = escape_cornered(false, true, false);
+	const bool unhit = escape_cornered(true, false, false);
+	const bool time_up = escape_cornered(true, true, true);
+	checks.expect(!with_leg && !unhit && !time_up && !scan_takes(judged.eligible, false, cornered_takes(with_leg, true))
+		&& scan_zone_refuses(cornered_takes(with_leg, true), ogre_zoned, true, false) && !cornered_takes(cornered, false),
+		"escape legs: with a leg, unhit or past the escape's time the defence is not cornered and refuses the ogre as before; a cornered one "
+		"never takes a monster that does not hit it");
+}
+
+static void check_leg_shun(check_list& checks)
+{
+	// HH-0738: in 26 of 53 escapes that died after 5 s (2026-12-08, 14:30-16:26) a caster more than 14 tiles from the escape's start hit it
+	const tile_pos from{100, 100};
+	const tile_pos east{110, 100};
+	checks.expect(leg_clear(from, east, {}) && !leg_clear(from, east, {{{105, 103}, 3}}) && leg_clear(from, east, {{{105, 104}, 3}}),
+		"leg shun: a leg whose straight line passes within a monster's radius is refused, one a tile further off passes, none to shun passes");
+	checks.expect(!leg_clear(from, east, {{{114, 100}, 4}}) && leg_clear(from, east, {{{115, 100}, 4}}) && !leg_clear(from, {108, 108}, {{{104, 105}, 2}}),
+		"leg shun: the leg's end inside a radius is refused, just outside passes; a diagonal line is followed step by step");
+
+	// The pass order (review must-fix): in a crowd only short legs keep clear of the shunned; the shun pass never lowers the distance, so
+	// it is left out and the full-distance search (walk_away_tiles) comes first; with a clear full leg the shun pass comes first
+	const tile_pos attacker{100, 101};
+	const int leg = survival_task::flee_distance;
+	const auto open_ground = [](tile_pos) { return true; };
+	const std::vector<leg_shun> crowd{{{100, 112}, 7}, {{100, 88}, 7}, {{112, 100}, 7}, {{88, 100}, 7}, {{109, 109}, 7}, {{91, 91}, 7},
+		{{109, 91}, 7}, {{91, 109}, 7}};
+	const auto crowded = flight_leg_passes(from, attacker, leg, leg + 3, open_ground, crowd);
+	const auto at_full = [&](const std::vector<tile_pos>& tiles)
+	{
+		return std::all_of(tiles.begin(), tiles.end(), [&](tile_pos tile) { return chebyshev(attacker, tile) >= leg; });
+	};
+	checks.expect(crowded.size() == 1 && at_full(crowded[0]), "leg shun: in a crowd with no clear full leg the shun pass is left out and "
+		"the search's full legs come first, never a short clear one", std::format("{} passes, {} tiles", crowded.size(),
+		crowded.empty() ? 0 : crowded[0].size()));
+	const std::vector<leg_shun> one_side{{{90, 112}, 4}};
+	const auto sided = flight_leg_passes(from, attacker, leg, leg + 3, open_ground, one_side);
+	const bool shun_first = sided.size() == 2 && at_full(sided[0]) && std::all_of(sided[0].begin(), sided[0].end(),
+		[&](tile_pos tile) { return leg_clear(from, tile, one_side); }) && sided[0].size() < sided[1].size();
+	checks.expect(shun_first && flight_leg_passes(from, attacker, leg, leg + 3, open_ground, {}).size() == 1, "leg shun: with a clear full leg "
+		"the shun pass (all full length, all clear) comes before the plain search; with nothing shunned only the plain search runs");
+	int asked = 0;
+	flight_leg_passes(from, attacker, leg, leg + 3, [&](tile_pos) { ++asked; return false; }, one_side);
+	checks.expect(asked <= (2 * (leg + 3) + 1) * (2 * (leg + 3) + 1), "leg shun: each tile's usability is asked once across the passes",
+		std::format("{} asks", asked));
 }
 
 static void check_hazards(check_list& checks, const game_data& data, const bot_config& config, map_cache& maps)
@@ -4651,6 +4725,10 @@ static void check_magic_config(check_list& checks, const std::filesystem::path& 
 	const auto lock_too_short = load("{\"escape\": {\"recall_lock_ms\": 500}}");
 	checks.expect(lock_tuned && lock_tuned->escape.recall_lock_ms == 12000 && missing && missing->escape.recall_lock_ms == escape_defaults.recall_lock_ms
 		&& !lock_too_short, "recall lock config: the key is read, defaults when missing, and a lock under 1000 ms fails the load");
+	const auto shun_tuned = load("{\"escape\": {\"leg_shun_max_tiles\": 4}}");
+	const auto shun_too_far = load("{\"escape\": {\"leg_shun_max_tiles\": 16}}");
+	checks.expect(shun_tuned && shun_tuned->escape.leg_shun_max_tiles == 4 && missing && missing->escape.leg_shun_max_tiles == escape_defaults.leg_shun_max_tiles
+		&& escape_defaults.leg_shun_max_tiles == 7 && !shun_too_far, "leg shun config: the key is read, defaults to 7 when missing, and over 15 fails the load");
 	std::filesystem::remove(dir / "bots.json", ec);
 	std::filesystem::remove(dir, ec);
 }
@@ -7522,6 +7600,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_social(checks, *data, config);
 		check_escape_threat(checks, *data);
 		check_escape_legs(checks, *data);
+		check_leg_shun(checks);
 		check_hazards(checks, *data, config, maps);
 		check_pvp(checks, *data, config, config_dir);
 		check_detours(checks, *data, config);
