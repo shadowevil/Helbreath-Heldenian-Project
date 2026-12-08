@@ -320,7 +320,7 @@ void CGame::game_process()
 	hb::server::perf::tick_perf& perf = hb::server::perf::server_tick_perf();
 
 	const perf_clock::time_point npc_start = perf_clock::now();
-	m_entity_manager->npc_process();
+	const int npcs_visited = m_entity_manager->npc_process();
 	const perf_clock::time_point msg_start = perf_clock::now();
 	hb::server::msg_dispatch::msg_process(*this);
 	const perf_clock::time_point recall_start = perf_clock::now();
@@ -330,6 +330,7 @@ void CGame::game_process()
 	perf.add_npc(msg_start - npc_start);
 	perf.add_msg(recall_start - msg_start);
 	perf.add_recall(end - recall_start);
+	perf.add_npc_visits(npcs_visited, m_entity_manager->get_active_entity_count());
 }
 
 void CGame::send_notify_msg(int from_h, int to_h, uint16_t msg_type, uint32_t v1, uint64_t v2, uint32_t v3, const char* string, uint32_t v4, uint32_t v5, uint32_t v6, uint32_t v7, uint32_t v8, uint32_t v9, const char* string2)

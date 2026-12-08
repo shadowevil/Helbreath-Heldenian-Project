@@ -43,9 +43,6 @@ using namespace hb::shared::item;
 static constexpr char _tmp_cTmpDirX[9] = { 0,0,1,1,1,0,-1,-1,-1 };
 static constexpr char _tmp_cTmpDirY[9] = { 0,-1,-1,0,1,1,1,0,-1 };
 
-/// <summary>Services the sockets between NPC updates; defined in wmain.cpp.</summary>
-void PollAllSockets();
-
 /// <summary>Sends an NPC to a random waypoint after its first; with one waypoint it stays on that one, with none where it stands.</summary>
 /// <tags>npc, waypoint</tags>
 static void head_for_random_waypoint(CNpc& npc, const CMap& map)
@@ -1063,25 +1060,16 @@ void CEntityManager::on_entity_killed(int entity_handle, short attacker_h, char 
 // Update & Behavior System
 // ========================================================================
 
-void CEntityManager::process_entities()
+int CEntityManager::process_entities(int slice, uint32_t time)
 {
-    if (m_game == nullptr)
-        return;
+    uint32_t action_time;
+    int visited = 0;
 
-    if (m_game->m_on_exit_process)
-        return;
-
-    uint32_t time, action_time;
-
-    time = GameClock::GetTimeMS();
-
-    for(int i = 1; i < MaxNpcs; i++) {
+    // Slot 0 is unused; the stride spreads the low slots, which the allocator fills first, over every slice
+    for (int i = (slice == 0) ? hb::server::config::npc_pass_slices : slice; i < MaxNpcs; i += hb::server::config::npc_pass_slices) {
         if (m_npc_list[i] == nullptr)
             continue;
-
-        if (i % 10 == 0) {
-            PollAllSockets();
-        }
+        ++visited;
 
         if (m_npc_list[i]->m_behavior == Behavior::Attack) {
             // 3.82 values in milliseconds; subtract only when it cannot wrap (uint32_t), then floor
@@ -1164,6 +1152,7 @@ void CEntityManager::process_entities()
             }
         }
     }
+    return visited;
 }
 
 void CEntityManager::update_dead_behavior(int entity_handle)
@@ -3973,20 +3962,28 @@ int CEntityManager::spawn_map_npcs_from_database(hb::server::db::content_source&
 	return npcCount;
 }
 
-void CEntityManager::npc_process()
+int CEntityManager::npc_process()
 {
-	// Run the NPC pass only on 300 ms boundaries, as 3.82 did; int32 diff is wrap-safe
+	if (m_game == nullptr || m_game->m_on_exit_process)
+		return 0;
+
+	// 3.82 visited every NPC once per 300 ms in one pass; the pass is spread over one slice per tick, each slot keeping
+	// its 300 ms cadence (HH-0741). int32 diffs are wrap-safe.
+	constexpr int slices = hb::server::config::npc_pass_slices;
+	constexpr uint32_t slice_interval = hb::server::config::npc_slice_interval_ms;
 	const uint32_t now = GameClock::GetTimeMS();
-	if (static_cast<int32_t>(now - m_game->m_next_npc_process_time) < 0)
-		return;
-
-	constexpr uint32_t interval = hb::server::config::npc_process_interval_ms;
-	m_game->m_next_npc_process_time += interval;
-	// After a stall, resume from now instead of replaying missed passes
-	if (static_cast<int32_t>(now - m_game->m_next_npc_process_time) >= 0)
-		m_game->m_next_npc_process_time = now + interval;
-
-	m_game->m_entity_manager->process_entities();
+	int visited = 0;
+	for (int run = 0; run < slices && static_cast<int32_t>(now - m_game->m_next_npc_slice_time) >= 0; ++run)
+	{
+		visited += process_entities(m_game->m_npc_slice, now);
+		m_game->m_npc_slice = (m_game->m_npc_slice + 1) % slices;
+		m_game->m_next_npc_slice_time += slice_interval;
+	}
+	// After a stall (or on the first call), at most one whole pass ran: resume from now instead of replaying the rest.
+	// Due half a slice ahead, so the next ticks land mid-slice and tick jitter cannot run 0 slices in one tick and 2 in the next
+	if (static_cast<int32_t>(now - m_game->m_next_npc_slice_time) >= 0)
+		m_game->m_next_npc_slice_time = now + slice_interval / 2;
+	return visited;
 }
 
 direction CEntityManager::get_next_move_dir(short sX, short sY, short dstX, short dstY, char map_index, char turn, int* error_acc)

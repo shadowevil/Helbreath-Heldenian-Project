@@ -315,7 +315,10 @@ public:
 
 
 	
-	uint32_t m_next_npc_process_time = 0; // next 300 ms NPC pass (0 = run on the first call)
+	/// <summary>When the next slice of the NPC pass is due, in GameClock ms (0 = run on the first call; HH-0741).</summary>
+	uint32_t m_next_npc_slice_time = 0;
+	/// <summary>The slice of the NPC pass that runs next, 0 to npc_pass_slices - 1.</summary>
+	int m_npc_slice = 0;
 	/// <summary>Runs the game logic tick; EventLoop calls it directly every 300ms.</summary>
 	/// <tags>game loop, tick, event loop</tags>
 	/// <remarks>Socket polling runs in EventLoop (wmain.cpp), not here, so it never blocks on the sockets.</remarks>

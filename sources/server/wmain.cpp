@@ -198,15 +198,6 @@ void PollLoginClients()
 	}
 }
 
-/// <summary>Drains the accept and error queues and polls the login clients; the entity manager calls it during NPC processing.</summary>
-/// <tags>network, sockets, login</tags>
-void PollAllSockets()
-{
-	DrainAcceptQueues();
-	DrainErrorQueue();
-	PollLoginClients();
-}
-
 
 /// <summary>Handles --write-config-template &lt;path&gt;: writes the template and returns the exit code, or nullopt when the flag is absent.</summary>
 static std::optional<int> handle_write_config_template(int argc, char** argv)
@@ -430,7 +421,7 @@ static void start_listening()
 /// <summary>Runs the main loop (timer, game process, sockets, console, entity batches) until the server is told to stop.</summary>
 static void run_game_loop()
 {
-	constexpr std::chrono::milliseconds tick_interval(300 / GameTickMultiplier);
+	constexpr std::chrono::milliseconds tick_interval(tick_interval_ms);
 	constexpr std::chrono::milliseconds max_poll_wait(5);
 	const auto& config = G_pGame->m_loaded_server_config.values;
 
@@ -451,9 +442,12 @@ static void run_game_loop()
 			perf.add_tick(perf_clock::now() - pass_start);
 		}
 
+		// The only place the sockets are polled: the NPC pass no longer polls them (HH-0741)
+		const perf_clock::time_point poll_start = perf_clock::now();
 		DrainAcceptQueues();
 		DrainErrorQueue();
 		PollLoginClients();
+		perf.add_socket_poll(perf_clock::now() - poll_start);
 		hb::server::db::maintain_logistics();
 
 		char cmd[256];

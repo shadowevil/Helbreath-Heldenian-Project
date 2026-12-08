@@ -13,7 +13,7 @@
 
 namespace hb::server::perf
 {
-	/// <summary>Rolling timings of the main loop: a tick (on_timer and game_process), each pass of the loop, and npc_process, msg_process and force_recall_process inside a tick.</summary>
+	/// <summary>Rolling timings of the main loop: a tick (on_timer and game_process), each pass of the loop and its socket poll, and npc_process (one slice of the NPC pass), msg_process and force_recall_process inside a tick; plus NPC visits.</summary>
 	/// <tags>performance, tick, late tick, log</tags>
 	/// <remarks>Main thread only. A tick is late when it starts more than two tick periods after the last one. min, avg and max cover the
 	/// interval since the last line; the 95th percentile covers the last window_ticks ticks (the pass: that many ticks' worth of passes).
@@ -37,6 +37,7 @@ namespace hb::server::perf
 			m_recall.set_window(ticks);
 			// The loop sleeps 1 ms a pass, which Windows may stretch to about 15 ms, so passes per tick vary; the p95 covers recent passes only
 			m_pass.set_window((std::min)(ticks * static_cast<std::size_t>(tick_period.count()), max_pass_window));
+			m_socket_poll.set_window((std::min)(ticks * static_cast<std::size_t>(tick_period.count()), max_pass_window));
 			m_last_report = clock::now();
 			reset_interval();
 		}
@@ -59,6 +60,15 @@ namespace hb::server::perf
 		void add_npc(clock::duration elapsed) { m_npc.add(elapsed); }
 		void add_msg(clock::duration elapsed) { m_msg.add(elapsed); }
 		void add_recall(clock::duration elapsed) { m_recall.add(elapsed); }
+		/// <summary>One pass's socket polling (accept and error queues, login clients), the main loop's only poll (HH-0741).</summary>
+		void add_socket_poll(clock::duration elapsed) { m_socket_poll.add(elapsed); }
+
+		/// <summary>Counts the NPCs a tick's slices visited; live is the NPC count now. visits/s should be live x 1000 / npc_process_interval_ms.</summary>
+		void add_npc_visits(int visited, int live)
+		{
+			m_npc_visits += visited;
+			m_npcs_live = live;
+		}
 
 		/// <summary>Logs the line and starts a new interval when seconds have passed since the last one (0: never).</summary>
 		void report_if_due(clock::time_point now, int seconds)
@@ -75,10 +85,10 @@ namespace hb::server::perf
 			m_last_report = now;
 			if (m_tick.interval_count() == 0) return;
 			hb::logger::log("Perf: {} ticks in {:.0f} s ({} ms period); tick ms {}; pass ms {}; late ticks {} (gap over {} ms, longest gap {:.1f} ms); "
-				"npc_process ms {}; msg_process ms {}; force_recall_process ms {}",
+				"npc_process ms {}; msg_process ms {}; force_recall_process ms {}; socket_poll ms {}; npcs {} live, {:.0f} visits/s",
 				m_tick.interval_count(), elapsed, m_tick_period.count(), figures(m_tick), figures(m_pass), m_late_ticks,
 				2 * m_tick_period.count(), std::chrono::duration<double, std::milli>(m_max_gap).count(), figures(m_npc), figures(m_msg),
-				figures(m_recall));
+				figures(m_recall), figures(m_socket_poll), m_npcs_live, static_cast<double>(m_npc_visits) / elapsed);
 			reset_interval();
 		}
 
@@ -98,6 +108,8 @@ namespace hb::server::perf
 			m_npc.reset_interval();
 			m_msg.reset_interval();
 			m_recall.reset_interval();
+			m_socket_poll.reset_interval();
+			m_npc_visits = 0;
 			m_late_ticks = 0;
 			m_max_gap = clock::duration::zero();
 		}
@@ -107,7 +119,10 @@ namespace hb::server::perf
 		hb::shared::util::rolling_stats m_npc;
 		hb::shared::util::rolling_stats m_msg;
 		hb::shared::util::rolling_stats m_recall;
+		hb::shared::util::rolling_stats m_socket_poll;
 		std::vector<double> m_scratch;
+		long long m_npc_visits = 0;
+		int m_npcs_live = 0;
 		std::chrono::milliseconds m_tick_period{20};
 		clock::time_point m_last_report = clock::now();
 		clock::time_point m_last_tick_start;

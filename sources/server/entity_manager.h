@@ -61,10 +61,11 @@ public:
     // Update & Behavior System
     // ========================================================================
 
-    /// <summary>Gives every NPC its turn: paces its action time (attack jitter, ice slow), regenerates mana and HP, runs its behavior, and kills summons whose time ran out.</summary>
+    /// <summary>Gives the NPCs of one slice their turn: paces each one's action time (attack jitter, ice slow), regenerates mana and HP, runs its behavior, and kills summons whose time ran out.</summary>
     /// <tags>npc, ai, behavior, regeneration, ice</tags>
-    /// <remarks>Called each game tick. Action times are milliseconds, as in 3.82.</remarks>
-    void process_entities();
+    /// <remarks>npc_process calls it once per slice; slice k covers the slots i with i % npc_pass_slices == k, at time (GameClock ms).
+    /// Action times are milliseconds, as in 3.82. Returns the NPCs visited.</remarks>
+    int process_entities(int slice, uint32_t time);
 
     /// <summary>Runs the dead behavior (respawn timer).</summary>
     void update_dead_behavior(int entity_handle);
@@ -156,7 +157,10 @@ public:
 
     int spawn_map_npcs_from_database(hb::server::db::content_source& db, int map_index);
 
-    void npc_process();
+    /// <summary>Runs every slice of the NPC pass that is due (normally one per tick), so each NPC is visited once per npc_process_interval_ms as in 3.82; returns the NPCs visited.</summary>
+    /// <tags>npc, tick, performance</tags>
+    /// <remarks>Slices are due every npc_slice_interval_ms of GameClock time. After a stall at most one whole pass runs, then the schedule resumes half a slice from now, so ticks land mid-slice (HH-0741).</remarks>
+    int npc_process();
 
     hb::shared::direction::direction get_next_move_dir(short sX, short sY, short dstX, short dstY, char map_index, char turn, int * error_acc);
 
