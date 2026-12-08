@@ -121,6 +121,8 @@ public:
 	void note_items(int picked_up, int left);
 	void note_courtesy() { ++m_counters.courtesy_skips; }
 	const hunt_counters& counters() const { return m_counters; }
+	/// <summary>This bot's cast trace (HH-0763): its attack casts followed from the release, kept across hunts so the summary is per bot.</summary>
+	cast_tracker& cast_trace() { return m_cast_trace; }
 	/// <summary>The short wander a bot does after a fault dropped its task (HH-0663 isolation), logged as a decision.</summary>
 	std::unique_ptr<bot_task> recovery_task(task_context& context, bot_time duration_ms);
 
@@ -441,6 +443,7 @@ private:
 	std::vector<int> m_refused_gear;              // cast gear item ids the server refused to equip; kept for the run (not reset at login)
 	int m_unpaid_in_row = 0;
 	std::deque<bool> m_recent_casts;              // the last answered casts, true for one a hit cut off (HH-0739)
+	cast_tracker m_cast_trace;                    // HH-0763 item B: the outcome of each attack cast
 	bot_time m_cast_backoff_until_ms = 0;
 	spell_caster m_stamina_caster;                // the stamina spell on itself (HH-0718): its own caster, never a task's
 	bot_time m_stamina_retry_ms = 0;              // no stamina cast before this (after a refused or unpaid one)

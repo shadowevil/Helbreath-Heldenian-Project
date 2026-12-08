@@ -12,10 +12,13 @@
 #include "bot_map.h"
 #include "bot_pack.h"
 #include "bot_planner.h"
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>
 #include <random>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -23,6 +26,7 @@ namespace hb::bot_host
 {
 
 class bot_session;
+class world_view;
 class game_data;
 struct bot_character;
 struct item_info;
@@ -462,6 +466,8 @@ public:
 	/// <summary>Whether the bot must stand still: a precast is out or open.</summary>
 	bool holding() const { return m_phase == phase::precasting || m_phase == phase::ready; }
 	int magic_id() const { return m_magic_id; }
+	/// <summary>The tile the cast is aimed at (the precast's, or the last aim()).</summary>
+	tile_pos aim_tile() const { return m_target; }
 
 	/// <summary>Frees the hands for casting (HH-0668): releases one blocking slot a time and waits for ItemReleased; an item the server
 	/// did not answer for within hands_answer_ms was not worn there (a silent equip refusal) and is unmarked. True when the hands are free.</summary>
@@ -499,5 +505,162 @@ private:
 	int m_release_slot = -1;         // a slot released for free hands, waiting for ItemReleased
 	bot_time m_release_sent_ms = 0;
 };
+
+/// <summary>Why a cast that cost mana did nothing, or that it did something (HH-0763 item B). The server resolves a damage spell on the
+/// tile it is aimed at when the cast is processed (magic_manager.cpp player_magic_damage_spot) and pays the mana whatever it finds there;
+/// it has no line-of-sight test, so there is no obstacle cause.</summary>
+/// <tags>magic, cast trace</tags>
+namespace cast_cause
+{
+	enum type : std::uint8_t
+	{
+		landed,           // damage (or a death) seen on the target or in the area after the release
+		shared,           // as landed, but a player also fought the target in the window: not clearly this cast's
+		fizzled,          // the cast failed its roll (magic_failed): no effect by design, counted, not fed one by one
+		refused,          // no MP fall and no fizzle within the answer time
+		already_dead,     // the target was dead (a death seen) when the cast was released
+		out_of_range,     // the aim was past the cast range from the caster's tile (the server does not refuse such a cast; it may clamp the aim)
+		target_moved,     // the target was seen off the tile it stood on at the release, soon after it
+		absorbed,         // damage entries were seen on the target but carried no damage (immune, absorbed)
+		mana_no_damage,   // mana spent, nothing else seen: resisted, or a silent server exit (HP at or below 0, an immune monster type)
+		count
+	};
+}
+
+/// <summary>Whether a release is an attack cast the trace follows: the fight's cast at its target, or the pit's held area cast, never a
+/// shield. The hunt reads it before note_pit_cast, which clears the pit's area_cast on the release.</summary>
+inline bool traces_attack_cast(bool shield_pending, bool at_target, bool pit_area_cast)
+{
+	return !shield_pending && (at_target || pit_area_cast);
+}
+
+/// <summary>A cause's name for the feed and the summary.</summary>
+std::string_view cast_cause_name(cast_cause::type cause);
+
+/// <summary>What was seen of one cast, as classify_cast reads it.</summary>
+/// <tags>magic, cast trace</tags>
+struct cast_observation
+{
+	bool paid = false;               // the MP fell
+	bool fizzled = false;            // a magic_failed event
+	bool damage_seen = false;        // damage on the target or an NPC in the area
+	bool hit_no_damage = false;      // damage entries seen, none carrying damage
+	bool killed = false;             // a death of the target or an NPC in the area at or after the release
+	bool shared = false;             // a player fought the target in the window
+	bool target_dead_before = false; // the target's death was seen before the release
+	bool out_of_range = false;       // the aim past the cast range (the server does not refuse it; it may clamp the aim)
+	bool target_moved = false;       // the target seen off its tile (or gone from view) soon after the release
+};
+
+/// <summary>The cause of a cast from what was seen: an effect first (landed, or shared when a player fought the target too), then the
+/// reasons it had none, the most specific first (a fizzle, a dead target, a range, no payment, hits without damage, a moved target), else
+/// mana spent with nothing to show.</summary>
+/// <tags>magic, cast trace, classifier</tags>
+cast_cause::type classify_cast(const cast_observation& seen);
+
+/// <summary>An NPC a cast could hit, as it stood at the release (the baselines its later counters are read against).</summary>
+struct cast_watch
+{
+	std::uint16_t id = 0;
+	std::uint32_t life = 0;   // seen_entity::life: a reused id is another monster
+	int hits = 0;             // seen_entity::hits_taken at the release
+	int damage = 0;           // seen_entity::damage_taken at the release
+};
+
+/// <summary>Everything noted of an attack cast when its release goes out.</summary>
+/// <tags>magic, cast trace</tags>
+struct cast_snapshot
+{
+	static constexpr std::size_t max_watched = 8;
+	int magic_id = -1;
+	std::uint16_t target_id = 0;           // 0 for a ground cast (an area spell aimed at a tile)
+	bool has_target = false;               // the cast is aimed at a monster the hunt picked (not a pit's ground cast)
+	bool target_watched = false;           // watch[0] is that monster; false when it was already out of view at the release
+	int config_id = -1;
+	tile_pos from;                         // the caster's tile
+	tile_pos aim;                          // where the cast was aimed
+	tile_pos target_tile;                  // where the target stood
+	int distance = 0;                      // from the caster to the aim, in tiles
+	int in_area = 0;                       // NPCs watched in an area spell's square
+	int mp_before = 0;
+	double hit_chance = 0.0;               // cast chance x the spell's hit chance on this monster (0 when unknown)
+	int hp_max = 0;                        // the monster's top HP (0 when unknown)
+	int damage_before = 0;                 // the damage seen on the target before the release
+	bool target_dead_before = false;
+	bool out_of_range = false;
+	std::array<cast_watch, max_watched> watch{};   // the target first, then the NPCs in the square
+	std::uint8_t watched = 0;
+};
+
+/// <summary>One followed cast, and once finished its cause.</summary>
+/// <tags>magic, cast trace</tags>
+struct traced_cast
+{
+	cast_snapshot shot;
+	bot_time sent_ms = 0;
+	cast_outcome answer = cast_outcome::released;   // released until the MP fell (landed), a fizzle or the answer time ran out (unpaid)
+	int mp_after = 0;
+	std::uint64_t owner = 0;         // the hunt task that released it (cast_tracker::new_owner): another task never finishes its unanswered casts
+	bool open = true;                // still collecting damage; the next release or the window closes it
+	int damage = 0;                  // damage seen on the watched NPCs
+	int hits = 0;                    // damage entries seen on them
+	bool killed = false;
+	bool shared = false;
+	bool moved = false;
+	tile_pos moved_to;
+	bool gone = false;               // the target left view without a death
+	bot_time moved_after_ms = 0;
+	cast_cause::type cause = cast_cause::mana_no_damage;
+};
+
+/// <summary>The last casts of a bot, summed.</summary>
+struct cast_summary
+{
+	int casts = 0;
+	std::array<int, cast_cause::count> by_cause{};
+	double hit_chance_sum = 0.0;
+};
+
+/// <summary>Follows each attack cast of one bot from its release: after the window (or the next release) it knows whether the spell hit
+/// something, and if not, why. A fixed number of casts at once, no allocation after construction, resolved from the world view alone.</summary>
+/// <tags>magic, cast trace</tags>
+/// <remarks>Damage entries carry no attacker, so damage on the target after a release is credited to the cast; a release closes the
+/// previous cast, so two casts never share a hit, and a player fighting the target in the window marks a cast shared.</remarks>
+class cast_tracker
+{
+public:
+	cast_tracker() { m_finished.reserve(8); }
+	/// <summary>A token for a task to release casts under; another task's update drops the casts still waiting for an answer.</summary>
+	std::uint64_t new_owner() { return ++m_owners; }
+	/// <summary>A release went out: the casts still open are sampled and closed, and this one is followed. At capacity a stale oldest
+	/// cast is dropped, else finished as it stands.</summary>
+	void note_release(const world_view& view, const cast_snapshot& shot, const magic_settings& settings, bot_time now, std::uint64_t owner = 0);
+	/// <summary>The caster's answer to the newest release: landed, fizzled or unpaid; mp is the bot's MP now.</summary>
+	void note_answer(cast_outcome answer, int mp);
+	/// <summary>Samples the open casts and finishes the ones that are over; they wait in finished() until clear_finished().</summary>
+	void update(const world_view& view, const magic_settings& settings, bot_time now, std::uint64_t owner = 0);
+	const std::vector<traced_cast>& finished() const { return m_finished; }
+	void clear_finished() { m_finished.clear(); }
+	/// <summary>The sums of the casts finished since the last one taken, once at least every of them; nullopt before that.</summary>
+	std::optional<cast_summary> take_summary(int every);
+	/// <summary>Casts followed now.</summary>
+	std::size_t tracked() const { return m_count; }
+
+private:
+	void sample(const world_view& view, traced_cast& cast, const magic_settings& settings, bot_time now) const;
+	void finish(traced_cast& cast);
+
+	std::array<traced_cast, 8> m_casts;
+	std::size_t m_count = 0;
+	std::uint64_t m_owners = 0;
+	std::vector<traced_cast> m_finished;
+	cast_summary m_summary;
+};
+
+/// <summary>The feed line of a cast that had no effect: the spell, the target, the cause and what was seen.</summary>
+std::string cast_report_line(const traced_cast& cast, std::string_view spell, std::string_view monster, const magic_settings& settings);
+
+/// <summary>The summary line: casts, landed against no effect by cause, the hit chance expected and the share of paid casts that landed.</summary>
+std::string cast_summary_line(const cast_summary& summary);
 
 } // namespace hb::bot_host

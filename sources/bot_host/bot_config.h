@@ -378,6 +378,12 @@ struct magic_settings
 	int precast_answer_ms = 5000;          // a precast with no MotionConfirm (nor reject) this long is given up
 	int cast_answer_ms = 1500;             // a release whose MP has not fallen this long fizzled or was refused (unpaid)
 	int hands_answer_ms = 2000;            // a weapon or shield released for casting with no ItemReleased this long was not worn there
+	// The cast trace (HH-0763 item B, bot_magic.h cast_tracker): each attack cast's outcome after its release, one feed thought per cast that did nothing
+	bool trace_casts = true;               // trace casts at all
+	int trace_window_ms = 1500;            // after a release, damage seen on the target (or in an area spell's square) counts as that cast's (300..20000); the next release closes it sooner
+	int trace_move_ms = 400;               // a target seen off its tile this soon after the release counts as having left the aim (50..5000)
+	int trace_tracked_casts = 4;           // casts followed at once, per bot (1..8)
+	int trace_summary_casts = 20;          // a summary line (landed against no effect, by cause) every this many traced casts (2..1000)
 	// Heal, shield and recall
 	double heal_below_hp_share = 0.6;      // out of a fight (a rest, a pause between fights), a heal spell below this share of its HP
 	int heal_mp_reserve_casts = 2;         // MP left after a heal for this many casts of its cheapest attack spell

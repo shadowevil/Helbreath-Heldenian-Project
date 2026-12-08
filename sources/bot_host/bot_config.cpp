@@ -291,6 +291,11 @@ static void for_each_magic_key(settings_type& s, visitor&& visit)
 	visit("precast_answer_ms", s.precast_answer_ms, 500, 30000);
 	visit("cast_answer_ms", s.cast_answer_ms, 300, 10000);
 	visit("hands_answer_ms", s.hands_answer_ms, 300, 10000);
+	visit("trace_casts", s.trace_casts, false, true);
+	visit("trace_window_ms", s.trace_window_ms, 300, 20000);
+	visit("trace_move_ms", s.trace_move_ms, 50, 5000);
+	visit("trace_tracked_casts", s.trace_tracked_casts, 1, 8);
+	visit("trace_summary_casts", s.trace_summary_casts, 2, 1000);
 	visit("heal_below_hp_share", s.heal_below_hp_share, 0.0, 1.0);
 	visit("heal_mp_reserve_casts", s.heal_mp_reserve_casts, 0, 20);
 	visit("stamina_cast_sp_share", s.stamina_cast_sp_share, 0.0, 1.0);

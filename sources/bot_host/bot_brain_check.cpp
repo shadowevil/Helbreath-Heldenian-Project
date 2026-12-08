@@ -6576,6 +6576,396 @@ static void check_chasers(check_list& checks, const bot_config& config)
 		"a health potion at the fight-wound line (HP under 2.5 hits); walking unhurried it does neither");
 }
 
+/// <summary>HH-0763 item B: the cast trace classifies a cast from what was seen after its release (classify_cast), follows it in the world
+/// view (cast_tracker), gives two casts one hit each, bounds the casts it follows, and sums them for the feed's summary line.</summary>
+static void check_cast_trace(check_list& checks, const std::filesystem::path& config_dir)
+{
+	// The classifier: every cause from its own observation, a landed cast never reported as no effect
+	const auto cause_of = [](auto&& set) { cast_observation seen; set(seen); return classify_cast(seen); };
+	const bool effects = cause_of([](cast_observation& s) { s.paid = true; s.damage_seen = true; }) == cast_cause::landed
+		&& cause_of([](cast_observation& s) { s.paid = true; s.killed = true; }) == cast_cause::landed
+		&& cause_of([](cast_observation& s) { s.paid = true; s.damage_seen = true; s.shared = true; }) == cast_cause::shared
+		&& cause_of([](cast_observation& s) { s.damage_seen = true; s.target_moved = true; s.out_of_range = true; }) == cast_cause::landed;
+	const bool none = cause_of([](cast_observation& s) { s.fizzled = true; }) == cast_cause::fizzled
+		&& cause_of([](cast_observation& s) { s.target_dead_before = true; s.paid = true; }) == cast_cause::already_dead
+		&& cause_of([](cast_observation& s) { s.out_of_range = true; s.paid = true; s.target_moved = true; }) == cast_cause::out_of_range
+		&& cause_of([](cast_observation&) {}) == cast_cause::refused
+		&& cause_of([](cast_observation& s) { s.paid = true; s.hit_no_damage = true; s.target_moved = true; }) == cast_cause::absorbed
+		&& cause_of([](cast_observation& s) { s.paid = true; s.target_moved = true; }) == cast_cause::target_moved
+		&& cause_of([](cast_observation& s) { s.paid = true; }) == cast_cause::mana_no_damage;
+	checks.expect(effects && none, "cast trace: each cause is classified from its own observation; damage or a death is landed (shared when a player "
+		"fought it too) whatever else was seen, never a no-effect cause");
+
+	// The tracker on a world view built from entity updates
+	constexpr std::uint16_t own_id = 7;
+	constexpr std::uint16_t target_id = 10021;
+	constexpr std::uint16_t other_id = 10022;
+	const tile_pos self{147, 127};
+	const tile_pos spot{150, 127};
+	const auto entry = [](hb::net::entity_op::type op, std::uint16_t id, tile_pos at, int damage, hb::shared::action::damage_flag::type flag)
+	{
+		hb::net::entity_entry e;
+		e.op = op;
+		e.kind = hb::shared::entity_kind::creature;
+		e.object_id = id;
+		e.pos = {static_cast<std::int16_t>(at.x), static_cast<std::int16_t>(at.y)};
+		e.damage.damage = damage;
+		e.damage.flags = flag;
+		return e;
+	};
+	const auto stand = [&](std::uint16_t id, tile_pos at) { return entry(hb::net::entity_op::stop, id, at, 0, hb::shared::action::damage_flag::none); };
+	const auto hurt = [&](std::uint16_t id, int damage) { return entry(hb::net::entity_op::damage, id, spot, damage, hb::shared::action::damage_flag::none); };
+	const auto apply = [](world_view& view, const std::vector<hb::net::entity_entry>& entries)
+	{
+		std::vector<char> message;
+		hb::net::PacketHeader header{};
+		header.msg_id = hb::shared::net::MsgId::EntityUpdates;
+		header.msg_type = static_cast<std::uint16_t>(entries.size());
+		append(message, header);
+		for (const auto& e : entries)
+		{
+			hb::net::entity_entry_bytes bytes{};
+			const std::size_t used = hb::net::encode_entity_entry(e, bytes);
+			message.insert(message.end(), bytes.begin(), bytes.begin() + used);
+		}
+		view.apply_entity_updates(message.data(), message.size());
+	};
+	const auto snapshot = [&](const world_view& view, std::uint16_t id) -> cast_snapshot
+	{
+		cast_snapshot shot;
+		shot.magic_id = 1;
+		shot.target_id = id;
+		shot.from = self;
+		shot.aim = spot;
+		shot.target_tile = spot;
+		shot.distance = 3;
+		shot.mp_before = 40;
+		shot.hit_chance = 0.8;
+		shot.hp_max = 12;
+		shot.has_target = true;
+		if (const seen_entity* target = view.find(id))
+		{
+			shot.target_watched = true;
+			shot.watch[0] = {target->id, target->life, target->hits_taken, target->damage_taken};
+			shot.watched = 1;
+		}
+		return shot;
+	};
+	magic_settings settings;   // the defaults: window 1500 ms, move 400 ms, answer 1500 ms
+	const auto fresh_view = [&]()
+	{
+		world_view view;
+		view.reset(own_id, self);
+		apply(view, {stand(target_id, spot), stand(other_id, {151, 128})});
+		return view;
+	};
+
+	// A hit after the release is landed; no hit by the end of the window is mana spent with no damage seen; the first finishes at once
+	{
+		world_view view = fresh_view();
+		cast_tracker trace;
+		trace.note_release(view, snapshot(view, target_id), settings, 1000);
+		trace.note_answer(cast_outcome::landed, 36);
+		apply(view, {hurt(target_id, 5)});
+		trace.update(view, settings, 1150);
+		const bool landed = trace.finished().size() == 1 && trace.finished()[0].cause == cast_cause::landed && trace.finished()[0].damage == 5 && trace.tracked() == 0;
+		trace.clear_finished();
+		world_view quiet = fresh_view();
+		trace.note_release(quiet, snapshot(quiet, target_id), settings, 5000);
+		trace.note_answer(cast_outcome::landed, 36);
+		trace.update(quiet, settings, 5300);
+		const bool waiting = trace.finished().empty() && trace.tracked() == 1;
+		trace.update(quiet, settings, 6600);
+		const bool spent = trace.finished().size() == 1 && trace.finished()[0].cause == cast_cause::mana_no_damage && trace.finished()[0].shot.mp_before == 40
+			&& trace.finished()[0].mp_after == 36;
+		checks.expect(landed && waiting && spent, "cast trace: a hit after the release is landed at once; with none the cast waits out its window and is "
+			"mana spent with no damage seen");
+	}
+
+	// A kill is an effect; damage on a monster in an area spell's square counts; a monster that stepped off its tile soon after is target_moved
+	{
+		world_view view = fresh_view();
+		cast_tracker trace;
+		const bot_time t0 = now_ms();   // the view stamps a death with the real clock: the release is no later
+		trace.note_release(view, snapshot(view, target_id), settings, t0);
+		trace.note_answer(cast_outcome::landed, 36);
+		apply(view, {entry(hb::net::entity_op::dying, target_id, spot, 0, hb::shared::action::damage_flag::none)});
+		trace.update(view, settings, t0 + 100);
+		const bool killed = trace.finished().size() == 1 && trace.finished()[0].cause == cast_cause::landed && trace.finished()[0].killed;
+		trace.clear_finished();
+
+		world_view area = fresh_view();
+		cast_snapshot shot = snapshot(area, target_id);
+		const seen_entity* neighbour = area.find(other_id);
+		shot.watch[1] = {neighbour->id, neighbour->life, neighbour->hits_taken, neighbour->damage_taken};
+		shot.watched = 2;
+		trace.note_release(area, shot, settings, 3000);
+		trace.note_answer(cast_outcome::landed, 30);
+		apply(area, {entry(hb::net::entity_op::damage, other_id, {151, 128}, 4, hb::shared::action::damage_flag::none)});
+		trace.update(area, settings, 3200);
+		const bool splashed = trace.finished().size() == 1 && trace.finished()[0].cause == cast_cause::landed && trace.finished()[0].damage == 4;
+		trace.clear_finished();
+
+		world_view moved = fresh_view();
+		trace.note_release(moved, snapshot(moved, target_id), settings, 5000);
+		trace.note_answer(cast_outcome::landed, 36);
+		apply(moved, {stand(target_id, {151, 127})});
+		trace.update(moved, settings, 5100);
+		trace.update(moved, settings, 6600);
+		const bool stepped = trace.finished().size() == 1 && trace.finished()[0].cause == cast_cause::target_moved && trace.finished()[0].moved
+			&& trace.finished()[0].moved_to == tile_pos{151, 127};
+		trace.clear_finished();
+
+		world_view late = fresh_view();
+		trace.note_release(late, snapshot(late, target_id), settings, 8000);
+		trace.note_answer(cast_outcome::landed, 36);
+		trace.update(late, settings, 8900);   // past trace_move_ms: a step now is no sign of the aim being missed
+		apply(late, {stand(target_id, {151, 127})});
+		trace.update(late, settings, 9600);
+		const bool not_moved = trace.finished().size() == 1 && trace.finished()[0].cause == cast_cause::mana_no_damage;
+		checks.expect(killed && splashed && stepped && not_moved, "cast trace: a death or damage on a monster in the square is landed; a step off the tile within "
+			"trace_move_ms is target_moved, one later is not");
+	}
+
+	// Hits with no damage, a player fighting the target, a refusal, a fizzle, a dead target and an aim out of range
+	{
+		cast_tracker trace;
+		world_view view = fresh_view();
+		trace.note_release(view, snapshot(view, target_id), settings, 1000);
+		trace.note_answer(cast_outcome::landed, 36);
+		apply(view, {entry(hb::net::entity_op::damage, target_id, spot, 0, hb::shared::action::damage_flag::immune)});
+		trace.update(view, settings, 2600);
+		const bool absorbed = trace.finished().size() == 1 && trace.finished()[0].cause == cast_cause::absorbed;
+		trace.clear_finished();
+
+		world_view fizz = fresh_view();
+		trace.note_release(fizz, snapshot(fizz, target_id), settings, 5000);
+		trace.note_answer(cast_outcome::fizzled, 40);
+		trace.update(fizz, settings, 6600);
+		const bool fizzled = trace.finished().size() == 1 && trace.finished()[0].cause == cast_cause::fizzled;
+		trace.clear_finished();
+
+		world_view unanswered = fresh_view();
+		trace.note_release(unanswered, snapshot(unanswered, target_id), settings, 10000);
+		trace.update(unanswered, settings, 11600);
+		const bool waits_for_answer = trace.finished().empty() && trace.tracked() == 1;
+		trace.update(unanswered, settings, 13100);
+		const bool refused = trace.finished().size() == 1 && trace.finished()[0].cause == cast_cause::refused && trace.finished()[0].answer == cast_outcome::unpaid;
+		trace.clear_finished();
+
+		world_view dead = fresh_view();
+		cast_snapshot gone = snapshot(dead, target_id);
+		gone.target_dead_before = true;
+		trace.note_release(dead, gone, settings, 20000);
+		trace.note_answer(cast_outcome::landed, 36);
+		trace.update(dead, settings, 21600);
+		const bool already_dead = trace.finished().size() == 1 && trace.finished()[0].cause == cast_cause::already_dead;
+		trace.clear_finished();
+
+		world_view distant = fresh_view();
+		cast_snapshot reach = snapshot(distant, target_id);
+		reach.out_of_range = true;
+		trace.note_release(distant, reach, settings, 30000);
+		trace.note_answer(cast_outcome::landed, 36);
+		trace.update(distant, settings, 31600);
+		const bool out_of_range = trace.finished().size() == 1 && trace.finished()[0].cause == cast_cause::out_of_range;
+		trace.clear_finished();
+
+		world_view fought = fresh_view();
+		const bot_time t0 = now_ms();   // a player's swing is stamped with the real clock: the release is no later
+		trace.note_release(fought, snapshot(fought, target_id), settings, t0);
+		trace.note_answer(cast_outcome::landed, 36);
+		hb::net::entity_entry stand_by = entry(hb::net::entity_op::stop, 5, {149, 127}, 0, hb::shared::action::damage_flag::none);
+		stand_by.kind = hb::shared::entity_kind::player;
+		hb::net::entity_entry swing = entry(hb::net::entity_op::attack, 5, {149, 127}, 0, hb::shared::action::damage_flag::none);
+		swing.kind = hb::shared::entity_kind::player;
+		swing.attack.target_dx = 1;
+		apply(fought, {hurt(target_id, 6), stand_by, swing});
+		trace.update(fought, settings, t0 + 200);
+		const bool shared = trace.finished().size() == 1 && trace.finished()[0].cause == cast_cause::shared;
+		checks.expect(absorbed && fizzled && waits_for_answer && refused && already_dead && out_of_range && shared, "cast trace: a hit entry with no damage is absorbed; a fizzle, an "
+			"unanswered release, a dead target, an aim out of range and a player fighting the target are their own causes");
+	}
+
+	// Two casts never share a hit: the next release closes the cast before; the casts followed at once are bounded by trace_tracked_casts
+	{
+		world_view view = fresh_view();
+		cast_tracker trace;
+		trace.note_release(view, snapshot(view, target_id), settings, 1000);
+		trace.note_answer(cast_outcome::landed, 36);
+		apply(view, {hurt(target_id, 5)});
+		trace.note_release(view, snapshot(view, target_id), settings, 2200);
+		trace.note_answer(cast_outcome::landed, 32);
+		trace.update(view, settings, 3800);
+		const bool first_landed = trace.finished().size() == 2 && trace.finished()[0].cause == cast_cause::landed && trace.finished()[0].damage == 5;
+		const bool second_none = trace.finished().size() == 2 && trace.finished()[1].cause == cast_cause::mana_no_damage && trace.finished()[1].damage == 0;
+		trace.clear_finished();
+
+		cast_tracker crowded;
+		for (int i = 0; i < 7; ++i) crowded.note_release(view, snapshot(view, target_id), settings, 10000 + i * 10);
+		const bool bounded = crowded.tracked() == static_cast<std::size_t>(settings.trace_tracked_casts) && crowded.finished().size() == 3;
+		magic_settings tight = settings;
+		tight.trace_tracked_casts = 2;
+		cast_tracker two;
+		for (int i = 0; i < 5; ++i) two.note_release(view, snapshot(view, target_id), tight, 10000 + i * 10);
+		checks.expect(first_landed && second_none && bounded && two.tracked() == 2, "cast trace: a release closes the cast before it, so one hit is credited once; "
+			"no more than trace_tracked_casts casts are followed at once");
+	}
+
+	// A ground cast has no target to move; a target out of view, or one whose id came back as another monster, is not read as damage
+	{
+		cast_tracker trace;
+		world_view ground = fresh_view();
+		cast_snapshot area = snapshot(ground, target_id);
+		area.target_id = 0;
+		area.has_target = false;
+		area.target_watched = false;
+		const seen_entity* neighbour = ground.find(other_id);
+		area.watch[0] = {neighbour->id, neighbour->life, neighbour->hits_taken, neighbour->damage_taken};
+		area.watched = 1;
+		trace.note_release(ground, area, settings, 1000);
+		trace.note_answer(cast_outcome::landed, 36);
+		apply(ground, {stand(other_id, {152, 128})});
+		trace.update(ground, settings, 1100);
+		trace.update(ground, settings, 2600);
+		const bool ground_ok = trace.finished().size() == 1 && trace.finished()[0].cause == cast_cause::mana_no_damage && !trace.finished()[0].moved && !trace.finished()[0].gone;
+		trace.clear_finished();
+
+		world_view left;
+		left.reset(own_id, self);
+		apply(left, {stand(other_id, {151, 128})});
+		world_view had = fresh_view();
+		trace.note_release(had, snapshot(had, target_id), settings, 5000);
+		trace.note_answer(cast_outcome::landed, 36);
+		trace.update(left, settings, 5100);
+		trace.update(left, settings, 6600);
+		const bool gone_ok = trace.finished().size() == 1 && trace.finished()[0].cause == cast_cause::target_moved && trace.finished()[0].gone
+			&& !trace.finished()[0].moved && trace.finished()[0].moved_after_ms == 100
+			&& cast_report_line(trace.finished()[0], "Magic Missile", "Slime", settings).find("target left view 100 ms after the release") != std::string::npos;
+		trace.clear_finished();
+
+		cast_snapshot unseen = snapshot(left, target_id);   // out of view at the release already
+		trace.note_release(left, unseen, settings, 8000);
+		trace.note_answer(cast_outcome::landed, 36);
+		trace.update(left, settings, 9600);
+		const bool unseen_ok = unseen.has_target && !unseen.target_watched && trace.finished().size() == 1 && trace.finished()[0].cause == cast_cause::target_moved;
+		trace.clear_finished();
+
+		world_view reused = fresh_view();
+		cast_snapshot other_life = snapshot(reused, target_id);
+		other_life.watch[0].life = 5;   // the id the snapshot saw was another monster's life
+		trace.note_release(reused, other_life, settings, 11000);
+		trace.note_answer(cast_outcome::landed, 36);
+		apply(reused, {hurt(target_id, 5)});
+		trace.update(reused, settings, 11100);
+		trace.update(reused, settings, 12600);
+		const bool reused_ok = trace.finished().size() == 1 && trace.finished()[0].damage == 0 && trace.finished()[0].cause == cast_cause::target_moved;
+		checks.expect(ground_ok && gone_ok && unseen_ok && reused_ok, "cast trace: a ground cast (no target) with no damage is mana spent with no damage seen, not a moved target; "
+			"a target that left view is target_moved; one out of view at the release too; damage on a reused id of another life is not credited",
+			std::format("ground {} gone {} unseen {} reused {}", ground_ok, gone_ok, unseen_ok, reused_ok));
+	}
+
+	// Stale casts are dropped, a full tracker makes room, and another task never finishes a cast still waiting for its answer
+	{
+		world_view view = fresh_view();
+		cast_tracker trace;
+		trace.note_release(view, snapshot(view, target_id), settings, 1000);
+		trace.update(view, settings, 1000 + 2 * (settings.trace_window_ms + settings.cast_answer_ms) + 1);
+		const bool stale = trace.finished().empty() && trace.tracked() == 0 && !trace.take_summary(1);
+
+		magic_settings one = settings;
+		one.trace_tracked_casts = 1;
+		cast_tracker lone;
+		lone.note_release(view, snapshot(view, target_id), one, 1000);
+		lone.note_release(view, snapshot(view, target_id), one, 1000 + 2 * (settings.trace_window_ms + settings.cast_answer_ms) + 1);
+		const bool stale_evicted = lone.finished().empty() && lone.tracked() == 1;
+		magic_settings two = settings;
+		two.trace_tracked_casts = 2;
+		cast_tracker pair;
+		pair.note_release(view, snapshot(view, target_id), two, 1000);
+		pair.note_answer(cast_outcome::landed, 36);
+		pair.note_release(view, snapshot(view, target_id), two, 2200);
+		pair.note_release(view, snapshot(view, target_id), two, 3400);
+		const bool evicted = pair.tracked() == 2 && pair.finished().size() == 1 && pair.finished()[0].answer == cast_outcome::landed;
+
+		cast_tracker owned;
+		const std::uint64_t first = owned.new_owner();
+		const std::uint64_t second = owned.new_owner();
+		owned.note_release(view, snapshot(view, target_id), settings, 1000, first);
+		owned.update(view, settings, 2600, second);
+		const bool dropped = owned.finished().empty() && owned.tracked() == 0;
+		owned.note_release(view, snapshot(view, target_id), settings, 4000, first);
+		owned.note_answer(cast_outcome::landed, 36);
+		owned.update(view, settings, 5600, second);
+		const bool answered_kept = owned.finished().size() == 1 && owned.finished()[0].cause == cast_cause::mana_no_damage;
+		checks.expect(stale && stale_evicted && evicted && dropped && answered_kept, "cast trace: a cast older than twice the window and answer time is dropped, not reported; a full tracker "
+			"drops a stale oldest or finishes a live one; an unanswered cast of a task that ended is dropped by the next task, an answered one is kept");
+	}
+
+	// The pit's area cast is traced: the hunt reads the decision before note_pit_cast clears area_cast on the release
+	{
+		pit_cast_book book;
+		book.area_cast = true;
+		const bool before = traces_attack_cast(false, false, book.area_cast);
+		note_pit_cast(book, cast_outcome::released, 1000);
+		checks.expect(before && !book.area_cast && !traces_attack_cast(false, false, book.area_cast) && !traces_attack_cast(true, true, true) && traces_attack_cast(false, true, false),
+			"cast trace: a pit's held area cast is traced when read before note_pit_cast (which clears area_cast); a shield never is; a cast at the target is");
+	}
+
+	// The feed lines and the summary
+	{
+		cast_tracker trace;
+		world_view view = fresh_view();
+		const cast_cause::type wanted[] = {cast_cause::landed, cast_cause::landed, cast_cause::mana_no_damage, cast_cause::fizzled};
+		for (int i = 0; i < 4; ++i)
+		{
+			const bot_time at = 1000 + i * 10000;
+			trace.note_release(view, snapshot(view, target_id), settings, at);
+			trace.note_answer(wanted[i] == cast_cause::fizzled ? cast_outcome::fizzled : cast_outcome::landed, 30);
+			if (wanted[i] == cast_cause::landed) apply(view, {hurt(target_id, 3)});
+			trace.update(view, settings, at + 1600);
+		}
+		const bool early = !trace.take_summary(5);
+		const auto summary = trace.take_summary(4);
+		const std::string line = summary ? cast_summary_line(*summary) : std::string();
+		const bool summed = summary && summary->casts == 4 && summary->by_cause[cast_cause::landed] == 2 && summary->by_cause[cast_cause::mana_no_damage] == 1
+			&& summary->by_cause[cast_cause::fizzled] == 1 && !trace.take_summary(1);
+		checks.expect(early && summed && line.starts_with("cast trace: 4 casts: 2 landed (0 of them shared), 1 fizzled, 1 no effect - mana_no_damage 1; 2 of 3 paid casts landed"),
+			"cast trace: the summary comes every trace_summary_casts casts, counts landed against no effect by cause and resets", line);
+		traced_cast no_effect;
+		no_effect.shot = snapshot(view, target_id);
+		no_effect.cause = cast_cause::mana_no_damage;
+		no_effect.mp_after = 36;
+		const std::string text = cast_report_line(no_effect, "Magic Missile", "Slime", settings);
+		checks.expect(text == "cast of Magic Missile at Slime (10021) from 3 tiles had no effect: mana spent, no damage seen (resisted, or a silent server exit) "
+			"[aim 150,127, hit chance 80%, MP 40 -> 36, target had taken 0 of 12 HP, 0 hits 0 damage seen in 1500 ms]", "cast trace: the no-effect line", text);
+	}
+
+	// The keys (d-167)
+	const std::filesystem::path dir = config_dir / "brain-check-config";
+	std::error_code ec;
+	std::filesystem::create_directories(dir, ec);
+	const auto load = [&dir](std::string_view text)
+	{
+		{
+			std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
+			out << text << '\n';
+		}
+		return load_or_create_config(dir);
+	};
+	const auto missing = load("{\"errands\": {\"health_base\": 6}}");
+	const auto tuned = load("{\"magic\": {\"trace_casts\": false, \"trace_window_ms\": 900, \"trace_move_ms\": 250, \"trace_tracked_casts\": 6, \"trace_summary_casts\": 50}}");
+	const bool bad = load("{\"magic\": {\"trace_window_ms\": 299}}") || load("{\"magic\": {\"trace_window_ms\": 20001}}") || load("{\"magic\": {\"trace_move_ms\": 49}}")
+		|| load("{\"magic\": {\"trace_move_ms\": 5001}}") || load("{\"magic\": {\"trace_tracked_casts\": 0}}") || load("{\"magic\": {\"trace_tracked_casts\": 9}}")
+		|| load("{\"magic\": {\"trace_summary_casts\": 1}}") || load("{\"magic\": {\"trace_summary_casts\": 1001}}");
+	checks.expect(missing && missing->magic.trace_casts && missing->magic.trace_window_ms == 1500 && missing->magic.trace_move_ms == 400
+		&& missing->magic.trace_tracked_casts == 4 && missing->magic.trace_summary_casts == 20 && tuned && !tuned->magic.trace_casts
+		&& tuned->magic.trace_window_ms == 900 && tuned->magic.trace_move_ms == 250 && tuned->magic.trace_tracked_casts == 6
+		&& tuned->magic.trace_summary_casts == 50 && !bad,
+		"cast trace config (HH-0763): trace_casts (on), trace_window_ms (1500, 300..20000), trace_move_ms (400, 50..5000), trace_tracked_casts (4, 1..8) and "
+		"trace_summary_casts (20, 2..1000) default, are read, and are refused out of range");
+}
+
 /// <summary>HH-0703 on the live run's cases: a monster's spell names its caster (world_view::on_npc_cast), the defence and a hit on the way
 /// scan only hitters, and a hitter it will not fight makes it run after unbeatable_hits_before_escape hits; the threat a ranged caster
 /// now adds moves no line for one helhound.</summary>
@@ -7011,6 +7401,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_detours(checks, *data, config);
 		check_churn(checks);
 		check_hitters(checks, *data, config);
+		check_cast_trace(checks, config_dir);
 		check_stamina_habits(checks, *data, config_dir);
 	}
 	check_social_config(checks, config_dir);

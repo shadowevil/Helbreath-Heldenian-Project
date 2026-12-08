@@ -360,6 +360,12 @@ private:
 	bool cast_on_self(task_context& context, std::optional<int> magic_id, bot_time now);
 	/// <summary>What a cast came to: the release counts as a swing on the target; the outcome goes to the brain.</summary>
 	void on_cast(task_context& context, cast_outcome outcome, bot_time now);
+	/// <summary>Whether the cast out is an attack cast the trace follows: the fight's cast at its target, or the pit's area cast.</summary>
+	bool traces_cast() const;
+	/// <summary>What the release now going out is, as the trace reads it later (HH-0763 item B).</summary>
+	cast_snapshot snapshot_cast(task_context& context) const;
+	/// <summary>Feeds the trace's finished casts: one thought for each that had no effect, and the summary every trace_summary_casts casts.</summary>
+	void feed_cast_trace(task_context& context, bot_time now);
 	/// <summary>Gives a cast up when the bot must move or the target is gone.</summary>
 	void abandon_cast(task_context& context);
 
@@ -571,6 +577,8 @@ private:
 	bool m_shield_pending = false;    // the cast out is a defence shield (its outcome counts toward m_shield_unconfirmed)
 	int m_shield_unconfirmed = 0;     // shield casts on this target no mana fall confirmed (magic.shield_retry_max)
 	bool m_cast_at_target = false;    // the cast out is aimed at the target (else a heal or shield on itself)
+	std::uint64_t m_trace_owner = 0;  // this task's token with the brain's cast trace (cast_tracker::new_owner)
+	bool m_cast_traced = false;      // the cast released is followed by the brain's cast trace, which its answer is owed to
 	std::optional<tile_pos> m_offset_aim;   // HH-0748: the cast out is an area cast at this ground tile (id 0), the target in its square, the caster out of it
 	int m_offset_reach = 1;                 // the area reach of that spell
 	int m_cast_distance = 1;          // drawn per target

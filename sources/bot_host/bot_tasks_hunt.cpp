@@ -148,6 +148,7 @@ task_result hunt_task::update(task_context& context, bot_time now)
 		if (on_spot_map && m_phase != phase::travel && m_phase != phase::ending && !begin_visit(context, now)) return task_result::running;
 	}
 	if (m_caster.active()) on_cast(context, m_caster.update(session, context.config.magic, context.random, now), now);
+	feed_cast_trace(context, now);
 	// Whatever took the phase from a pit (a retreat, a hazard or box-in walk, a death, a door, a drop) ended it: one exit for all (HH-0748)
 	if (m_pit.active && m_phase != phase::pit) end_pit(context, now, "another rule took over", true);
 	// A heal stands still to its release; a pit's held cast is re-aimed by update_pit
@@ -2564,6 +2565,7 @@ bool hunt_task::cast_on_self(task_context& context, std::optional<int> magic_id,
 void hunt_task::on_cast(task_context& context, cast_outcome outcome, bot_time now)
 {
 	if (outcome == cast_outcome::none) return;
+	const bool trace_release = outcome == cast_outcome::released && context.config.magic.trace_casts && traces_cast();   // before note_pit_cast clears the pit's area_cast
 	if (m_pit.active && !m_shield_pending)
 	{
 		// A pit's tag or area cast: the kill credit runs from any release; the area cast's line is what a reviewer counts live
@@ -2575,6 +2577,13 @@ void hunt_task::on_cast(task_context& context, cast_outcome outcome, bot_time no
 	}
 	if (outcome == cast_outcome::released)
 	{
+		m_cast_traced = trace_release;
+		if (m_cast_traced)
+		{
+			cast_tracker& trace = context.brain.cast_trace();
+			if (m_trace_owner == 0) m_trace_owner = trace.new_owner();
+			trace.note_release(context.session.navigation().view(), snapshot_cast(context), context.config.magic, now, m_trace_owner);
+		}
 		if (m_shield_pending) m_shield_cast_ms = now;   // the anti-recast window runs from the release
 		// A release at the target is a swing: kill credit and the courtesy count run from it
 		if (m_cast_at_target && m_target != 0)
@@ -2589,6 +2598,10 @@ void hunt_task::on_cast(task_context& context, cast_outcome outcome, bot_time no
 			++m_casts;
 		}
 		return;
+	}
+	if (std::exchange(m_cast_traced, false) && (outcome == cast_outcome::landed || outcome == cast_outcome::fizzled || outcome == cast_outcome::unpaid))
+	{
+		context.brain.cast_trace().note_answer(outcome, context.session.character().mp);
 	}
 	if (m_shield_pending)
 	{
@@ -2606,6 +2619,81 @@ void hunt_task::on_cast(task_context& context, cast_outcome outcome, bot_time no
 	context.brain.note_cast(outcome, now);
 	const magic_info* spell = context.data.magic(m_caster.magic_id());
 	hb::logger::debug<hb::log_channel::brain>("{}: cast of {} {}", context.session.account(), spell ? spell->name : "?", cast_outcome_name(outcome));
+}
+
+bool hunt_task::traces_cast() const
+{
+	return traces_attack_cast(m_shield_pending, m_cast_at_target && m_target != 0, m_pit.active && m_pit.cast.area_cast);
+}
+
+cast_snapshot hunt_task::snapshot_cast(task_context& context) const
+{
+	const navigator& nav = context.session.navigation();
+	const world_view& view = nav.view();
+	const bot_character& character = context.session.character();
+	const magic_info* spell = context.data.magic(m_caster.magic_id());
+	cast_snapshot shot;
+	shot.magic_id = m_caster.magic_id();
+	shot.from = nav.position();
+	shot.aim = m_caster.aim_tile();
+	shot.target_tile = shot.aim;
+	shot.mp_before = character.mp;
+	shot.distance = chebyshev(shot.from, shot.aim);
+	shot.out_of_range = !hb::shared::action::in_cast_range(shot.aim.x - shot.from.x, shot.aim.y - shot.from.y);
+	const auto watch = [&shot](const seen_entity& entity)
+	{
+		if (shot.watched < shot.watch.size()) shot.watch[shot.watched++] = {entity.id, entity.life, entity.hits_taken, entity.damage_taken};
+	};
+	if (m_cast_at_target && m_target != 0)
+	{
+		shot.target_id = m_target;
+		shot.has_target = true;
+		shot.config_id = m_target_config;
+		if (const seen_entity* target = view.find(m_target))
+		{
+			shot.target_tile = target->tile;
+			shot.damage_before = target->damage_taken;
+			shot.target_watched = true;
+			watch(*target);
+		}
+		else shot.target_dead_before = view.death_of(m_target) != nullptr;   // out of view already: not watched (a reused id would read as it), the tracker marks it gone
+		if (const npc_info* info = context.data.npc(m_target_config); info && spell)
+		{
+			shot.hp_max = info->hp_max;
+			shot.hit_chance = cast_chance(character, *spell) * spell_hit_chance(context.config.magic, character, *spell, *info);
+		}
+	}
+	if (spell && area_reach(*spell) > 0)
+	{
+		const int reach = area_reach(*spell);
+		for (const seen_entity* npc : view.npcs())
+		{
+			if (npc->id != shot.target_id && chebyshev(npc->tile, shot.aim) <= reach) watch(*npc);
+		}
+	}
+	shot.in_area = shot.watched;
+	return shot;
+}
+
+void hunt_task::feed_cast_trace(task_context& context, bot_time now)
+{
+	const magic_settings& magic = context.config.magic;
+	if (!magic.trace_casts) return;
+	cast_tracker& trace = context.brain.cast_trace();
+	if (trace.tracked() == 0 && trace.finished().empty()) return;
+	if (m_trace_owner == 0) m_trace_owner = trace.new_owner();
+	trace.update(context.session.navigation().view(), magic, now, m_trace_owner);
+	const std::string& account = context.session.account();
+	for (const traced_cast& cast : trace.finished())
+	{
+		// A landed, shared or fizzled cast is only counted (the summary): the feed carries the casts that cost mana and did nothing
+		if (cast.cause == cast_cause::landed || cast.cause == cast_cause::shared || cast.cause == cast_cause::fizzled) continue;
+		const magic_info* spell = context.data.magic(cast.shot.magic_id);
+		think(thought_kind::fight, account, cast_report_line(cast, spell ? spell->name : "?", npc_name(context.data, cast.shot.config_id), magic),
+			hb::logger::level::debug);
+	}
+	trace.clear_finished();
+	if (const auto summary = trace.take_summary(magic.trace_summary_casts)) think(thought_kind::fight, account, cast_summary_line(*summary));
 }
 
 void hunt_task::abandon_cast(task_context& context)

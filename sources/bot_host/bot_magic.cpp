@@ -15,7 +15,9 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <format>
 #include <random>
+#include <utility>
 
 namespace hb::bot_host
 {
@@ -770,6 +772,216 @@ bool spell_caster::free_hands(bot_session& session, const magic_settings& settin
 		m_release_sent_ms = now;
 	}
 	return false;
+}
+
+std::string_view cast_cause_name(cast_cause::type cause)
+{
+	switch (cause)
+	{
+	case cast_cause::landed:         return "landed";
+	case cast_cause::shared:         return "shared";
+	case cast_cause::fizzled:        return "fizzled";
+	case cast_cause::refused:        return "refused";
+	case cast_cause::already_dead:   return "already_dead";
+	case cast_cause::out_of_range:   return "out_of_range";
+	case cast_cause::target_moved:   return "target_moved";
+	case cast_cause::absorbed:       return "absorbed";
+	case cast_cause::mana_no_damage: return "mana_no_damage";
+	case cast_cause::count:          break;
+	}
+	return "?";
+}
+
+cast_cause::type classify_cast(const cast_observation& seen)
+{
+	if (seen.damage_seen || seen.killed) return seen.shared ? cast_cause::shared : cast_cause::landed;
+	if (seen.fizzled) return cast_cause::fizzled;
+	if (seen.target_dead_before) return cast_cause::already_dead;
+	if (seen.out_of_range) return cast_cause::out_of_range;
+	if (!seen.paid) return cast_cause::refused;
+	if (seen.hit_no_damage) return cast_cause::absorbed;
+	if (seen.target_moved) return cast_cause::target_moved;
+	return cast_cause::mana_no_damage;
+}
+
+/// <summary>How long after its release a cast is too old to read: the task that cast it was not ticking, and what the view saw since is not its.</summary>
+static bot_time stale_after_ms(const magic_settings& settings)
+{
+	return 2 * (static_cast<bot_time>(settings.trace_window_ms) + static_cast<bot_time>(settings.cast_answer_ms));
+}
+
+void cast_tracker::note_release(const world_view& view, const cast_snapshot& shot, const magic_settings& settings, bot_time now, std::uint64_t owner)
+{
+	for (std::size_t i = 0; i < m_count; ++i)
+	{
+		if (!m_casts[i].open) continue;
+		sample(view, m_casts[i], settings, now);
+		m_casts[i].open = false;
+	}
+	const std::size_t capacity = std::min(m_casts.size(), static_cast<std::size_t>(std::max(settings.trace_tracked_casts, 1)));
+	if (m_count >= capacity)
+	{
+		// Full: a stale oldest is dropped; else it is finished as it stands (answered or not) to make room
+		if (now - m_casts.front().sent_ms <= stale_after_ms(settings)) finish(m_casts.front());
+		std::move(m_casts.begin() + 1, m_casts.begin() + static_cast<std::ptrdiff_t>(m_count), m_casts.begin());
+		--m_count;
+	}
+	traced_cast& cast = m_casts[m_count++];
+	cast = traced_cast{};
+	cast.shot = shot;
+	cast.sent_ms = now;
+	cast.owner = owner;
+	if (shot.has_target && !shot.target_watched) cast.gone = true;   // out of view already at the release
+}
+
+void cast_tracker::note_answer(cast_outcome answer, int mp)
+{
+	for (std::size_t i = m_count; i-- > 0;)
+	{
+		traced_cast& cast = m_casts[i];
+		if (cast.answer != cast_outcome::released) continue;
+		cast.answer = answer;
+		cast.mp_after = mp;
+		return;
+	}
+}
+
+void cast_tracker::sample(const world_view& view, traced_cast& cast, const magic_settings& settings, bot_time now) const
+{
+	const cast_snapshot& shot = cast.shot;
+	int damage = 0;
+	int hits = 0;
+	for (std::size_t i = 0; i < shot.watched; ++i)
+	{
+		const cast_watch& watch = shot.watch[i];
+		const seen_entity* entity = view.find(watch.id);
+		if (entity && entity->life != watch.life) entity = nullptr;   // the id came back as another monster
+		if (const seen_death* death = view.death_of(watch.id); death && death->at_ms >= cast.sent_ms) cast.killed = true;
+		if (!entity)
+		{
+			if (i == 0 && shot.target_watched && !cast.killed && !cast.gone && now - cast.sent_ms <= static_cast<bot_time>(settings.trace_move_ms))
+			{
+				cast.gone = true;
+				cast.moved_after_ms = now - cast.sent_ms;
+			}
+			continue;
+		}
+		damage += std::max(entity->damage_taken - watch.damage, 0);
+		hits += std::max(entity->hits_taken - watch.hits, 0);
+		if (entity->player_last_ms && *entity->player_last_ms >= cast.sent_ms) cast.shared = true;
+		if (i == 0 && shot.target_watched && !cast.moved && entity->tile != shot.target_tile && now - cast.sent_ms <= static_cast<bot_time>(settings.trace_move_ms))
+		{
+			cast.moved = true;
+			cast.moved_to = entity->tile;
+			cast.moved_after_ms = now - cast.sent_ms;
+		}
+	}
+	cast.damage = std::max(cast.damage, damage);
+	cast.hits = std::max(cast.hits, hits);
+}
+
+void cast_tracker::finish(traced_cast& cast)
+{
+	cast_observation seen;
+	seen.paid = cast.answer == cast_outcome::landed;
+	seen.fizzled = cast.answer == cast_outcome::fizzled;
+	seen.damage_seen = cast.damage > 0;
+	seen.hit_no_damage = cast.hits > 0 && cast.damage == 0;
+	seen.killed = cast.killed;
+	seen.shared = cast.shared;
+	seen.target_dead_before = cast.shot.target_dead_before;
+	seen.out_of_range = cast.shot.out_of_range;
+	seen.target_moved = cast.moved || cast.gone;
+	cast.cause = classify_cast(seen);
+	cast.open = false;
+	if (cast.answer == cast_outcome::released) cast.answer = cast_outcome::unpaid;
+	++m_summary.casts;
+	++m_summary.by_cause[cast.cause];
+	m_summary.hit_chance_sum += cast.shot.hit_chance;
+	m_finished.push_back(cast);
+}
+
+void cast_tracker::update(const world_view& view, const magic_settings& settings, bot_time now, std::uint64_t owner)
+{
+	std::size_t kept = 0;
+	for (std::size_t i = 0; i < m_count; ++i)
+	{
+		traced_cast& cast = m_casts[i];
+		const bot_time age = now - cast.sent_ms;
+		if (age > stale_after_ms(settings)) continue;
+		if (cast.owner != owner && cast.answer == cast_outcome::released) continue;   // its task ended before the answer: not a refusal of this one's
+		if (cast.open)
+		{
+			sample(view, cast, settings, now);
+			if (age >= static_cast<bot_time>(settings.trace_window_ms)) cast.open = false;
+		}
+		const bool answered = cast.answer != cast_outcome::released;
+		const bool seen_effect = cast.damage > 0 || cast.killed;
+		const bool over = !cast.open || (seen_effect && answered);
+		const bool timed_out = age >= static_cast<bot_time>(settings.trace_window_ms) + static_cast<bot_time>(settings.cast_answer_ms);
+		if (over && (answered || timed_out))
+		{
+			finish(cast);
+			continue;
+		}
+		if (kept != i) m_casts[kept] = std::move(cast);
+		++kept;
+	}
+	m_count = kept;
+}
+
+std::optional<cast_summary> cast_tracker::take_summary(int every)
+{
+	if (m_summary.casts < std::max(every, 1)) return std::nullopt;
+	const cast_summary taken = m_summary;
+	m_summary = cast_summary{};
+	return taken;
+}
+
+std::string cast_report_line(const traced_cast& cast, std::string_view spell, std::string_view monster, const magic_settings& settings)
+{
+	const cast_snapshot& shot = cast.shot;
+	std::string why;
+	switch (cast.cause)
+	{
+	case cast_cause::already_dead:   why = "target already dead"; break;
+	case cast_cause::out_of_range:   why = "aim past the cast range (the server may clamp it)"; break;
+	case cast_cause::refused:        why = "refused (no MP fall, no fizzle)"; break;
+	case cast_cause::absorbed:       why = "hit seen with no damage (immune or absorbed)"; break;
+	case cast_cause::mana_no_damage: why = "mana spent, no damage seen (resisted, or a silent server exit)"; break;
+	case cast_cause::target_moved:
+		why = cast.moved ? std::format("target moved ({},{} -> {},{}) {} ms after the release", shot.target_tile.x, shot.target_tile.y,
+			cast.moved_to.x, cast.moved_to.y, cast.moved_after_ms)
+			: std::format("target left view {} ms after the release", cast.moved_after_ms);
+		break;
+	default: why = std::string(cast_cause_name(cast.cause)); break;
+	}
+	const std::string target = shot.target_id != 0 ? std::format("{} ({})", monster, shot.target_id) : std::format("a tile ({},{})", shot.aim.x, shot.aim.y);
+	return std::format("cast of {} at {} from {} tiles had no effect: {} [aim {},{}, hit chance {:.0f}%, MP {} -> {}, target had taken {} of {} HP, "
+		"{} hits {} damage seen in {} ms{}]", spell, target, shot.distance, why, shot.aim.x, shot.aim.y, shot.hit_chance * 100.0, shot.mp_before,
+		cast.mp_after, shot.damage_before, shot.hp_max, cast.hits, cast.damage, settings.trace_window_ms,
+		shot.in_area > 1 ? std::format(", {} in the area", shot.in_area) : std::string());
+}
+
+std::string cast_summary_line(const cast_summary& summary)
+{
+	const int landed = summary.by_cause[cast_cause::landed] + summary.by_cause[cast_cause::shared];
+	const int fizzled = summary.by_cause[cast_cause::fizzled];
+	const int refused = summary.by_cause[cast_cause::refused];
+	const int paid = summary.casts - fizzled - refused;
+	int no_effect = 0;
+	std::string causes;
+	for (int cause = cast_cause::refused; cause < cast_cause::count; ++cause)
+	{
+		const int count = summary.by_cause[static_cast<std::size_t>(cause)];
+		if (count == 0) continue;
+		no_effect += count;
+		if (!causes.empty()) causes += ", ";
+		causes += std::format("{} {}", cast_cause_name(static_cast<cast_cause::type>(cause)), count);
+	}
+	const double expected = summary.casts > 0 ? summary.hit_chance_sum / summary.casts * 100.0 : 0.0;
+	return std::format("cast trace: {} casts: {} landed ({} of them shared), {} fizzled, {} no effect{}{}; {} of {} paid casts landed, hit chance expected {:.0f}%",
+		summary.casts, landed, summary.by_cause[cast_cause::shared], fizzled, no_effect, causes.empty() ? "" : " - ", causes, landed, std::max(paid, 0), expected);
 }
 
 } // namespace hb::bot_host
