@@ -59,6 +59,8 @@ struct fighter
 	double max_hit_share = 0.0;
 	double max_kill_risk = 0.0;
 	int gate_min_level = 0;        // the gate holds from this level up
+	// HH-0763 (hunt.min_damage_over_regen; 0 = off): score_target takes no prey it would hurt slower than this many times its regeneration
+	double min_damage_over_regen = 0.0;
 };
 
 /// <summary>What the bot knows of its weapon arm: the swing time and the average damage of a swing.</summary>
@@ -77,6 +79,10 @@ struct weapon_arm
 /// Weapon damage: item_effect_value1 dice of item_effect_value2 sides plus value3 (the server's weapon dice, unverified for every
 /// weapon type); fists fist_damage.</remarks>
 weapon_arm weapon_of(const game_data& data, const bot_character& character);
+
+/// <summary>weapon_of's arm for item_id (0: fists), whether or not it is equipped: the weapon a caster would take out (HH-0763).</summary>
+/// <tags>planner, weapon, swing time</tags>
+weapon_arm arm_of(const game_data& data, const bot_character& character, int item_id);
 
 /// <summary>The average bare-hand hit: the server rolls dice(1, STR / 12), at least 1 (combat_manager.cpp attack setup).</summary>
 /// <tags>planner, weapon, fists</tags>
@@ -174,6 +180,36 @@ constexpr double fight_overrun_factor = 10.0;
 int unkillable_damage(const npc_info& npc, bot_time fight_ms, double share);
 constexpr bot_time npc_regen_interval_ms = 15000;   // fixed: the server's HpUpTime (game.h), an NPC's regeneration roll (entity_manager.cpp)
 
+/// <summary>A monster's average regeneration in HP a second (HH-0763): unkillable_damage's roll of 1..(hp_max - hp_min) / 2 + 5 each
+/// npc_regen_interval_ms, at its mean.</summary>
+/// <tags>planner, combat, regen</tags>
+double npc_regen_per_second(const npc_info& npc);
+
+/// <summary>The damage a second a fighter expects to deal: its damage a swing at prior_hit_chance, over its swing time (HH-0763).</summary>
+/// <tags>planner, combat</tags>
+double fighter_damage_per_second(const fighter& me);
+
+/// <summary>Whether damage_per_second beats margin times the monster's average regeneration (HH-0763). A margin at or below 0 is off.</summary>
+/// <tags>planner, combat, regen</tags>
+/// <remarks>2026-12-08 side run: bare-handed fights at about 0.3 damage/s against about 0.4 HP/s of regen ran to the give-up.</remarks>
+bool outpaces_regen(double damage_per_second, const npc_info& npc, double margin);
+
+/// <summary>Whether a fight under way is outpaced by the monster's regeneration (HH-0763): after check_seconds of fighting, and twice
+/// its expected time, the damage dealt in it (anyone's) came slower than margin times that regeneration. Margin at or below 0 is off;
+/// no damage at all is left to the zero-damage rules (dry swings and casts, unkillable_finding).</summary>
+/// <tags>planner, combat, regen, give up</tags>
+bool fight_outpaced(int damage, bot_time fighting_ms, double expected_seconds, const npc_info& npc, double margin, int check_seconds);
+
+/// <summary>Whether fight_outpaced may leave the target (HH-0763 review): not in a defence, not boxed in (no free side), and not while the
+/// target hits the bot (HH-0701: such a target is fought to the end; a losing fight is the retreat's and the escape's).</summary>
+/// <tags>planner, combat, regen, give up</tags>
+bool outpaced_leave_allowed(bool defending, bool free_side, bool hits_bot);
+
+/// <summary>Whether a spell fight has stopped paying (HH-0763): the steps back before a cast are spent (precast_step_back_max) and
+/// cut_off_interrupts casts in a row were cut off (0: never). The overrun fights cast into cut-offs at a 54% share, 7% log-wide.</summary>
+/// <tags>planner, combat, magic</tags>
+bool casting_cut_off(int step_backs, int step_back_max, int interrupts_in_row, int cut_off_interrupts);
+
 /// <summary>What the bot did in a fight it left on fight_overrun (HH-0755), for the unkillable report candidate: its combat mode, how it
 /// fought, what it sent and what came back. Counted since the target was last picked (fight_overrun's clock spans every fight with it).</summary>
 /// <tags>planner, combat, give up, report</tags>
@@ -223,6 +259,7 @@ namespace give_up
 		overrun,      // fight_overrun: it does not die
 		pack,         // a pack aggroed round the bot (HH-0686): it broke off to re-engage later
 		no_cast_tile, // no tile to cast from outside a no-attack area (HH-0760): its hits do not bring it back, it cannot be cast at from here
+		outpaced,     // its regeneration outpaces the hands the bot has left (HH-0763): its hits do not bring it back
 	};
 }
 

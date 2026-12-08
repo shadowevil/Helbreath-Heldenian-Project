@@ -339,6 +339,14 @@ private:
 	/// <summary>Leaves a target on fight_overrun: it does not die for the bot (logged as a report candidate, with the fight's
 	/// overrun_fight_text: HH-0755).</summary>
 	void give_up_unkillable(task_context& context, bot_time now, const seen_entity& target);
+	/// <summary>The fight with the target since its pick, as a give-up line reads it (overrun_fight_text: HH-0755, HH-0763).</summary>
+	overrun_fight fight_summary(const task_context& context, const seen_entity& target) const;
+	/// <summary>Whether the weapon a caster would take out (caster_hands' melee step; its fists when none) outpaces the target's regeneration
+	/// (outpaces_regen at hunt.min_damage_over_regen, HH-0763). True for a kind the data lacks.</summary>
+	bool hands_outpace(task_context& context, const seen_entity& target) const;
+	/// <summary>A spell fight turns from its casts (out of MP, or casting_cut_off): to the weapon when hands_outpace, else the target is
+	/// left (give_up::outpaced). weapon_ms > 0 holds the weapon that long (brain weapon_until); a target hitting the bot is fought on.</summary>
+	void turn_from_casting(task_context& context, const seen_entity& target, bot_time weapon_ms, std::string_view why, bot_time now);
 	/// <summary>The session's motions the server refused so far, every motion_reject reason summed (HH-0755).</summary>
 	static int motions_refused(const navigator& nav);
 	/// <summary>Follows the target's damage entries: its own landed hits and the zero-damage run (a weapon's wear only for a swing). False
@@ -566,6 +574,7 @@ private:
 	int m_offset_reach = 1;                 // the area reach of that spell
 	int m_cast_distance = 1;          // drawn per target
 	int m_interrupts_in_row = 0;
+	int m_cut_off_run = 0;            // the same run for casting_cut_off (HH-0763), which the kite's step back does not reset
 	int m_precast_step_backs = 0;     // HH-0739: steps back for a clear precast on this target, all its casts (magic.precast_step_back_max)
 	int m_no_attack_exits = 0;        // HH-0739: walks off a no-attack tile on this target; one past magic.no_attack_exit_max gives it up
 	int m_spell_roll_cast = -1;       // HH-0688: the release (m_casts) the slip below was rolled for: one roll a cast, -1 none yet

@@ -240,6 +240,8 @@ static void for_each_magic_key(settings_type& s, visitor&& visit)
 	visit("interrupt_back_off_tiles", s.interrupt_back_off_tiles, 0, 5);
 	visit("closing_tiles_per_second", s.closing_tiles_per_second, 0.0, 10.0);
 	visit("precast_step_back_max", s.precast_step_back_max, 0, 20);
+	visit("cut_off_interrupts", s.cut_off_interrupts, 0, 20);
+	visit("cut_off_weapon_seconds", s.cut_off_weapon_seconds, 1, 300);
 	visit("no_attack_exit_tiles", s.no_attack_exit_tiles, 2, 20);
 	visit("no_attack_exit_max", s.no_attack_exit_max, 1, 10);
 	visit("min_landed_share", s.min_landed_share, 0.05, 1.0);
@@ -448,6 +450,8 @@ static void for_each_hunt_key(settings_type& s, visitor&& visit)
 	visit("dawdle_slip_gross", s.dawdle_slip_gross, 0.0, 5.0);
 	visit("unkillable_damage_share", s.unkillable_damage_share, 0.0, 10.0);
 	visit("unkillable_zero_damage_attacks", s.unkillable_zero_damage_attacks, 0, 100);
+	visit("min_damage_over_regen", s.min_damage_over_regen, 0.0, 10.0);
+	visit("regen_check_seconds", s.regen_check_seconds, 1, 120);
 }
 
 /// <summary>The escape keys with their ranges (d-167, HH-0693), in one place for writing, reading and checking.</summary>

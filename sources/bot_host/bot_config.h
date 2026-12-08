@@ -319,6 +319,10 @@ struct magic_settings
 	double closing_tiles_per_second = 1.5; // how fast a monster closing in covers tiles (a precast waits when one would arrive within it): a
 	                                       // typical speed (pit monsters 0.9-1.5); the pit's gap uses the worst case, pit_closing_tiles_per_second
 	int precast_step_back_max = 4;         // steps back in a row for a clear precast before it casts anyway (a monster it cannot outrun)
+	int cut_off_interrupts = 2;            // HH-0763: with those steps back spent, casts cut off in a row before it stops casting at the target:
+	                                       // its weapon if that outpaces the monster's regen (hunt.min_damage_over_regen), else it leaves it (0..20; 0 never).
+	                                       // Its own run: the kite's step back (kite_after_interrupts) does not reset it
+	int cut_off_weapon_seconds = 20;       // how long it then fights with its weapon before it casts again (1..300)
 	int no_attack_exit_tiles = 8;          // a no-attack tile is left for one this many steps off at most (attack spells are dropped there)
 	int no_attack_exit_max = 2;            // walks off a no-attack tile on one target before it is given up
 	double min_landed_share = 0.3;         // the kill-time estimate never counts fewer than this share of casts as uninterrupted
@@ -607,6 +611,10 @@ struct hunt_settings
 	// most it can heal in the fight (unkillable_damage); short of it the bot fought too slowly, and only a log line says so (0..10; 0 reports all)
 	double unkillable_damage_share = 1.0;
 	int unkillable_zero_damage_attacks = 5; // ... or when this many landed casts and swings did no damage at all (0..100; 0 off)
+	// HH-0763: prey its hands (or spells) would hurt slower than this many times its average regeneration is not taken, and a caster
+	// out of casts does not turn to such hands: it leaves the target (0..10; 0 off). Bare hands do about 0.3 damage/s against 0.4 HP/s
+	double min_damage_over_regen = 1.5;
+	int regen_check_seconds = 10;         // a fight is measured against that regeneration after this long, and twice its expected time (1..120)
 };
 
 /// <summary>The escape (HH-0693): how long an NPC's swing at the bot's own tile, from any range, marks it as an attacker. That attacker

@@ -118,8 +118,13 @@ double fist_damage(int str)
 
 weapon_arm weapon_of(const game_data& data, const bot_character& character)
 {
+	return arm_of(data, character, equipped_weapon(data, character));
+}
+
+weapon_arm arm_of(const game_data& data, const bot_character& character, int item_id)
+{
 	weapon_arm arm;
-	arm.item_id = equipped_weapon(data, character);
+	arm.item_id = item_id;
 	const item_info* info = arm.item_id != 0 ? data.item(arm.item_id) : nullptr;
 	arm.damage = fist_damage(character.stats.str);
 	int delay = info ? calc::attack_delay(info->swing_speed, character.stats.str, 0) : 0;
@@ -152,6 +157,11 @@ target_score score_target(const npc_info& npc, const monster_stats* learned, con
 	if (gated && me.max_hit_share > 0.0 && npc.max_damage > me.max_hit_share * std::max(me.max_hp, 1))
 	{
 		score.why_not = "hits too hard";
+		return score;
+	}
+	if (!outpaces_regen(fighter_damage_per_second(me), npc, me.min_damage_over_regen))
+	{
+		score.why_not = "slower than its regen";
 		return score;
 	}
 
@@ -215,11 +225,49 @@ bool fight_overrun(bot_time fight_ms, double expected_seconds)
 	return static_cast<double>(fight_ms) > bound_ms;
 }
 
+/// <summary>The most one regeneration roll heals: the server's dice(1, (hp_max - hp_min) / 2 + 5) (entity_manager.cpp).</summary>
+static int most_regen_roll(const npc_info& npc)
+{
+	return std::max(npc.hp_max - npc.hp_min, 0) / 2 + 5;
+}
+
 int unkillable_damage(const npc_info& npc, bot_time fight_ms, double share)
 {
 	const bot_time rolls = std::max<bot_time>(fight_ms, 0) / npc_regen_interval_ms + 1;
-	const int most_heal = std::max(npc.hp_max - npc.hp_min, 0) / 2 + 5;
-	return static_cast<int>(std::ceil(std::max(share, 0.0) * (npc.hp_max + static_cast<double>(rolls) * most_heal)));
+	return static_cast<int>(std::ceil(std::max(share, 0.0) * (npc.hp_max + static_cast<double>(rolls) * most_regen_roll(npc))));
+}
+
+double npc_regen_per_second(const npc_info& npc)
+{
+	return (most_regen_roll(npc) + 1) / 2.0 * 1000.0 / npc_regen_interval_ms;
+}
+
+double fighter_damage_per_second(const fighter& me)
+{
+	return me.damage_per_swing * prior_hit_chance * 1000.0 / static_cast<double>(std::max<bot_time>(me.swing_ms, 1));
+}
+
+bool outpaces_regen(double damage_per_second, const npc_info& npc, double margin)
+{
+	return margin <= 0.0 || damage_per_second > margin * npc_regen_per_second(npc);
+}
+
+bool fight_outpaced(int damage, bot_time fighting_ms, double expected_seconds, const npc_info& npc, double margin, int check_seconds)
+{
+	const double floor_ms = std::max(check_seconds * 1000.0, 2000.0 * expected_seconds);
+	// No damage at all is the zero-damage rules' (dry swings, dry casts, HH-0755's unkillable report), not a slow fight
+	if (margin <= 0.0 || damage <= 0 || fighting_ms <= 0 || static_cast<double>(fighting_ms) < floor_ms) return false;
+	return !outpaces_regen(damage * 1000.0 / static_cast<double>(fighting_ms), npc, margin);
+}
+
+bool outpaced_leave_allowed(bool defending, bool free_side, bool hits_bot)
+{
+	return !defending && free_side && !hits_bot;
+}
+
+bool casting_cut_off(int step_backs, int step_back_max, int interrupts_in_row, int cut_off_interrupts)
+{
+	return cut_off_interrupts > 0 && step_backs >= step_back_max && interrupts_in_row >= cut_off_interrupts;
 }
 
 bool unkillable_finding(const overrun_fight& fight, int needed, int zero_damage_attacks)

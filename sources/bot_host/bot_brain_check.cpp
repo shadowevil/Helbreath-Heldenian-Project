@@ -528,6 +528,81 @@ static void check_fight_overrun(check_list& checks)
 		"unkillable: bare hands that do some damage are short of the bound; the bound alone decides with the zero rule off");
 }
 
+static void check_bad_fights(check_list& checks, const game_data& data)
+{
+	// HH-0763: a rabbit (8..20 HP) heals a roll of 1..11 each 15 s, 0.4 HP/s at the mean; a scorpion (31..36) 1..7, 0.27 HP/s
+	npc_info rabbit;
+	rabbit.hp_min = 8;
+	rabbit.hp_max = 20;
+	npc_info scorpion;
+	scorpion.hp_min = 31;
+	scorpion.hp_max = 36;
+	checks.expect(std::abs(npc_regen_per_second(rabbit) - 0.4) < 1e-9 && std::abs(npc_regen_per_second(scorpion) - 4.0 / 15.0) < 1e-9,
+		"regen: the mean roll of unkillable_damage's dice over the 15 s interval");
+	// The side run's bare-handed fights: about 0.3 damage/s against about 0.4 HP/s cannot be won; 1.5 times the regen is the bar
+	checks.expect(!outpaces_regen(0.3, rabbit, 1.5) && !outpaces_regen(0.59, rabbit, 1.5) && outpaces_regen(0.65, rabbit, 1.5)
+		&& outpaces_regen(0.0, rabbit, 0.0) && outpaces_regen(0.3, scorpion, 1.0),
+		"regen: 0.3 and 0.59 damage/s do not outpace a rabbit at 1.5x (0.6 HP/s), 0.65 does; margin 0 is off; 0.3 beats a scorpion's 0.27 at 1x");
+	// The leave: not in a defence, not boxed in, not while it hits the bot (HH-0701: fought to the end)
+	checks.expect(outpaced_leave_allowed(false, true, false) && !outpaced_leave_allowed(false, true, true) && !outpaced_leave_allowed(true, true, false)
+		&& !outpaced_leave_allowed(false, false, false),
+		"regen: an outpaced fight is left only off a defence, with a free side, and with the target not hitting the bot");
+	fighter slow;
+	slow.damage_per_swing = 1.0;
+	slow.swing_ms = 2000;
+	checks.expect(std::abs(fighter_damage_per_second(slow) - 0.3) < 1e-9, "regen: a fighter's damage a second is its swing at the prior hit chance over its swing time");
+	// The fight under way: measured only after the check time and twice the expected time, then against the regen
+	checks.expect(!fight_outpaced(3, 9999, 2.0, rabbit, 1.5, 10) && fight_outpaced(3, 10000, 2.0, rabbit, 1.5, 10)
+		&& !fight_outpaced(7, 10000, 2.0, rabbit, 1.5, 10) && !fight_outpaced(3, 15000, 8.0, rabbit, 1.5, 10)
+		&& fight_outpaced(3, 16000, 8.0, rabbit, 1.5, 10) && !fight_outpaced(0, 60000, 2.0, rabbit, 0.0, 10)
+		&& !fight_outpaced(0, 60000, 2.0, rabbit, 1.5, 10) && !fight_outpaced(-4, 10000, 2.0, rabbit, 1.5, 10) && !fight_outpaced(3, 0, 0.0, rabbit, 1.5, 1),
+		"regen: 3 damage in 10 s is outpaced by a rabbit (0.6 HP/s bar), 7 is not; an 8 s estimate waits 16 s; margin 0 never leaves; no "
+		"damage (or a restarted count) is the zero-damage rules', not this one; no fighting time is no verdict");
+	// bot-000180's bare-handed rabbit: 31 damage in 111 s (0.28/s) would have been left at the first check
+	checks.expect(fight_outpaced(3, 10000, 4.0, rabbit, 1.5, 10) && fight_outpaced(31, 111000, 4.0, rabbit, 1.5, 10),
+		"regen: bot-000180's bare-handed rabbit (31 damage in 111 s) is outpaced");
+	// The pick: prey its hands hurt slower than 1.5x its regen is refused; the gate is off at 0
+	if (const npc_info* rabbit_row = data.npc(1))
+	{
+		fighter weak{1, 300, 300, 1.0, 2000, 0.5};
+		weak.min_damage_over_regen = 1.5;
+		fighter armed = weak;
+		armed.damage_per_swing = 3.0;
+		armed.swing_ms = 624;
+		fighter ungated = weak;
+		ungated.min_damage_over_regen = 0.0;
+		const target_score refused = score_target(*rabbit_row, nullptr, weak, 3);
+		checks.expect(!refused.eligible && refused.why_not == "slower than its regen" && score_target(*rabbit_row, nullptr, armed, 3).eligible
+			&& score_target(*rabbit_row, nullptr, ungated, 3).eligible,
+			"regen: a rabbit is no prey for hands at 0.3 damage/s, is for a dagger, and the gate at 0 takes it", std::string(refused.why_not));
+	}
+	else checks.expect(false, "regen: the rabbit row (1) is in the data");
+	// Casting into cut-offs: only with the steps back spent and that many cut off in a row; 0 never
+	checks.expect(casting_cut_off(4, 4, 2, 2) && casting_cut_off(5, 4, 3, 2) && !casting_cut_off(3, 4, 5, 2) && !casting_cut_off(4, 4, 1, 2)
+		&& !casting_cut_off(4, 4, 9, 0) && casting_cut_off(0, 0, 2, 2),
+		"cut off: with 4 of 4 steps back spent, 2 cut off in a row stop the casts; not before the steps are spent, not after 1, never at 0; "
+		"a step-back budget of 0 is spent from the start");
+	checks.expect(!attacker_overrides(give_up::outpaced) && leave_entry_hold(false, attacker_overrides(give_up::outpaced), true) == leave_hold::hard,
+		"give-up: a target its regen outpaces is not undone by the monster hitting the bot");
+	// arm_of: the arm of an item in the bag, equipped or not, as weapon_of reads the equipped one
+	bot_character character = level_one(data);
+	character.bag[0] = item_slot{.item_id = 1, .count = 1};   // dagger, not equipped
+	const weapon_arm bagged = arm_of(data, character, 1);
+	const weapon_arm hands = weapon_of(data, character);
+	checks.expect(bagged.item_id == 1 && bagged.damage == 3.0 && bagged.swing_ms == 624 && hands.item_id == 0 && arm_of(data, character, 0).damage == hands.damage,
+		"arm_of: a dagger in the bag reads as the equipped one would (3.0 a swing, 624 ms); item 0 is the fists");
+	// The real fists arm at the prior hit chance (0.6) clears a rabbit's 0.6 HP/s bar, though bare hands measured about 0.3 damage/s: the
+	// pick gate and the weapon switch pass them, and only the measured fight (fight_outpaced) leaves such a fight, and only while the
+	// target does not hit the bot. A known limit
+	fighter fists;
+	fists.damage_per_swing = hands.damage;
+	fists.swing_ms = hands.swing_ms;
+	const double fists_rate = fighter_damage_per_second(fists);
+	checks.expect(fists_rate > 0.3 && outpaces_regen(fists_rate, rabbit, 1.5),
+		"regen: the prior reads a level-1 bot's fists above the rabbit's bar; the measured rate is what leaves", std::format("{:.2f} damage/s, "
+		"{} ms x {:.1f}", fists_rate, hands.swing_ms, hands.damage));
+}
+
 static void check_give_ups(check_list& checks)
 {
 	// HH-0664 review 3: an attacker undid the dry-swing give-up on every hit, and fight_overrun restarted with each pick
@@ -4095,6 +4170,19 @@ static void check_magic_config(check_list& checks, const std::filesystem::path& 
 	checks.expect(missing && missing->hunt.unkillable_damage_share == 1.0 && missing->hunt.unkillable_zero_damage_attacks == 5 && unkillable_tuned
 		&& unkillable_tuned->hunt.unkillable_damage_share == 0.0 && unkillable_tuned->hunt.unkillable_zero_damage_attacks == 0 && !unkillable_bad,
 		"hunt config (HH-0755): unkillable_damage_share (1, 0..10) and unkillable_zero_damage_attacks (5, 0..100) default, are read, and are refused out of range");
+	// HH-0763: the regen and cut-off keys (d-167)
+	const auto regen_tuned = load("{\"hunt\": {\"min_damage_over_regen\": 0.0, \"regen_check_seconds\": 30}, "
+		"\"magic\": {\"cut_off_interrupts\": 0, \"cut_off_weapon_seconds\": 60}}");
+	const bool regen_bad = load("{\"hunt\": {\"min_damage_over_regen\": -0.5}}") || load("{\"hunt\": {\"min_damage_over_regen\": 10.5}}")
+		|| load("{\"hunt\": {\"regen_check_seconds\": 0}}") || load("{\"hunt\": {\"regen_check_seconds\": 121}}")
+		|| load("{\"magic\": {\"cut_off_interrupts\": -1}}") || load("{\"magic\": {\"cut_off_interrupts\": 21}}")
+		|| load("{\"magic\": {\"cut_off_weapon_seconds\": 0}}") || load("{\"magic\": {\"cut_off_weapon_seconds\": 301}}");
+	checks.expect(missing && missing->hunt.min_damage_over_regen == 1.5 && missing->hunt.regen_check_seconds == 10
+		&& missing->magic.cut_off_interrupts == 2 && missing->magic.cut_off_weapon_seconds == 20 && regen_tuned
+		&& regen_tuned->hunt.min_damage_over_regen == 0.0 && regen_tuned->hunt.regen_check_seconds == 30
+		&& regen_tuned->magic.cut_off_interrupts == 0 && regen_tuned->magic.cut_off_weapon_seconds == 60 && !regen_bad,
+		"config (HH-0763): min_damage_over_regen (1.5, 0..10), regen_check_seconds (10, 1..120), cut_off_interrupts (2, 0..20) and "
+		"cut_off_weapon_seconds (20, 1..300) default, are read, and are refused out of range");
 	const bool hands_ok = hands && !hands->magic.wait_for_mana && hands->magic.melee_linger_seconds == 5 && hands->magic.spot_mana_cover == 0.5
 		&& hands->magic.loadout_check_ms == defaults.loadout_check_ms && !too_eager && !over_cover;
 	checks.expect(hands_ok, "magic config (HH-0687): the hands keys are read, a loadout check under 500 ms or a mana cover past 1 fails the load");
@@ -6299,6 +6387,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_spots(checks, *data);
 		check_resting(checks, *data);
 		check_weapon(checks, *data);
+		check_bad_fights(checks, *data);
 		check_citizenship(checks, *data);
 		check_survival_items(checks, *data);
 		check_death_memory(checks, *data);

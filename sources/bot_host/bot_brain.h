@@ -172,6 +172,13 @@ public:
 	bool social_hold(bot_time now) const { return m_social.holding(now); }
 	/// <summary>Sets a caster's hands at the next tick rather than at the next check (a fight that just ran out of mana).</summary>
 	void hands_now() { m_next_loadout_ms = 0; }
+	/// <summary>Fights with its weapon until until_ms, its hands set at the next tick (HH-0763: casts cut off with the steps back spent);
+	/// casting() is false till then, as after unpaid casts.</summary>
+	void weapon_until(bot_time until_ms)
+	{
+		if (until_ms > m_cast_backoff_until_ms) m_cast_backoff_until_ms = until_ms;
+		hands_now();
+	}
 	/// <summary>The cast gear item ids the server refused to equip (HH-0687): collected by update_loadout from the session's refusals and
 	/// kept for the run, across errands and sessions, so an errand never buys one again (cast_gear_offers).</summary>
 	const std::vector<int>& refused_cast_gear() const { return m_refused_gear; }

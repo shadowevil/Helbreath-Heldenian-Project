@@ -214,26 +214,7 @@ void hunt_task::give_up_unkillable(task_context& context, bot_time now, const se
 	const auto earlier = m_ignored.find(m_target);
 	if (earlier == m_ignored.end() || earlier->second.life != m_target_life || !earlier->second.overrun_noted)   // once an entry's life (HH-0736)
 	{
-		// What it sent and what came back (HH-0755): a mode or a refusal the host can see shows here
-		const bot_character& character = context.session.character();
-		const auto casts = [&](cast_outcome outcome) { return m_target_casts[static_cast<std::size_t>(outcome)]; };
-		overrun_fight fight;
-		fight.combat_mode = character.combat_mode_text();
-		fight.by_spell = m_by_spell;
-		fight.fists = weapon_of(context.data, character).item_id == 0;
-		fight.swings = m_swings;
-		fight.casts = m_casts;
-		fight.landed = casts(cast_outcome::landed);
-		fight.fizzled = casts(cast_outcome::fizzled);
-		fight.interrupted = casts(cast_outcome::interrupted);
-		fight.unanswered = casts(cast_outcome::unpaid) + casts(cast_outcome::refused) + casts(cast_outcome::abandoned);
-		fight.hits = std::max(target.hits_taken - m_pick_hits, 0);   // a view entry made afresh restarts its counts
-		fight.damage = std::max(target.damage_taken - m_pick_damage, 0);
-		fight.dry = m_dry_swings;
-		fight.dry_limit = m_dry_limit;
-		fight.step_backs = m_precast_step_backs;
-		fight.no_attack_exits = m_no_attack_exits;
-		fight.refused = std::max(motions_refused(context.session.navigation()) - m_refused_at_pick, 0);
+		const overrun_fight fight = fight_summary(context, target);
 		// Only a monster that outlived the damage it could take, or took none from attacks that landed, is a finding; short of that the
 		// fight was slow (HH-0755). Damage and healing both count from the pick
 		const hunt_settings& rules = context.config.hunt;
@@ -255,6 +236,67 @@ void hunt_task::give_up_unkillable(task_context& context, bot_time now, const se
 	}
 	drop_target(context, now, unkillable_ignore_ms, give_up::overrun, "it does not die");
 	roam(context, now, tile, retreat_distance);
+}
+
+overrun_fight hunt_task::fight_summary(const task_context& context, const seen_entity& target) const
+{
+	// What it sent and what came back (HH-0755): a mode or a refusal the host can see shows here
+	const bot_character& character = context.session.character();
+	const auto casts = [&](cast_outcome outcome) { return m_target_casts[static_cast<std::size_t>(outcome)]; };
+	overrun_fight fight;
+	fight.combat_mode = character.combat_mode_text();
+	fight.by_spell = m_by_spell;
+	fight.fists = weapon_of(context.data, character).item_id == 0;
+	fight.swings = m_swings;
+	fight.casts = m_casts;
+	fight.landed = casts(cast_outcome::landed);
+	fight.fizzled = casts(cast_outcome::fizzled);
+	fight.interrupted = casts(cast_outcome::interrupted);
+	fight.unanswered = casts(cast_outcome::unpaid) + casts(cast_outcome::refused) + casts(cast_outcome::abandoned);
+	fight.hits = std::max(target.hits_taken - m_pick_hits, 0);   // a view entry made afresh restarts its counts
+	fight.damage = std::max(target.damage_taken - m_pick_damage, 0);
+	fight.dry = m_dry_swings;
+	fight.dry_limit = m_dry_limit;
+	fight.step_backs = m_precast_step_backs;
+	fight.no_attack_exits = m_no_attack_exits;
+	fight.refused = std::max(motions_refused(context.session.navigation()) - m_refused_at_pick, 0);
+	return fight;
+}
+
+bool hunt_task::hands_outpace(task_context& context, const seen_entity& target) const
+{
+	const npc_info* info = context.data.npc(target.config_id);
+	if (!info) return true;
+	bot_session& session = context.session;
+	const bot_character& character = session.character();
+	const hands_step hands = caster_hands(context.data, character, hands_mode::melee, session.refused_equips());
+	const int item = hands.equip >= 0 ? character.bag[static_cast<std::size_t>(hands.equip)].item_id : equipped_weapon(context.data, character);
+	const weapon_arm arm = arm_of(context.data, character, item);
+	fighter hands_fighter;
+	hands_fighter.damage_per_swing = arm.damage;
+	hands_fighter.swing_ms = arm.swing_ms;
+	return outpaces_regen(fighter_damage_per_second(hands_fighter), *info, context.config.hunt.min_damage_over_regen);
+}
+
+void hunt_task::turn_from_casting(task_context& context, const seen_entity& target, bot_time weapon_ms, std::string_view why, bot_time now)
+{
+	m_interrupts_in_row = 0;
+	m_cut_off_run = 0;
+	if (!hands_outpace(context, target) && !hits_me(context, target, now))
+	{
+		const tile_pos tile = target.tile;
+		drop_target(context, now, ignore_gave_up_ms, give_up::outpaced, std::format("{}, and its weapon would hurt it slower than it heals", why));
+		roam(context, now, tile, retreat_distance);
+		return;
+	}
+	m_by_spell = false;
+	if (weapon_ms > 0)
+	{
+		context.brain.weapon_until(now + weapon_ms);
+		hb::logger::debug<hb::log_channel::brain>("{}: turns to its weapon at {} ({}) for {} s: {}", context.session.account(),
+			npc_name(context.data, m_target_config), m_target, weapon_ms / 1000, why);
+	}
+	else context.brain.hands_now();
 }
 
 int hunt_task::motions_refused(const navigator& nav)
@@ -1313,8 +1355,10 @@ bool hunt_task::scan(task_context& context, bot_time now)
 			}
 			mana_factor = by_cast->mana_factor;
 		}
+		// A fight slower than the monster's regeneration is not taken (HH-0763)
+		mine.min_damage_over_regen = hunt_rules.min_damage_over_regen;
 		// The prey gate is for new prey: what hits the bot, or a defence, is fought as before (a refusal would only add escapes, HH-0729)
-		if (hitter || attacker || m_defend || boxed) mine.max_hit_share = mine.max_kill_risk = 0.0;
+		if (hitter || attacker || m_defend || boxed) mine.max_hit_share = mine.max_kill_risk = mine.min_damage_over_regen = 0.0;
 		const prey_check check = check_prey(*info, learned, mine, distance, others);
 		if (check.held_back_by_hp) ++held_back;
 		if (!(check.score.eligible || boxed))
@@ -1477,6 +1521,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	m_by_spell = by_spell;   // no spell affordable now (a potion is due): fight_by_spell waits for the MP or turns to the weapon
 	m_cast_distance = random_between(context.random, magic.cast_distance_min, magic.cast_distance_max);
 	m_interrupts_in_row = 0;
+	m_cut_off_run = 0;
 	m_precast_step_backs = 0;
 	m_shield_unconfirmed = 0;
 	m_offset_aim.reset();
@@ -1707,6 +1752,23 @@ void hunt_task::update_fight(task_context& context, bot_time now)
 	{
 		give_up_unkillable(context, now, *target);
 		return;
+	}
+	// A fight its damage cannot win against the monster's regeneration is left long before the overrun (HH-0763); one hitting the bot is
+	// fought on (HH-0701, as below), and so is one in a defence or boxed in
+	const npc_info* info = context.data.npc(m_target_config);
+	if (info && m_first_swing_ms && outpaced_leave_allowed(m_defend, nav.free_sides(now) > 0, hits_me(context, *target, now)))
+	{
+		const hunt_settings& rules = context.config.hunt;
+		const int damage = target->damage_taken - m_pick_damage;
+		const bot_time fighting_ms = now - *m_first_swing_ms;
+		if (fight_outpaced(damage, fighting_ms, m_expected_kill_s, *info, rules.min_damage_over_regen, rules.regen_check_seconds))
+		{
+			const tile_pos tile = target->tile;
+			drop_target(context, now, ignore_gave_up_ms, give_up::outpaced, std::format("{} damage in {:.0f} s, slower than it heals ({:.2f} HP/s){}",
+				damage, fighting_ms / 1000.0, npc_regen_per_second(*info), overrun_fight_text(fight_summary(context, *target))));
+			roam(context, now, tile, retreat_distance);
+			return;
+		}
 	}
 	if (target->hits_taken - m_hits_at_pick > m_swings)
 	{
@@ -2269,8 +2331,14 @@ void hunt_task::fight_by_spell(task_context& context, const seen_entity& target,
 	if (!context.brain.casting(session, now))
 	{
 		// Out of MP (or backing off): the weapon from here, out of the bag now rather than at the next check (the brain's, HH-0687)
-		m_by_spell = false;
-		context.brain.hands_now();
+		turn_from_casting(context, target, 0, "out of casts", now);
+		return;
+	}
+	// Casts cut off with its steps back spent (HH-0763: 54% of casts cut off in the overrun fights, 7% log-wide): no more casts into them
+	if (casting_cut_off(m_precast_step_backs, magic.precast_step_back_max, m_cut_off_run, magic.cut_off_interrupts))
+	{
+		turn_from_casting(context, target, static_cast<bot_time>(magic.cut_off_weapon_seconds) * 1000, std::format("{} casts cut off in a row "
+			"after {} steps back", m_cut_off_run, m_precast_step_backs), now);
 		return;
 	}
 	const tile_pos from = nav.position();
@@ -2498,8 +2566,12 @@ void hunt_task::on_cast(task_context& context, cast_outcome outcome, bot_time no
 		m_shield_pending = false;
 		m_shield_unconfirmed = outcome == cast_outcome::landed ? 0 : m_shield_unconfirmed + 1;
 	}
-	if (outcome == cast_outcome::interrupted) ++m_interrupts_in_row;
-	else if (outcome == cast_outcome::landed) m_interrupts_in_row = 0;
+	if (outcome == cast_outcome::interrupted)
+	{
+		++m_interrupts_in_row;
+		++m_cut_off_run;
+	}
+	else if (outcome == cast_outcome::landed) m_interrupts_in_row = m_cut_off_run = 0;
 	if (m_cast_at_target && m_target != 0) ++m_target_casts[static_cast<std::size_t>(outcome)];
 	context.brain.note_cast(outcome, now);
 	const magic_info* spell = context.data.magic(m_caster.magic_id());
