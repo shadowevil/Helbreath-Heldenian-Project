@@ -522,6 +522,27 @@ std::string_view drained(const travel_settings& settings, int depth, int health_
 	return {};
 }
 
+bool spot_reachable(const map_grid& grid, tile_pos from, const hunting_spot& spot)
+{
+	constexpr int samples = 5;   // a side: samples x samples tiles
+	for (int i = 0; i < samples; ++i)
+	{
+		for (int j = 0; j < samples; ++j)
+		{
+			const tile_pos tile{spot.x + spot.width * (2 * i + 1) / (2 * samples), spot.y + spot.height * (2 * j + 1) / (2 * samples)};
+			if (grid.walkable(tile.x, tile.y) && grid.statically_reachable(from, tile)) return true;
+		}
+	}
+	return false;
+}
+
+bool william_lands_in_reach(const william_trip& trip, const hunting_spot& spot, map_cache& maps)
+{
+	if (trip.dest_map != spot.map || trip.landing.x < 0 || trip.landing.y < 0) return true;
+	const map_grid* grid = maps.get(spot.map);
+	return !grid || spot_reachable(*grid, trip.landing, spot);
+}
+
 /// <summary>rank_spots with the no-potion danger limit applied (potion_limit) or not, and the strongest-kind rule (strong_rule) or not.</summary>
 static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, const game_data& data, const std::vector<hunting_spot>& spots,
 	const travel_input& input, bool potion_limit, bool strong_rule)
@@ -547,6 +568,8 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 		std::optional<int> cost;
 		int depth = 0;
 		std::vector<danger_zone> zones;
+		const map_grid* grid = nullptr;   // set only when arrivals is known
+		std::vector<tile_pos> arrivals;   // where it would stand on the map: its position, or the last door's landing tiles
 	};
 	std::map<std::string, map_reach, std::less<>> reach;
 	const auto reach_of = [&](const std::string& map) -> const map_reach&
@@ -556,6 +579,27 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 		map_reach entry;
 		const auto route = find_map_route(world, input.current_map, map, level, enemy);
 		if (route) entry.cost = route->empty() ? 0 : map_route_cost(world, *route);
+		if (route && input.maps)
+		{
+			if (route->empty())
+			{
+				if (input.position) entry.arrivals.push_back(*input.position);
+			}
+			else
+			{
+				// A door to the initial point (-1,-1) lands anywhere: not checked, the hunt's arrival books it if need be
+				const std::string& last = route->size() >= 2 ? (*route)[route->size() - 2] : input.current_map;
+				bool anywhere = false;
+				for (const teleport_row& row : world.teleports_from(last))
+				{
+					if (row.dest_map != map) continue;
+					if (row.dest.x < 0 || row.dest.y < 0) anywhere = true;
+					else entry.arrivals.push_back(row.dest);
+				}
+				if (anywhere) entry.arrivals.clear();
+			}
+			if (!entry.arrivals.empty()) entry.grid = input.maps->get(map);
+		}
 		// Doors from its town; with no route from there, the doors from where it stands (never 0 for an unknown depth)
 		entry.depth = doors_from(world, input.home_town, map, level, enemy).value_or(route ? static_cast<int>(route->size()) : 0);
 		entry.zones = danger_zones(data, {map}, level, input.me.max_hp);
@@ -613,6 +657,12 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 		if (!where.cost)
 		{
 			out.why_not = "unreachable";
+			continue;
+		}
+		if (where.grid && std::none_of(where.arrivals.begin(), where.arrivals.end(),
+			[&](tile_pos from) { return spot_reachable(*where.grid, from, spot); }))
+		{
+			out.why_not = why_not_region;
 			continue;
 		}
 		if (!spot.random_cell && std::any_of(where.zones.begin(), where.zones.end(),
@@ -806,7 +856,7 @@ std::optional<william_trip> william_route(const travel_settings& settings, const
 		const int via = hall_cost + settings.william_door_cost + (onward->empty() ? 0 : map_route_cost(world, *onward));
 		const int saving = direct ? (direct->empty() ? 0 : map_route_cost(world, *direct)) - via : settings.william_min_saving;
 		if (saving < settings.william_min_saving || (best && saving <= best->saving)) continue;
-		best = william_trip{row.id, hall, row.dest_map, row.cost, saving};
+		best = william_trip{row.id, hall, row.dest_map, row.cost, saving, {row.dest_x, row.dest_y}};
 	}
 	return best;
 }

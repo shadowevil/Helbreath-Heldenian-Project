@@ -374,21 +374,6 @@ task_result hunt_task::update_travel(task_context& context, bot_time now)
 	return task_result::running;
 }
 
-/// <summary>Whether any of a few tiles spread over the spot is walkable and reachable from where the bot stands.</summary>
-static bool spot_reachable(const map_grid& grid, tile_pos from, const hunting_spot& spot)
-{
-	constexpr int samples = 5;   // a side: samples x samples tiles
-	for (int i = 0; i < samples; ++i)
-	{
-		for (int j = 0; j < samples; ++j)
-		{
-			const tile_pos tile{spot.x + spot.width * (2 * i + 1) / (2 * samples), spot.y + spot.height * (2 * j + 1) / (2 * samples)};
-			if (grid.walkable(tile.x, tile.y) && grid.statically_reachable(from, tile)) return true;
-		}
-	}
-	return false;
-}
-
 bool hunt_task::begin_visit(task_context& context, bot_time now)
 {
 	if (m_defend || m_visit_since_ms) return true;
@@ -397,7 +382,8 @@ bool hunt_task::begin_visit(task_context& context, bot_time now)
 	const map_grid* grid = context.world.maps.get(m_spot.map);
 	if (grid && !spot_reachable(*grid, session.navigation().position(), m_spot))
 	{
-		// A part of the map its door does not lead to (dglv2's islands): booked as a long visit with nothing, so the estimate drops
+		// A part of the map its door does not lead to (dglv2's islands): the ranking refuses these (HH-0759), so this is the backstop for
+		// a door to the initial point or a bot moved since it chose; booked as a long visit with nothing, so the estimate drops
 		report_candidate(session.account(), "unreachable_spot", std::format("spot {} cannot be reached from ({},{}); booked as {} s with no exp",
 			m_spot.key(), session.navigation().position().x, session.navigation().position().y, context.config.travel.unreachable_seconds),
 			"should the catalogue drop this spot");

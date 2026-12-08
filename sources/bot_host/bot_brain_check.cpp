@@ -41,6 +41,7 @@
 #include <limits>
 #include <optional>
 #include <random>
+#include <set>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -4244,6 +4245,110 @@ static bot_character sweep_caster(const game_data& data, const magic_settings& m
 	return character;
 }
 
+/// <summary>HH-0759: dglv2's static regions are joined only by doors on the map, which the navigator does not take. On the real grid, from
+/// each side's door into dglv2 and from a tile on the map, a dglv2 spot the ranking keeps is walkable from the arrival (spot_reachable),
+/// one it is not walkable to is never kept, and each side has a spot of each kind.</summary>
+static void check_spot_regions(check_list& checks, const game_data& data, const bot_config& config, spot_catalogue& catalogue, map_cache& maps)
+{
+	const std::vector<hunting_spot>& spots = catalogue.spots();
+	const map_grid* grid = maps.get("dglv2");
+	checks.expect(grid != nullptr, "spot regions (HH-0759): dglv2's tile map loads", "");
+	if (!grid) return;
+	struct side
+	{
+		std::string_view town;
+		std::string_view from_map;
+		tile_pos arrival;
+	};
+	const side sides[] = {{"aresden", "aresdend1", {464, 460}}, {"elvine", "elvined1", {35, 38}}, {"elvine", "dglv2", {62, 75}}};
+	for (const side& each : sides)
+	{
+		travel_input input = sweep_input(data, config, each.town, 100, false);
+		input.current_map = std::string(each.from_map);
+		input.position = each.arrival;   // used only when it stands on dglv2
+		input.maps = &maps;
+		const std::vector<spot_rank> ranks = rank_spots(config.travel, data, spots, input);
+		int open = 0;
+		int walled = 0;
+		int region_refused = 0;
+		std::string wrong;
+		for (const spot_rank& rank : ranks)
+		{
+			const hunting_spot& spot = spots[rank.index];
+			if (spot.map != "dglv2") continue;
+			const bool walkable = spot_reachable(*grid, each.arrival, spot);
+			if (walkable) ++open;
+			else ++walled;
+			const bool by_region = rank.why_not == why_not_region;
+			region_refused += by_region ? 1 : 0;
+			if ((!walkable && rank.eligible) || (by_region && walkable)) wrong += std::format(" {}", spot.key());
+		}
+		checks.expect(wrong.empty() && open > 0 && walled > 0 && region_refused > 0,
+			std::format("spot regions (HH-0759): {} from {} ({},{}): no dglv2 spot kept that cannot be walked to from the arrival", each.town,
+				each.from_map, each.arrival.x, each.arrival.y),
+			std::format("{} walkable, {} not ({} refused for it); wrong:{}", open, walled, region_refused, wrong.empty() ? " none" : wrong));
+	}
+
+	// Every other map: the region rule closes no spot off dglv2 from either town, at a spread of levels (a door's landing tile in a
+	// pocket would close a whole map with no report line). The sweep leaves its position unset, so the town it starts on is not checked
+	// by region: the town counts too
+	std::set<std::string> closed_maps;
+	for (std::string_view town : {"aresden", "elvine"})
+	{
+		for (int level = 1; level <= 180; level += 11)
+		{
+			travel_input input = sweep_input(data, config, town, level, false);
+			input.maps = &maps;
+			for (const spot_rank& rank : rank_spots(config.travel, data, spots, input))
+			{
+				const std::string& map = spots[rank.index].map;
+				if (rank.why_not == why_not_region && map != "dglv2") closed_maps.insert(map);
+			}
+		}
+	}
+	std::string closed;
+	for (const std::string& map : closed_maps) closed += " " + map;
+	checks.expect(closed_maps.empty(), "spot regions (HH-0759): the region rule closes spots on no map but dglv2, from either town at any level",
+		std::format("maps with spots closed by it:{}", closed.empty() ? " none" : closed));
+	for (const paid_teleport& row : data.paid_teleports())
+	{
+		if (row.dest_map != "dglv2") continue;
+		const auto walkable = std::count_if(spots.begin(), spots.end(), [&](const hunting_spot& spot)
+		{
+			return spot.map == "dglv2" && spot_reachable(*grid, {row.dest_x, row.dest_y}, spot);
+		});
+		hb::logger::log("brain-check NOTE spot regions: William row {} ({}) lands on dglv2 ({},{}): {} dglv2 spots walkable from there", row.id,
+			row.side, row.dest_x, row.dest_y, walkable);
+	}
+
+	// William (HH-0759 review): a trip landing on dglv2 where the spot cannot be walked to is dropped; one landing where it can, one to the
+	// initial point (-1,-1, as rows 6-8 to 2ndmiddle and btfield) and one to another map are kept
+	const auto open_from = [&](tile_pos from, bool want) -> const hunting_spot*
+	{
+		const auto found = std::find_if(spots.begin(), spots.end(),
+			[&](const hunting_spot& spot) { return spot.map == "dglv2" && spot_reachable(*grid, from, spot) == want; });
+		return found != spots.end() ? &*found : nullptr;
+	};
+	const tile_pos landing{263, 258};
+	const hunting_spot* near_spot = open_from(landing, true);
+	const hunting_spot* far_spot = open_from(landing, false);
+	bool william_ok = near_spot && far_spot;
+	if (william_ok)
+	{
+		const william_trip there{1, "cityhall_1", "dglv2", 3000, 0, landing};
+		william_trip initial = there;
+		initial.landing = {-1, -1};
+		william_trip elsewhere = there;
+		elsewhere.dest_map = "dglv3";
+		william_ok = william_lands_in_reach(there, *near_spot, maps) && !william_lands_in_reach(there, *far_spot, maps)
+			&& william_lands_in_reach(initial, *far_spot, maps) && william_lands_in_reach(elsewhere, *far_spot, maps);
+	}
+	checks.expect(william_ok, "spot regions (HH-0759): a William trip landing on dglv2 out of the spot's reach is dropped; one in reach, one to the "
+		"initial point (-1,-1) and one to another map are kept",
+		near_spot && far_spot ? std::format("from ({},{}): in reach {}, out of reach {}", landing.x, landing.y, near_spot->key(), far_spot->key())
+			: std::string("no dglv2 spot of each kind from the landing"));
+}
+
 static void check_caster_sweep(check_list& checks, const game_data& data, const bot_config& config, spot_catalogue& catalogue)
 {
 	// HH-0687: a caster ranked by its spells (fists in hand) has a spot in its level band at every level it casts at; where it goes
@@ -6169,6 +6274,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_spot_gate(checks, *data, config, catalogue);
 		check_travel_sweep(checks, *data, config, catalogue);
 		check_caster_sweep(checks, *data, config, catalogue);
+		check_spot_regions(checks, *data, config, catalogue, maps);
 		check_dummy_spots(checks, *data, config, catalogue);
 		check_travel_learning(checks, *data, config, catalogue);
 		check_william(checks, *data);

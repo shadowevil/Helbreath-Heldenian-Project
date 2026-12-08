@@ -120,6 +120,10 @@ struct travel_input
 	std::string location;             // the character's location: NONE, aresden, elvine
 	std::string home_town;            // where it lives (its side's town, else its home town)
 	std::string current_map;
+	std::optional<tile_pos> position; // where it stands on current_map; nullopt: spots there are not checked by region
+	// HH-0759: the tile maps, for a spot's part of its map (dglv2's regions are joined only by doors on the map, which the navigator
+	// does not take): a spot not walkable from where the bot arrives is refused. Null: not checked
+	map_cache* maps = nullptr;
 	double curiosity = 0.3;
 	int health_potions = 0;
 	bool can_recall = false;          // a recall scroll held (bot_brain::can_recall)
@@ -286,6 +290,14 @@ std::string_view drained(const travel_settings& settings, int depth, int health_
 std::vector<spot_rank> rank_spots(const travel_settings& settings, const game_data& data, const std::vector<hunting_spot>& spots,
 	const travel_input& input);
 
+/// <summary>Whether any of a few tiles spread over the spot is walkable and in from's static region (HH-0759): the one test the
+/// ranking and the hunt's arrival both use, so a spot the ranking keeps is never booked unreachable on arrival.</summary>
+/// <tags>spots, reachability, regions</tags>
+bool spot_reachable(const map_grid& grid, tile_pos from, const hunting_spot& spot);
+
+/// <summary>rank_spots's why_not for a spot spot_reachable refuses from where the bot arrives (HH-0759).</summary>
+constexpr std::string_view why_not_region = "on a part of its map not walkable from where it arrives";
+
 /// <summary>The best eligible spot after a random stretch of +-curiosity/2 on each score (bots spread, d-159); nullopt when none is.</summary>
 /// <tags>spots, ranking</tags>
 std::optional<std::size_t> pick_spot(const std::vector<spot_rank>& ranks, double curiosity, std::mt19937& random);
@@ -299,7 +311,13 @@ struct william_trip
 	std::string dest_map;
 	int cost = 0;
 	int saving = 0;          // route cost saved against the doors
+	tile_pos landing;        // where it lands on dest_map (HH-0759: a spot must be walkable from there); (-1,-1): the initial point
 };
+
+/// <summary>Whether a William trip leaves the spot walkable (HH-0759): true unless it lands on the spot's map, on a known tile, in a part of
+/// the map the spot is not in. A landing on the initial point (-1,-1) or a map with no tile map is not checked.</summary>
+/// <tags>spots, william, reachability</tags>
+bool william_lands_in_reach(const william_trip& trip, const hunting_spot& spot, map_cache& maps);
 
 /// <summary>Whether to reach a map by William (HH-0669): a teleport_destinations row whose source location is the citizen's town, side its
 /// own (or both, all), level in [min_level, max_level) (3.82: max exclusive), its destination's level band admitting the bot (the server

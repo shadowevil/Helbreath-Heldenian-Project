@@ -1282,6 +1282,8 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 	input.location = character.location;
 	input.home_town = town_of(character, context.home_town);
 	input.current_map = nav.map_name();
+	input.position = nav.position();
+	input.maps = &context.world.maps;
 	input.curiosity = traits.curiosity;
 	input.health_potions = count_for(m_data, character, item_use::health);
 	input.can_recall = can_recall(context.session);
@@ -1377,7 +1379,9 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 	// William's teleport when it saves the walk (HH-0669)
 	if (spot.map != nav.map_name() && reached(now_ms(), m_william_after_ms))
 	{
-		const auto trip = william_route(travel, m_data, character.location, level, character.gold(), nav.map_name(), spot.map);
+		auto trip = william_route(travel, m_data, character.location, level, character.gold(), nav.map_name(), spot.map);
+		// A landing on the spot's map where the spot cannot be walked to (dglv2's regions, HH-0759) is no trip: the doors were ranked
+		if (trip && !william_lands_in_reach(*trip, spot, context.world.maps)) trip.reset();
 		// A slip forgets the city hall's teleport and walks the long way (HH-0688)
 		if (trip && wit.slips(context.random))
 		{
