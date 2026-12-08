@@ -1380,8 +1380,9 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 	if (spot.map != nav.map_name() && reached(now_ms(), m_william_after_ms))
 	{
 		auto trip = william_route(travel, m_data, character.location, level, character.gold(), nav.map_name(), spot.map);
-		// A landing on the spot's map where the spot cannot be walked to (dglv2's regions, HH-0759) is no trip: the doors were ranked
-		if (trip && !william_lands_in_reach(*trip, spot, context.world.maps)) trip.reset();
+		// A landing on the spot's map where no walk or door of the map leads to the spot (dglv2's regions, HH-0759) is no trip: the doors
+		// were ranked
+		if (trip && !william_lands_in_reach(*trip, spot, m_data.world(), context.world.maps)) trip.reset();
 		// A slip forgets the city hall's teleport and walks the long way (HH-0688)
 		if (trip && wit.slips(context.random))
 		{

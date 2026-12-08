@@ -12,6 +12,7 @@
 #include <map>
 #include <optional>
 #include <random>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -121,8 +122,8 @@ struct travel_input
 	std::string home_town;            // where it lives (its side's town, else its home town)
 	std::string current_map;
 	std::optional<tile_pos> position; // where it stands on current_map; nullopt: spots there are not checked by region
-	// HH-0759: the tile maps, for a spot's part of its map (dglv2's regions are joined only by doors on the map, which the navigator
-	// does not take): a spot not walkable from where the bot arrives is refused. Null: not checked
+	// HH-0759: the tile maps, for a spot's part of its map (dglv2's regions are joined only by doors onto the map itself, HH-0762): a spot
+	// no walk or such door leads to from where the bot arrives is refused. Null: not checked
 	map_cache* maps = nullptr;
 	double curiosity = 0.3;
 	int health_potions = 0;
@@ -290,13 +291,41 @@ std::string_view drained(const travel_settings& settings, int depth, int health_
 std::vector<spot_rank> rank_spots(const travel_settings& settings, const game_data& data, const std::vector<hunting_spot>& spots,
 	const travel_input& input);
 
-/// <summary>Whether any of a few tiles spread over the spot is walkable and in from's static region (HH-0759): the one test the
-/// ranking and the hunt's arrival both use, so a spot the ranking keeps is never booked unreachable on arrival.</summary>
+/// <summary>The walkable ones of a few tiles spread over the spot (5 x 5): the tiles the reachability tests and a route's goal use.</summary>
+/// <tags>spots, reachability, regions</tags>
+std::vector<tile_pos> spot_sample_tiles(const map_grid& grid, const hunting_spot& spot);
+
+/// <summary>Whether any spot_sample_tiles tile is in from's static region (HH-0759): walkable without a door. The hunt's arrival opens a
+/// visit on it; else a route takes the map's doors onto itself first.</summary>
 /// <tags>spots, reachability, regions</tags>
 bool spot_reachable(const map_grid& grid, tile_pos from, const hunting_spot& spot);
 
-/// <summary>rank_spots's why_not for a spot spot_reachable refuses from where the bot arrives (HH-0759).</summary>
-constexpr std::string_view why_not_region = "on a part of its map not walkable from where it arrives";
+/// <summary>Whether any spot_sample_tiles tile is in one of regions (regions_reached: from where it arrives, through the map's doors onto
+/// itself, HH-0762).</summary>
+/// <tags>spots, reachability, regions</tags>
+bool spot_in_regions(const map_grid& grid, const std::set<std::uint32_t>& regions, const hunting_spot& spot);
+
+/// <summary>Whether the spot can be reached from from by walking and the map's doors onto itself (HH-0762): the one test the ranking and
+/// the hunt's arrival both use, so a spot the ranking keeps is never booked unreachable on arrival.</summary>
+/// <tags>spots, reachability, regions</tags>
+bool spot_reachable_by_doors(const world_data& world, const map_grid& grid, tile_pos from, const hunting_spot& spot);
+
+/// <summary>What a hunt does with its spot from where it stands on the spot's map (HH-0762, hunt_task::begin_visit).</summary>
+/// <tags>spots, reachability, regions</tags>
+enum class spot_arrival : std::uint8_t
+{
+	visit,         // walkable from here (or no tile map to tell): a visit opens
+	by_doors,      // behind the map's doors onto itself: a route takes them first
+	unreachable,   // no walk or door leads there: booked as travel.unreachable_seconds with no exp
+};
+
+/// <summary>spot_arrival for the spot from here: visit when grid is null or spot_reachable, by_doors when spot_reachable_by_doors, else
+/// unreachable.</summary>
+/// <tags>spots, reachability, regions</tags>
+spot_arrival arrival_at_spot(const world_data& world, const map_grid* grid, tile_pos here, const hunting_spot& spot);
+
+/// <summary>rank_spots's why_not for a spot no walk and no door of its map leads to from where the bot arrives (HH-0759, HH-0762).</summary>
+constexpr std::string_view why_not_region = "on a part of its map no walk or door leads to from where it arrives";
 
 /// <summary>The best eligible spot after a random stretch of +-curiosity/2 on each score (bots spread, d-159); nullopt when none is.</summary>
 /// <tags>spots, ranking</tags>
@@ -314,10 +343,11 @@ struct william_trip
 	tile_pos landing;        // where it lands on dest_map (HH-0759: a spot must be walkable from there); (-1,-1): the initial point
 };
 
-/// <summary>Whether a William trip leaves the spot walkable (HH-0759): true unless it lands on the spot's map, on a known tile, in a part of
-/// the map the spot is not in. A landing on the initial point (-1,-1) or a map with no tile map is not checked.</summary>
+/// <summary>Whether a William trip leaves the spot in reach (HH-0759): true unless it lands on the spot's map, on a known tile, where neither
+/// a walk nor the map's doors onto itself lead to the spot (spot_reachable_by_doors, HH-0762). A landing on the initial point (-1,-1) or a
+/// map with no tile map is not checked.</summary>
 /// <tags>spots, william, reachability</tags>
-bool william_lands_in_reach(const william_trip& trip, const hunting_spot& spot, map_cache& maps);
+bool william_lands_in_reach(const william_trip& trip, const hunting_spot& spot, const world_data& world, map_cache& maps);
 
 /// <summary>Whether to reach a map by William (HH-0669): a teleport_destinations row whose source location is the citizen's town, side its
 /// own (or both, all), level in [min_level, max_level) (3.82: max exclusive), its destination's level band admitting the bot (the server

@@ -421,6 +421,9 @@ task_result hunt_task::update_travel(task_context& context, bot_time now)
 	case route_walker::result::running: return task_result::running;
 	case route_walker::result::failed:
 		m_failure = std::format("cannot reach {}: {}", m_spot.map, m_route.failure());
+		// A trip to the spot's part of its map (its doors onto itself, HH-0762) that failed books the spot as begin_visit books one no door
+		// leads to, so the next choice does not send it the same way again
+		if (m_route.has_goal_tiles()) context.brain.note_spot_visit(m_spot, context.config.travel.unreachable_seconds, 0.0, 0, 0, 0, false, false);
 		return task_result::failed;
 	case route_walker::result::arrived: break;
 	}
@@ -436,12 +439,21 @@ bool hunt_task::begin_visit(task_context& context, bot_time now)
 	const bot_session& session = context.session;
 	const bot_character& character = session.character();
 	const map_grid* grid = context.world.maps.get(m_spot.map);
-	if (grid && !spot_reachable(*grid, session.navigation().position(), m_spot))
+	const tile_pos here = session.navigation().position();
+	switch (arrival_at_spot(context.world.world, grid, here, m_spot))
 	{
-		// A part of the map its door does not lead to (dglv2's islands): the ranking refuses these (HH-0759), so this is the backstop for
+	case spot_arrival::visit:
+		break;
+	case spot_arrival::by_doors:
+		// Behind the map's doors onto itself (dglv2's regions, HH-0762): a route takes them to the spot's part of the map first
+		m_route.start(m_spot.map, enemy_town_of(character.location), spot_sample_tiles(*grid, m_spot));
+		m_phase = phase::travel;
+		return false;
+	case spot_arrival::unreachable:
+		// A part of the map no walk or door leads to (dglv2's pockets): the ranking refuses these (HH-0759), so this is the backstop for
 		// a door to the initial point or a bot moved since it chose; booked as a long visit with nothing, so the estimate drops
 		report_candidate(session.account(), "unreachable_spot", std::format("spot {} cannot be reached from ({},{}); booked as {} s with no exp",
-			m_spot.key(), session.navigation().position().x, session.navigation().position().y, context.config.travel.unreachable_seconds),
+			m_spot.key(), here.x, here.y, context.config.travel.unreachable_seconds),
 			"should the catalogue drop this spot");
 		context.brain.note_spot_visit(m_spot, context.config.travel.unreachable_seconds, 0.0, 0, 0, 0, false, false);
 		m_phase = phase::ending;

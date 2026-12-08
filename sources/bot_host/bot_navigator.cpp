@@ -194,21 +194,33 @@ bool navigator::walk_to(const std::string& map, int x, int y, travel_pace pace, 
 
 bool navigator::go_through_door(const std::string& dest_map, travel_pace pace)
 {
+	const std::string dest = lowercase_map_name(dest_map);
+	return start_door(dest, m_world.world.door_tiles(m_map_name, dest), 0, pace);
+}
+
+bool navigator::go_through_map_door(const std::vector<tile_pos>& doorway, std::uint32_t landing_region, travel_pace pace)
+{
+	return start_door(m_map_name, doorway, landing_region, pace);
+}
+
+bool navigator::start_door(std::string dest_map, const std::vector<tile_pos>& doorway, std::uint32_t landing_region, travel_pace pace)
+{
 	if (!start_task(task_kind::door, pace)) return false;
-	m_dest_map = lowercase_map_name(dest_map);
+	m_dest_map = std::move(dest_map);
+	m_landing_region = landing_region;
 	m_door_phase = door_phase::walking;
 	if (!m_grid)
 	{
 		finish(task_status::failed, std::format("no tile map for {}", m_map_name));
 		return false;
 	}
-	for (const tile_pos tile : m_world.world.door_tiles(m_map_name, m_dest_map))
+	for (const tile_pos tile : doorway)
 	{
 		if (m_grid->walkable(tile.x, tile.y)) m_goals.push_back(tile);
 	}
 	if (m_goals.empty())
 	{
-		finish(task_status::failed, std::format("{} has no door to {}", m_map_name, m_dest_map));
+		finish(task_status::failed, std::format("{} has no door to {}", m_map_name, door_target()));
 		return false;
 	}
 	const bot_time now = now_ms();
@@ -217,7 +229,7 @@ bool navigator::go_through_door(const std::string& dest_map, travel_pace pace)
 	if (m_goals.empty())
 	{
 		m_failed_by_hazard = true;
-		finish(task_status::failed, std::format("a hostile unit holds every door of {} to {}", m_map_name, m_dest_map));
+		finish(task_status::failed, std::format("a hostile unit holds every door of {} to {}", m_map_name, door_target()));
 		return false;
 	}
 	if (!check_reachable()) return false;
@@ -413,6 +425,7 @@ bool navigator::start_task(task_kind kind, travel_pace pace)
 	m_goals.clear();
 	m_detour_avoid = nullptr;
 	m_dest_map.clear();
+	m_landing_region = 0;
 	m_path.clear();
 	m_path_next = 0;
 	m_task_started_ms = now_ms();
@@ -458,10 +471,23 @@ std::string navigator::task_text() const
 	switch (m_kind)
 	{
 	case task_kind::walk: return m_goals.empty() ? "walk" : std::format("walk to ({},{})", m_goals.front().x, m_goals.front().y);
-	case task_kind::door: return std::format("door to {}", m_dest_map);
+	case task_kind::door: return "door to " + door_target();
 	case task_kind::none: break;
 	}
 	return "no task";
+}
+
+std::string navigator::door_target() const
+{
+	return m_landing_region == 0 ? m_dest_map : std::format("{} region {}", m_dest_map, m_landing_region);
+}
+
+bool navigator::landed_through_map_door(tile_pos previous) const
+{
+	if (m_pos == previous || !m_grid) return false;
+	if (m_landing_region == 0) return true;
+	const std::vector<std::uint32_t> touching = m_grid->regions_touching(m_pos);
+	return std::find(touching.begin(), touching.end(), m_landing_region) != touching.end();
 }
 
 void navigator::update(bot_time now)
@@ -711,6 +737,7 @@ void navigator::on_init_data(const char* data, std::size_t size)
 	if (!init) return;
 	const bot_time now = now_ms();
 	const std::string previous_map = m_map_name;
+	const tile_pos previous_pos = m_pos;
 	m_map_name = lowercase_map_name(std::string(init->map_name, std::find(init->map_name, init->map_name + sizeof(init->map_name), '\0')));
 	m_pos = {init->pivot_x + hb::shared::view::PlayerPivotOffsetX, init->pivot_y + hb::shared::view::PlayerPivotOffsetY};
 	m_grid = m_world.maps.get(m_map_name);
@@ -730,7 +757,9 @@ void navigator::on_init_data(const char* data, std::size_t size)
 	m_precast_sent.reset();
 
 	if (m_status != task_status::running) return;
-	if (m_kind == task_kind::door && m_door_phase != door_phase::walking && m_map_name == m_dest_map)
+	// A door onto this map (dglv2's, HH-0762) is told from a declined teleport by the move: both answers name this map
+	const bool through_door = m_map_name == m_dest_map && (m_dest_map != previous_map || landed_through_map_door(previous_pos));
+	if (m_kind == task_kind::door && m_door_phase != door_phase::walking && through_door)
 	{
 		count(&motion_stats::teleports);
 		finish(task_status::done);

@@ -123,7 +123,9 @@ struct navigation_world
 ///   - A walk goal no path reached is remembered (failed_goals, failed_goal_memory_ms) and refused at once until its time runs out.
 ///   - A door: walk onto a source tile of a map_teleport_locations row leading to the destination, send RequestTeleportAuth, and 150 ms
 ///     after TeleportApproved send RequestTeleport (Confirm). The server answers with ResponseInitData: on the destination map the task
-///     is done; on the same map (a declined teleport) it failed. The bot never moves between the auth and the teleport (the approval
+///     is done; on the same map (a declined teleport) it failed. A door onto the same map (dglv2's, HH-0762) is the same exchange; the
+///     server's init data names this map either way, so it is done only when the bot was moved off its tile into the door's landing
+///     region (get_empty_position may shift the landing tile). The bot never moves between the auth and the teleport (the approval
 ///     is bound to its tile, action_state.h take_teleport_approval).
 ///   - ResponseInitData, asked for or not, resets the map, the position and the view and drops any reply still awaited.
 ///   - Swings and pickups (HH-0664) share the one motion channel with the steps: the same seq, one request in flight, the same
@@ -153,6 +155,13 @@ public:
 	/// refused lately (refuse_goals) or inside a hostile unit's zone (HH-0695). False (and failed) when this map has no such reachable one;
 	/// false while a teleport is in flight (a running door task is left as it is).</summary>
 	bool go_through_door(const std::string& dest_map, travel_pace pace = travel_pace::arrive);
+
+	/// <summary>Starts going to the nearest of doorway's tiles, doors of the current map onto itself (HH-0762, route_walker's region legs),
+	/// then through it; done once the server places the bot elsewhere on this map in landing_region (or round it), failed when it stays on
+	/// its tile (a declined teleport). Refusals as go_through_door.</summary>
+	bool go_through_map_door(const std::vector<tile_pos>& doorway, std::uint32_t landing_region, travel_pace pace = travel_pace::arrive);
+	/// <summary>The region the current (or last) door task lands in when it is a door onto this map; 0 for a door to another map or a walk.</summary>
+	std::uint32_t door_landing_region() const { return m_landing_region; }
 
 	/// <summary>Whether walk_to refuses this tile of the current map, so pick another: no path reached it within failed_goal_memory_ms, or
 	/// it lies in a hostile unit's zone.</summary>
@@ -237,6 +246,8 @@ public:
 	const motion_stats& total_stats() const { return m_total_stats; }
 
 	bool on_map() const { return m_grid != nullptr; }
+	/// <summary>The current map's tile grid; nullptr before init data or when its file cannot be read.</summary>
+	const map_grid* grid() const { return m_grid; }
 	const std::string& map_name() const { return m_map_name; }
 	tile_pos position() const { return m_pos; }
 	/// <summary>The pace of the current (or last) task: a flight is never cancelled by a hunt's wrap-up (HH-0697).</summary>
@@ -303,6 +314,13 @@ private:
 
 	/// <summary>False, leaving the current task alone, while a teleport is in flight.</summary>
 	bool start_task(task_kind kind, travel_pace pace);
+	/// <summary>The door task both go_through_door and go_through_map_door start: to the walkable tiles of doorway, none refused for a
+	/// hostile unit and some reachable; landing_region 0 for a door to another map.</summary>
+	bool start_door(std::string dest_map, const std::vector<tile_pos>& doorway, std::uint32_t landing_region, travel_pace pace);
+	/// <summary>Whether init data on the same map ends a door onto this map: the bot was moved off previous into the landing region.</summary>
+	bool landed_through_map_door(tile_pos previous) const;
+	/// <summary>Where the door task leads, for the logs: its map, and for a door onto this map its landing region.</summary>
+	std::string door_target() const;
 	void log_start() const;
 	/// <summary>Fails the task unless some goal is in the bot's static region; false then.</summary>
 	bool check_reachable();
@@ -355,6 +373,7 @@ private:
 	std::vector<tile_pos> m_goals;   // walk: one tile; door: the doorway's source tiles
 	tile_filter m_detour_avoid;      // walk: tiles a wrong turn never goes by (the caller's danger zones); cleared with each task
 	std::string m_dest_map;          // door only
+	std::uint32_t m_landing_region = 0;   // a door onto this map (go_through_map_door): the region it lands in; 0 for another map
 	door_phase m_door_phase = door_phase::walking;
 	std::vector<tile_pos> m_path;    // steps still to take, the next first
 	std::size_t m_path_next = 0;

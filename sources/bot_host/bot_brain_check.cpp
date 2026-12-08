@@ -4426,15 +4426,33 @@ static bot_character sweep_caster(const game_data& data, const magic_settings& m
 	return character;
 }
 
-/// <summary>HH-0759: dglv2's static regions are joined only by doors on the map, which the navigator does not take. On the real grid, from
-/// each side's door into dglv2 and from a tile on the map, a dglv2 spot the ranking keeps is walkable from the arrival (spot_reachable),
-/// one it is not walkable to is never kept, and each side has a spot of each kind.</summary>
+/// <summary>dglv2's four large regions as measured from the .amd and map_teleport_locations (HH-0762, a scratch labeller apart from
+/// label_regions): named by a tile in each, so the checks hold whatever numbers label_regions gives them.</summary>
+struct dglv2_regions
+{
+	std::uint32_t aresden = 0;   // (464,460): aresdend1's landing, 37,258 tiles
+	std::uint32_t elvine = 0;    // (35,38): elvined1's landing, 7,862 tiles
+	std::uint32_t closed = 0;    // (214,287): no outside door lands here (HH-0759 "region 4"), 23,222 tiles
+	std::uint32_t dglv3 = 0;     // (226,258): dglv3's landing, the door to dglv3, 1,421 tiles
+
+	explicit dglv2_regions(const map_grid& grid)
+		: aresden(grid.region_at({464, 460})), elvine(grid.region_at({35, 38})), closed(grid.region_at({214, 287})), dglv3(grid.region_at({226, 258}))
+	{
+	}
+	std::set<std::uint32_t> all() const { return {aresden, elvine, closed, dglv3}; }
+};
+
+/// <summary>HH-0759, HH-0762: dglv2's static regions are joined only by doors onto the map itself, which the route walker now takes. On the
+/// real grid, from each side's door into dglv2 and from a tile on the map, the ranking keeps exactly the dglv2 spots in the four
+/// door-joined regions (refusing those in the pockets no door reaches), and more than a walk alone reaches from the arrival.</summary>
 static void check_spot_regions(check_list& checks, const game_data& data, const bot_config& config, spot_catalogue& catalogue, map_cache& maps)
 {
 	const std::vector<hunting_spot>& spots = catalogue.spots();
 	const map_grid* grid = maps.get("dglv2");
 	checks.expect(grid != nullptr, "spot regions (HH-0759): dglv2's tile map loads", "");
 	if (!grid) return;
+	const dglv2_regions named(*grid);
+	const std::set<std::uint32_t> joined = named.all();
 	struct side
 	{
 		std::string_view town;
@@ -4449,26 +4467,50 @@ static void check_spot_regions(check_list& checks, const game_data& data, const 
 		input.position = each.arrival;   // used only when it stands on dglv2
 		input.maps = &maps;
 		const std::vector<spot_rank> ranks = rank_spots(config.travel, data, spots, input);
-		int open = 0;
-		int walled = 0;
+		const bool closure_right = regions_reached(data.world(), *grid, {each.arrival}) == joined;
+		int walkable = 0;   // in the arrival's own region (HH-0759's count)
+		int in_reach = 0;   // in one of the four door-joined regions
+		int pocket = 0;
 		int region_refused = 0;
 		std::string wrong;
 		for (const spot_rank& rank : ranks)
 		{
 			const hunting_spot& spot = spots[rank.index];
 			if (spot.map != "dglv2") continue;
-			const bool walkable = spot_reachable(*grid, each.arrival, spot);
-			if (walkable) ++open;
-			else ++walled;
+			walkable += spot_reachable(*grid, each.arrival, spot) ? 1 : 0;
+			const bool reachable = spot_in_regions(*grid, joined, spot);
+			if (reachable) ++in_reach;
+			else ++pocket;
 			const bool by_region = rank.why_not == why_not_region;
 			region_refused += by_region ? 1 : 0;
-			if ((!walkable && rank.eligible) || (by_region && walkable)) wrong += std::format(" {}", spot.key());
+			if ((!reachable && rank.eligible) || (by_region && reachable)) wrong += std::format(" {}", spot.key());
 		}
-		checks.expect(wrong.empty() && open > 0 && walled > 0 && region_refused > 0,
-			std::format("spot regions (HH-0759): {} from {} ({},{}): no dglv2 spot kept that cannot be walked to from the arrival", each.town,
-				each.from_map, each.arrival.x, each.arrival.y),
-			std::format("{} walkable, {} not ({} refused for it); wrong:{}", open, walled, region_refused, wrong.empty() ? " none" : wrong));
+		checks.expect(closure_right && wrong.empty() && in_reach > walkable && region_refused == pocket,
+			std::format("spot regions (HH-0762): {} from {} ({},{}): the doors onto dglv2 open its four joined regions; only pocket spots refused",
+				each.town, each.from_map, each.arrival.x, each.arrival.y),
+			std::format("regions reached {}; {} spots in reach (walk alone {}), {} in pockets ({} refused for it); wrong:{}",
+				closure_right ? "the four" : "WRONG", in_reach, walkable, pocket, region_refused, wrong.empty() ? " none" : wrong));
 	}
+
+	// The catalogue has no spot in a pocket, so one is added: 122 tiles round (312,203), no door leads in; the ranking refuses it
+	hunting_spot pocket_spot;
+	pocket_spot.map = "dglv2";
+	pocket_spot.x = 308;
+	pocket_spot.y = 199;
+	pocket_spot.width = 8;
+	pocket_spot.height = 8;
+	std::vector<hunting_spot> with_pocket = spots;
+	with_pocket.push_back(pocket_spot);
+	travel_input pocket_input = sweep_input(data, config, "aresden", 100, false);
+	pocket_input.current_map = "aresdend1";
+	pocket_input.maps = &maps;
+	const std::vector<spot_rank> pocket_ranks = rank_spots(config.travel, data, with_pocket, pocket_input);
+	const auto pocket_rank = std::find_if(pocket_ranks.begin(), pocket_ranks.end(),
+		[&](const spot_rank& rank) { return rank.index == with_pocket.size() - 1; });
+	const bool pocket_walkable = !spot_sample_tiles(*grid, pocket_spot).empty();
+	checks.expect(pocket_walkable && pocket_rank != pocket_ranks.end() && pocket_rank->why_not == why_not_region,
+		"spot regions (HH-0762): a spot in a dglv2 pocket no door leads to is refused for it", pocket_rank != pocket_ranks.end()
+			? std::format("why not: {}", pocket_rank->why_not.empty() ? "kept" : std::string(pocket_rank->why_not)) : std::string("not ranked"));
 
 	// Every other map: the region rule closes no spot off dglv2 from either town, at a spread of levels (a door's landing tile in a
 	// pocket would close a whole map with no report line). The sweep leaves its position unset, so the town it starts on is not checked
@@ -4496,38 +4538,222 @@ static void check_spot_regions(check_list& checks, const game_data& data, const 
 		if (row.dest_map != "dglv2") continue;
 		const auto walkable = std::count_if(spots.begin(), spots.end(), [&](const hunting_spot& spot)
 		{
-			return spot.map == "dglv2" && spot_reachable(*grid, {row.dest_x, row.dest_y}, spot);
+			return spot.map == "dglv2" && spot_reachable_by_doors(data.world(), *grid, {row.dest_x, row.dest_y}, spot);
 		});
-		hb::logger::log("brain-check NOTE spot regions: William row {} ({}) lands on dglv2 ({},{}): {} dglv2 spots walkable from there", row.id,
+		hb::logger::log("brain-check NOTE spot regions: William row {} ({}) lands on dglv2 ({},{}): {} dglv2 spots in reach from there", row.id,
 			row.side, row.dest_x, row.dest_y, walkable);
 	}
 
-	// William (HH-0759 review): a trip landing on dglv2 where the spot cannot be walked to is dropped; one landing where it can, one to the
-	// initial point (-1,-1, as rows 6-8 to 2ndmiddle and btfield) and one to another map are kept
-	const auto open_from = [&](tile_pos from, bool want) -> const hunting_spot*
+	// William (HH-0759 review, HH-0762): a trip landing on dglv2 where no walk or door reaches the spot (a pocket: 122 tiles round (312,203),
+	// no door) is dropped; one landing where a walk reaches it, one where only the map's doors do, one to the initial point (-1,-1, as rows 6-8
+	// to 2ndmiddle and btfield) and one to another map are kept
+	const tile_pos landing{263, 258};   // William's dglv2 landing, in the dglv3 region
+	const auto spot_where = [&](auto&& test) -> const hunting_spot*
 	{
-		const auto found = std::find_if(spots.begin(), spots.end(),
-			[&](const hunting_spot& spot) { return spot.map == "dglv2" && spot_reachable(*grid, from, spot) == want; });
+		const auto found = std::find_if(spots.begin(), spots.end(), [&](const hunting_spot& spot) { return spot.map == "dglv2" && test(spot); });
 		return found != spots.end() ? &*found : nullptr;
 	};
-	const tile_pos landing{263, 258};
-	const hunting_spot* near_spot = open_from(landing, true);
-	const hunting_spot* far_spot = open_from(landing, false);
-	bool william_ok = near_spot && far_spot;
+	const hunting_spot* near_spot = spot_where([&](const hunting_spot& spot) { return spot_reachable(*grid, landing, spot); });
+	const hunting_spot* door_spot = spot_where([&](const hunting_spot& spot)
+	{
+		return !spot_reachable(*grid, landing, spot) && spot_reachable_by_doors(data.world(), *grid, landing, spot);
+	});
+	bool william_ok = near_spot && door_spot && !spot_sample_tiles(*grid, pocket_spot).empty();
 	if (william_ok)
 	{
+		const world_data& world = data.world();
 		const william_trip there{1, "cityhall_1", "dglv2", 3000, 0, landing};
 		william_trip initial = there;
 		initial.landing = {-1, -1};
 		william_trip elsewhere = there;
 		elsewhere.dest_map = "dglv3";
-		william_ok = william_lands_in_reach(there, *near_spot, maps) && !william_lands_in_reach(there, *far_spot, maps)
-			&& william_lands_in_reach(initial, *far_spot, maps) && william_lands_in_reach(elsewhere, *far_spot, maps);
+		william_ok = william_lands_in_reach(there, *near_spot, world, maps) && william_lands_in_reach(there, *door_spot, world, maps)
+			&& !william_lands_in_reach(there, pocket_spot, world, maps) && william_lands_in_reach(initial, pocket_spot, world, maps)
+			&& william_lands_in_reach(elsewhere, pocket_spot, world, maps);
 	}
-	checks.expect(william_ok, "spot regions (HH-0759): a William trip landing on dglv2 out of the spot's reach is dropped; one in reach, one to the "
-		"initial point (-1,-1) and one to another map are kept",
-		near_spot && far_spot ? std::format("from ({},{}): in reach {}, out of reach {}", landing.x, landing.y, near_spot->key(), far_spot->key())
-			: std::string("no dglv2 spot of each kind from the landing"));
+	checks.expect(william_ok, "spot regions (HH-0762): a William trip landing on dglv2 with a pocket spot is dropped; one with a spot a walk or "
+		"only the map's doors reach, one to the initial point (-1,-1) and one to another map are kept",
+		near_spot && door_spot ? std::format("from ({},{}): walk {}, doors {}, pocket {}", landing.x, landing.y, near_spot->key(), door_spot->key(),
+			pocket_spot.key()) : std::string("no dglv2 spot of each kind from the landing"));
+}
+
+/// <summary>HH-0762: dglv2's doors onto itself as a region graph, the next door of a region route, and a door onto the same map walked through
+/// the navigator and the route walker (the server answers it with init data naming the same map: done when moved into the landing region,
+/// failed when left on the tile). The graph was measured apart (scratch labeller over the .amd and map_teleport_locations): seven edges,
+/// aresden -> closed and dglv3; elvine -> closed; closed -> elvine and dglv3; dglv3 -> aresden and closed.</summary>
+static void check_region_doors(check_list& checks, const game_data& data, const bot_config& config, spot_catalogue& catalogue, map_cache& maps)
+{
+	const world_data& world = data.world();
+	const map_grid* grid = maps.get("dglv2");
+	checks.expect(grid != nullptr, "region doors (HH-0762): dglv2's tile map loads", "");
+	if (!grid) return;
+	const dglv2_regions named(*grid);
+
+	std::set<std::pair<std::uint32_t, std::uint32_t>> edges;
+	for (const region_door& door : region_doors(world, *grid)) edges.insert({door.from, door.to});
+	const std::set<std::pair<std::uint32_t, std::uint32_t>> measured{{named.aresden, named.closed}, {named.aresden, named.dglv3},
+		{named.elvine, named.closed}, {named.closed, named.elvine}, {named.closed, named.dglv3}, {named.dglv3, named.aresden},
+		{named.dglv3, named.closed}};
+	checks.expect(edges == measured && named.all().size() == 4, "region doors (HH-0762): dglv2's doors onto itself join its four large regions as measured",
+		std::format("{} edges (measured {}); regions aresden {}, elvine {}, closed {}, dglv3 {}", edges.size(), measured.size(), named.aresden,
+			named.elvine, named.closed, named.dglv3));
+
+	// The next door of a way: aresden -> elvine goes by the closed region, (180,39)-(181,38); elvine -> the door to dglv3 by the closed
+	// region too, (210,108)-(211,109); aresden -> the dglv3 region by (271,226)-(273,225); none from a region already a goal; none from a pocket
+	const auto leg_is = [&](tile_pos from, std::set<std::uint32_t> goals, std::uint32_t region, std::set<std::pair<int, int>> doorway)
+	{
+		const auto leg = next_region_leg(world, *grid, from, goals);
+		if (!leg) return false;
+		std::set<std::pair<int, int>> tiles;
+		for (const tile_pos tile : leg->doorway) tiles.insert({tile.x, tile.y});
+		return leg->region == region && tiles == doorway;
+	};
+	std::set<std::uint32_t> dglv3_door;
+	for (const tile_pos tile : world.door_tiles("dglv2", "dglv3")) dglv3_door.insert(grid->region_at(tile));
+	const bool legs = leg_is({464, 460}, {named.elvine}, named.closed, {{180, 39}, {181, 39}, {181, 38}})
+		&& leg_is({35, 38}, dglv3_door, named.closed, {{210, 108}, {211, 108}, {211, 109}})
+		&& leg_is({464, 460}, dglv3_door, named.dglv3, {{271, 226}, {271, 225}, {272, 225}, {273, 225}})
+		&& !next_region_leg(world, *grid, {464, 460}, {named.aresden}) && !next_region_leg(world, *grid, {312, 203}, {named.aresden});
+	checks.expect(legs && dglv3_door == std::set<std::uint32_t>{named.dglv3}, "region doors (HH-0762): the next door of a region route is the "
+		"fewest-doors way's (aresden -> elvine and elvine -> dglv3 by the closed region), none when there or from a pocket", "");
+
+	// The navigator and the route walker through a door onto dglv2: the bot stands on the door (180,39) to the closed region
+	path_finder finder;
+	const navigation_world nav_world{maps, world, finder, catalogue};
+	std::vector<std::uint32_t> sent;
+	const auto make_nav = [&]()
+	{
+		return navigator(nav_world, navigator_settings{}, gait_chooser(config.movement, gait_profile{}, 1), "region-check",
+			[&sent](const void* bytes, std::size_t size)
+			{
+				if (size >= sizeof(hb::net::PacketHeader)) sent.push_back(static_cast<const hb::net::PacketHeader*>(bytes)->msg_id);
+			},
+			[]() { return gait_body{}; });
+	};
+	const auto place = [](navigator& nav, tile_pos tile)
+	{
+		hb::net::PacketResponseInitDataHeader init{};
+		init.header.msg_id = net::MsgId::ResponseInitData;
+		init.pivot_x = static_cast<std::int16_t>(tile.x - hb::shared::view::PlayerPivotOffsetX);
+		init.pivot_y = static_cast<std::int16_t>(tile.y - hb::shared::view::PlayerPivotOffsetY);
+		const std::string_view name = "dglv2";
+		std::copy(name.begin(), name.end(), init.map_name);
+		nav.on_init_data(reinterpret_cast<const char*>(&init), sizeof(init));
+	};
+	// Up to the teleport: on the door tile the auth goes out, the approval brings RequestTeleport after the client's delay
+	const auto through = [&](navigator& nav)
+	{
+		sent.clear();
+		nav.update(now_ms());
+		nav.on_teleport_approved();
+		nav.update(now_ms() + 1000);
+		return sent == std::vector<std::uint32_t>{net::MsgId::RequestTeleportAuth, net::MsgId::RequestTeleport};
+	};
+	const std::vector<tile_pos> doorway{{180, 39}, {181, 39}, {181, 38}};
+
+	navigator moved = make_nav();
+	place(moved, {180, 39});
+	const bool moved_started = moved.go_through_map_door(doorway, named.closed);
+	const bool moved_sent = through(moved);
+	place(moved, {213, 470});   // get_empty_position shifted the landing (212,469) by a tile
+	const bool moved_done = moved.status() == task_status::done && moved.total_stats().teleports == 1;
+
+	navigator declined = make_nav();
+	place(declined, {180, 39});
+	declined.go_through_map_door(doorway, named.closed);
+	const bool declined_sent = through(declined);
+	place(declined, {180, 39});   // a declined request: init data on the same tile
+	const bool declined_failed = declined.status() == task_status::failed;
+
+	navigator astray = make_nav();
+	place(astray, {180, 39});
+	astray.go_through_map_door(doorway, named.closed);
+	const bool astray_sent = through(astray);
+	place(astray, {464, 460});   // moved, but into the aresden region, not the door's
+	const bool astray_failed = astray.status() == task_status::failed && astray.total_stats().teleports == 0;
+	checks.expect(moved_started && moved_sent && moved_done && declined_sent && declined_failed && astray_sent && astray_failed,
+		"region doors (HH-0762): a door onto dglv2 is done when the server moves the bot into the landing region, failed when it stays on the "
+		"tile or lands in another region",
+		std::format("moved: started {}, sent {}, done {} ({}); declined: sent {}, failed {} ({}); astray: sent {}, failed {} ({})", moved_started,
+			moved_sent, moved_done, moved.failure(), declined_sent, declined_failed, declined.failure(), astray_sent, astray_failed,
+			astray.failure()));
+
+	// Three refused doors onto dglv2 in a row end a trip to a spot's part of the map (max_route_failures); the trip had goal tiles, which a
+	// hunt books the spot for (hunt_task::update_travel)
+	navigator refused_nav = make_nav();
+	place(refused_nav, {180, 39});
+	route_walker refused_trip;
+	refused_trip.start("dglv2", {}, {{212, 469}});
+	bot_time clock = now_ms();
+	route_walker::result refused_result = route_walker::result::running;
+	int doors_tried = 0;
+	for (int round = 0; round < 12 && refused_result == route_walker::result::running; ++round)
+	{
+		refused_result = refused_trip.update(refused_nav, world, 100, clock);
+		if (refused_result == route_walker::result::running && refused_nav.status() == task_status::running)
+		{
+			++doors_tried;
+			through(refused_nav);
+			place(refused_nav, {180, 39});   // declined each time
+		}
+		clock += 5000;   // past the route's retry wait
+	}
+	checks.expect(refused_result == route_walker::result::failed && doors_tried == 3 && refused_trip.has_goal_tiles(),
+		"region doors (HH-0762): three refused doors onto dglv2 end a trip with goal tiles (the hunt books the spot)",
+		std::format("doors tried {}, failed {}: {}", doors_tried, refused_result == route_walker::result::failed, refused_trip.failure()));
+
+	// The hunt's arrival on the spot's map (begin_visit): a spot a walk reaches opens a visit, one behind the map's doors routes, one in a
+	// pocket is booked unreachable; with no tile map it opens a visit
+	const std::vector<hunting_spot>& spots = catalogue.spots();
+	const tile_pos arrival{464, 460};
+	const auto first_spot = [&](auto&& test) -> const hunting_spot*
+	{
+		const auto found = std::find_if(spots.begin(), spots.end(), [&](const hunting_spot& spot) { return spot.map == "dglv2" && test(spot); });
+		return found != spots.end() ? &*found : nullptr;
+	};
+	const hunting_spot* walk_spot = first_spot([&](const hunting_spot& spot) { return spot_reachable(*grid, arrival, spot); });
+	const hunting_spot* behind_spot = first_spot([&](const hunting_spot& spot) { return !spot_reachable(*grid, arrival, spot); });
+	hunting_spot pocket_spot;
+	pocket_spot.map = "dglv2";
+	pocket_spot.x = 308;
+	pocket_spot.y = 199;
+	pocket_spot.width = 8;
+	pocket_spot.height = 8;
+	const bool arrivals_right = walk_spot && behind_spot && arrival_at_spot(world, grid, arrival, *walk_spot) == spot_arrival::visit
+		&& arrival_at_spot(world, grid, arrival, *behind_spot) == spot_arrival::by_doors
+		&& arrival_at_spot(world, grid, arrival, pocket_spot) == spot_arrival::unreachable
+		&& arrival_at_spot(world, nullptr, arrival, pocket_spot) == spot_arrival::visit;
+	checks.expect(arrivals_right, "region doors (HH-0762): the hunt's arrival opens a visit at a spot a walk reaches, routes to one behind the "
+		"map's doors, books one in a pocket unreachable", walk_spot && behind_spot ? std::format("walk {}, doors {}, pocket {}", walk_spot->key(),
+			behind_spot->key(), pocket_spot.key()) : std::string("no dglv2 spot of each kind"));
+
+	// The route walker: a goal in the closed region from the door tile takes the door, then arrives; a trip to dglv3 from aresden's arrival
+	// starts a door onto dglv2 (no door of dglv3 is walkable from there), and one from elvine's arrival likewise
+	navigator walker_nav = make_nav();
+	place(walker_nav, {180, 39});
+	route_walker walker;
+	walker.start("dglv2", {}, {{212, 469}, {220, 460}});
+	const bool walker_door = walker.update(walker_nav, world, 100, now_ms()) == route_walker::result::running
+		&& walker_nav.status() == task_status::running && through(walker_nav);
+	place(walker_nav, {212, 469});
+	const bool walker_arrived = walker.update(walker_nav, world, 100, now_ms()) == route_walker::result::arrived;
+
+	// Toward the region the fewest-doors way enters first: aresden straight to the dglv3 region, elvine by the closed region
+	const auto starts_map_door = [&](tile_pos from, std::uint32_t toward)
+	{
+		navigator nav = make_nav();
+		place(nav, from);
+		route_walker trip;
+		trip.start("dglv3");
+		return trip.update(nav, world, 100, now_ms()) == route_walker::result::running && nav.status() == task_status::running
+			&& nav.door_landing_region() == toward;
+	};
+	const bool dglv3_from_aresden = starts_map_door({464, 460}, named.dglv3);
+	const bool dglv3_from_elvine = starts_map_door({35, 38}, named.closed);
+	checks.expect(walker_door && walker_arrived && dglv3_from_aresden && dglv3_from_elvine,
+		"region doors (HH-0762): the route walker takes a door onto dglv2 to the goal's region and arrives; a trip to dglv3 from either side's "
+		"arrival starts on a door onto dglv2", std::format("door {}, arrived {}; dglv3 from aresden {}, from elvine {}", walker_door, walker_arrived,
+			dglv3_from_aresden, dglv3_from_elvine));
 }
 
 static void check_caster_sweep(check_list& checks, const game_data& data, const bot_config& config, spot_catalogue& catalogue)
@@ -6457,6 +6683,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_travel_sweep(checks, *data, config, catalogue);
 		check_caster_sweep(checks, *data, config, catalogue);
 		check_spot_regions(checks, *data, config, catalogue, maps);
+		check_region_doors(checks, *data, config, catalogue, maps);
 		check_dummy_spots(checks, *data, config, catalogue);
 		check_travel_learning(checks, *data, config, catalogue);
 		check_william(checks, *data);

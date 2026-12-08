@@ -2,10 +2,12 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -20,6 +22,16 @@ struct tile_pos
 	int y = 0;
 
 	bool operator==(const tile_pos&) const = default;
+};
+
+/// <summary>A door from a map onto the same map (HH-0762: dglv2's static regions are joined only by these), from one region to another;
+/// built by bot_routes region_doors.</summary>
+/// <tags>routing, teleport, regions</tags>
+struct region_door
+{
+	tile_pos src;
+	std::uint32_t from = 0;   // the source tile's region
+	std::uint32_t to = 0;     // the landing's region
 };
 
 /// <summary>Map names as the files and the tables keep them: lowercase (the client lowercases, map_data.cpp).</summary>
@@ -58,7 +70,40 @@ public:
 	/// <tags>map, regions, reachability</tags>
 	bool statically_reachable(tile_pos from, tile_pos to) const;
 
+	/// <summary>The static region of a walkable tile (1, 2, ...); 0 for one that cannot be walked on or lies off the map.</summary>
+	/// <tags>map, regions</tags>
+	std::uint32_t region_at(tile_pos tile) const { return region(tile.x, tile.y); }
+
+	/// <summary>The regions a bot standing on tile walks into, as statically_reachable counts them: the tile's own, or for a tile that
+	/// cannot be walked on (a spawn tile in the edge margin, a door's landing on a wall) those of its walkable neighbours.</summary>
+	/// <tags>map, regions</tags>
+	std::vector<std::uint32_t> regions_touching(tile_pos tile) const
+	{
+		if (const std::uint32_t own = region_at(tile)) return {own};
+		std::vector<std::uint32_t> touching;
+		for (int dy = -1; dy <= 1; ++dy)
+		{
+			for (int dx = -1; dx <= 1; ++dx)
+			{
+				const std::uint32_t next = region(tile.x + dx, tile.y + dy);
+				if (next != 0 && std::find(touching.begin(), touching.end(), next) == touching.end()) touching.push_back(next);
+			}
+		}
+		return touching;
+	}
+
 	std::size_t index(int x, int y) const { return static_cast<std::size_t>(y) * static_cast<std::size_t>(m_size_x) + static_cast<std::size_t>(x); }
+
+	/// <summary>The map's doors onto itself as bot_routes region_doors last built them; nullptr before. They depend only on this map's tiles
+	/// and world.db's teleport rows, both fixed for the run, so they are built once (main thread only, like map_cache).</summary>
+	/// <tags>map, regions, cache</tags>
+	const std::vector<region_door>* cached_region_doors() const { return m_region_doors ? &*m_region_doors : nullptr; }
+	/// <summary>Keeps doors as the map's region doors and returns them.</summary>
+	const std::vector<region_door>& cache_region_doors(std::vector<region_door> doors) const
+	{
+		m_region_doors = std::move(doors);
+		return *m_region_doors;
+	}
 
 private:
 	static constexpr std::uint8_t blocked_flag = 0x80;
@@ -73,6 +118,7 @@ private:
 	int m_size_y = 0;
 	std::vector<std::uint8_t> m_flags;     // byte 8 of each tile
 	std::vector<std::uint32_t> m_region;   // static region of each tile, from label_regions()
+	mutable std::optional<std::vector<region_door>> m_region_doors;   // cache_region_doors()
 };
 
 /// <summary>The maps loaded so far, each read once from the server's mapdata folder and shared by every bot.</summary>

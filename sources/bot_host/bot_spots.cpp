@@ -522,25 +522,49 @@ std::string_view drained(const travel_settings& settings, int depth, int health_
 	return {};
 }
 
-bool spot_reachable(const map_grid& grid, tile_pos from, const hunting_spot& spot)
+std::vector<tile_pos> spot_sample_tiles(const map_grid& grid, const hunting_spot& spot)
 {
 	constexpr int samples = 5;   // a side: samples x samples tiles
+	std::vector<tile_pos> tiles;
 	for (int i = 0; i < samples; ++i)
 	{
 		for (int j = 0; j < samples; ++j)
 		{
 			const tile_pos tile{spot.x + spot.width * (2 * i + 1) / (2 * samples), spot.y + spot.height * (2 * j + 1) / (2 * samples)};
-			if (grid.walkable(tile.x, tile.y) && grid.statically_reachable(from, tile)) return true;
+			if (grid.walkable(tile.x, tile.y)) tiles.push_back(tile);
 		}
 	}
-	return false;
+	return tiles;
 }
 
-bool william_lands_in_reach(const william_trip& trip, const hunting_spot& spot, map_cache& maps)
+bool spot_reachable(const map_grid& grid, tile_pos from, const hunting_spot& spot)
+{
+	const std::vector<tile_pos> tiles = spot_sample_tiles(grid, spot);
+	return std::any_of(tiles.begin(), tiles.end(), [&](tile_pos tile) { return grid.statically_reachable(from, tile); });
+}
+
+bool spot_in_regions(const map_grid& grid, const std::set<std::uint32_t>& regions, const hunting_spot& spot)
+{
+	const std::vector<tile_pos> tiles = spot_sample_tiles(grid, spot);
+	return std::any_of(tiles.begin(), tiles.end(), [&](tile_pos tile) { return regions.contains(grid.region_at(tile)); });
+}
+
+bool spot_reachable_by_doors(const world_data& world, const map_grid& grid, tile_pos from, const hunting_spot& spot)
+{
+	return spot_in_regions(grid, regions_reached(world, grid, {from}), spot);
+}
+
+spot_arrival arrival_at_spot(const world_data& world, const map_grid* grid, tile_pos here, const hunting_spot& spot)
+{
+	if (!grid || spot_reachable(*grid, here, spot)) return spot_arrival::visit;
+	return spot_reachable_by_doors(world, *grid, here, spot) ? spot_arrival::by_doors : spot_arrival::unreachable;
+}
+
+bool william_lands_in_reach(const william_trip& trip, const hunting_spot& spot, const world_data& world, map_cache& maps)
 {
 	if (trip.dest_map != spot.map || trip.landing.x < 0 || trip.landing.y < 0) return true;
 	const map_grid* grid = maps.get(spot.map);
-	return !grid || spot_reachable(*grid, trip.landing, spot);
+	return !grid || spot_reachable_by_doors(world, *grid, trip.landing, spot);
 }
 
 /// <summary>rank_spots with the no-potion danger limit applied (potion_limit) or not, and the strongest-kind rule (strong_rule) or not.</summary>
@@ -570,6 +594,7 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 		std::vector<danger_zone> zones;
 		const map_grid* grid = nullptr;   // set only when arrivals is known
 		std::vector<tile_pos> arrivals;   // where it would stand on the map: its position, or the last door's landing tiles
+		std::set<std::uint32_t> regions;  // the regions a walk and the map's doors onto itself lead to from arrivals (HH-0762)
 	};
 	std::map<std::string, map_reach, std::less<>> reach;
 	const auto reach_of = [&](const std::string& map) -> const map_reach&
@@ -599,6 +624,7 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 				if (anywhere) entry.arrivals.clear();
 			}
 			if (!entry.arrivals.empty()) entry.grid = input.maps->get(map);
+			if (entry.grid) entry.regions = regions_reached(world, *entry.grid, entry.arrivals);
 		}
 		// Doors from its town; with no route from there, the doors from where it stands (never 0 for an unknown depth)
 		entry.depth = doors_from(world, input.home_town, map, level, enemy).value_or(route ? static_cast<int>(route->size()) : 0);
@@ -659,8 +685,7 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 			out.why_not = "unreachable";
 			continue;
 		}
-		if (where.grid && std::none_of(where.arrivals.begin(), where.arrivals.end(),
-			[&](tile_pos from) { return spot_reachable(*where.grid, from, spot); }))
+		if (where.grid && !spot_in_regions(*where.grid, where.regions, spot))
 		{
 			out.why_not = why_not_region;
 			continue;

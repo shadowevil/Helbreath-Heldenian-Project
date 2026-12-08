@@ -427,7 +427,8 @@ private:
 	void close_fight_pack(const task_context& context);
 
 	/// <summary>The bot is at the spot: a visit starts (the exp, kills and potions now), unless no tile of the spot can be walked to from
-	/// here (then the hunt ends with an unreachable visit, false).</summary>
+	/// here (false): then a route takes the map's doors onto itself to the spot's part of the map (HH-0762), or, when none leads there, the
+	/// hunt ends with an unreachable visit.</summary>
 	bool begin_visit(task_context& context, bot_time now);
 	/// <summary>How a visit ended: normal (the hunt's end, a door away), a death, fled (an escape took over), or the task dropped (a
 	/// fault, the session's end). Only a normal end that found prey counts as gone well; a death or a flight is a bad end.</summary>
