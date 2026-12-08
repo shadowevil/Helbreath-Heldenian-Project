@@ -8,5 +8,5 @@
 	"max_hp":   { "expression": "vit * 3 + level * 2 + str * 0.5 + angelic_str * 0.5", "description": "Maximum health points" },
 	"max_load": { "expression": "str * 5 + angelic_str * 5 + level * 5", "description": "Maximum carry weight" },
 	"max_mp":   { "expression": "mag * 2 + angelic_mag * 2 + level * 2 + int * 0.5 + angelic_int * 0.5", "description": "Maximum mana points" },
-	"max_sp":   { "expression": "(str + angelic_str) + level * 2", "description": "Maximum stamina points" }
+	"max_sp":   { "expression": "(str + angelic_str) * 2 + level * 2", "description": "Maximum stamina points (2.20/3.82 baseline, HH-0756)" }
 }
