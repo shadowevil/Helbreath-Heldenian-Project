@@ -1,0 +1,65 @@
+{
+  "id": "HH-0750",
+  "summary": "Bot host: quick wins on the update loop, then worker threads sharding the bots",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-08T02:07:42Z",
+  "updated": "2026-12-08T02:07:51Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The bot host's single update loop is near its budget at 200 bots. The user, 2026-12-07: \"Could we mutli-thread the bots? split loads up into separate threads?\" then \"yes, file it - see if we can do any quick wins, if we can't then start the work once the ticket sweep is done\".\n\nMeasured (side bot host Perf lines, 138 windows of 30 s with 190-200 bots, 2026-12-07 18:57-20:05):\n\n| Metric | 200 bots | 3 bots |\n|---|---|---|\n| population update per tick, median / p95 / max | 14.7 / 19.9 / 243 ms (latest window) | 0.17 / 0.21 / 24 ms |\n| ticks over the 20 ms budget | 6.5% mean, 10.1% latest, 47.1% worst window | 0.1% |\n| step request-to-reply p50 / p95 / max | 26 / 62 / 265 ms | 20 / 20 / 36 ms |\n| brain update per bot | 0.00 ms median, 13.5 ms max | - |\n| memory | BotHost 111 MB, bot server 540 MB | - |\n\nDerived: cost grows about linearly, so the single loop saturates near 250-280 bots.\n\nThreading today (verified by grep, 2026-12-07): `bot_net` and `bot_thought_server` run their own threads; `bot_reports` uses a mutex; no mutable globals found in bot logic. Brain, navigator, pathing and sessions run one bot after another on the main loop.\n\nPlan:\n1. Quick wins first: trace the 240 ms tick spikes and the hottest per-tick costs (pathing, logging, scans) and fix what is cheap.\n2. Shared-state audit for worker threads: game data and maps (read-only), shared pools (HH-0744 lock), contest and crowd memory between bots on a spot, party/social state, per-account RNG streams, logger ordering, population counters, the report writer.\n3. Design: N worker threads each owning a shard of sessions; the main thread keeps login pacing and Perf; locks only where state is shared. Thread count a bots.json key (d-167). Cross-platform (d-194).\n4. Build in steps with a Perf comparison at 200 bots after each.\n\n**Done when:** at 200 bots ticks over budget fall under 1% and the design supports at least 400 bots on half the CPU (measured on the side server).\n\nSource: side bot host log `.claude/scratch/pm/side/bothost.log`, Perf lines; user in chat 2026-12-07.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Quick wins on the bot update loop",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Researcher traces tick spikes and hot costs, lists quick wins",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Editor applies the quick wins; Perf compared at 200 bots",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Worker threads shard the bots",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Shared-state audit and design plan",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Build in steps after the ticket sweep, Perf checked each step",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

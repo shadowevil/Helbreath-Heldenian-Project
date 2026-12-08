@@ -1,6 +1,6 @@
 {
   "id": "HH-0673",
-  "summary": "PvP rules differ from 2.20 in six places (PK for traveller kills, jail, drops, town protection)",
+  "summary": "PvP rules differ from 2.20: hunter immunities and civil spell support remain (rules 1, 5, 6 done; d-169 rules 2-4 disproved)",
   "status": "blocked",
   "severity": "medium",
   "owner_area": "server",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-06T17:35:48Z",
-  "updated": "2026-12-06T20:55:08Z",
+  "updated": "2026-12-08T02:01:36Z",
   "links": {
     "commits": [
       "559110fa"
