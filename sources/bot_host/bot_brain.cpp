@@ -1342,10 +1342,19 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 
 	// The whole world's spots (HH-0669), ranked
 	const std::vector<hunting_spot>& spots = context.world.spots.spots();
-	std::vector<spot_rank> ranks = rank_spots(travel, m_data, spots, input);
-	auto choice = pick_spot(ranks, traits.curiosity, context.random);
-	const auto eligible = std::count_if(ranks.begin(), ranks.end(), [](const spot_rank& rank) { return rank.eligible; });
 	const wits wit = mind();
+	bool slipped = false;
+	// What its faction's pool says of each spot (HH-0707): one slip draw a choice makes the four shared mistakes, none at intelligence 1
+	shared_reader reader = m_shared.reader(traits.curiosity, traits.caution);
+	if (reader.pool)
+	{
+		reader.mistakes = draw_shared_mistakes(wit, context.random, m_config.shared.wrong_band_max_shift);
+		for (const std::string& text : shared_mistake_texts(reader.mistakes)) wit.note(m_knowledge.account(), "shared", text);
+		input.shared = &reader;
+	}
+	std::vector<spot_rank> ranks = rank_spots(travel, m_data, spots, input);
+	auto choice = pick_spot(ranks, traits.curiosity, context.random, travel.spot_tie_share);
+	const auto eligible = std::count_if(ranks.begin(), ranks.end(), [](const spot_rank& rank) { return rank.eligible; });
 	if (choice && wit.slips(context.random))
 	{
 		// A slip takes a worse spot (HH-0688), ranked with its danger-share limit moved its mistake size of the way to 1: a bright bot takes
@@ -1366,6 +1375,7 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 				ranks[*choice].score));
 			ranks = std::move(wider);
 			choice = other;
+			slipped = true;
 		}
 	}
 	if (!choice)
@@ -1389,17 +1399,28 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 	m_shared.occupy(spot.key());
 	if (thoughts().enabled())
 	{
-		// The ranking as a choice (HH-0698); the plan line below carries the why
+		// The ranking as a choice (HH-0698); the plan line below carries the why. A close pair is settled by the tie rule (the nearer, the
+		// emptier, the random one), so it asks nothing
 		std::vector<double> scores;
 		scores.reserve(ranks.size());
 		for (const spot_rank& option : ranks) scores.push_back(option.eligible ? option.score : -1.0);
-		const auto other = runner_up(scores, *choice);
-		const std::string hint = other ? std::format("route cost {} against {}: is the farther one worth the walk", rank.route_cost,
-			ranks[*other].route_cost) : std::string();
+		std::string pool_note;
+		if (reader.pool && std::abs(rank.shared_effect - 1.0) > m_config.shared.note_share)
+		{
+			pool_note = std::format("shared: spot {} {:.0f} exp/h from {} bots, {:.2f} h of theirs (trust {:.2f}), effect x{:.2f}", spot.key(),
+				rank.pooled.exp_rate, rank.pooled.reporters, rank.pooled.seconds / 3600.0, rank.pooled.trust, rank.shared_effect);
+		}
 		think_choice(m_knowledge.account(), "spot", scores, *choice, [&](std::size_t i)
 		{
 			return std::format("{} ({:.0f} exp/h)", spots[ranks[i].index].key(), ranks[i].estimate);
-		}, "", hint);
+		}, pool_note, "");
+		// Said only when the pool's danger alone moved the choice off a spot (never after a slip)
+		if (const auto avoided = slipped ? std::nullopt : spot_avoided_by_pool(ranks, *choice))
+		{
+			const spot_rank& off = ranks[*avoided];
+			think(thought_kind::spot, m_knowledge.account(), std::format("shared: avoids {}: {:.1f} deaths, {:.1f} hazards reported by others (x{:.2f})",
+				spots[off.index].key(), off.pooled.deaths, off.pooled.hazards, off.pooled.danger));
+		}
 	}
 	const spot_stats* learned = learned_at(m_knowledge.spots(), spot);
 	m_spot = {spot.key(), rank.estimate, learned && learned->seconds > 0.0 ? learned->exp / learned->seconds * 3600.0 : 0.0, rank.learned_hours,

@@ -6,6 +6,7 @@
 
 #include "bot_clock.h"
 #include "bot_planner.h"
+#include "bot_shared.h"
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -140,6 +141,7 @@ struct travel_input
 	const std::map<std::string, crowd_record, std::less<>>* crowds = nullptr;   // HH-0740: spot key -> the crowd it saw there; may be null
 	std::int64_t now_unix = 0;        // for the crowds' age
 	double crowd_tolerance = 1.0;     // scales travel.crowd_spot_players: a sociable bot minds a crowd less, so a crowd does not leave as one
+	const shared_reader* shared = nullptr;   // HH-0707: what its faction's pool says (exp rate, danger, crowd); null: nothing read
 };
 
 /// <summary>One spot as rank_spots judged it.</summary>
@@ -161,6 +163,9 @@ struct spot_rank
 	int route_cost = 0;               // find_map_route's cost from where it stands
 	int depth = 0;                    // doors from its town
 	double score = 0.0;               // before the random stretch
+	double own_score = 0.0;           // HH-0707: the same without the pool (its own record and prior only)
+	double shared_effect = 1.0;       // score / own_score
+	shared_spot_read pooled;          // HH-0707: what the pool said of the spot (danger, crowd, others there)
 	bool gate_dropped = false;        // ranked by the last-resort pass with the prey gate off (HH-0729): the hunt there must not gate its prey either
 	bool by_weapon = false;           // a caster ranked by its weapon, no spot being open by its spells (HH-0687 fallback)
 };
@@ -276,7 +281,15 @@ std::string_view too_deep(const travel_settings& settings, int depth, const trav
 /// <tags>spots, depth, supplies, leave</tags>
 std::string_view drained(const travel_settings& settings, int depth, int health_potions, bool can_recall, int food, int hunger);
 
-/// <summary>Ranks every spot of the catalogue for a bot (HH-0669): not eligible on an avoided, recall-impossible or enemy-town map, a map
+/// <summary>The spot the pool's danger moved the choice off (HH-0707): the eligible spot with the best score / pooled.danger (the score
+/// without the danger factor), when it is not chosen, its danger is under 1 and it would beat the chosen one's score / pooled.danger. nullopt
+/// when the tie rule, the stretch or another spot's pooled exp lift made the choice, or nothing was avoided.</summary>
+/// <tags>spots, ranking, shared learning</tags>
+std::optional<std::size_t> spot_avoided_by_pool(const std::vector<spot_rank>& ranks, std::size_t chosen);
+
+/// <summary>Ranks every spot of the catalogue for a bot (HH-0669; HH-0707 with input.shared: the pooled exp rate blended into the prior
+/// under its own record by pooled time, the pool's bad ends added to its own, and the pool's danger and crowd factors on the score;
+/// own_score and shared_effect keep what the pool changed): not eligible on an avoided, recall-impossible or enemy-town map, a map
 /// whose level band excludes it (level_band_margin below the upper limit), unreachable, too deep (too_deep; doors from its town, else
 /// from where it stands), a spawn area whose own kind is is_dangerous or that overlaps a danger zone (danger_zones), a spot whose
 /// dangerous share (dangerous_share, roaming monsters counted) passes max_danger_share x (danger_caution_base - caution) (that limit moved
@@ -327,9 +340,11 @@ spot_arrival arrival_at_spot(const world_data& world, const map_grid* grid, tile
 /// <summary>rank_spots's why_not for a spot no walk and no door of its map leads to from where the bot arrives (HH-0759, HH-0762).</summary>
 constexpr std::string_view why_not_region = "on a part of its map no walk or door leads to from where it arrives";
 
-/// <summary>The best eligible spot after a random stretch of +-curiosity/2 on each score (bots spread, d-159); nullopt when none is.</summary>
+/// <summary>The best eligible spot after a random stretch of +-curiosity/2 on each score (bots spread, d-159); nullopt when none is.
+/// Spots within tie_share (HH-0707) of the best stretched score are a tie, settled without a question: the lower route cost, then the
+/// spot with fewer bots there now (pooled.others), then the higher stretched score (the random one).</summary>
 /// <tags>spots, ranking</tags>
-std::optional<std::size_t> pick_spot(const std::vector<spot_rank>& ranks, double curiosity, std::mt19937& random);
+std::optional<std::size_t> pick_spot(const std::vector<spot_rank>& ranks, double curiosity, std::mt19937& random, double tie_share = 0.0);
 
 /// <summary>A trip by William's paid teleport (teleport_destinations): the row, the city hall it is bought at, where it lands.</summary>
 /// <tags>spots, william, teleport</tags>

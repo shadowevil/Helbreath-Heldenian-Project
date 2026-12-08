@@ -487,6 +487,8 @@ struct travel_settings
 	int dummy_max_level = 10;              // d-197 "Low levels only": past this level a spot of training dummies (barracks dummy, attack_dummy) is not
 	                                       // hunted while any spot of real monsters is open (1..50, the barracks' upper level limit, d-184); default
 	                                       // spot_gate_min_level's, the level a bot is taken to hunt real monsters well from
+	double spot_tie_share = 0.03;          // HH-0707: spots scoring within this share of the best are a tie: the lower route cost wins, then the one with fewer
+	                                       // bots, then the random stretch (0..0.5; 0 off)
 	// Death memory by spot (HH-0729, bot_survival.h): what a death counts against besides the spot it was at
 	double death_map_kind_share = 0.5;     // a death by a kind counts this much against every spot on the same map that has that kind about it, roaming
 	                                       // ones too (0..2; 0 off), so helhound deaths on 2ndmiddle weigh on its spots wherever they came
@@ -988,6 +990,9 @@ struct shared_settings
 	int max_box_ins = 500;                 // (10..1000)
 	int max_legs = 2000;                   // (10..3000)
 	double note_share = 0.1;               // (0..1)
+	double min_shared_seconds = 300.0;     // HH-0707: pooled time under this at a spot gives no exp rate (a 1.2 min visit is no 40k/h) (0..86400)
+	double shared_flight_weight = 0.25;    // a pooled flight counts this much of a bad end (0..1)
+	int wrong_band_max_shift = 4;          // a wrong-band slip reads a band up to this many away (1..20)
 };
 
 /// <summary>A whole-number range in bots.json, [min, max].</summary>

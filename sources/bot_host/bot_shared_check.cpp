@@ -5,6 +5,8 @@
 #include "bot_brain_check.h"
 #include "bot_platform.h"
 #include "bot_shared.h"
+#include "bot_spots.h"
+#include "bot_thoughts.h"
 #include "json.hpp"
 #include <algorithm>
 #include <array>
@@ -16,6 +18,8 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <memory>
+#include <random>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -736,8 +740,228 @@ static void check_pool_size_limits(check_list& checks, const std::filesystem::pa
 	empty_scratch(dir);
 }
 
+/// <summary>HH-0707: what a reader takes from a pool (read_shared_spot, blend_shared_prior), the tie rule of pick_spot and the four shared
+/// slips (draw_shared_mistakes).</summary>
+static void check_shared_reads(check_list& checks)
+{
+	const shared_settings settings;
+	const travel_settings travel;
+	hunting_spot spot;
+	spot.map = "huntzone1";
+	spot.x = 100;
+	spot.y = 100;
+	spot.width = 10;
+	spot.height = 10;
+	const std::string key = spot.key();
+	const std::array<std::string, 3> others{"bot-000002", "bot-000003", "bot-000004"};
+	const auto pooled_pool = [&](double seconds_each, double rate)
+	{
+		auto pool = std::make_unique<shared_pool>("aresden", settings);
+		for (const std::string& bot : others) pool->add_visit(key, 25, build_kind::warrior, bot, {seconds_each, rate / 3600.0 * seconds_each, 10.0, 0.0, 0.0});
+		return pool;
+	};
+	const auto reader_of = [](const shared_pool& pool, int number, double curiosity, double caution)
+	{
+		shared_reader reader;
+		reader.pool = &pool;
+		reader.bot = std::format("bot-{:06}", number);
+		reader.number = number;
+		reader.level = 25;
+		reader.curiosity = curiosity;
+		reader.caution = caution;
+		return reader;
+	};
+	constexpr int reach = 12;
+
+	// The pooled rate as a prior under the bot's own record
+	const auto pool = pooled_pool(1200.0, 40000.0);
+	shared_reader reader = reader_of(*pool, 1, 0.0, 0.5);
+	const shared_spot_read read = read_shared_spot(reader, spot, reach);
+	const double blended = blend_shared_prior(10000.0, read, travel.prior_weight_seconds);
+	checks.expect(read.reporters == 3 && near_value(read.exp_rate, 40000.0) && near_value(read.support, 1.0) && near_value(read.trust, settings.shared_weight)
+		&& near_value(read.effective_seconds, 1800.0) && near_value(blended, (10000.0 * 900.0 + 40000.0 * 1800.0) / 2700.0),
+		"shared reads: three bots' 1 h at 40k exp/h read as support 1, trust shared_weight and 1800 s, and blend into a 10k prior as (10k x 900 + 40k x "
+		"1800) / 2700", std::format("{:.0f} exp/h from {} bots, blended {:.0f}", read.exp_rate, read.reporters, blended));
+	spot_stats own;
+	own.map = spot.map;
+	own.cell_x = spot.x;
+	own.cell_y = spot.y;
+	own.seconds = 20.0 * 3600.0;
+	own.exp = 10000.0 * 20.0;
+	const double with_own = blended_exp_per_hour(travel, blended, &own);
+	const double without_own = blended_exp_per_hour(travel, blended, nullptr);
+	checks.expect(std::abs(with_own - 10000.0) < 0.03 * 10000.0 && near_value(without_own, blended) && with_own < without_own / 2.0,
+		"shared reads: 20 h of its own record at 10k exp/h outweighs the pooled 40k (the estimate stays within 3% of its own), where without it the "
+		"estimate is the pooled blend", std::format("with own {:.0f}, without {:.0f}", with_own, without_own));
+
+	// Nothing counted twice: the reader's own reporter entry is taken out of the spot's records
+	shared_reader member = reader_of(*pool, 2, 0.0, 0.5);
+	const shared_spot_read member_read = read_shared_spot(member, spot, reach);
+	shared_pool alone("aresden", settings);
+	alone.add_visit(key, 25, build_kind::warrior, "bot-000001", {3600.0, 40000.0, 50.0, 0.0, 0.0});
+	const shared_spot_read alone_read = read_shared_spot(reader_of(alone, 1, 0.0, 0.5), spot, reach);
+	checks.expect(member_read.reporters == 2 && near_value(member_read.seconds, 2400.0) && alone_read.seconds == 0.0 && alone_read.reporters == 0
+		&& alone_read.effective_seconds == 0.0 && near_value(blend_shared_prior(10000.0, alone_read, travel.prior_weight_seconds), 10000.0),
+		"shared reads: a reader leaves its own part out of the pool (2 of 3 bots, 2400 s) and a pool of only its own visits changes nothing",
+		std::format("{} bots, {:.0f} s; own-only {:.0f} s", member_read.reporters, member_read.seconds, alone_read.seconds));
+
+	// Support and minimum time
+	const auto brief = pooled_pool(24.0, 40000.0);
+	const shared_spot_read brief_read = read_shared_spot(reader_of(*brief, 1, 0.0, 0.5), spot, reach);
+	shared_pool lone("aresden", settings);
+	lone.add_visit(key, 25, build_kind::warrior, "bot-000002", {1200.0, 40000.0 / 3.0, 10.0, 0.0, 0.0});
+	const shared_spot_read lone_read = read_shared_spot(reader_of(lone, 1, 0.0, 0.5), spot, reach);
+	shared_reader lucky = reader_of(lone, 1, 0.0, 0.5);
+	lucky.mistakes.lucky_report = true;
+	const shared_spot_read lucky_read = read_shared_spot(lucky, spot, reach);
+	checks.expect(brief_read.seconds == 72.0 && brief_read.effective_seconds == 0.0 && near_value(blend_shared_prior(10000.0, brief_read, 900.0), 10000.0),
+		"shared reads: 72 s of pooled time (min_shared_seconds 300) extrapolates to nothing: the prior stands", std::format("{:.0f} s, effective {:.0f}",
+		brief_read.seconds, brief_read.effective_seconds));
+	checks.expect(near_value(lone_read.support, 1.0 / 3.0) && near_value(lone_read.trust, settings.shared_weight / 3.0) && near_value(lucky_read.support, 1.0)
+		&& lucky_read.trust > 2.9 * lone_read.trust, "shared reads: one reporter of three needed gives a third of the trust, and a lucky report takes it as full",
+		std::format("trust {:.3f}, lucky {:.3f}", lone_read.trust, lucky_read.trust));
+
+	// Personality: curiosity trusts the pool less, caution believes its dangers more
+	const shared_spot_read curious = read_shared_spot(reader_of(*pool, 1, 1.0, 0.5), spot, reach);
+	auto dangerous = pooled_pool(1200.0, 40000.0);
+	dangerous->add_death(spot.map, 102, 102, -1, 25, "bot-000002");
+	dangerous->add_death(spot.map, 400, 400, -1, 25, "bot-000002");
+	const shared_spot_read bold_read = read_shared_spot(reader_of(*dangerous, 1, 0.0, 0.0), spot, reach);
+	const shared_spot_read careful_read = read_shared_spot(reader_of(*dangerous, 1, 0.0, 1.0), spot, reach);
+	checks.expect(near_value(curious.trust, settings.shared_weight * (1.0 - settings.curiosity_discount)) && curious.trust < read.trust
+		&& near_value(bold_read.deaths, 1.0) && near_value(bold_read.danger, 1.0 / (1.0 + settings.shared_death_scale * settings.caution_danger_base))
+		&& near_value(careful_read.danger, 1.0 / (1.0 + settings.shared_death_scale)) && careful_read.danger < bold_read.danger,
+		"shared reads: full curiosity cuts the pooled exp trust to 0.4 x; one death of another bot near the spot (one far away not) divides the score by 2 for "
+		"a bold bot and 3 for a careful one", std::format("trust {:.2f}, danger bold {:.2f} careful {:.2f}", curious.trust, bold_read.danger, careful_read.danger));
+
+	// Danger: its own death is its brain file's, a hazard is shared, a mistake ignores both
+	const shared_spot_read own_death = read_shared_spot(reader_of(*dangerous, 2, 0.0, 1.0), spot, reach);
+	dangerous->add_hazard(spot.map, 105, 105, 40, 6, "bot-000003");
+	shared_reader ignoring = reader_of(*dangerous, 1, 0.0, 1.0);
+	ignoring.mistakes.warning_ignored = true;
+	const shared_spot_read hazard_read = read_shared_spot(reader_of(*dangerous, 1, 0.0, 1.0), spot, reach);
+	const shared_spot_read ignored_read = read_shared_spot(ignoring, spot, reach);
+	checks.expect(own_death.deaths == 0.0 && near_value(hazard_read.hazards, 1.0)
+		&& near_value(hazard_read.danger, 1.0 / (1.0 + settings.shared_death_scale) * (1.0 - settings.hazard_spot_factor))
+		&& ignored_read.danger == 1.0 && ignored_read.deaths == 0.0,
+		"shared reads: a bot's own death is not read from the pool, a reported hazard over the spot takes hazard_spot_factor off, and warning_ignored reads neither",
+		std::format("own {:.2f}, hazard {:.3f}, ignored {:.2f}", own_death.deaths, hazard_read.danger, ignored_read.danger));
+
+	// Crowd, from live occupancy; it never counts the reader
+	auto crowded = pooled_pool(1200.0, 40000.0);
+	for (int bot = 2; bot <= 4; ++bot) crowded->occupy(key, bot);
+	const shared_spot_read at_crowd = read_shared_spot(reader_of(*crowded, 1, 0.0, 0.5), spot, reach);
+	const shared_spot_read in_crowd = read_shared_spot(reader_of(*crowded, 2, 0.0, 0.5), spot, reach);
+	shared_reader following = reader_of(*crowded, 1, 0.0, 0.5);
+	following.mistakes.crowd_follow = true;
+	const shared_spot_read followed = read_shared_spot(following, spot, reach);
+	checks.expect(at_crowd.others == 3 && in_crowd.others == 2 && near_value(at_crowd.crowd, 1.0 / (1.0 + settings.crowd_weight * (3 - settings.crowd_free)))
+		&& read.crowd == 1.0 && near_value(followed.crowd, 1.0 + settings.crowd_weight * 3.0),
+		"shared reads: three bots hunting there divide the score by 1 + crowd_weight x (3 - crowd_free), the reader is not its own crowd, and following the crowd "
+		"turns it into a bonus", std::format("crowd {:.3f} with {} there, in it {} there, followed {:.2f}", at_crowd.crowd, at_crowd.others, in_crowd.others, followed.crowd));
+
+	// A wrong band reads another level band's records
+	shared_reader near_band = reader_of(*pool, 1, 0.0, 0.5);
+	near_band.mistakes.wrong_band = true;
+	near_band.mistakes.band_shift = 1;
+	shared_reader far_band = near_band;
+	far_band.mistakes.band_shift = 4;
+	const shared_spot_read near_read = read_shared_spot(near_band, spot, reach);
+	const shared_spot_read far_read = read_shared_spot(far_band, spot, reach);
+	checks.expect(near_value(near_read.seconds, 3600.0 * settings.neighbour_band_weight) && far_read.seconds == 0.0,
+		"shared reads: a band one off reads the records at neighbour_band_weight, four off reads none",
+		std::format("{:.0f} s one off, {:.0f} s four off", near_read.seconds, far_read.seconds));
+
+	// The tie rule: within spot_tie_share the nearer spot, then the emptier, never a question
+	const auto rank_of = [](double score, int cost, int others)
+	{
+		spot_rank rank;
+		rank.eligible = true;
+		rank.score = score;
+		rank.route_cost = cost;
+		rank.pooled.others = others;
+		return rank;
+	};
+	std::mt19937 random(5);
+	const std::vector<spot_rank> close{rank_of(100.0, 5, 0), rank_of(98.5, 2, 3), rank_of(98.2, 2, 1), rank_of(90.0, 0, 0)};
+	const std::vector<spot_rank> apart{rank_of(100.0, 5, 0), rank_of(96.0, 2, 3)};
+	const auto nearer = pick_spot(close, 0.0, random, travel.spot_tie_share);
+	const auto emptier = pick_spot(std::vector<spot_rank>{rank_of(100.0, 3, 4), rank_of(99.0, 3, 1)}, 0.0, random, travel.spot_tie_share);
+	const auto better = pick_spot(apart, 0.0, random, travel.spot_tie_share);
+	const auto untied = pick_spot(close, 0.0, random);
+	std::array<int, 2> clone_picks{};
+	const std::vector<spot_rank> clones{rank_of(100.0, 2, 1), rank_of(100.0, 2, 1)};
+	for (int i = 0; i < 200; ++i) ++clone_picks[*pick_spot(clones, 0.5, random, travel.spot_tie_share)];
+	checks.expect(nearer == 2 && emptier == 1 && better == 0 && untied == 0 && clone_picks[0] > 20 && clone_picks[1] > 20,
+		"spot tie rule: within 3% the lower route cost wins (then the spot with fewer bots), 4% apart the better score wins, clones are drawn at random",
+		std::format("picks {} {} {}, clones {}/{}", nearer.value_or(99), emptier.value_or(99), better.value_or(99), clone_picks[0], clone_picks[1]));
+
+	// The pool's avoidance is said only when its danger alone flipped the choice, and a tied pair asks no question
+	const auto dangerous_rank = [&](double score, int cost, double danger)
+	{
+		spot_rank rank = rank_of(score, cost, 0);
+		rank.pooled.danger = danger;
+		return rank;
+	};
+	const std::vector<spot_rank> flipped{dangerous_rank(100.0, 2, 0.5), dangerous_rank(120.0, 2, 1.0)};
+	const std::vector<spot_rank> tie_only{dangerous_rank(100.0, 5, 1.0), dangerous_rank(98.0, 2, 1.0)};
+	const std::vector<spot_rank> lifted_other{dangerous_rank(80.0, 2, 0.9), dangerous_rank(120.0, 2, 1.0)};
+	checks.expect(spot_avoided_by_pool(flipped, 1) == 0 && !spot_avoided_by_pool(tie_only, 1) && !spot_avoided_by_pool(lifted_other, 1)
+		&& !spot_avoided_by_pool(flipped, 0), "shared avoids: named when removing the danger factor would flip the choice, not when the tie rule moved it, "
+		"another spot scores higher anyway, or the avoided spot is the one chosen");
+	thought_stream& thought_log = thoughts();
+	const thought_settings before = thought_log.settings();
+	thought_log.configure(thought_settings{});
+	thought_log.clear();
+	const std::array<double, 2> tied_scores{68400.0, 68300.0};
+	think_choice("bot-000011", "spot", tied_scores, 0, [](std::size_t i) { return i == 0 ? std::string("elvfarm 124,201") : std::string("arefarm 79,203"); }, "", "");
+	const thought_reply tied = thought_log.handle("/thoughts", now_ms(), {});
+	thought_log.clear();
+	thought_log.configure(before);
+	checks.expect(tied.body.find("picks elvfarm 124,201") != std::string::npos && tied.body.find("question") == std::string::npos,
+		"spot tie: a choice of two spots 0.1% apart is logged and asks no question (make_hunt gives think_choice no close hint)");
+
+	// The four slips: one draw a choice, none at intelligence 1
+	wits sharp;
+	sharp.intelligence = 1.0;
+	std::mt19937 stream(9);
+	const std::mt19937 untouched = stream;
+	bool silent = true;
+	for (int i = 0; i < 50; ++i) silent = silent && !draw_shared_mistakes(sharp, stream, settings.wrong_band_max_shift).any();
+	wits novice;
+	novice.intelligence = 0.0;
+	std::mt19937 rolls(3);
+	int band = 0;
+	int lucky_count = 0;
+	int ignored = 0;
+	int follow = 0;
+	int several = 0;
+	bool shifts_ok = true;
+	int slipped = 0;
+	for (int i = 0; i < 2000; ++i)
+	{
+		const shared_mistakes mistakes = draw_shared_mistakes(novice, rolls, settings.wrong_band_max_shift);
+		if (!mistakes.any()) continue;
+		++slipped;
+		band += mistakes.wrong_band ? 1 : 0;
+		lucky_count += mistakes.lucky_report ? 1 : 0;
+		ignored += mistakes.warning_ignored ? 1 : 0;
+		follow += mistakes.crowd_follow ? 1 : 0;
+		several += static_cast<int>(mistakes.wrong_band) + mistakes.lucky_report + mistakes.warning_ignored + mistakes.crowd_follow > 1 ? 1 : 0;
+		const int shift = std::abs(mistakes.band_shift);
+		shifts_ok = shifts_ok && (mistakes.wrong_band ? shift >= 1 && shift <= settings.wrong_band_max_shift : shift == 0);
+	}
+	checks.expect(silent && stream == untouched,
+		"shared slips: at intelligence 1.0 the choice draws nothing and makes no mistake");
+	checks.expect(slipped > 400 && band > 0 && lucky_count > 0 && ignored > 0 && follow > 0 && several > 0 && shifts_ok,
+		"shared slips: a new player slips about 35% of choices, makes each of the four mistakes (wrong band within wrong_band_max_shift, lucky report, warning "
+		"ignored, crowd follow), sometimes several", std::format("{} slips in 2000: band {}, lucky {}, ignored {}, follow {}, several {}", slipped, band,
+		lucky_count, ignored, follow, several));
+}
+
 void check_shared(check_list& checks, const std::filesystem::path& config_dir)
 {
+	check_shared_reads(checks);
 	check_pool_size_limits(checks, config_dir);
 	check_pool_fading(checks);
 	check_reporter(checks);
@@ -766,7 +990,8 @@ void check_shared_config(check_list& checks, const std::filesystem::path& config
 		"max_reporters", "shared_weight", "max_shared_seconds", "min_support", "curiosity_discount", "caution_danger_base",
 		"caution_danger_weight", "shared_death_scale", "shared_bad_end_weight", "hazard_spot_factor", "hazard_map_cost", "crowd_weight",
 		"crowd_free", "leg_seconds_per_cost", "leg_prior_samples", "leg_window_samples", "leg_death_cost", "failed_leg_seconds",
-		"max_leg_seconds", "max_spot_records", "max_deaths", "max_hazards", "max_box_ins", "max_legs", "note_share"};
+		"max_leg_seconds", "max_spot_records", "max_deaths", "max_hazards", "max_box_ins", "max_legs", "note_share", "min_shared_seconds",
+		"shared_flight_weight", "wrong_band_max_shift"};
 	std::size_t present = 0;
 	std::size_t written_keys = 0;
 	try
@@ -789,6 +1014,9 @@ void check_shared_config(check_list& checks, const std::filesystem::path& config
 	const auto many_reporters = load("{\"shared\": {\"max_reporters\": 9}}");
 	const auto many_spots = load("{\"shared\": {\"max_spot_records\": 3501}}");
 	const auto many_deaths = load("{\"shared\": {\"max_deaths\": 3001}}");
+	const auto far_band = load("{\"shared\": {\"wrong_band_max_shift\": 21}}");
+	const auto wide_tie = load("{\"travel\": {\"spot_tie_share\": 0.6}}");
+	const auto tie_off = load("{\"travel\": {\"spot_tie_share\": 0}}");
 	const shared_settings defaults;
 	const bool created_ok = created && created->shared.enabled && created->shared.dir == defaults.dir && created->shared.save_seconds == defaults.save_seconds
 		&& created->shared.max_spot_records == defaults.max_spot_records && created->shared.note_share == defaults.note_share
@@ -797,7 +1025,8 @@ void check_shared_config(check_list& checks, const std::filesystem::path& config
 	const bool tuned_ok = s && !s->enabled && s->dir == "pools" && s->save_seconds == 30 && s->lock_stale_seconds == 90 && s->level_band_width == 5
 		&& s->hazard_memory_minutes == 10.0 && s->max_reporters == 4 && s->max_legs == 50 && s->note_share == 0.2;
 	checks.expect(created_ok && tuned_ok && !fast_save && !stale_under_save && !no_reporters && !no_dir && !heavy_weight && !many_reporters
-		&& !many_spots && !many_deaths, "shared config: a first run writes all 37 shared keys with their defaults, tuned keys are read; a save "
+		&& !many_spots && !many_deaths && !far_band && !wide_tie && tie_off && tie_off->travel.spot_tie_share == 0.0,
+		"shared config: a first run writes all 40 shared keys with their defaults, tuned keys are read; a save "
 		"under 10 s, a lock staleness under twice save_seconds, 0 or 9 reporters, 3501 spot records, 3001 deaths, an empty dir or a min_weight "
 		"over 0.5 fails the load", std::format("{} of {} keys written", present, keys.size()));
 	std::filesystem::remove(dir / "bots.json", ec);

@@ -3852,6 +3852,80 @@ static void check_pit_spots(check_list& checks, const game_data& data, const bot
 
 static travel_input sweep_input(const game_data& data, const bot_config& config, std::string_view town, int level, bool mage);
 
+/// <summary>HH-0707: rank_spots with a pool read: the pooled exp rate lifts a spot under the bot's own record, a death of another bot and a crowd
+/// lower it, the bot's own pooled visits change nothing, and no pool is the old ranking.</summary>
+static void check_shared_ranking(check_list& checks, const game_data& data, const bot_config& config, spot_catalogue& catalogue)
+{
+	const std::vector<hunting_spot>& spots = catalogue.spots();
+	const auto near_value = [](double a, double b) { return std::abs(a - b) <= 1e-6 * std::max({1.0, std::abs(a), std::abs(b)}); };
+	travel_input input = sweep_input(data, config, "aresden", 30, false);
+	const std::vector<spot_rank> plain = rank_spots(config.travel, data, spots, input);
+	const auto top = std::max_element(plain.begin(), plain.end(), [](const spot_rank& a, const spot_rank& b)
+	{
+		return (a.eligible ? a.score : -1.0) < (b.eligible ? b.score : -1.0);
+	});
+	if (top == plain.end() || !top->eligible)
+	{
+		checks.expect(false, "shared ranking: a spot is open to a level 30 Aresden warrior");
+		return;
+	}
+	const std::size_t index = top->index;
+	const hunting_spot& spot = spots[index];
+	const std::string key = spot.key();
+	const double prior = top->prior;
+	const auto rank_at = [&](const std::vector<spot_rank>& ranks) -> const spot_rank& { return ranks[index]; };
+
+	shared_pool pool("aresden", config.shared);
+	for (const std::string_view bot : {"bot-000002", "bot-000003", "bot-000004"}) pool.add_visit(key, 30, build_kind::warrior, std::string(bot), {1200.0, prior * 3.0 * 1200.0 / 3600.0, 10.0, 0.0, 0.0});
+	shared_reader reader;
+	reader.pool = &pool;
+	reader.bot = "bot-000001";
+	reader.number = 1;
+	reader.level = 30;
+	reader.curiosity = 0.0;
+	reader.caution = 0.5;
+	input.shared = &reader;
+	const std::vector<spot_rank> lifted = rank_spots(config.travel, data, spots, input);
+	const double want = (prior * config.travel.prior_weight_seconds + 3.0 * prior * 1800.0) / (config.travel.prior_weight_seconds + 1800.0);
+	checks.expect(rank_at(lifted).eligible && near_value(rank_at(lifted).estimate, want) && rank_at(lifted).shared_effect > 1.5
+		&& near_value(rank_at(lifted).own_score, rank_at(plain).score), "shared ranking: three other bots' hour at three times the prior lifts a spot's estimate to the blend "
+		"and its score above the pool-free score, which own_score keeps", std::format("estimate {:.0f} (want {:.0f}), effect x{:.2f}", rank_at(lifted).estimate, want,
+		rank_at(lifted).shared_effect));
+
+	// Its own record outweighs the pool
+	std::vector<spot_stats> learned(1);
+	learned[0].map = spot.map;
+	learned[0].cell_x = spot.x;
+	learned[0].cell_y = spot.y;
+	learned[0].seconds = 20.0 * 3600.0;
+	learned[0].exp = prior * 20.0;
+	learned[0].visits = 10;
+	input.learned = &learned;
+	const std::vector<spot_rank> owned = rank_spots(config.travel, data, spots, input);
+	checks.expect(rank_at(owned).eligible && std::abs(rank_at(owned).estimate - prior) < 0.05 * prior,
+		"shared ranking: after 20 h of its own record at the prior's rate the pooled triple rate no longer moves the estimate (within 5%)",
+		std::format("estimate {:.0f} against prior {:.0f}", rank_at(owned).estimate, prior));
+	input.learned = nullptr;
+
+	// Its own visits in the pool count nothing; a death by another bot and a crowd lower the score
+	shared_pool mine("aresden", config.shared);
+	mine.add_visit(key, 30, build_kind::warrior, "bot-000001", {3600.0, prior * 3.0, 10.0, 0.0, 0.0});
+	reader.pool = &mine;
+	const std::vector<spot_rank> own_only = rank_spots(config.travel, data, spots, input);
+	reader.pool = &pool;
+	shared_pool hurt = pool;
+	hurt.add_death(spot.map, spot.x + 1, spot.y + 1, -1, 30, "bot-000002");
+	for (int bot = 2; bot <= 5; ++bot) hurt.occupy(key, bot);
+	reader.pool = &hurt;
+	const std::vector<spot_rank> avoided = rank_spots(config.travel, data, spots, input);
+	checks.expect(near_value(rank_at(own_only).estimate, rank_at(plain).estimate) && near_value(rank_at(own_only).score, rank_at(plain).score)
+		&& rank_at(avoided).pooled.danger < 1.0 && rank_at(avoided).pooled.crowd < 1.0 && rank_at(avoided).score < rank_at(lifted).score
+		&& rank_at(avoided).own_score == rank_at(lifted).own_score,
+		"shared ranking: a pool of only the bot's own visits changes nothing; another bot's death near the spot and four bots there lower the score "
+		"(danger and crowd) and leave own_score alone", std::format("own-only score {:.0f} against {:.0f}; avoided {:.0f} (danger x{:.2f}, crowd x{:.2f}) against {:.0f}",
+		rank_at(own_only).score, rank_at(plain).score, rank_at(avoided).score, rank_at(avoided).pooled.danger, rank_at(avoided).pooled.crowd, rank_at(lifted).score));
+}
+
 /// <summary>d-197 "Low levels only": past travel.dummy_max_level a barracks dummy spot drops out while a real spot is open.</summary>
 static void check_dummy_spots(check_list& checks, const game_data& data, const bot_config& config, spot_catalogue& catalogue)
 {
@@ -6703,6 +6777,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_spot_regions(checks, *data, config, catalogue, maps);
 		check_region_doors(checks, *data, config, catalogue, maps);
 		check_dummy_spots(checks, *data, config, catalogue);
+		check_shared_ranking(checks, *data, config, catalogue);
 		check_travel_learning(checks, *data, config, catalogue);
 		check_william(checks, *data);
 		check_social(checks, *data, config);

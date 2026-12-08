@@ -5,7 +5,9 @@
 #pragma once
 
 #include "bot_config.h"
+#include "bot_intelligence.h"
 #include "bot_knowledge.h"
+#include "bot_planner.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -13,6 +15,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <random>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -209,6 +212,10 @@ public:
 	double box_in_weight(const std::string& spot) const;
 	/// <summary>Bots hunting the spot now.</summary>
 	int occupants(const std::string& spot) const;
+	/// <summary>Bots hunting the spot now, not counting bot number except_bot (a reader is not its own crowd).</summary>
+	int occupants(const std::string& spot, int except_bot) const;
+	/// <summary>The settings the pool was made with (bots.json "shared").</summary>
+	const shared_settings& settings() const { return m_settings; }
 	const std::map<std::tuple<std::string, int, build_kind>, spot_lore>& spots() const { return m_spots; }
 	const std::vector<death_lore>& deaths() const { return m_deaths; }
 	const std::vector<hazard_lore>& hazards() const { return m_hazards; }
@@ -361,6 +368,76 @@ private:
 	std::vector<faction_file> m_files;
 };
 
+/// <summary>The four shared mistakes a slip can make when a bot reads its pool (HH-0707, d-182): one extra wits slip draw a choice.</summary>
+/// <tags>shared learning, intelligence, mistakes</tags>
+struct shared_mistakes
+{
+	bool wrong_band = false;
+	int band_shift = 0;          // bands away it reads (either side), when wrong_band
+	bool lucky_report = false;   // trusts the pooled exp rate as if every reporter had agreed
+	bool warning_ignored = false;   // reads no pooled danger and no hazard
+	bool crowd_follow = false;   // takes a crowd for a sign of a good spot
+	/// <summary>Whether any of the four mistakes is made.</summary>
+	bool any() const { return wrong_band || lucky_report || warning_ignored || crowd_follow; }
+	bool operator==(const shared_mistakes&) const = default;
+};
+
+/// <summary>Who reads a pool, and what it gets wrong this time.</summary>
+/// <tags>shared learning, pool, reader</tags>
+struct shared_reader
+{
+	const shared_pool* pool = nullptr;
+	std::string bot;             // account name: its own reporter entry and deaths are left out
+	int number = 0;              // account number: it is not its own crowd
+	int level = 1;
+	build_kind build = build_kind::warrior;
+	double curiosity = 0.3;
+	double caution = 0.5;
+	shared_mistakes mistakes;
+};
+
+/// <summary>What the pool says of one spot, for one reader (read_shared_spot).</summary>
+/// <tags>shared learning, spot, ranking</tags>
+struct shared_spot_read
+{
+	double seconds = 0.0;          // others' pooled time there (faded, band weighted, the reader's own part out)
+	double exp_rate = 0.0;         // their exp per hour (0 with no time)
+	int reporters = 0;             // distinct others who hunted there (folded ones count as one)
+	double support = 0.0;          // min(1, reporters / shared.min_support); 1 on a lucky report
+	double trust = 0.0;            // shared_weight x support x (1 - curiosity x curiosity_discount); 0 under min_shared_seconds
+	double effective_seconds = 0.0;   // the time the pooled rate counts as in the blend: min(seconds x trust, max_shared_seconds)
+	double deaths = 0.0;           // others' deaths near the spot, faded and band weighted
+	double hazards = 0.0;          // hostile units reported within their zone of the spot, faded
+	double bad_ends = 0.0;         // pooled bad ends and flights, as bad ends, x the danger trust and shared_bad_end_weight
+	double danger = 1.0;           // the score's danger factor
+	int others = 0;                // other bots hunting it now
+	double crowd = 1.0;            // the score's crowd factor
+	bool operator==(const shared_spot_read&) const = default;
+};
+
+/// <summary>What the pool says of a spot for this reader (HH-0707): the pooled exp rate with its trust, the danger and the crowd. Pure; main
+/// thread. The reader's own reporter entry is taken out of the spot's records (nothing counts twice), and its own deaths are left out (its
+/// brain file has them). reach_tiles is travel.spot_reach_tiles: a death within it of the spot counts there.</summary>
+/// <tags>shared learning, spot, ranking</tags>
+/// <remarks>Accepted approximations: pooled flights have no reporter entry, so the reader's own cannot be taken out (they weigh shared_flight_weight of a
+/// bad end); a death feeds both the near-spot danger factor and the pooled bad ends, by the plan's design; an own entry folded into others
+/// (more than max_reporters reporters) cannot be subtracted.</remarks>
+shared_spot_read read_shared_spot(const shared_reader& reader, const hunting_spot& spot, int reach_tiles);
+
+/// <summary>The prior with the pooled rate blended in: (prior x P + rate x S) / (P + S), P = prior_weight_seconds and S the read's
+/// effective_seconds. The prior unchanged when S is 0.</summary>
+/// <tags>shared learning, spot, ranking</tags>
+double blend_shared_prior(double prior, const shared_spot_read& read, double prior_weight_seconds);
+
+/// <summary>One slip draw (wits::slips) and, on a slip, the kinds: wits::count of up to 4, drawn without repeats. A wrong band is wits::grow(1,
+/// max_band_shift) bands either way. Draws nothing at intelligence 1.</summary>
+/// <tags>shared learning, intelligence, mistakes</tags>
+shared_mistakes draw_shared_mistakes(const wits& wit, std::mt19937& random, int max_band_shift);
+
+/// <summary>One line for each mistake made, e.g. "reads the pool 2 bands above: the wrong level band"; empty for none.</summary>
+/// <tags>shared learning, intelligence, mistakes</tags>
+std::vector<std::string> shared_mistake_texts(const shared_mistakes& mistakes);
+
 /// <summary>One bot's feed into its faction's pool (HH-0699 P2): what its brain and tasks saw, as the pool's records. Main thread only.</summary>
 /// <tags>shared learning, pool, reporter, leg</tags>
 /// <remarks>
@@ -397,6 +474,9 @@ public:
 	/// <summary>The bot hunts the spot now.</summary>
 	void occupy(const std::string& spot);
 	void vacate();
+	/// <summary>What this bot reads of its pool (HH-0707): its name and number (so it takes its own part out), level, build, curiosity and
+	/// caution. A reader with no pool reads nothing.</summary>
+	shared_reader reader(double curiosity, double caution) const;
 
 	/// <summary>A door onto another map is taken (at now_ms of the bot's clock).</summary>
 	void leg_started(const std::string& from, const std::string& dest, std::int64_t now_ms);

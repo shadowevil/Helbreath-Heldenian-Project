@@ -583,6 +583,7 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 		: danger_limit + std::clamp(input.danger_slack, 0.0, 1.0) * std::max(1.0 - danger_limit, 0.0);
 	const std::vector<spot_stats> none;
 	const std::vector<spot_stats>& learned = input.learned ? *input.learned : none;
+	const shared_reader* shared = input.shared && input.shared->pool ? input.shared : nullptr;
 	int total_visits = 0;
 	for (const spot_stats& entry : learned) total_visits += entry.visits;
 
@@ -722,14 +723,20 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 			continue;
 		}
 		const spot_stats* measured = learned_at(learned, spot);
-		out.estimate = blended_exp_per_hour(settings, out.prior, measured);
+		const double own_estimate = blended_exp_per_hour(settings, out.prior, measured);
+		out.estimate = own_estimate;
+		if (shared)
+		{
+			out.pooled = read_shared_spot(*shared, spot, settings.spot_reach_tiles);
+			out.estimate = blended_exp_per_hour(settings, blend_shared_prior(out.prior, out.pooled, settings.prior_weight_seconds), measured);
+		}
 		out.learned_hours = measured ? measured->seconds / 3600.0 : 0.0;
 		out.visits = measured ? measured->visits : 0;
 		out.bad_ends = measured ? std::max(measured->bad_ends, 0.0) : 0.0;
 		out.death_factor = i < death_factors.size() ? death_factors[i] : 1.0;
 		out.explore = exploration_bonus(settings, input.curiosity, total_visits, out.visits);
-		double score = out.estimate * std::pow(1.0 - out.danger_share, settings.danger_weight) * out.death_factor * (1.0 + out.explore)
-			/ (1.0 + out.bad_ends * settings.bad_end_weight) / (1.0 + out.route_cost * settings.door_penalty);
+		double score = std::pow(1.0 - out.danger_share, settings.danger_weight) * out.death_factor * (1.0 + out.explore)
+			/ (1.0 + out.route_cost * settings.door_penalty);
 		if (spot.map == input.current_map) score *= settings.current_map_bonus;
 		if (!farm.empty() && spot.map == farm) score *= settings.home_farm_bonus;
 		if (!input.last_spot.empty() && spot.key() == input.last_spot) score *= settings.last_spot_bonus;
@@ -743,7 +750,10 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 				score *= out.crowd;
 			}
 		}
-		out.score = score;
+		out.own_score = own_estimate * score / (1.0 + out.bad_ends * settings.bad_end_weight);
+		out.score = out.estimate * score * out.pooled.danger * out.pooled.crowd
+			/ (1.0 + (out.bad_ends + out.pooled.bad_ends) * settings.bad_end_weight);
+		out.shared_effect = out.own_score > 0.0 ? out.score / out.own_score : 1.0;
 		out.eligible = true;
 	}
 	// d-197 "Low levels only": past travel.dummy_max_level a spot of training dummies is not hunted while a spot of real monsters is open
@@ -837,22 +847,43 @@ std::vector<spot_rank> rank_spots(const travel_settings& settings, const game_da
 	return ranks;
 }
 
-std::optional<std::size_t> pick_spot(const std::vector<spot_rank>& ranks, double curiosity, std::mt19937& random)
+std::optional<std::size_t> pick_spot(const std::vector<spot_rank>& ranks, double curiosity, std::mt19937& random, double tie_share)
 {
 	const double spread = std::clamp(curiosity, 0.0, 1.0) / 2.0;
 	std::uniform_real_distribution<double> stretch(1.0 - spread, 1.0 + spread);
+	std::vector<double> stretched(ranks.size(), 0.0);
 	std::optional<std::size_t> best;
-	double best_score = 0.0;
 	for (std::size_t i = 0; i < ranks.size(); ++i)
 	{
 		if (!ranks[i].eligible) continue;
-		const double score = ranks[i].score * stretch(random);
-		if (!best || score > best_score)
-		{
-			best = i;
-			best_score = score;
-		}
+		stretched[i] = ranks[i].score * stretch(random);
+		if (!best || stretched[i] > stretched[*best]) best = i;
 	}
+	if (!best) return best;
+	// A tie (HH-0707): within tie_share of the best, the nearer spot, then the emptier one, then the higher random stretch
+	const double floor = stretched[*best] * (1.0 - std::clamp(tie_share, 0.0, 1.0));
+	for (std::size_t i = 0; i < ranks.size(); ++i)
+	{
+		if (!ranks[i].eligible || i == *best || stretched[i] < floor) continue;
+		const spot_rank& a = ranks[i];
+		const spot_rank& b = ranks[*best];
+		const bool better = a.route_cost != b.route_cost ? a.route_cost < b.route_cost
+			: a.pooled.others != b.pooled.others ? a.pooled.others < b.pooled.others : stretched[i] > stretched[*best];
+		if (better) best = i;
+	}
+	return best;
+}
+
+std::optional<std::size_t> spot_avoided_by_pool(const std::vector<spot_rank>& ranks, std::size_t chosen)
+{
+	if (chosen >= ranks.size()) return std::nullopt;
+	const auto undangered = [&](std::size_t i) { return ranks[i].score / std::max(ranks[i].pooled.danger, 1e-9); };
+	std::optional<std::size_t> best;
+	for (std::size_t i = 0; i < ranks.size(); ++i)
+	{
+		if (ranks[i].eligible && (!best || undangered(i) > undangered(*best))) best = i;
+	}
+	if (!best || *best == chosen || ranks[*best].pooled.danger >= 1.0 || undangered(*best) <= undangered(chosen)) return std::nullopt;
 	return best;
 }
 

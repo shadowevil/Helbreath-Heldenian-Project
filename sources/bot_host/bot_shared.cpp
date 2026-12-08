@@ -3,6 +3,7 @@
 #include "bot_shared.h"
 #include "bot_map.h"
 #include "bot_platform.h"
+#include "bot_spots.h"
 #include "bot_thoughts.h"
 #include "json.hpp"
 #include "log.h"
@@ -20,6 +21,7 @@
 #include <limits>
 #include <optional>
 #include <random>
+#include <set>
 #include <stdexcept>
 #include <system_error>
 
@@ -289,6 +291,12 @@ double shared_pool::box_in_weight(const std::string& spot) const
 int shared_pool::occupants(const std::string& spot) const
 {
 	return static_cast<int>(std::count_if(m_occupied.begin(), m_occupied.end(), [&spot](const auto& entry) { return entry.second == spot; }));
+}
+
+int shared_pool::occupants(const std::string& spot, int except_bot) const
+{
+	return static_cast<int>(std::count_if(m_occupied.begin(), m_occupied.end(),
+		[&](const auto& entry) { return entry.second == spot && entry.first != except_bot; }));
 }
 
 shared_counts shared_pool::counts() const
@@ -1388,6 +1396,148 @@ void shared_reporter::leg_died(const std::string& map, std::int64_t now_ms)
 void shared_reporter::william_leg(const std::string& hall, const std::string& dest, double seconds)
 {
 	if (m_pool) m_pool->add_leg("william:" + lowercase_map_name(hall), lowercase_map_name(dest), seconds);
+}
+
+shared_reader shared_reporter::reader(double curiosity, double caution) const
+{
+	shared_reader out;
+	out.pool = m_pool;
+	out.bot = m_bot;
+	out.number = m_number;
+	out.level = m_level;
+	out.build = m_build;
+	out.curiosity = curiosity;
+	out.caution = caution;
+	return out;
+}
+
+shared_spot_read read_shared_spot(const shared_reader& reader, const hunting_spot& spot, int reach_tiles)
+{
+	shared_spot_read read;
+	if (!reader.pool) return read;
+	const shared_pool& pool = *reader.pool;
+	const shared_settings& settings = pool.settings();
+	const shared_mistakes& slip = reader.mistakes;
+	const std::string key = spot.key();
+	const int own_band = std::max(pool.band_of(reader.level) + (slip.wrong_band ? slip.band_shift : 0), 0);
+	const auto band_share = [&](int band)
+	{
+		const int gap = std::abs(band - own_band);
+		return gap == 0 ? 1.0 : gap == 1 ? settings.neighbour_band_weight : 0.0;
+	};
+
+	// What others measured there: the three bands, faded to now, the reader's own reporter entry taken out of each record
+	double seconds = 0.0;
+	double exp = 0.0;
+	double bad_ends = 0.0;
+	double flights = 0.0;
+	std::set<std::string> names;
+	for (int band = std::max(own_band - 1, 0); band <= own_band + 1; ++band)
+	{
+		const double share = band_share(band);
+		const spot_lore* lore = share > 0.0 ? pool.find_spot(key, band, reader.build) : nullptr;
+		if (!lore) continue;
+		const double fade = pool.weight(lore->clock, pool.spot_memory());
+		double band_seconds = lore->seconds * fade;
+		double band_exp = lore->exp * fade;
+		double band_bad_ends = lore->bad_ends * fade;
+		for (const spot_reporter& entry : lore->reporters)
+		{
+			const double entry_fade = pool.weight(entry.clock, pool.spot_memory());
+			if (entry.bot == reader.bot)
+			{
+				band_seconds -= entry.seconds * entry_fade;
+				band_exp -= entry.exp * entry_fade;
+				band_bad_ends -= entry.bad_ends * entry_fade;
+			}
+			else if (entry.seconds * entry_fade > 0.0)
+			{
+				names.insert(entry.bot);
+			}
+		}
+		if (lore->others.seconds > 0.0) names.insert(std::string());
+		seconds += share * std::max(band_seconds, 0.0);
+		exp += share * std::max(band_exp, 0.0);
+		bad_ends += share * std::max(band_bad_ends, 0.0);
+		flights += share * lore->flights * fade;
+	}
+	read.seconds = seconds;
+	read.exp_rate = seconds > 0.0 ? exp / seconds * seconds_per_hour : 0.0;
+	read.reporters = static_cast<int>(names.size());
+	read.support = slip.lucky_report ? 1.0 : std::min(1.0, static_cast<double>(read.reporters) / std::max(settings.min_support, 1));
+	if (seconds > 0.0 && seconds >= settings.min_shared_seconds)
+	{
+		read.trust = settings.shared_weight * read.support * (1.0 - std::clamp(reader.curiosity, 0.0, 1.0) * settings.curiosity_discount);
+		read.effective_seconds = std::min(seconds * read.trust, settings.max_shared_seconds);
+	}
+
+	// Danger: others' deaths and flights near it, hostile units reported over it; a cautious bot believes them more
+	const double believes = slip.warning_ignored ? 0.0
+		: std::clamp(settings.caution_danger_base + std::clamp(reader.caution, 0.0, 1.0) * settings.caution_danger_weight, 0.0, 1.0);
+	if (believes > 0.0)
+	{
+		for (const death_lore& death : pool.deaths())
+		{
+			if (death.map != spot.map || death.bot == reader.bot) continue;
+			const double share = band_share(death.band);
+			if (share <= 0.0 || tiles_from_spot(spot, {death.x, death.y}) > reach_tiles) continue;
+			read.deaths += share * pool.weight(death.clock, pool.danger_memory());
+		}
+		for (const hazard_lore& hazard : pool.hazards())
+		{
+			if (hazard.map == spot.map && tiles_from_spot(spot, {hazard.x, hazard.y}) <= hazard.radius) read.hazards += pool.weight(hazard.clock, pool.hazard_memory());
+		}
+	}
+	read.bad_ends = believes * settings.shared_bad_end_weight * (bad_ends + settings.shared_flight_weight * flights);
+	read.danger = 1.0 / (1.0 + settings.shared_death_scale * believes * read.deaths) * (1.0 - settings.hazard_spot_factor * std::min(read.hazards, 1.0));
+
+	read.others = pool.occupants(key, reader.number);
+	read.crowd = slip.crowd_follow ? 1.0 + settings.crowd_weight * read.others
+		: 1.0 / (1.0 + settings.crowd_weight * std::max(read.others - settings.crowd_free, 0));
+	return read;
+}
+
+double blend_shared_prior(double prior, const shared_spot_read& read, double prior_weight_seconds)
+{
+	const double weight = std::max(prior_weight_seconds, 1.0);
+	return (prior * weight + read.exp_rate * read.effective_seconds) / (weight + read.effective_seconds);
+}
+
+shared_mistakes draw_shared_mistakes(const wits& wit, std::mt19937& random, int max_band_shift)
+{
+	shared_mistakes mistakes;
+	if (!wit.slips(random)) return mistakes;
+	std::array<int, 4> kinds{0, 1, 2, 3};
+	const int count = std::clamp(wit.count(random, static_cast<int>(kinds.size())), 1, static_cast<int>(kinds.size()));
+	for (int i = 0; i < count; ++i)
+	{
+		std::uniform_int_distribution<int> pick(i, static_cast<int>(kinds.size()) - 1);
+		std::swap(kinds[static_cast<std::size_t>(i)], kinds[static_cast<std::size_t>(pick(random))]);
+		switch (kinds[static_cast<std::size_t>(i)])
+		{
+		case 0:
+		{
+			const int shift = std::max(static_cast<int>(std::lround(wit.grow(1.0, std::max(max_band_shift, 1)))), 1);
+			mistakes.wrong_band = true;
+			mistakes.band_shift = std::uniform_int_distribution<int>(0, 1)(random) == 0 ? -shift : shift;
+			break;
+		}
+		case 1: mistakes.lucky_report = true; break;
+		case 2: mistakes.warning_ignored = true; break;
+		default: mistakes.crowd_follow = true; break;
+		}
+	}
+	return mistakes;
+}
+
+std::vector<std::string> shared_mistake_texts(const shared_mistakes& mistakes)
+{
+	std::vector<std::string> texts;
+	if (mistakes.wrong_band) texts.push_back(std::format("reads the pool {} bands {}: the wrong level band", std::abs(mistakes.band_shift), mistakes.band_shift < 0 ? "below" : "above"));
+	if (mistakes.lucky_report) texts.push_back("takes a lone report for the whole pool's word");
+	if (mistakes.warning_ignored) texts.push_back("ignores the pool's deaths and hazards at the spots");
+	if (mistakes.crowd_follow) texts.push_back("follows the crowd: takes the bots there for a sign of a good spot");
+	return texts;
 }
 
 } // namespace hb::bot_host
