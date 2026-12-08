@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -129,7 +130,7 @@ struct spot_visit
 	double exp = 0.0;
 	double kills = 0.0;
 	double deaths = 0.0;
-	bool bad_end = false;
+	double bad_end = 0.0;   // the visit's bad end as the bot's own record counts it (0..1)
 };
 
 /// <summary>Record counts, for logs and checks.</summary>
@@ -170,6 +171,8 @@ public:
 	double hazard_memory() const;
 	double box_in_memory() const;
 	double leg_memory() const;
+	/// <summary>shared.max_leg_seconds: a leg that took longer is dropped, and a death this long after a door is not the leg's.</summary>
+	double max_leg_seconds() const { return m_settings.max_leg_seconds; }
 
 	// Writes (HH-0699 P2)
 	/// <summary>A finished visit: its time, exp, kills, deaths and whether it ended badly, into the spot's record for the band and build
@@ -177,6 +180,9 @@ public:
 	void add_visit(const std::string& spot, int level, build_kind build, const std::string& bot, const spot_visit& visit);
 	/// <summary>A flight from the spot (a route flee or an escape's bad end).</summary>
 	void add_flight(const std::string& spot, int level, build_kind build, const std::string& bot);
+	/// <summary>A death or box-in charged to a spot outside a visit (a death on the way out, a ring round a bot that just left): deaths and
+	/// bad ends on the record and the bot's reporter entry, no time.</summary>
+	void add_spot_charge(const std::string& spot, int level, build_kind build, const std::string& bot, double deaths, double bad_ends);
 	void add_death(const std::string& map, int x, int y, int killer_config, int level, const std::string& bot);
 	/// <summary>A sighting; the same unit (map and config) seen again within its radius refreshes the record instead of adding one.</summary>
 	void add_hazard(const std::string& map, int x, int y, int config_id, int radius, const std::string& bot);
@@ -353,6 +359,73 @@ private:
 	double m_next_upkeep_seconds = 0.0;   // run seconds of the next refresh, prune and save
 	std::uint64_t m_upkeeps = 0;          // upkeeps run so far (the final save counts as one)
 	std::vector<faction_file> m_files;
+};
+
+/// <summary>One bot's feed into its faction's pool (HH-0699 P2): what its brain and tasks saw, as the pool's records. Main thread only.</summary>
+/// <tags>shared learning, pool, reporter, leg</tags>
+/// <remarks>
+/// - It holds the pool of the bot's faction (nullptr: every call does nothing) and the level and build the bot has now, which key a spot's
+///   record. A pool change (a citizenship) lets the bot go from the old pool's occupancy first and drops the open leg.
+/// - Legs: route_walker reports a door onto another map (leg_started) and how it ended (leg_arrived, leg_failed, leg_dropped when the
+///   walker's door task was replaced); one leg is open at a time. A death within shared.max_leg_seconds of the door, on either map of
+///   it, is the leg's (leg_died, deaths + 1, no time). A leg arriving on a map other than its dest is dropped.
+/// - A William teleport is a leg of its own: from "william:&lt;hall&gt;" to the dest map, timed from the task's start.
+/// </remarks>
+class shared_reporter
+{
+public:
+	shared_reporter(std::string bot, int number) : m_bot(std::move(bot)), m_number(number) {}
+
+	/// <summary>The faction's pool for the bot now (nullptr for none); the same pool again changes nothing.</summary>
+	void set_pool(shared_pool* pool);
+	/// <summary>The bot's level and build now: they key the spot records it reports (level / shared.level_band_width, build).</summary>
+	void set_player(int level, build_kind build);
+	shared_pool* pool() const { return m_pool; }
+
+	/// <summary>A finished visit; the bot lets the spot go.</summary>
+	void visit(const std::string& spot, const spot_visit& visit);
+	/// <summary>The bot ran from a fight at the spot (an escape's flight, a route flee): a flight on the record, no time, no reporter entry.</summary>
+	void flight(const std::string& spot);
+	/// <summary>A death or ring charged to a spot outside a visit.</summary>
+	void spot_charge(const std::string& spot, double deaths, double bad_ends);
+	/// <summary>The bot died at map (x, y) to killer_config (-1: no monster) at level; it lets go of its spot. Map names are kept lowercase.</summary>
+	void death(const std::string& map, int x, int y, int killer_config, int level);
+	/// <summary>The bot first saw a hostile unit of config_id at map (x, y), its zone radius tiles (the true radius).</summary>
+	void hazard(const std::string& map, int x, int y, int config_id, int radius);
+	/// <summary>The bot was ringed in at map (x, y) while hunting spot.</summary>
+	void box_in(const std::string& map, int x, int y, const std::string& spot);
+	/// <summary>The bot hunts the spot now.</summary>
+	void occupy(const std::string& spot);
+	void vacate();
+
+	/// <summary>A door onto another map is taken (at now_ms of the bot's clock).</summary>
+	void leg_started(const std::string& from, const std::string& dest, std::int64_t now_ms);
+	/// <summary>The door task is done and the bot stands on map: the leg's time when that is its dest, else dropped.</summary>
+	void leg_arrived(const std::string& map, std::int64_t now_ms);
+	/// <summary>The door task failed (the terrain's failure, not a hostile unit's hold).</summary>
+	void leg_failed();
+	/// <summary>The door task was replaced by another walk: no sample.</summary>
+	void leg_dropped() { m_leg.reset(); }
+	/// <summary>The bot died on map: the open leg takes a death when the door was at most shared.max_leg_seconds ago and map is one end of it.</summary>
+	void leg_died(const std::string& map, std::int64_t now_ms);
+	/// <summary>A William teleport to dest from hall, seconds from the task's start to the landing.</summary>
+	void william_leg(const std::string& hall, const std::string& dest, double seconds);
+	bool leg_open() const { return m_leg.has_value(); }
+
+private:
+	struct open_leg
+	{
+		std::string from;
+		std::string dest;
+		std::int64_t started_ms = 0;
+	};
+
+	std::string m_bot;
+	int m_number = 0;
+	shared_pool* m_pool = nullptr;
+	int m_level = 1;
+	build_kind m_build = build_kind::warrior;
+	std::optional<open_leg> m_leg;
 };
 
 } // namespace hb::bot_host

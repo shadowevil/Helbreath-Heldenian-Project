@@ -2,6 +2,8 @@
 
 #include "bot_routes.h"
 #include "bot_clock.h"
+#include "bot_map.h"
+#include "bot_shared.h"
 #include <algorithm>
 #include <deque>
 #include <format>
@@ -202,7 +204,7 @@ route_walker::result route_walker::count_failure(std::string why, bot_time now)
 	return ++m_failures >= max_route_failures ? result::failed : result::running;
 }
 
-route_walker::result route_walker::update(navigator& nav, const world_data& world, int level, bot_time now)
+route_walker::result route_walker::update(navigator& nav, const world_data& world, int level, bot_time now, shared_reporter* report)
 {
 	if (m_failures >= max_route_failures) return result::failed;
 	if (m_door_started)
@@ -210,6 +212,12 @@ route_walker::result route_walker::update(navigator& nav, const world_data& worl
 		if (nav.status() == task_status::running) return result::running;   // the door, or the caller's walk that replaced it
 		m_door_started = false;
 		const bool own_task = nav.task_serial() == m_door_serial;   // a walk out of a hostile unit's zone that replaced it counts nothing
+		if (report)
+		{
+			if (!own_task) report->leg_dropped();
+			else if (nav.status() == task_status::failed) report->leg_failed();
+			else report->leg_arrived(lowercase_map_name(nav.map_name()), now);
+		}
 		if (own_task && nav.status() == task_status::failed && count_failure(nav.failure(), now) == result::failed) return result::failed;
 		if (own_task && nav.status() == task_status::done) m_failures = 0;   // a door taken: the next door's failures count afresh
 	}
@@ -246,19 +254,19 @@ route_walker::result route_walker::update(navigator& nav, const world_data& worl
 			goal_regions.insert(grid->region_at(tile));
 			door_in_reach = door_in_reach || grid->statically_reachable(nav.position(), tile);
 		}
-		if (door_in_reach || goal_regions.empty()) return take_door(nav, next_map, nullptr, now);
+		if (door_in_reach || goal_regions.empty()) return take_door(nav, next_map, nullptr, now, report);
 	}
 
 	const auto leg = next_region_leg(world, *grid, nav.position(), goal_regions);
 	if (!leg)
 	{
-		if (!on_target) return take_door(nav, next_map, nullptr, now);   // fails: no door of it can be reached, which counts
+		if (!on_target) return take_door(nav, next_map, nullptr, now, report);   // fails: no door of it can be reached, which counts
 		m_failures = max_route_failures;
 		m_failure = std::format("no door of {} leads from ({},{}) to the part of the map the goal is in", nav.map_name(), nav.position().x,
 			nav.position().y);
 		return result::failed;
 	}
-	return take_door(nav, nav.map_name(), &*leg, now);
+	return take_door(nav, nav.map_name(), &*leg, now, report);
 }
 
 bool route_walker::goal_in_reach(const navigator& nav) const
@@ -275,7 +283,7 @@ bool route_walker::goal_in_reach(const navigator& nav) const
 	return !any_walkable;
 }
 
-route_walker::result route_walker::take_door(navigator& nav, const std::string& dest_map, const region_leg* leg, bot_time now)
+route_walker::result route_walker::take_door(navigator& nav, const std::string& dest_map, const region_leg* leg, bot_time now, shared_reporter* report)
 {
 	const bool started = leg ? nav.go_through_map_door(leg->doorway, leg->region, travel_pace::arrive) : nav.go_through_door(dest_map, travel_pace::arrive);
 	if (!started)
@@ -291,6 +299,7 @@ route_walker::result route_walker::take_door(navigator& nav, const std::string& 
 	m_hazard_waits = 0;
 	m_door_started = true;
 	m_door_serial = nav.task_serial();
+	if (report) report->leg_started(lowercase_map_name(nav.map_name()), lowercase_map_name(dest_map), now);   // a region leg is no map to map
 	return result::running;
 }
 

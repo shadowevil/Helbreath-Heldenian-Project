@@ -47,6 +47,7 @@ bot_brain::bot_brain(std::string account, int account_number, const bot_config& 
 	, m_knowledge_dir(std::move(knowledge_dir))
 	, m_knowledge(std::move(account), account_number, config.brain)
 	, m_account_number(account_number)
+	, m_shared(m_knowledge.account(), account_number)
 	, m_random(static_cast<std::uint32_t>(account_number) ^ static_cast<std::uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count()))
 	, m_social(account_number)
 {
@@ -123,6 +124,7 @@ void bot_brain::update(const bot_session& session, bot_time now)
 		on_character_known(session, now);
 	}
 	if (m_character_known) record_citizenship(session);
+	if (m_character_known && m_shared_store) point_shared(character);
 	if (m_character_known && m_seen_deaths >= 0 && session.deaths() > m_seen_deaths) record_death(session, now);
 	m_seen_deaths = session.deaths();
 	if (m_character_known && reached(now, m_next_save_ms))
@@ -365,6 +367,24 @@ survival_view bot_brain::view_of(const bot_session& session, bool fighting) cons
 		threat_round(session, m_data, now_ms(), m_config.escape.attacker_memory_ms), m_burst_damage, m_burst_round);
 }
 
+void bot_brain::attach_shared(shared_store* store, std::string home_town)
+{
+	m_shared_store = store;
+	m_home_town = std::move(home_town);
+}
+
+void bot_brain::point_shared(const bot_character& character)
+{
+	const std::string side = character.side();
+	const std::string& faction = side != "none" ? side : m_home_town;
+	if (faction != m_pool_faction)
+	{
+		m_pool_faction = faction;
+		m_shared.set_pool(m_shared_store->pool(faction));
+	}
+	m_shared.set_player(character.level, m_knowledge.build());
+}
+
 void bot_brain::update_hazards(bot_session& session, bot_time now)
 {
 	if (!reached(now, m_next_hazard_ms)) return;
@@ -403,6 +423,7 @@ void bot_brain::update_hazards(bot_session& session, bot_time now)
 			if (judged != radius) wit.note(m_knowledge.account(), "hazard", std::format("reads the zone of {} ({}) as {} tiles, not {}", info->name, npc->id, judged, radius));
 			think(thought_kind::hazard, m_knowledge.account(), std::format("sees {} ({}) at ({},{}), hostile: keeps {} tiles off", info->name, npc->id,
 				npc->tile.x, npc->tile.y, judged), hb::logger::level::debug);
+			m_shared.hazard(nav.map_name(), npc->tile.x, npc->tile.y, npc->config_id, radius);
 			m_hazard_reads.push_back({npc->id, npc->life, judged, now});
 			read = m_hazard_reads.end() - 1;
 		}
@@ -642,6 +663,7 @@ void bot_brain::book_route_flee(const hunting_spot& spot)
 {
 	const double seconds = m_config.travel.unreachable_seconds;
 	learn_visit(m_config.travel, m_knowledge.spots(), spot, seconds, 0.0, 0, 0, 0, true, unix_seconds());
+	m_shared.flight(spot.key());
 	think(thought_kind::spot, m_knowledge.account(), std::format("driven off the way to {}; booked as a fled visit of {:.0f} s with nothing",
 		spot.key(), seconds));
 	m_knowledge.save(m_knowledge_dir);
@@ -859,6 +881,8 @@ void bot_brain::record_death(const bot_session& session, bot_time now)
 	const int config = killer_config(m_data, last->killer);
 	auto& deaths = m_knowledge.deaths();
 	deaths.push_back({last->map, last->tile.x, last->tile.y, last->killer, last->level, m_knowledge.play_seconds(), config, unix_seconds()});
+	m_shared.death(last->map, last->tile.x, last->tile.y, config, last->level);
+	m_shared.leg_died(lowercase_map_name(last->map), now);
 	forget_old_deaths(deaths, m_knowledge.play_seconds());
 	think(thought_kind::fight, m_knowledge.account(), std::format("died on {} ({},{}) at level {} to {} (npc config {}); {} deaths remembered",
 		last->map, last->tile.x, last->tile.y, last->level, last->killer, config, deaths.size()));
@@ -873,6 +897,7 @@ void bot_brain::record_death(const bot_session& session, bot_time now)
 		&& died_leaving(m_config.travel, m_last_visit->spot, last->map, unix_seconds() - m_last_visit->closed_unix)
 		&& charge_death(m_knowledge.spots(), m_last_visit->spot, m_last_visit->counted))
 	{
+		m_shared.spot_charge(m_last_visit->spot.key(), 1.0, std::max(1.0 - m_last_visit->counted, 0.0));
 		think(thought_kind::spot, m_knowledge.account(), std::format("the death is charged to spot {}, left {} s before", m_last_visit->spot.key(),
 			unix_seconds() - m_last_visit->closed_unix));
 	}
@@ -933,6 +958,7 @@ void bot_brain::on_logout(const bot_session& session, bot_time now)
 	if (!m_character_known) return;   // never reached the game: nothing new to keep
 	hb::logger::log<hb::log_channel::brain>("{}: '{}' at logout: {}", m_knowledge.account(), session.character_name(), session.character().summary());
 	note(session, now);
+	m_shared.vacate();
 	m_knowledge.save(m_knowledge_dir);
 	m_character_known = false;
 }
@@ -951,6 +977,7 @@ void bot_brain::note(const bot_session& session, bot_time now)
 
 std::unique_ptr<bot_task> bot_brain::next_task(task_context& context, bool leaving)
 {
+	m_shared.vacate();   // the last task is over: a hunt that never opened a visit (travel failed, replaced) holds no spot; make_hunt occupies again
 	if (m_character_known)
 	{
 		if (auto survival = make_survival(context, leaving)) return survival;
@@ -1207,6 +1234,7 @@ void bot_brain::note_spot_visit(const hunting_spot& spot, double seconds, double
 	double bad_end)
 {
 	learn_visit(m_config.travel, m_knowledge.spots(), spot, seconds, exp, kills, deaths, potions, bad_end, unix_seconds());
+	m_shared.visit(spot.key(), {seconds, exp, static_cast<double>(kills), static_cast<double>(deaths), bad_end});
 	m_visit_open = false;
 	if (deaths > 0) m_last_visit.reset();   // its death is counted
 	else m_last_visit = closed_visit{spot, unix_seconds(), bad_end};
@@ -1248,10 +1276,17 @@ void bot_brain::note_box_in(std::string_view map, tile_pos tile)
 	}
 	if (!charge_bad_end(m_knowledge.spots(), spot, amount)) return;
 	m_last_visit->counted += amount;
+	m_shared.spot_charge(m_last_visit->spot.key(), 0.0, amount);
+	m_shared.box_in(std::string(map), tile.x, tile.y, m_last_visit->spot.key());
 	if (m_last_good_spot == m_last_visit->spot.key()) m_last_good_spot.clear();
 	think(thought_kind::spot, m_knowledge.account(), std::format("a ring closed round it on {}: spot {} counts a bad end", map,
 		m_last_visit->spot.key()));
 	m_knowledge.save(m_knowledge_dir);
+}
+
+void bot_brain::share_box_in(std::string_view map, tile_pos tile, const std::string& spot_key)
+{
+	m_shared.box_in(std::string(map), tile.x, tile.y, spot_key);
 }
 
 void bot_brain::note_william(bool ok, std::string_view dest, std::string_view why)
@@ -1351,6 +1386,7 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 	}
 	const spot_rank& rank = ranks[*choice];
 	const hunting_spot& spot = spots[rank.index];
+	m_shared.occupy(spot.key());
 	if (thoughts().enabled())
 	{
 		// The ranking as a choice (HH-0698); the plan line below carries the why

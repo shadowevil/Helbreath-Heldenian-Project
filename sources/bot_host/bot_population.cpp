@@ -129,6 +129,7 @@ bot_population::bot_population(const session_context& context, const std::filesy
 		agent->random = seeded_engine(device, agent->number);
 		agent->brain = std::make_unique<bot_brain>(bot_account_name(accounts, agent->number), agent->number, context.config, context.data,
 			context.knowledge_dir);
+		agent->brain->attach_shared(m_shared.get(), agent->home_town);
 		m_agents.push_back(std::move(agent));
 	}
 	const exploit_settings& exploit = context.config.exploit;
@@ -615,6 +616,7 @@ void bot_population::drop_task(bot_agent& agent, bot_time now, bool losing_fight
 			// Dropping the task below is all that is left to do
 		}
 	}
+	agent.brain->shared().vacate();   // a hunt dropped before its visit opened still holds the spot it was sent to
 	agent.task.reset();
 }
 

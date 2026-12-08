@@ -115,7 +115,7 @@ void civil_right_task::begin(task_context& context)
 void civil_right_task::update_travel(task_context& context, bot_time now)
 {
 	navigator& nav = context.session.navigation();
-	switch (m_route.update(nav, context.world.world, context.session.level(), now))
+	switch (m_route.update(nav, context.world.world, context.session.level(), now, &context.brain.shared()))
 	{
 	case route_walker::result::running: return;
 	case route_walker::result::failed:
@@ -281,7 +281,7 @@ void william_task::update_walk_in(task_context& context, bot_time now)
 void william_task::update_travel(task_context& context, bot_time now)
 {
 	navigator& nav = context.session.navigation();
-	switch (m_route.update(nav, context.world.world, context.session.level(), now))
+	switch (m_route.update(nav, context.world.world, context.session.level(), now, &context.brain.shared()))
 	{
 	case route_walker::result::running: return;
 	case route_walker::result::failed:
@@ -345,6 +345,7 @@ task_result william_task::update_bought(task_context& context, bot_time now)
 		hb::logger::log<hb::log_channel::brain>("{}: William took it to {} ({},{})", session.account(), m_dest, session.navigation().position().x,
 			session.navigation().position().y);
 		context.brain.note_william(true, m_dest, {});
+		if (m_asked_ms) context.brain.shared().william_leg(m_hall, m_dest, static_cast<double>(now - *m_asked_ms) / 1000.0);   // from the purchase
 		return task_result::finished;
 	}
 	if (session.character().charged_refused > m_refused_before)

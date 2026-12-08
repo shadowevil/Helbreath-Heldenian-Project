@@ -631,7 +631,7 @@ void survival_task::update_haven(task_context& context, bot_time now)
 	const bool over = nav.map_name() != m_haven_map || reached(now, m_haven_started_ms + static_cast<bot_time>(context.config.escape.rest_haven_seconds) * 1000);
 	if (!over)
 	{
-		const auto result = m_haven.update(nav, context.world.world, session.level(), now);
+		const auto result = m_haven.update(nav, context.world.world, session.level(), now, &context.brain.shared());
 		if (result == route_walker::result::running) return;
 	}
 	if (nav.status() == task_status::running) nav.cancel();

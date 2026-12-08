@@ -1,6 +1,7 @@
 // bot_shared.cpp: the faction pools and their files. Notes: bot_shared.h.
 
 #include "bot_shared.h"
+#include "bot_map.h"
 #include "bot_platform.h"
 #include "bot_thoughts.h"
 #include "json.hpp"
@@ -125,7 +126,7 @@ spot_reporter& shared_pool::touch_reporter(spot_lore& lore, const std::string& b
 void shared_pool::add_visit(const std::string& spot, int level, build_kind build, const std::string& bot, const spot_visit& visit)
 {
 	spot_lore& lore = touch_spot(spot, level, build);
-	const double bad_end = visit.bad_end ? 1.0 : 0.0;
+	const double bad_end = std::max(visit.bad_end, 0.0);
 	lore.seconds += std::max(visit.seconds, 0.0);
 	lore.exp += std::max(visit.exp, 0.0);
 	lore.kills += std::max(visit.kills, 0.0);
@@ -141,6 +142,14 @@ void shared_pool::add_flight(const std::string& spot, int level, build_kind buil
 {
 	spot_lore& lore = touch_spot(spot, level, build);
 	lore.flights += 1.0;   // on the record only: a flight is no time there, so it does not make the bot a reporter
+}
+
+void shared_pool::add_spot_charge(const std::string& spot, int level, build_kind build, const std::string& bot, double deaths, double bad_ends)
+{
+	spot_lore& lore = touch_spot(spot, level, build);
+	lore.deaths += std::max(deaths, 0.0);
+	lore.bad_ends += std::max(bad_ends, 0.0);
+	touch_reporter(lore, bot).bad_ends += std::max(bad_ends, 0.0);
 }
 
 void shared_pool::add_death(const std::string& map, int x, int y, int killer_config, int level, const std::string& bot)
@@ -1282,6 +1291,103 @@ void shared_store::release()
 			// The lock goes stale on its own after lock_stale_seconds
 		}
 	}
+}
+
+void shared_reporter::set_pool(shared_pool* pool)
+{
+	if (pool == m_pool) return;
+	vacate();
+	m_leg.reset();
+	m_pool = pool;
+}
+
+void shared_reporter::set_player(int level, build_kind build)
+{
+	m_level = std::max(level, 1);
+	m_build = build;
+}
+
+void shared_reporter::visit(const std::string& spot, const spot_visit& visit)
+{
+	if (!m_pool) return;
+	m_pool->add_visit(spot, m_level, m_build, m_bot, visit);
+	m_pool->vacate(m_number);
+}
+
+void shared_reporter::flight(const std::string& spot)
+{
+	if (m_pool) m_pool->add_flight(spot, m_level, m_build, m_bot);
+}
+
+void shared_reporter::spot_charge(const std::string& spot, double deaths, double bad_ends)
+{
+	if (m_pool) m_pool->add_spot_charge(spot, m_level, m_build, m_bot, deaths, bad_ends);
+}
+
+void shared_reporter::death(const std::string& map, int x, int y, int killer_config, int level)
+{
+	if (!m_pool) return;
+	m_pool->add_death(lowercase_map_name(map), x, y, killer_config, level, m_bot);
+	m_pool->vacate(m_number);
+}
+
+void shared_reporter::hazard(const std::string& map, int x, int y, int config_id, int radius)
+{
+	if (m_pool) m_pool->add_hazard(lowercase_map_name(map), x, y, config_id, radius, m_bot);
+}
+
+void shared_reporter::box_in(const std::string& map, int x, int y, const std::string& spot)
+{
+	if (m_pool) m_pool->add_box_in(lowercase_map_name(map), x, y, spot, m_bot);
+}
+
+void shared_reporter::occupy(const std::string& spot)
+{
+	if (m_pool) m_pool->occupy(spot, m_number);
+}
+
+void shared_reporter::vacate()
+{
+	if (m_pool) m_pool->vacate(m_number);
+}
+
+void shared_reporter::leg_started(const std::string& from, const std::string& dest, std::int64_t now_ms)
+{
+	m_leg.reset();
+	if (m_pool && from != dest) m_leg = open_leg{lowercase_map_name(from), lowercase_map_name(dest), now_ms};
+}
+
+void shared_reporter::leg_arrived(const std::string& map, std::int64_t now_ms)
+{
+	if (!m_leg) return;
+	const open_leg leg = std::move(*m_leg);
+	m_leg.reset();
+	if (m_pool && lowercase_map_name(map) == leg.dest) m_pool->add_leg(leg.from, leg.dest, static_cast<double>(now_ms - leg.started_ms) / 1000.0);
+}
+
+void shared_reporter::leg_failed()
+{
+	if (!m_leg) return;
+	const open_leg leg = std::move(*m_leg);
+	m_leg.reset();
+	if (m_pool) m_pool->add_leg_failure(leg.from, leg.dest);
+}
+
+void shared_reporter::leg_died(const std::string& map, std::int64_t now_ms)
+{
+	if (!m_leg) return;
+	const open_leg leg = std::move(*m_leg);
+	m_leg.reset();
+	const std::string where = lowercase_map_name(map);
+	if (m_pool && (where == leg.from || where == leg.dest) && static_cast<double>(now_ms - leg.started_ms) / 1000.0 <= m_pool->max_leg_seconds())
+	{
+		m_pool->add_leg_death(leg.from, leg.dest);
+	}
+}
+
+void shared_reporter::william_leg(const std::string& hall, const std::string& dest, double seconds)
+{
+	if (m_pool) m_pool->add_leg("william:" + lowercase_map_name(hall), lowercase_map_name(dest), seconds);
 }
 
 } // namespace hb::bot_host

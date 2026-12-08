@@ -15,6 +15,8 @@
 namespace hb::bot_host
 {
 
+class shared_reporter;
+
 /// <summary>The maps to pass through from from to to: the first door's destination first, to last; empty when from is to; nullopt when
 /// no chain of doors leads there.</summary>
 /// <tags>routing, teleport, maps, dijkstra</tags>
@@ -84,8 +86,9 @@ public:
 	/// out of a hostile unit's zone, HH-0695) ends uncounted, as does a door refused for a hostile unit (navigator::failed_by_hazard): the
 	/// route waits and tries again, and only the terrain's failures count toward max_route_failures, which start again after each door
 	/// taken (HH-0762: a dglv2 trip takes several); a unit holding the door hazard.max_door_waits times in a row (navigator::max_door_waits)
-	/// fails the trip.</summary>
-	result update(navigator& nav, const world_data& world, int level, bot_time now);
+	/// fails the trip. With a reporter (HH-0699), each door onto another map is a leg it times: started at the door, arrived when the door
+	/// task is done on the dest map, failed when it failed, dropped when another walk replaced it.</summary>
+	result update(navigator& nav, const world_data& world, int level, bot_time now, shared_reporter* report = nullptr);
 
 	const std::string& target() const { return m_target; }
 	/// <summary>Whether the trip was started with goal tiles (a spot's part of its map): a hunt books the spot when such a trip fails.</summary>
@@ -98,7 +101,7 @@ private:
 	/// <summary>Whether the trip is over on the target map: no goal tile walkable, or one in the bot's static region.</summary>
 	bool goal_in_reach(const navigator& nav) const;
 	/// <summary>Starts a door (to dest_map, or onto this map by leg), keeping its task serial; a door a hostile unit holds waits.</summary>
-	result take_door(navigator& nav, const std::string& dest_map, const region_leg* leg, bot_time now);
+	result take_door(navigator& nav, const std::string& dest_map, const region_leg* leg, bot_time now, shared_reporter* report);
 
 	std::string m_target;
 	std::vector<tile_pos> m_goal_tiles;

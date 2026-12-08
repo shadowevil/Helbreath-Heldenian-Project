@@ -416,7 +416,7 @@ task_result hunt_task::update_travel(task_context& context, bot_time now)
 			return task_result::running;
 		}
 	}
-	switch (m_route.update(nav, context.world.world, context.session.level(), now))
+	switch (m_route.update(nav, context.world.world, context.session.level(), now, &context.brain.shared()))
 	{
 	case route_walker::result::running: return task_result::running;
 	case route_walker::result::failed:
@@ -472,7 +472,7 @@ bool hunt_task::begin_visit(task_context& context, bot_time now)
 	m_recentre = false;
 	m_crowd_sum = 0.0;
 	m_crowd_samples = 0;
-	context.brain.note_visit_open();
+	context.brain.note_visit_open(m_spot);
 	return true;
 }
 
@@ -500,6 +500,7 @@ void hunt_task::close_visit(task_context& context, bot_time now, visit_end end)
 	const double bad_end = bad_end_amount(context.config.travel, died, end == visit_end::fled || m_visit_boxed, hp_lost_share, m_visit_breaks);
 	context.brain.note_spot_visit(m_spot, seconds, exp, m_kill_count - m_visit_kills, died ? 1 : 0, potions,
 		m_visit_found_prey && end == visit_end::normal && !m_visit_boxed, bad_end);
+	if (end == visit_end::fled) context.brain.note_flight(m_spot);
 }
 
 void hunt_task::abandon(task_context& context, bot_time now, bool losing_fight)
@@ -2206,8 +2207,15 @@ void hunt_task::note_box_in(task_context& context, int free, const threat_count&
 		free == 0 ? "boxed in; fights the weakest next to it to open a way out" : "nearly boxed in", nav.map_name(), nav.position().x,
 		nav.position().y, free, threat.adjacent, threat.closing));
 	// A spot that rings it is a bad one: the open visit ends badly, or (a defence, a visit closed) the last spot on this map pays
-	if (m_visit_since_ms) m_visit_boxed = true;
-	else context.brain.note_box_in(nav.map_name(), nav.position());
+	if (m_visit_since_ms)
+	{
+		m_visit_boxed = true;
+		context.brain.share_box_in(nav.map_name(), nav.position(), m_spot.key());
+	}
+	else
+	{
+		context.brain.note_box_in(nav.map_name(), nav.position());
+	}
 }
 
 void hunt_task::log_pack_summary(const task_context& context, bot_time now, bool force)

@@ -10,6 +10,7 @@
 #include "bot_knowledge.h"
 #include "bot_magic.h"
 #include "bot_planner.h"
+#include "bot_shared.h"
 #include "bot_social.h"
 #include "bot_spots.h"
 #include "bot_survival.h"
@@ -258,8 +259,22 @@ public:
 	/// that counted no bad end, within travel.bad_end_seconds of its close and travel.spot_reach_tiles of the spot (tiles_from_spot), that
 	/// spot counts one now (charge_bad_end) and loses the last-spot bonus; else nothing.</summary>
 	void note_box_in(std::string_view map, tile_pos tile);
+	/// <summary>A visit ended by running from a fight (an escape's flight): a flight on the spot's pool record (HH-0699).</summary>
+	void note_flight(const hunting_spot& spot) { m_shared.flight(spot.key()); }
+	/// <summary>A ring closed round it at tile while hunting spot_key (an open visit: the visit's close counts the bad end): the pool's
+	/// box-in record (HH-0699).</summary>
+	void share_box_in(std::string_view map, tile_pos tile, const std::string& spot_key);
+	/// <summary>The bot's feed into its faction's pool (HH-0699); route_walker::update reports its legs to it.</summary>
+	shared_reporter& shared() { return m_shared; }
+	/// <summary>Where the faction pools are (bot_population, when shared.enabled) and the town the bot lives from before it is a citizen.
+	/// The bot reports to the pool of its side, else of that town, once its character is known.</summary>
+	void attach_shared(shared_store* store, std::string home_town);
 	/// <summary>A hunt opened a visit at its spot: a death from now is that visit's, not the last closed one's.</summary>
-	void note_visit_open() { m_visit_open = true; }
+	void note_visit_open(const hunting_spot& spot)
+	{
+		m_visit_open = true;
+		m_shared.occupy(spot.key());   // again: a death or a door since the pick let the bot go
+	}
 	/// <summary>A William trip ended: on a failure no other for travel.william_backoff_minutes (logged as a report candidate).</summary>
 	void note_william(bool ok, std::string_view dest, std::string_view why);
 	/// <summary>Whether a hunt could recall out of a deep map: a recall scroll held (the spell is the escape task's, not counted).</summary>
@@ -303,6 +318,8 @@ private:
 	const stat_plan& settle_plan();
 	/// <summary>Records the citizenship the character shows, once it differs from the file's: logged, and the file saved at once.</summary>
 	void record_citizenship(const bot_session& session);
+	/// <summary>Points the reporter at the pool of the bot's side (else its home town) and tells it the level and build.</summary>
+	void point_shared(const bot_character& character);
 	/// <summary>Follows a stat request out: taken, refused or timed out.</summary>
 	void follow_stat_request(const bot_session& session, bot_time now);
 	/// <summary>Sends the next batch by the plan; logged.</summary>
@@ -370,6 +387,10 @@ private:
 
 	// Stat spending and citizenship (HH-0665); reset at each login, the brain outlives its sessions
 	int m_account_number = 0;
+	shared_reporter m_shared;                     // HH-0699: set up by attach_shared, pointed at the faction's pool by update
+	shared_store* m_shared_store = nullptr;
+	std::string m_home_town;
+	std::string m_pool_faction;                   // the faction m_shared reports to
 	std::mt19937 m_random;
 	std::optional<stat_request> m_stat_request;
 	std::optional<bot_time> m_spend_at_ms;        // when the next batch is due

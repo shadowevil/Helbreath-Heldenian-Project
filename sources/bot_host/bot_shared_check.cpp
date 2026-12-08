@@ -77,7 +77,7 @@ static void check_pool_fading(check_list& checks)
 	const shared_settings settings;
 	shared_pool pool("aresden", settings);
 	pool.add_death("huntzone1", 100, 100, 12, 25, "bot-000001");
-	pool.add_visit("huntzone1 100,100", 25, build_kind::warrior, "bot-000001", {100.0, 5000.0, 10.0, 0.0, false});
+	pool.add_visit("huntzone1 100,100", 25, build_kind::warrior, "bot-000001", {100.0, 5000.0, 10.0, 0.0, 0.0});
 	pool.set_clock(pool.danger_memory());
 	const double after_one_memory = pool.death_weight_near("huntzone1", 102, 98, 3);
 	const double out_of_reach = pool.death_weight_near("huntzone1", 110, 100, 3);
@@ -85,7 +85,7 @@ static void check_pool_fading(check_list& checks)
 		"memory on the pool clock, and nothing past the radius asked", std::format("{:.4f}", after_one_memory));
 
 	pool.set_clock(pool.spot_memory());
-	pool.add_visit("huntzone1 100,100", 25, build_kind::warrior, "bot-000001", {100.0, 5000.0, 10.0, 1.0, true});
+	pool.add_visit("huntzone1 100,100", 25, build_kind::warrior, "bot-000001", {100.0, 5000.0, 10.0, 1.0, 1.0});
 	const spot_lore* lore = pool.find_spot("huntzone1 100,100", pool.band_of(25), build_kind::warrior);
 	const double faded = 100.0 * std::exp(-1.0) + 100.0;
 	checks.expect(lore && near_value(lore->seconds, faded) && near_value(lore->kills, 10.0 * std::exp(-1.0) + 10.0) && near_value(lore->deaths, 1.0)
@@ -135,6 +135,110 @@ static void check_pool_fading(check_list& checks)
 	old.prune();
 	checks.expect(old.hazards().empty() && old.deaths().size() == 1 && old.dirty(), "shared pool: prune drops a record faded under min_weight "
 		"(a hazard after five hazard memories) and keeps the rest");
+}
+
+static void check_reporter(check_list& checks)
+{
+	// HH-0699 P2: what a bot's brain and tasks report lands in its faction's pool records
+	const shared_settings settings;
+	shared_pool pool("aresden", settings);
+	shared_reporter alice("bot-000001", 1);
+	shared_reporter bob("bot-000002", 2);
+	shared_reporter loner("bot-000003", 3);
+	loner.set_player(20, build_kind::warrior);
+	loner.visit("huntzone1 1,1", {10.0, 1.0, 1.0, 0.0, 0.0});
+	loner.death("huntzone1", 1, 1, 5, 20);
+	loner.leg_started("a", "b", 0);
+	loner.leg_died("a", 1000);
+	checks.expect(pool.counts() == shared_counts{} && !pool.dirty() && !loner.leg_open(), "shared reporter: with no pool every report does nothing");
+
+	alice.set_pool(&pool);
+	bob.set_pool(&pool);
+	alice.set_player(25, build_kind::warrior);
+	bob.set_player(27, build_kind::warrior);
+	alice.occupy("huntzone1 100,100");
+	bob.occupy("huntzone1 100,100");
+	const int hunting = pool.occupants("huntzone1 100,100");
+	alice.visit("huntzone1 100,100", {600.0, 3000.0, 20.0, 0.0, 0.0});
+	bob.visit("huntzone1 100,100", {300.0, 900.0, 5.0, 1.0, 1.0});
+	const spot_lore* lore = pool.find_spot("huntzone1 100,100", pool.band_of(25), build_kind::warrior);
+	checks.expect(hunting == 2 && pool.occupants("huntzone1 100,100") == 0 && lore && near_value(lore->seconds, 900.0) && near_value(lore->exp, 3900.0)
+		&& near_value(lore->kills, 25.0) && near_value(lore->deaths, 1.0) && near_value(lore->bad_ends, 1.0) && lore->reporters.size() == 2,
+		"shared reporter: visits of two bots in one band add up with a reporter entry each, and a visit's end lets the bot go from the spot",
+		lore ? std::format("{:.0f} s, {:.0f} exp", lore->seconds, lore->exp) : std::string("no record"));
+
+	alice.visit("huntzone2 5,5", {120.0, 0.0, 0.0, 0.0, 0.4});
+	alice.flight("huntzone2 5,5");
+	alice.spot_charge("huntzone2 5,5", 1.0, 0.6);
+	const spot_lore* fled = pool.find_spot("huntzone2 5,5", pool.band_of(25), build_kind::warrior);
+	checks.expect(fled && near_value(fled->flights, 1.0) && near_value(fled->deaths, 1.0) && near_value(fled->bad_ends, 1.0)
+		&& fled->reporters.size() == 1 && near_value(fled->reporters[0].bad_ends, 1.0) && near_value(fled->reporters[0].seconds, 120.0),
+		"shared reporter: a bad end of a part adds its part, a flight counts once on the record, and a death charged outside a visit adds a death "
+		"and its bad end to the record and the bot's entry", fled ? std::format("{:.2f} bad ends, {:.0f} flights", fled->bad_ends, fled->flights) : std::string("no record"));
+
+	alice.death("huntzone1", 40, 41, 12, 25);
+	alice.hazard("huntzone1", 50, 50, 40, 6);
+	bob.hazard("huntzone1", 52, 51, 40, 6);
+	alice.box_in("huntzone1", 20, 20, "huntzone1 100,100");
+	checks.expect(pool.deaths().size() == 1 && pool.deaths()[0].killer_config == 12 && pool.deaths()[0].band == pool.band_of(25)
+		&& pool.deaths()[0].bot == "bot-000001" && pool.hazards().size() == 1 && pool.hazards()[0].bot == "bot-000002" && pool.hazards()[0].radius == 6
+		&& pool.box_ins().size() == 1 && pool.box_ins()[0].spot == "huntzone1 100,100",
+		"shared reporter: a death, a hazard (the same unit seen again refreshes it) and a box-in land in their records with the reporting bot");
+
+	// Legs: a door timed from the door to the landing, a death on it, a failed door, a replaced door, a wrong landing
+	alice.leg_started("aresden", "huntzone1", 10000);
+	alice.leg_arrived("huntzone1", 25000);
+	alice.leg_started("aresden", "huntzone1", 30000);
+	alice.leg_arrived("huntzone1", 65000);
+	const leg_lore* leg = pool.find_leg("aresden", "huntzone1");
+	const bool timed = leg && near_value(leg->samples, 2.0) && near_value(leg->mean_seconds, 25.0);
+	alice.leg_started("aresden", "huntzone1", 70000);
+	alice.leg_died("huntzone1", 90000);
+	const bool died = leg && near_value(leg->deaths, 1.0) && !alice.leg_open();
+	alice.leg_started("aresden", "huntzone1", 100000);
+	alice.leg_died("huntzone1", 100000 + static_cast<std::int64_t>(settings.max_leg_seconds * 1000.0) + 1000);
+	alice.leg_started("aresden", "huntzone1", 200000);
+	alice.leg_died("middleland", 201000);
+	const bool unrelated = leg && near_value(leg->deaths, 1.0);
+	alice.leg_started("aresden", "huntzone1", 300000);
+	alice.leg_dropped();
+	alice.leg_arrived("huntzone1", 310000);
+	alice.leg_started("aresden", "huntzone1", 320000);
+	alice.leg_arrived("middleland", 330000);
+	const bool dropped = leg && near_value(leg->samples, 2.0) && !alice.leg_open();
+	alice.leg_started("aresden", "huntzone1", 400000);
+	alice.leg_failed();
+	const bool failed = leg && near_value(leg->failures, 1.0) && near_value(leg->samples, 3.0);
+	alice.leg_started("aresden", "aresden", 500000);
+	checks.expect(timed && died && unrelated && dropped && failed && !alice.leg_open(), "shared reporter: a leg is timed from its door to its landing, "
+		"takes a death on either of its maps within max_leg_seconds (no time), counts a failed door, and drops a replaced door, a wrong landing and "
+		"a door onto its own map", leg ? std::format("{:.1f} s over {:.1f}, {:.1f} deaths, {:.1f} failures", leg->mean_seconds, leg->samples, leg->deaths, leg->failures)
+		: std::string("no leg"));
+
+	alice.william_leg("Aresden", "HuntZone1", 90.0);
+	const leg_lore* teleport = pool.find_leg("william:aresden", "huntzone1");
+	checks.expect(teleport && near_value(teleport->mean_seconds, 90.0) && near_value(teleport->samples, 1.0), "shared reporter: a William teleport is a "
+		"leg of its own, from the hall to the dest map");
+
+	// A hunt replaced before its visit opened lets the spot go; a death does too, and a bad-ended visit is no flight
+	bob.occupy("huntzone3 1,1");
+	const int held = pool.occupants("huntzone3 1,1");
+	bob.vacate();
+	bob.visit("huntzone3 1,1", {50.0, 0.0, 0.0, 0.0, 1.0});
+	bob.occupy("huntzone3 1,1");
+	bob.death("Huntzone3", 3, 3, -1, 27);
+	const spot_lore* ringed = pool.find_spot("huntzone3 1,1", pool.band_of(27), build_kind::warrior);
+	checks.expect(held == 1 && pool.occupants("huntzone3 1,1") == 0 && ringed && ringed->flights == 0.0 && pool.deaths().back().map == "huntzone3",
+		"shared reporter: a hunt dropped before its visit opened lets its spot go, a death does too, a bad-ended visit adds no flight, and map names "
+		"are kept lowercase");
+
+	shared_pool elvine("elvine", settings);
+	alice.occupy("huntzone1 100,100");
+	alice.set_pool(&elvine);
+	alice.set_pool(&elvine);
+	alice.visit("huntzone9 1,1", {60.0, 10.0, 1.0, 0.0, 0.0});
+	checks.expect(pool.occupants("huntzone1 100,100") == 0 && elvine.counts().spots == 1 && pool.find_spot("huntzone9 1,1", pool.band_of(25), build_kind::warrior) == nullptr,
+		"shared reporter: a new pool lets the bot go from the old pool's spot and takes the later reports");
 }
 
 static void check_pool_caps(check_list& checks)
@@ -589,7 +693,7 @@ static void check_pool_size_limits(check_list& checks, const std::filesystem::pa
 		for (int bot = 0; bot < widest.max_reporters; ++bot)
 		{
 			pool.add_visit(std::format("middleland_dungeon{} {},{}", i % 9, 100 + i % 300, 100 + i / 300), 180, build_kind::warrior,
-				std::format("bot-{:06}", 900000 + bot), {odd(i + bot), odd(i) * 71.0, odd(bot) / 9.0, 1.0 / 7.0, (i + bot) % 3 == 0});
+				std::format("bot-{:06}", 900000 + bot), {odd(i + bot), odd(i) * 71.0, odd(bot) / 9.0, 1.0 / 7.0, (i + bot) % 3 == 0 ? 1.0 : 0.0});
 		}
 	}
 	for (int i = 0; i < widest.max_deaths; ++i) pool.add_death("middleland_dungeon3", 1000 - i % 1000, i / 1000, 123456, 180, "bot-999999");
@@ -636,6 +740,7 @@ void check_shared(check_list& checks, const std::filesystem::path& config_dir)
 {
 	check_pool_size_limits(checks, config_dir);
 	check_pool_fading(checks);
+	check_reporter(checks);
 	check_pool_caps(checks);
 	check_pool_text_round_trip(checks);
 	check_pool_file_input(checks);

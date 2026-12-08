@@ -332,7 +332,7 @@ void errand_task::update_travel(task_context& context, bot_time now)
 	bot_session& session = context.session;
 	const auto& mode = session.character().combat_mode;
 	if (!mode || *mode) session.set_combat_mode(false);   // nobody walks into a shop with a drawn sword
-	switch (m_route.update(session.navigation(), context.world.world, session.level(), now))
+	switch (m_route.update(session.navigation(), context.world.world, session.level(), now, &context.brain.shared()))
 	{
 	case route_walker::result::running: return;
 	case route_walker::result::failed:
