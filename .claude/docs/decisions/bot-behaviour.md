@@ -17,6 +17,7 @@
 - d-190 Bots run until they cannot run any more, then refill SP: mages with the stamina spell, and some bots with stamina potions. Before changing bot movement or stamina use.
 - d-192 Poison does not send a bot away: it cures with a potion, keeps HP up with health potions and gets back into the fight. Before changing how bots react to poison or use potions.
 - d-193 Bots keep moving like real players: idling is fine but bounded; running away to heal is fine, running away to wait for regen is not unless far from any shop. Before changing bot rests, waits or idling.
+- d-198 Exploit bots are 40 of the 400, across Aresden, Traveler and Elvine; every way to break the game (updates d-174's counts). Before building or sizing exploit bots.
 
 ## d-159 Bots behave like real players
 
@@ -123,3 +124,10 @@
 - Answers (to the HH-0748 design questions): build "Whole plan in order"; training dummies "Low levels only"; Meteor Strike (81) and Blizzard (91) "Keep them"; pit risk "Riskier" (enter at 60% HP with 2 potions, bail at 30%).
 - Decided: all eight HH-0748 build steps are built in order. Bots train on barracks dummies only at low levels; once a bot can hunt real monsters, dummies rank below them. Spells 81 and 91 stay in the mage learn order. Mage pit defaults: enter at 60% HP or more with 2 or more potions, bail out at 30% HP (bots.json keys).
 - Recorded in: HH-0748.
+
+## d-198 Exploit bots: 40 of the 400, across Aresden, Traveler and Elvine
+
+- Date: 2026-12-07.
+- Quote: "Lets try 400 - but we should first code in exploit finders." Then "Of the 400, 40 of them should be exploit finders between Aresden, Traveler and Elvine. Try every way to break the game".
+- Decided: before the bot server goes from 200 to 400 bots, the d-174 exploit bots are built. At 400 bots, 40 are exploit bots, split across Aresden, Traveler and Elvine (d-174 said 10 Aresden and 10 Elvine). Their scope is every way to break the game. The rest of d-174 stands: regular bots with probing on top, play and probe, balance exploits too, off by default and opted in through bots.json. Counts and the split are bots.json keys (d-167).
+- Recorded in: HH-0757, HH-0677.
