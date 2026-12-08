@@ -369,9 +369,11 @@ bool william_lands_in_reach(const william_trip& trip, const hunting_spot& spot, 
 /// would recall it after it paid), gold for the cost and william_gold_reserve; and the route through the city hall (its cost +
 /// william_door_cost + the route on from the landing map) at least william_min_saving cheaper than the doors. nullopt otherwise.</summary>
 /// <tags>spots, william, teleport</tags>
-/// <remarks>The server checks only the map's location, not where in the city hall the bot stands (teleport_list_manager.cpp). Rows of
-/// location "lost" match no map in this world. Heldenian rows (side heldenian) are left out: the winner's side is not known here.</remarks>
+/// <remarks>With the bot's faction pool (HH-0708) the doors, the onward route and the teleport itself cost what the faction learned of them
+/// (shared_edge_costs); null: static costs. The server checks only the map's location, not where in the city hall the bot stands
+/// (teleport_list_manager.cpp). Rows of location "lost" match no map in this world. Heldenian rows (side heldenian) are left out: the winner's side is
+/// not known here.</remarks>
 std::optional<william_trip> william_route(const travel_settings& settings, const game_data& data, std::string_view location, int level,
-	std::uint64_t gold, std::string_view from, std::string_view to);
+	std::uint64_t gold, std::string_view from, std::string_view to, const shared_pool* pool = nullptr);
 
 } // namespace hb::bot_host

@@ -584,6 +584,7 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 	const std::vector<spot_stats> none;
 	const std::vector<spot_stats>& learned = input.learned ? *input.learned : none;
 	const shared_reader* shared = input.shared && input.shared->pool ? input.shared : nullptr;
+	const edge_cost_fn edges = shared ? shared_edge_costs(*shared->pool) : edge_cost_fn{};   // HH-0708: what its faction learned of the doors
 	int total_visits = 0;
 	for (const spot_stats& entry : learned) total_visits += entry.visits;
 
@@ -603,8 +604,8 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 		const auto known = reach.find(map);
 		if (known != reach.end()) return known->second;
 		map_reach entry;
-		const auto route = find_map_route(world, input.current_map, map, level, enemy);
-		if (route) entry.cost = route->empty() ? 0 : map_route_cost(world, *route);
+		const auto route = find_map_route(world, input.current_map, map, level, enemy, edges);
+		if (route) entry.cost = route->empty() ? 0 : map_route_cost(world, *route, input.current_map, edges);
 		if (route && input.maps)
 		{
 			if (route->empty())
@@ -888,7 +889,7 @@ std::optional<std::size_t> spot_avoided_by_pool(const std::vector<spot_rank>& ra
 }
 
 std::optional<william_trip> william_route(const travel_settings& settings, const game_data& data, std::string_view location, int level,
-	std::uint64_t gold, std::string_view from, std::string_view to)
+	std::uint64_t gold, std::string_view from, std::string_view to, const shared_pool* pool)
 {
 	if (!settings.william) return std::nullopt;
 	const std::string town = location == "aresden" || location == "elvine" ? std::string(location) : std::string();
@@ -896,10 +897,11 @@ std::optional<william_trip> william_route(const travel_settings& settings, const
 	if (hall.empty()) return std::nullopt;   // a traveller or a hunter: the rows need a citizen of the town (and hunters are refused)
 	const world_data& world = data.world();
 	const std::string_view enemy = enemy_town_of(location);
-	const auto direct = find_map_route(world, from, to, level, enemy);
-	const auto to_hall = find_map_route(world, from, hall, level, enemy);
+	const edge_cost_fn edges = pool ? shared_edge_costs(*pool) : edge_cost_fn{};
+	const auto direct = find_map_route(world, from, to, level, enemy, edges);
+	const auto to_hall = find_map_route(world, from, hall, level, enemy, edges);
 	if (!to_hall) return std::nullopt;
-	const int hall_cost = to_hall->empty() ? 0 : map_route_cost(world, *to_hall);
+	const int hall_cost = to_hall->empty() ? 0 : map_route_cost(world, *to_hall, from, edges);
 	std::optional<william_trip> best;
 	for (const paid_teleport& row : data.paid_teleports())
 	{
@@ -907,10 +909,13 @@ std::optional<william_trip> william_route(const travel_settings& settings, const
 		if (row.side != town && row.side != "both" && row.side != "all") continue;
 		if (level < row.min_level || level >= row.max_level || !map_admits_level(world, row.dest_map, level)) continue;
 		if (gold < static_cast<std::uint64_t>(std::max(row.cost, 0)) + static_cast<std::uint64_t>(std::max(settings.william_gold_reserve, 0))) continue;
-		const auto onward = find_map_route(world, row.dest_map, to, level, enemy);
+		const auto onward = find_map_route(world, row.dest_map, to, level, enemy, edges);
 		if (!onward) continue;
-		const int via = hall_cost + settings.william_door_cost + (onward->empty() ? 0 : map_route_cost(world, *onward));
-		const int saving = direct ? (direct->empty() ? 0 : map_route_cost(world, *direct)) - via : settings.william_min_saving;
+		// The teleport is a leg of its own in the pool: from "william:<hall>" to the landing map, timed from the purchase
+		const std::string teleport_from = "william:" + lowercase_map_name(hall);
+		const int teleport = edges ? std::max(edges(route_edge{teleport_from, row.dest_map, false, settings.william_door_cost, 0}), 0) : settings.william_door_cost;
+		const int via = hall_cost + teleport + (onward->empty() ? 0 : map_route_cost(world, *onward, row.dest_map, edges));
+		const int saving = direct ? (direct->empty() ? 0 : map_route_cost(world, *direct, from, edges)) - via : settings.william_min_saving;
 		if (saving < settings.william_min_saving || (best && saving <= best->saving)) continue;
 		best = william_trip{row.id, hall, row.dest_map, row.cost, saving, {row.dest_x, row.dest_y}};
 	}

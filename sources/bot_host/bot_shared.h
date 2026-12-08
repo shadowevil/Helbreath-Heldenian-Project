@@ -8,6 +8,7 @@
 #include "bot_intelligence.h"
 #include "bot_knowledge.h"
 #include "bot_planner.h"
+#include "bot_routes.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -203,7 +204,7 @@ public:
 
 	// Reads (HH-0699 P3, P4)
 	const spot_lore* find_spot(const std::string& spot, int band, build_kind build) const;
-	const leg_lore* find_leg(const std::string& from, const std::string& dest) const;
+	const leg_lore* find_leg(std::string_view from, std::string_view dest) const;
 	/// <summary>The faded weights of the deaths on map within radius tiles (Chebyshev) of x, y.</summary>
 	double death_weight_near(const std::string& map, int x, int y, int radius) const;
 	/// <summary>The faded weights of the hazards on map whose zone (radius + extra) reaches x, y.</summary>
@@ -438,6 +439,23 @@ shared_mistakes draw_shared_mistakes(const wits& wit, std::mt19937& random, int 
 /// <tags>shared learning, intelligence, mistakes</tags>
 std::vector<std::string> shared_mistake_texts(const shared_mistakes& mistakes);
 
+/// <summary>What one door leg costs once the pool's time for it is blended in (HH-0708): the static door cost with no sample or death, else
+/// (door x P + learned x n) / (P + n), P = shared.leg_prior_samples. A faded death counts as a sample of shared.failed_leg_seconds (as a failed
+/// door does), so n = samples + deaths, the mean is over both, and learned = that mean / shared.leg_seconds_per_cost + the
+/// share of deaths in n x shared.leg_death_cost (a rate, so a busy door is not dearer for its traffic). Rounded and never under the static door cost: learned legs only make a door dearer. Pure.</summary>
+/// <tags>shared learning, route, leg</tags>
+int blend_leg_cost(const shared_settings& settings, double mean_seconds, double samples, double deaths, int base);
+
+/// <summary>The faction's learned step costs for find_map_route and map_route_cost (HH-0708): a door leg (and a William teleport, from
+/// "william:&lt;hall&gt;") costs blend_leg_cost of its faded record (only the door part: the monster-map surcharge stays whole), and a map
+/// passed through (not the goal) with fresh hostile-unit
+/// sightings costs shared.hazard_map_cost x min(1, their faded weights) more. Empty (every step static) when the pool holds no leg and no
+/// hazard. The provider reads the pool as it is and caches each map's hazards: build one for each planning, never keep it. Pure; main thread.</summary>
+/// <remarks>Legs keep no reporter list (one mean, sample count, deaths and failures a door), so a bot's own legs cannot be taken out of what it
+/// reads, and need not be: it keeps no leg record of its own, so each leg is counted once, in the pool.</remarks>
+/// <tags>shared learning, route, leg, hazard</tags>
+edge_cost_fn shared_edge_costs(const shared_pool& pool);
+
 /// <summary>One bot's feed into its faction's pool (HH-0699 P2): what its brain and tasks saw, as the pool's records. Main thread only.</summary>
 /// <tags>shared learning, pool, reporter, leg</tags>
 /// <remarks>
@@ -458,6 +476,8 @@ public:
 	/// <summary>The bot's level and build now: they key the spot records it reports (level / shared.level_band_width, build).</summary>
 	void set_player(int level, build_kind build);
 	shared_pool* pool() const { return m_pool; }
+	/// <summary>The bot's account name, for its thoughts.</summary>
+	const std::string& account() const { return m_bot; }
 
 	/// <summary>A finished visit; the bot lets the spot go.</summary>
 	void visit(const std::string& spot, const spot_visit& visit);

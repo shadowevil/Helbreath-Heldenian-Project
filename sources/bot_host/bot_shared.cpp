@@ -252,9 +252,9 @@ const spot_lore* shared_pool::find_spot(const std::string& spot, int band, build
 	return found != m_spots.end() ? &found->second : nullptr;
 }
 
-const leg_lore* shared_pool::find_leg(const std::string& from, const std::string& dest) const
+const leg_lore* shared_pool::find_leg(std::string_view from, std::string_view dest) const
 {
-	const auto found = m_legs.find({from, dest});
+	const auto found = m_legs.find(std::pair<std::string, std::string>(from, dest));
 	return found != m_legs.end() ? &found->second : nullptr;
 }
 
@@ -1501,6 +1501,48 @@ double blend_shared_prior(double prior, const shared_spot_read& read, double pri
 {
 	const double weight = std::max(prior_weight_seconds, 1.0);
 	return (prior * weight + read.exp_rate * read.effective_seconds) / (weight + read.effective_seconds);
+}
+
+int blend_leg_cost(const shared_settings& settings, double mean_seconds, double samples, double deaths, int base)
+{
+	const double count = std::max(samples, 0.0) + std::max(deaths, 0.0);
+	if (count <= 0.0) return base;
+	const double mean = (mean_seconds * std::max(samples, 0.0) + settings.failed_leg_seconds * std::max(deaths, 0.0)) / count;
+	const double learned = mean / std::max(settings.leg_seconds_per_cost, 1.0) + std::max(deaths, 0.0) / count * settings.leg_death_cost;
+	const double blended = (base * settings.leg_prior_samples + learned * count) / (settings.leg_prior_samples + count);
+	return std::max(static_cast<int>(std::lround(blended)), base);
+}
+
+edge_cost_fn shared_edge_costs(const shared_pool& pool)
+{
+	if (pool.legs().empty() && pool.hazards().empty()) return {};
+	const auto hazards = std::make_shared<std::map<std::string, double, std::less<>>>();   // map -> its faded hazard weights, summed once
+	return [&pool, hazards](const route_edge& edge)
+	{
+		const shared_settings& settings = pool.settings();
+		int cost = edge.door;
+		if (const leg_lore* leg = pool.find_leg(edge.from, edge.dest))
+		{
+			const double fade = pool.weight(leg->clock, pool.leg_memory());
+			cost = blend_leg_cost(settings, leg->mean_seconds, leg->samples * fade, leg->deaths * fade, edge.door);
+		}
+		cost += edge.surcharge;
+		if (edge.passes)
+		{
+			auto found = hazards->find(edge.dest);
+			if (found == hazards->end())
+			{
+				double weight = 0.0;
+				for (const hazard_lore& hazard : pool.hazards())
+				{
+					if (hazard.map == edge.dest) weight += pool.weight(hazard.clock, pool.hazard_memory());
+				}
+				found = hazards->emplace(std::string(edge.dest), weight).first;
+			}
+			cost += static_cast<int>(std::lround(settings.hazard_map_cost * std::min(found->second, 1.0)));
+		}
+		return cost;
+	};
 }
 
 shared_mistakes draw_shared_mistakes(const wits& wit, std::mt19937& random, int max_band_shift)

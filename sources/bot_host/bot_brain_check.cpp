@@ -3892,6 +3892,29 @@ static void check_shared_ranking(check_list& checks, const game_data& data, cons
 		"and its score above the pool-free score, which own_score keeps", std::format("estimate {:.0f} (want {:.0f}), effect x{:.2f}", rank_at(lifted).estimate, want,
 		rank_at(lifted).shared_effect));
 
+	// HH-0708: a slow door on the way to a spot on another map, learned by the faction, raises its route cost in the ranking
+	const std::string_view enemy = enemy_town_of(input.location);
+	std::optional<std::size_t> distant;
+	std::optional<std::vector<std::string>> way;
+	for (std::size_t i = 0; i < plain.size() && !distant; ++i)
+	{
+		if (!plain[i].eligible || spots[i].map == input.current_map) continue;
+		way = find_map_route(data.world(), input.current_map, spots[i].map, 30, enemy);
+		if (way && !way->empty()) distant = i;
+	}
+	if (distant)
+	{
+		shared_pool slow_door("aresden", config.shared);
+		for (int i = 0; i < 10; ++i) slow_door.add_leg(lowercase_map_name(input.current_map), way->front(), config.shared.max_leg_seconds);
+		reader.pool = &slow_door;
+		const std::vector<spot_rank> slowed = rank_spots(config.travel, data, spots, input);
+		reader.pool = &pool;
+		checks.expect(slowed[*distant].route_cost > plain[*distant].route_cost && lifted[*distant].route_cost == plain[*distant].route_cost,
+			"shared ranking: ten slow legs through the first door to a spot raise its route cost, while a pool with no legs leaves it as it was",
+			std::format("{} route cost {} slowed, {} otherwise", spots[*distant].key(), slowed[*distant].route_cost, plain[*distant].route_cost));
+	}
+	else checks.expect(false, "shared ranking: a spot on another map is open to a level 30 Aresden warrior");
+
 	// Its own record outweighs the pool
 	std::vector<spot_stats> learned(1);
 	learned[0].map = spot.map;
@@ -5392,6 +5415,17 @@ static void check_william(check_list& checks, const game_data& data)
 	const auto elvine = william_route(travel, data, "elvine", 45, 100000, "elvine", "dglv2");
 	checks.expect(trip && trip->dest_map == "dglv2" && elvine && elvine->dest_map == "dglv2", "william: a level-45 citizen of either town takes William to dglv2",
 		trip ? std::format("{} from {}, {} gold, saves {}", trip->dest_map, trip->hall, trip->cost, trip->saving) : std::string("none"));
+	// HH-0708: what the faction learned of the teleport (the pool's legs from "william:<hall>") prices it; an empty pool changes nothing
+	const shared_settings pooled;
+	shared_pool empty("aresden", pooled);
+	shared_pool slow("aresden", pooled);
+	for (int i = 0; i < 10; ++i) slow.add_leg("william:cityhall_1", "dglv2", pooled.max_leg_seconds);
+	const auto with_empty = william_route(travel, data, "aresden", 45, 100000, "aresden", "dglv2", &empty);
+	const auto with_slow = william_route(travel, data, "aresden", 45, 100000, "aresden", "dglv2", &slow);
+	checks.expect(trip && with_empty && with_empty->saving == trip->saving && (!with_slow || with_slow->saving < trip->saving),
+		"william: an empty pool prices the trip as before, and ten 30 minute teleports in the pool lower its saving (or refuse it)",
+		std::format("static saves {}, empty pool {}, slow pool {}", trip ? trip->saving : -1, with_empty ? with_empty->saving : -1,
+		with_slow ? std::to_string(with_slow->saving) : std::string("refused")));
 	travel_settings off;
 	off.william = false;
 	checks.expect(!william_route(travel, data, "aresden", 30, 100000, "aresden", "dglv2") && !william_route(travel, data, "aresden", 45, 1000, "aresden", "dglv2")

@@ -4,6 +4,7 @@
 #include "bot_clock.h"
 #include "bot_map.h"
 #include "bot_shared.h"
+#include "bot_thoughts.h"
 #include <algorithm>
 #include <deque>
 #include <format>
@@ -29,17 +30,63 @@ static bool level_admits(const map_info* info, int level)
 	return info->upper_level_limit <= 0 || level <= info->upper_level_limit;
 }
 
-/// <summary>What entering dest costs on the way to goal: a door, and more when dest has random monsters and is not the goal.</summary>
-static int step_cost(const map_info* info, const std::string& dest, const std::string& goal)
+/// <summary>What passing through dest on the way to goal costs besides its door: more when dest has random monsters and is not the goal.</summary>
+static int surcharge_of(const map_info* info, const std::string& dest, const std::string& goal)
 {
-	return door_cost + (dest != goal && info && info->random_mobs ? monster_map_cost : 0);
+	return dest != goal && info && info->random_mobs ? monster_map_cost : 0;
 }
 
-int map_route_cost(const world_data& world, const std::vector<std::string>& route)
+/// <summary>What a step costs: its door and surcharge, or the provider's say (never under 0).</summary>
+static int priced(const edge_cost_fn& edges, std::string_view from, const std::string& dest, bool passes, int surcharge)
+{
+	return edges ? std::max(edges(route_edge{from, dest, passes, door_cost, surcharge}), 0) : door_cost + surcharge;
+}
+
+/// <summary>map_route_cost, with hazards false the provider is asked as if no map were passed through (so it adds no hostile-unit cost).</summary>
+static int route_cost(const world_data& world, const std::vector<std::string>& route, std::string_view from, const edge_cost_fn& edges, bool hazards)
 {
 	int cost = 0;
-	for (const std::string& map : route) cost += step_cost(world.find_map(map), map, route.back());
+	std::string previous = lowercase_map_name(from);
+	for (const std::string& map : route)
+	{
+		const bool passes = hazards && map != route.back();
+		cost += priced(edges, previous, map, passes, surcharge_of(world.find_map(map), map, route.back()));
+		previous = map;
+	}
 	return cost;
+}
+
+int map_route_cost(const world_data& world, const std::vector<std::string>& route, std::string_view from, const edge_cost_fn& edges)
+{
+	return route_cost(world, route, from, edges, true);
+}
+
+std::string join_route(const std::vector<std::string>& route)
+{
+	std::string text;
+	for (const std::string& map : route) text += (text.empty() ? "" : ">") + map;
+	return text;
+}
+
+std::optional<std::string> route_change_note(const world_data& world, std::string_view from, std::string_view to, int level,
+	std::string_view enemy_town, const edge_cost_fn& edges, const std::vector<std::string>& learned)
+{
+	if (!edges || learned.empty()) return std::nullopt;
+	const auto fixed = find_map_route(world, from, to, level, enemy_town);
+	if (!fixed || *fixed == learned) return std::nullopt;
+	// What moved it: a leg's learned cost, a hostile unit's sighting, or both (on either route)
+	bool legs = false;
+	bool hazards = false;
+	for (const std::vector<std::string>* route : {&learned, &*fixed})
+	{
+		const int full = route_cost(world, *route, from, edges, true);
+		const int by_legs = route_cost(world, *route, from, edges, false);
+		hazards = hazards || full != by_legs;
+		legs = legs || by_legs != route_cost(world, *route, from, {}, false);
+	}
+	return std::format("shared: route to {} via {} instead of {}, {} (costs {} learned against {} for the static route)", to, join_route(learned),
+		join_route(*fixed), legs && hazards ? "learned legs and hostile units seen" : hazards ? "hostile units seen on the static route" : "learned leg times",
+		map_route_cost(world, learned, from, edges), map_route_cost(world, *fixed, from, edges));
 }
 
 std::string_view enemy_town_of(std::string_view location)
@@ -50,7 +97,7 @@ std::string_view enemy_town_of(std::string_view location)
 }
 
 std::optional<std::vector<std::string>> find_map_route(const world_data& world, std::string_view from, std::string_view to, int level,
-	std::string_view enemy_town)
+	std::string_view enemy_town, const edge_cost_fn& edges)
 {
 	const std::string start = lowercase_map_name(from);
 	const std::string goal = lowercase_map_name(to);
@@ -76,7 +123,7 @@ std::optional<std::vector<std::string>> find_map_route(const world_data& world, 
 			const map_info* info = world.find_map(dest);
 			if (!level_admits(info, level)) continue;
 			if (!enemy_town.empty() && info && info->location == enemy_town) continue;
-			const int step = step_cost(info, dest, goal);
+			const int step = priced(edges, map, dest, dest != goal, surcharge_of(info, dest, goal));
 			const auto known = cost.find(dest);
 			if (known != cost.end() && known->second <= so_far + step) continue;
 			cost[dest] = so_far + step;
@@ -195,6 +242,7 @@ void route_walker::start(std::string target_map, std::string_view enemy_town, st
 	m_failures = 0;
 	m_hazard_waits = 0;
 	m_retry_at_ms = 0;
+	m_route_noted = false;
 }
 
 route_walker::result route_walker::count_failure(std::string why, bot_time now)
@@ -238,7 +286,18 @@ route_walker::result route_walker::update(navigator& nav, const world_data& worl
 	}
 	else
 	{
-		const auto route = find_map_route(world, nav.map_name(), m_target, std::max(level, 1), m_enemy_town);
+		// What its faction's bots learned of the doors and the hostile units on the way (HH-0699 P4)
+		const edge_cost_fn edges = report && report->pool() ? shared_edge_costs(*report->pool()) : edge_cost_fn{};
+		const auto route = find_map_route(world, nav.map_name(), m_target, std::max(level, 1), m_enemy_town, edges);
+		if (route && !m_route_noted)
+		{
+			// Said once a trip, when the learned costs moved it off the static route
+			if (const auto note = route_change_note(world, nav.map_name(), m_target, std::max(level, 1), m_enemy_town, edges, *route))
+			{
+				m_route_noted = true;
+				think(thought_kind::plan, report->account(), *note);
+			}
+		}
 		if (!route || route->empty())
 		{
 			m_failures = max_route_failures;

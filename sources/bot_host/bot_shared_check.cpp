@@ -4,8 +4,10 @@
 
 #include "bot_brain_check.h"
 #include "bot_platform.h"
+#include "bot_routes.h"
 #include "bot_shared.h"
 #include "bot_spots.h"
+#include "bot_sqlite.h"
 #include "bot_thoughts.h"
 #include "json.hpp"
 #include <algorithm>
@@ -19,6 +21,7 @@
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <random>
 #include <string>
 #include <string_view>
@@ -959,8 +962,191 @@ static void check_shared_reads(check_list& checks)
 		lucky_count, ignored, follow, several));
 }
 
+/// <summary>A world of eight maps in memory: a leads to b and c, both lead to d, d leads to e; a leads to f (random monsters) and h, both lead
+/// to g: two ways of equal cost from a to d, and a cheap way and a monster-map way from a to g.</summary>
+static std::optional<world_data> diamond_world()
+{
+	sqlite3* raw = nullptr;
+	if (sqlite3_open(":memory:", &raw) != SQLITE_OK)
+	{
+		sqlite3_close(raw);
+		return std::nullopt;
+	}
+	const sqlite_handle db(raw);
+	const std::string sql =
+		"CREATE TABLE map_teleport_locations (map_name TEXT, src_x INT, src_y INT, dest_map_name TEXT, dest_x INT, dest_y INT, teleport_index INT);"
+		"CREATE TABLE maps (map_name TEXT, location_name TEXT, level_limit INT, upper_level_limit INT, random_mob_generator_enabled INT,"
+		" random_mob_generator_level INT, recall_impossible INT, maximum_object INT, attack_enabled INT, is_fight_zone INT, map_type INT);"
+		"CREATE TABLE active_maps (map_name TEXT, active INT);"
+		"CREATE TABLE map_no_attack_areas (map_name TEXT, area_index INT, tile_x INT, tile_y INT, tile_w INT, tile_h INT);"
+		"INSERT INTO maps VALUES ('a','default',0,0,0,0,0,0,1,0,0),('b','default',0,0,0,0,0,0,1,0,0),('c','default',0,0,0,0,0,0,1,0,0),"
+		"('d','default',0,0,0,0,0,0,1,0,0),('e','default',0,0,0,0,0,0,1,0,0),('f','default',0,0,1,1,0,0,1,0,0),('g','default',0,0,0,0,0,0,1,0,0),"
+		"('h','default',0,0,0,0,0,0,1,0,0);"
+		"INSERT INTO map_teleport_locations VALUES ('a',1,1,'b',5,5,0),('a',2,2,'c',5,5,1),('b',1,1,'d',5,5,0),('c',1,1,'d',5,5,0),('d',1,1,'e',5,5,0),"
+		"('a',3,3,'f',5,5,2),('f',1,1,'g',5,5,0),('a',4,4,'h',5,5,3),('h',1,1,'g',5,5,0);";
+	if (sqlite3_exec(db.get(), sql.c_str(), nullptr, nullptr, nullptr) != SQLITE_OK) return std::nullopt;
+	return world_data::read(db.get());
+}
+
+static std::string route_text(const std::optional<std::vector<std::string>>& route)
+{
+	if (!route) return "none";
+	return route->empty() ? "(here)" : join_route(*route);
+}
+
+static void check_shared_routes(check_list& checks)
+{
+	// HH-0699 P4 (HH-0708): door legs and hostile units the faction learned change find_map_route's costs
+	const auto world = diamond_world();
+	if (!world)
+	{
+		checks.expect(false, "shared routes: the in-memory world could not be built");
+		return;
+	}
+	const shared_settings settings;
+	const std::array<std::string, 8> maps{"a", "b", "c", "d", "e", "f", "g", "h"};
+	const auto route_of = [&](const std::string& from, const std::string& to, const edge_cost_fn& edges = {})
+	{
+		return find_map_route(*world, from, to, 50, {}, edges);
+	};
+	const auto cost_of = [&](const std::string& from, const std::string& to, const edge_cost_fn& edges = {})
+	{
+		const auto route = route_of(from, to, edges);
+		return route && !route->empty() ? map_route_cost(*world, *route, from, edges) : 0;
+	};
+	const auto slow_pool = [&](double seconds, int samples)
+	{
+		auto pool = std::make_unique<shared_pool>("aresden", settings);
+		for (int i = 0; i < samples; ++i) pool->add_leg("a", "b", seconds);
+		return pool;
+	};
+
+	// No samples: today's routes and costs, for every pair, with no provider, an empty pool, a pool of other doors and one door's deaths only
+	shared_pool empty("aresden", settings);
+	shared_pool unrelated("aresden", settings);
+	unrelated.add_leg("x", "y", 900.0);
+	unrelated.add_hazard("x", 3, 3, 1, 5, "bot-x");
+	unrelated.add_leg_death("x", "y");
+	const edge_cost_fn none = shared_edge_costs(empty);
+	const edge_cost_fn other = shared_edge_costs(unrelated);
+	bool identical = !none && static_cast<bool>(other);
+	std::size_t pairs = 0;
+	for (const std::string& from : maps)
+	{
+		for (const std::string& to : maps)
+		{
+			++pairs;
+			identical = identical && route_of(from, to) == route_of(from, to, none) && route_of(from, to) == route_of(from, to, other)
+				&& cost_of(from, to) == cost_of(from, to, none) && cost_of(from, to) == cost_of(from, to, other);
+		}
+	}
+	checks.expect(identical && route_text(route_of("a", "d")) == "b>d" && cost_of("a", "d") == 2,
+		"shared routes: with no samples (no provider, an empty pool, doors and deaths of other maps) every route and cost over the "
+		"world is today's", std::format("{} pairs, a>d {} cost {}", pairs, route_text(route_of("a", "d")), cost_of("a", "d")));
+
+	// A slow learned leg changes the route; the blend is (base x prior + learned x n) / (prior + n)
+	const auto slow = slow_pool(900.0, 5);
+	const edge_cost_fn learned = shared_edge_costs(*slow);
+	checks.expect(blend_leg_cost(settings, 900.0, 5.0, 0.0, 1) == 19 && blend_leg_cost(settings, 900.0, 5.0, 1.0, 1) == 19
+		&& blend_leg_cost(settings, 0.0, 0.0, 3.0, 1) == 8 && blend_leg_cost(settings, 60.0, 100.0, 20.0, 1) == 4 && blend_leg_cost(settings, 5.0, 20.0, 0.0, 1) == 1 && blend_leg_cost(settings, 5.0, 20.0, 0.0, 3) == 3,
+		"shared routes: a leg costs (door x 3 + learned x n) / (3 + n): five 900 s samples are 19, a death counts as a 300 s sample and its share of the "
+		"samples times 5 joins the learned cost (19 with five slow legs and one death, 8 for three deaths alone, 4 for 100 x 60 s and 20 deaths: "
+		"traffic does not close a door), and fast legs never go under the static door cost");
+	shared_pool dying("aresden", settings);
+	for (int i = 0; i < 3; ++i) dying.add_leg_death("a", "b");
+	checks.expect(route_text(route_of("a", "d", shared_edge_costs(dying))) == "c>d" && route_text(route_of("a", "d")) == "b>d",
+		"shared routes: a door where bots only die gets dearer (three deaths, no time: 8 against 1) and the route goes round it");
+	checks.expect(route_text(route_of("a", "d", learned)) == "c>d" && cost_of("a", "d", learned) == 2 && route_text(route_of("a", "e", learned)) == "c>d>e"
+		&& route_text(route_of("b", "d", learned)) == "d" && learned(route_edge{"a", "b", true, 1, 0}) == 19,
+		"shared routes: five slow 900 s legs through b send a bot from a to d through c, and the legs elsewhere stay static",
+		std::format("a>d {} cost {}, a>e {}", route_text(route_of("a", "d", learned)), cost_of("a", "d", learned), route_text(route_of("a", "e", learned))));
+	const auto fast = slow_pool(5.0, 20);
+	checks.expect(route_text(route_of("a", "d", shared_edge_costs(*fast))) == "b>d" && cost_of("a", "d", shared_edge_costs(*fast)) == 2,
+		"shared routes: twenty 5 s legs do not make a door cheaper than the static one");
+
+	// The monster-map surcharge stays whole under any number of fast samples; slow ones blend into the door part only
+	const auto fast_mobs = slow_pool(5.0, 1);
+	for (int i = 0; i < 60; ++i) fast_mobs->add_leg("a", "f", 5.0);
+	const edge_cost_fn into_mobs = shared_edge_costs(*fast_mobs);
+	const auto slow_mobs = std::make_unique<shared_pool>("aresden", settings);
+	for (int i = 0; i < 5; ++i) slow_mobs->add_leg("a", "f", 900.0);
+	const std::vector<std::string> through_mobs{"f", "g"};
+	checks.expect(into_mobs(route_edge{"a", "f", true, 1, 10}) == 11 && shared_edge_costs(*slow_mobs)(route_edge{"a", "f", true, 1, 10}) == 29
+		&& map_route_cost(*world, through_mobs, "a", into_mobs) == map_route_cost(*world, through_mobs, "a") && map_route_cost(*world, through_mobs, "a") == 12
+		&& route_text(route_of("a", "g", into_mobs)) == "h>g",
+		"shared routes: sixty fast legs into a map with random monsters leave its passing surcharge whole (11 a door, 12 the trip), five slow ones "
+		"blend only the door part (19 + 10)");
+
+	// The leg's samples and deaths fade with the leg memory, so the route comes back
+	const auto old_pool = slow_pool(900.0, 5);
+	old_pool->set_clock(old_pool->leg_memory() * 12.0);
+	checks.expect(route_text(route_of("a", "d", shared_edge_costs(*old_pool))) == "b>d",
+		"shared routes: a slow leg's samples fade over the leg memory and the route goes back to the static one");
+
+	// A William teleport is a leg from william:<hall>
+	shared_pool william("aresden", settings);
+	for (int i = 0; i < 10; ++i) william.add_leg("william:cityhall_1", "d", 600.0);
+	const edge_cost_fn teleport = shared_edge_costs(william);
+	shared_pool quick("aresden", settings);
+	for (int i = 0; i < 10; ++i) quick.add_leg("william:cityhall_1", "d", 5.0);
+	checks.expect(teleport(route_edge{"william:cityhall_1", "d", false, 3, 0}) == 16 && teleport(route_edge{"william:cityhall_2", "d", false, 3, 0}) == 3
+		&& shared_edge_costs(quick)(route_edge{"william:cityhall_1", "d", false, 3, 0}) == 3,
+		"shared routes: ten 600 s William teleports cost (3 x 3 + 20 x 10) / 13 = 16 against the static 3, another hall's stay 3, and ten 5 s ones "
+		"never go under 3");
+
+	// A fresh hostile-unit sighting on a map passed through adds hazard_map_cost, once however many; the goal map and a faded one add nothing
+	shared_pool seen("aresden", settings);
+	seen.add_hazard("b", 10, 10, 7, 5, "bot-1");
+	seen.add_hazard("b", 40, 40, 8, 5, "bot-2");
+	const edge_cost_fn hazard = shared_edge_costs(seen);
+	shared_pool goal_seen("aresden", settings);
+	goal_seen.add_hazard("d", 10, 10, 7, 5, "bot-1");
+	const edge_cost_fn goal_hazard = shared_edge_costs(goal_seen);
+	shared_pool faded("aresden", settings);
+	faded.add_hazard("b", 10, 10, 7, 5, "bot-1");
+	faded.set_clock(settings.hazard_memory_minutes * 60.0 * 20.0);
+	const int added = static_cast<int>(settings.hazard_map_cost);
+	checks.expect(hazard(route_edge{"a", "b", true, 1, 0}) == 1 + added && hazard(route_edge{"a", "b", false, 1, 0}) == 1 && hazard(route_edge{"a", "c", true, 1, 0}) == 1
+		&& route_text(route_of("a", "d", hazard)) == "c>d" && cost_of("a", "d", hazard) == 2 && route_text(route_of("a", "d", goal_hazard)) == "b>d"
+		&& shared_edge_costs(faded)(route_edge{"a", "b", true, 1, 0}) == 1,
+		"shared routes: fresh hostile units on b add hazard_map_cost once to the step through it (not arriving there, not on other maps, nothing "
+		"once faded) and send the route through c", std::format("a>d {} cost {}", route_text(route_of("a", "d", hazard)), cost_of("a", "d", hazard)));
+
+	// A bot's own leg is one sample in the pool (legs keep no reporters: it has no leg record of its own to count twice)
+	shared_pool shared("aresden", settings);
+	shared_reporter carol("bot-000009", 9);
+	carol.set_pool(&shared);
+	carol.leg_started("a", "b", 0);
+	carol.leg_arrived("b", 25000);
+	const leg_lore* own = shared.find_leg("a", "b");
+	checks.expect(own && near_value(own->samples, 1.0) && near_value(own->mean_seconds, 25.0) && blend_leg_cost(settings, own->mean_seconds, own->samples, 0.0, 1) == 1,
+		"shared routes: a bot's own door leg is one sample in the pool, read once by itself and by others (the pool keeps no leg reporters)");
+
+	// The thought: only when the learned costs changed the route, and only for a provider
+	const auto changed = route_change_note(*world, "a", "d", 50, {}, learned, *route_of("a", "d", learned));
+	shared_pool slow_c("aresden", settings);
+	for (int i = 0; i < 5; ++i) slow_c.add_leg("a", "c", 900.0);
+	const edge_cost_fn off_route = shared_edge_costs(slow_c);
+	shared_pool both("aresden", settings);
+	for (int i = 0; i < 5; ++i)
+	{
+		both.add_leg("a", "b", 900.0);
+		both.add_leg("a", "c", 900.0);
+	}
+	const edge_cost_fn both_slow = shared_edge_costs(both);
+	const auto by_hazard = route_change_note(*world, "a", "d", 50, {}, hazard, *route_of("a", "d", hazard));
+	checks.expect(changed && changed->starts_with("shared: route to d via c>d instead of b>d") && changed->find("learned leg times") != std::string::npos
+		&& by_hazard && by_hazard->find("hostile units seen") != std::string::npos && !route_change_note(*world, "a", "d", 50, {}, none, *route_of("a", "d"))
+		&& !route_change_note(*world, "a", "d", 50, {}, off_route, *route_of("a", "d", off_route))
+		&& !route_change_note(*world, "a", "d", 50, {}, both_slow, *route_of("a", "d", both_slow))
+		&& !route_change_note(*world, "d", "e", 50, {}, learned, *route_of("d", "e", learned)),
+		"shared routes: the \"shared: route\" thought is said only when the learned costs changed the route: not with no provider, a slow door off "
+		"the route, every way slow, or a trip they do not touch", changed.value_or("none"));
+}
+
 void check_shared(check_list& checks, const std::filesystem::path& config_dir)
 {
+	check_shared_routes(checks);
 	check_shared_reads(checks);
 	check_pool_size_limits(checks, config_dir);
 	check_pool_fading(checks);

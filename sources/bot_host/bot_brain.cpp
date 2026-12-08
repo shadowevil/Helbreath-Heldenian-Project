@@ -1436,7 +1436,8 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 	// William's teleport when it saves the walk (HH-0669)
 	if (spot.map != nav.map_name() && reached(now_ms(), m_william_after_ms))
 	{
-		auto trip = william_route(travel, m_data, character.location, level, character.gold(), nav.map_name(), spot.map);
+		auto trip = william_route(travel, m_data, character.location, level, character.gold(), nav.map_name(), spot.map,
+			m_shared.pool());
 		// A landing on the spot's map where no walk or door of the map leads to the spot (dglv2's regions, HH-0759) is no trip: the doors
 		// were ranked
 		if (trip && !william_lands_in_reach(*trip, spot, m_data.world(), context.world.maps)) trip.reset();
