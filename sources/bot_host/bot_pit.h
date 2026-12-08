@@ -47,20 +47,105 @@ int pit_max_pack(const magic_settings& settings, double caution);
 /// <tags>magic, pit, gap, precast</tags>
 int pit_gap(const magic_settings& settings, bot_time cast_frames_ms);
 
-/// <summary>What a pit entry weighs (the placeholder step 6 fills with the HP, potion, mana and threat tests).</summary>
+/// <summary>What a pit entry weighs (HH-0748 steps 5 and 6, design.md section 3, d-197 "Riskier").</summary>
 struct pit_entry
 {
-	bool knows_area_spell = false;   // an area attack spell it knows and would cast (cast chance at min_cast_chance)
 	int group = 0;                   // prey in the group round its target (find_pit_group), every kind pit_kind_ok
 	int players_near = 0;            // players within hunt.crowd_radius_tiles of the group's middle (HH-0740: a hard rule)
 	bool vetoed = false;             // a contested or non-prey monster, or a kind that casts or shoots, stands in the group
-	bool on_cooldown = false;        // within pit_retry_seconds of a pit that ended early
+	int hp = 0;
+	int burst = 0;                   // the burst it foresees (HH-0702): the bail's HP line is not already crossed
+	int max_hp = 1;
+	int adjacent = 0;                // attackers next to it now (count_threat)
+	bool outside_hitter = false;     // a monster outside the group hits it (it would bail at once)
+	int health_potions = 0;
+	bool poisoned = false;
+	int mp = 0;
+	int potion_mp = 0;               // what its mana potions would give (mana_in_potions)
+	int area_mana = 0;               // the mana of its best area spell on the group's kind (best_area_spell); 0: none known
+	double area_damage = 0.0;        // that spell's expected damage a cast on the kind (cast and hit chances in)
+	double kind_hp = 1.0;            // the kind's average HP
+	double group_threat = 0.0;       // the group's best hits summed
 };
 
-/// <summary>Whether a pit starts (HH-0748 step 5, the entry hook): pit_tactic on, an area spell known, a group of pit_min_group prey, no
-/// player near it, nothing in it that vetoes, and no early end within pit_retry_seconds. Step 6 adds the risk tests here.</summary>
-/// <tags>magic, pit, entry</tags>
-bool pit_entry_ok(const magic_settings& settings, const pit_entry& entry);
+/// <summary>Why a pit does not start.</summary>
+namespace pit_refusal
+{
+enum type : std::uint8_t
+{
+	none,
+	off,             // pit_tactic off
+	no_area_spell,   // it knows none it would cast
+	small_group,     // under pit_min_group
+	players,         // a player near the group
+	vetoed,          // a monster the area must keep clear of, or one that casts or shoots, in the group
+	hurt,            // HP under pit_enter_hp_share, or HP less the foreseen burst under pit_bail_hp_share
+	ringed,          // pit_bail_adjacent attackers next to it already
+	under_attack,    // a monster outside the group hits it
+	potions,         // fewer than pit_enter_potions health potions
+	poisoned,
+	mana,            // MP and mana potions short of pit_min_area_casts area casts
+	weak_spell,      // one cast does under pit_kill_share of the kind's HP
+	threat,          // the group's best hits reach pit_max_threat_share of its max HP
+};
+}
+
+/// <summary>The entry's own-state rules, cheap to ask before any group scan: HP at pit_enter_hp_share or more and HP less the foreseen burst
+/// at pit_bail_hp_share or more (hurt), pit_enter_potions health potions or more, not poisoned. Reads hp, burst, max_hp, health_potions and
+/// poisoned only.</summary>
+/// <tags>magic, pit, entry, risk</tags>
+pit_refusal::type pit_vitals_refusal(const magic_settings& settings, const pit_entry& entry);
+
+/// <summary>A pit_refusal's name for the logs.</summary>
+std::string_view pit_refusal_name(pit_refusal::type why);
+
+/// <summary>The entry hook (HH-0748 step 6): pit_tactic on, an area spell known, a group of pit_min_group prey with no player near and nothing
+/// that vetoes, HP at pit_enter_hp_share or more, none of the bail's at-once reasons (HP less the burst under pit_bail_hp_share,
+/// pit_bail_adjacent attackers next to it, a hitter outside the group), pit_enter_potions health potions or more, not poisoned, MP and mana potions paying
+/// pit_min_area_casts area casts, one cast doing pit_kill_share of the kind's HP (0: off), and the group's best hits under
+/// pit_max_threat_share of its max HP. The first rule that fails; none when the pit may start.</summary>
+/// <tags>magic, pit, entry, risk</tags>
+pit_refusal::type pit_refusal_of(const magic_settings& settings, const pit_entry& entry);
+
+/// <summary>What a running pit's bail weighs (HH-0748 step 6).</summary>
+struct pit_bail_view
+{
+	int hp = 0;
+	int burst = 0;                   // the burst it foresees (HH-0702, survival_view::burst_damage)
+	int max_hp = 1;
+	int adjacent = 0;                // attackers next to it (count_threat)
+	int mp = 0;
+	int area_mana = 0;               // its best area spell's mana; 0: none
+	int mana_potions = 0;
+	int interrupts_in_row = 0;       // area casts cut off in a row (pit_cast_book)
+	bool poisoned = false;
+	int health_potions = 0;
+	bool outside_hitter = false;     // a monster that is no pit member hits it (on_hit_idle does not run in phase pit)
+};
+
+/// <summary>Why a pit bails.</summary>
+namespace pit_bail
+{
+enum type : std::uint8_t
+{
+	none,
+	hp,               // foreseen HP (HP less the burst) under pit_bail_hp_share of its max
+	surrounded,       // pit_bail_adjacent attackers next to it
+	mana,             // MP short of one area cast and no mana potion
+	interrupts,       // pit_bail_interrupts area casts cut off in a row
+	poisoned,
+	potions,          // no health potion left
+	outside_hitter,   // hit by a monster outside the pit
+};
+}
+
+/// <summary>A pit_bail's name for the logs.</summary>
+std::string_view pit_bail_name(pit_bail::type why);
+
+/// <summary>The bail rule (HH-0748 step 6, design.md section 3): the first reason that holds, in the order of pit_bail; none to go on. A bail
+/// is the pack break-off (hunt_task::break_off) and holds new pits off for pit_retry_seconds.</summary>
+/// <tags>magic, pit, bail, risk</tags>
+pit_bail::type pit_bail_of(const magic_settings& settings, const pit_bail_view& view);
 
 /// <summary>An area cast's aim and the monsters its square would hit there.</summary>
 struct pit_aim
@@ -161,6 +246,7 @@ struct pit_cast_book
 	std::optional<bot_time> last_release_ms;     // any pit release: the kill credit runs from it
 	int casts = 0;                               // area casts released
 	int interrupts = 0;                          // area casts a hit cut off
+	int interrupts_in_row = 0;                   // of them, since the last area release (pit_bail_interrupts)
 };
 
 /// <summary>The held area cast goes out: area_cast on, unreleased, its precast at now.</summary>
@@ -187,8 +273,17 @@ enum type : std::uint8_t
 /// only while held_safe (area_aim_safe of it now) and not released, so it never goes off on a stale tile.</summary>
 pit_aim_move::type held_aim_move(bool has_best, bool released, bool held_safe);
 
-/// <summary>Whether the character knows an area attack spell it would cast (cast chance at min_cast_chance), whatever its MP now.</summary>
-bool knows_area_spell(const magic_settings& settings, const game_data& data, const bot_character& character);
+/// <summary>A known area spell as the pit weighs it: its id, mana and expected damage a cast on one kind.</summary>
+struct area_spell_pick
+{
+	int magic_id = -1;
+	int mana = 0;
+	double damage = 0.0;
+};
+
+/// <summary>The known area attack spell it would cast (cast chance at min_cast_chance) with the most expected damage a cast on npc (spell_damage
+/// times the cast and hit chances), whatever its MP now (the mana rules weigh that); nullopt when it knows none.</summary>
+std::optional<area_spell_pick> best_area_spell(const magic_settings& settings, const game_data& data, const bot_character& character, const npc_info& npc);
 
 /// <summary>The tag spell (design.md section 3): the known spot attack spell (no area) of least mana it has the MP for and would cast. nullopt
 /// for none.</summary>

@@ -7,6 +7,7 @@
 #include "bot_magic.h"
 #include "bot_pit.h"
 #include "bot_spots.h"
+#include "bot_survival.h"
 #include "bot_tasks_hunt.h"
 #include "game/action/cast_range.h"
 #include "log.h"
@@ -24,6 +25,16 @@ bool hunt_task::try_start_pit(task_context& context, const seen_entity& target, 
 	if (m_pit.active || m_defend || !magic.pit_tactic || wrapping_up(now) || !reached(now, m_pit_retry_ms)) return false;
 	const bot_session& session = context.session;
 	const navigator& nav = session.navigation();
+	const bot_character& character = session.character();
+	// Its own state first (cheap): hurt, short of health potions or poisoned, no group is scanned
+	const survival_view state = context.brain.view_of(session, true);
+	pit_entry entry;
+	entry.hp = session.hp();
+	entry.burst = state.burst_damage;
+	entry.max_hp = character.max_hp;
+	entry.health_potions = state.health_items;
+	entry.poisoned = state.poisoned;
+	if (pit_vitals_refusal(magic, entry) != pit_refusal::none) return false;
 	const int gap = pit_gap(magic, nav.cast_frames_ms());
 	const std::vector<tile_pos> players = nav.view().player_tiles();
 	// The target's neighbourhood: prey a pit can hold (no caster, nothing that hits from the gap), not contested, not left alone; anything
@@ -51,12 +62,49 @@ bool hunt_task::try_start_pit(task_context& context, const seen_entity& target, 
 	if (group.count == 0 || chebyshev(group.centre, target.tile) > magic.pit_group_radius_tiles) return false;   // the target is no part of it
 	const int crowd_tiles = context.config.hunt.crowd_radius_tiles;
 	const int veto_tiles = magic.pit_group_radius_tiles + magic.area_clearance_tiles;
-	pit_entry entry;
-	entry.knows_area_spell = knows_area_spell(magic, context.data, session.character());
+	const npc_info* kind = context.data.npc(target.config_id);
+	if (!kind) return false;
+	const std::optional<area_spell_pick> area = best_area_spell(magic, context.data, character, *kind);
 	entry.group = group.count;
 	entry.players_near = static_cast<int>(std::count_if(players.begin(), players.end(), [&](tile_pos tile) { return chebyshev(tile, group.centre) <= crowd_tiles; }));
 	entry.vetoed = std::any_of(blockers.begin(), blockers.end(), [&](tile_pos tile) { return chebyshev(tile, group.centre) <= veto_tiles; });
-	if (!pit_entry_ok(magic, entry)) return false;
+	entry.adjacent = count_threat(pack_of(context, now), nav.position()).adjacent;
+	entry.kind_hp = (kind->hp_min + kind->hp_max) / 2.0;
+	const auto is_member = [&](const seen_entity* npc)
+	{
+		return chebyshev(npc->tile, group.centre) <= magic.pit_group_radius_tiles && std::find(candidates.begin(), candidates.end(), npc) != candidates.end();
+	};
+	// The bail's hitter from outside the pit, asked here first: such a pit would bail on its first tick. Stricter than the running pit on
+	// purpose: prey hitting it from past the group's radius is not taken in as a member here (update_pit adds any monster that comes at it)
+	const std::vector<const seen_entity*> npcs = nav.view().npcs();
+	entry.outside_hitter = std::any_of(npcs.begin(), npcs.end(), [&](const seen_entity* npc) { return !is_member(npc) && hits_me(context, *npc, now); });
+	// The members' best hits, and their HP for the spell the pit itself would cast (update_pit's choose_group_spell, here on the kind's average)
+	std::vector<int> others_hp;
+	for (const seen_entity* npc : candidates)
+	{
+		const npc_info* info = context.data.npc(npc->config_id);
+		if (!info || !is_member(npc)) continue;
+		entry.group_threat += std::max(info->max_damage, 0);
+		if (npc->id != target.id) others_hp.push_back((info->hp_min + info->hp_max) / 2);
+	}
+	const auto pit_spell = choose_group_spell(magic, context.data, character, *kind, static_cast<int>(entry.kind_hp),
+		[&](int) -> std::optional<std::vector<int>> { return others_hp; });
+	const magic_info* cast = pit_spell ? context.data.magic(pit_spell->choice.magic_id) : nullptr;
+	entry.mp = character.mp;
+	entry.potion_mp = mana_in_potions(context.data, character);
+	// The casts are paid at the dearer of the spell the pit would cast and the strongest one (the kill share's), so neither runs short
+	entry.area_mana = area && cast ? std::max({area->mana, cast->mana_cost, 1}) : 0;
+	entry.area_damage = area ? area->damage : 0.0;
+	if (const pit_refusal::type refusal = pit_refusal_of(magic, entry); refusal != pit_refusal::none)
+	{
+		// Once a target: a scan every tick would repeat it
+		if (std::exchange(m_pit_refused_target, target.id) != target.id && entry.group >= magic.pit_min_group)
+		{
+			hb::logger::debug<hb::log_channel::brain>("{}: pit: none on {} ({}): {} ({} prey, HP {}/{}, {} health potions, {} MP)", session.account(),
+				kind->name, target.id, pit_refusal_name(refusal), entry.group, entry.hp, entry.max_hp, entry.health_potions, entry.mp);
+		}
+		return false;
+	}
 
 	m_pit = pit_run{};
 	m_pit.active = true;
@@ -73,6 +121,23 @@ bool hunt_task::try_start_pit(task_context& context, const seen_entity& target, 
 		session.account(), group.centre.x, group.centre.y, npc_name(context.data, target.config_id), target.id, group.count - 1,
 		magic.pit_group_radius_tiles, gap, m_pit.max_pack);
 	return true;
+}
+
+void hunt_task::bail_pit(task_context& context, const std::vector<pack_npc>& pack, const threat_count& threat, bot_time now, std::string_view reason)
+{
+	hb::logger::log<hb::log_channel::brain>("{}: pit: bails ({}) after {:.1f} s: {} area casts, {} kills, HP {}/{}", context.session.account(), reason,
+		(now - m_pit.since_ms) / 1000.0, m_pit.cast.casts, m_pit.kills, context.session.hp(), context.session.character().max_hp);
+	// Each member is held off as a break-off's target is (HH-0736 leave_cooldown_pack_ms), one hitting it may still be answered
+	const bot_time cooldown_ms = context.config.pack.leave_cooldown_pack_ms;
+	for (const auto& [id, member] : m_pit.members)
+	{
+		m_ignored[id] = ignore_entry{now + cooldown_ms, attacker_overrides(give_up::pack), now + cooldown_ms, false, member.life};
+	}
+	// Out of phase pit first, so end_pit never turns to the loot beside the pack it flees (a failed roam stays in the pause drop_target sets);
+	// the target is left by break_off's drop_target, with its leave hold
+	m_phase = phase::pause;
+	end_pit(context, now, std::format("bailed: {}", reason), true);
+	break_off(context, pack, threat, now, "the pit bailed");
 }
 
 void hunt_task::settle_pit_deaths(task_context& context)
@@ -199,7 +264,34 @@ void hunt_task::update_pit(task_context& context, bot_time now)
 		return;
 	}
 
-	// The safety the pit keeps (its own bail is step 6): low HP against what is coming walks away as any fight does
+	// The bail (HH-0748 step 6): HP, a ring, mana, cut-off casts, poison, no potion, or a hitter from outside the pit
+	const survival_view state = context.brain.view_of(session, true);
+	const npc_info* nearest_kind = nearest ? context.data.npc(nearest->config_id) : nullptr;
+	const std::optional<area_spell_pick> best_area = nearest_kind ? best_area_spell(magic, context.data, character, *nearest_kind) : std::nullopt;
+	pit_bail_view risk;
+	risk.hp = session.hp();
+	risk.burst = state.burst_damage;
+	risk.max_hp = character.max_hp;
+	risk.adjacent = threat.adjacent;
+	risk.mp = character.mp;
+	risk.area_mana = best_area ? best_area->mana : 0;
+	risk.mana_potions = state.mana_items;
+	risk.interrupts_in_row = m_pit.cast.interrupts_in_row;
+	risk.poisoned = state.poisoned;
+	risk.health_potions = state.health_items;
+	const std::vector<const seen_entity*> npcs = nav.view().npcs();
+	risk.outside_hitter = std::any_of(npcs.begin(), npcs.end(),
+		[&](const seen_entity* npc) { return !m_pit.members.contains(npc->id) && hits_me(context, *npc, now); });
+	if (const pit_bail::type bail = pit_bail_of(magic, risk); bail != pit_bail::none)
+	{
+		const std::string reason = bail == pit_bail::hp
+			? std::format("hp {}%", 100 * std::max(risk.hp - std::max(risk.burst, 0), 0) / std::max(risk.max_hp, 1))
+			: std::string(pit_bail_name(bail));
+		bail_pit(context, pack, threat, now, reason);
+		return;
+	}
+
+	// Low HP against what is coming walks away as any fight does (should_retreat, by caution), even above the bail's line
 	if (nearest && nav.free_sides(now) > 0 && should_retreat_now(context, *nearest, now))
 	{
 		const tile_pos from = nearest->tile;

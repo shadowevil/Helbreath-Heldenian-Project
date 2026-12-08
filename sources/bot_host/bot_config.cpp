@@ -273,6 +273,14 @@ static void for_each_magic_key(settings_type& s, visitor&& visit)
 	visit("pit_idle_end_ms", s.pit_idle_end_ms, 500, 60000);
 	visit("pit_max_seconds", s.pit_max_seconds, 10, 1800);
 	visit("pit_retry_seconds", s.pit_retry_seconds, 0, 3600);
+	visit("pit_enter_hp_share", s.pit_enter_hp_share, 0.0, 1.0);
+	visit("pit_enter_potions", s.pit_enter_potions, 0, 50);
+	visit("pit_min_area_casts", s.pit_min_area_casts, 0, 50);
+	visit("pit_kill_share", s.pit_kill_share, 0.0, 2.0);
+	visit("pit_max_threat_share", s.pit_max_threat_share, 0.0, 5.0);
+	visit("pit_bail_hp_share", s.pit_bail_hp_share, 0.0, 1.0);
+	visit("pit_bail_adjacent", s.pit_bail_adjacent, 1, 8);
+	visit("pit_bail_interrupts", s.pit_bail_interrupts, 1, 20);
 }
 
 /// <summary>The travel keys with their ranges (d-167, HH-0669), in one place for writing, reading and checking: visit(name, field, low,

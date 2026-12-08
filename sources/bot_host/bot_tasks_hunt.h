@@ -148,7 +148,7 @@ std::vector<tile_pos> area_veto_tiles(const navigator& nav, const std::vector<ar
 ///   The scan's rejection is a debug line. A slip (d-182) runs late: one more hit for a bright bot, up to unbeatable_slip_max_hits for a
 ///   new player, rolled once an episode; intelligence 1 draws nothing.
 /// - Pits (HH-0748 step 5, d-195, bot_pit.h, bots.json magic pit_*): a mage fighting by spell whose target stands in a group of prey
-///   (pit_entry_ok, the hook step 6 fills) turns to phase pit: a defence shield if the group can hit, tags with its cheapest spot spell, walks
+///   (pit_refusal_of: HP, health potions, poison, MP, spell strength and the group's threat, step 6, d-197) turns to phase pit: a defence shield if the group can hit, tags with its cheapest spot spell, walks
 ///   back whenever a member is inside the gap (pit_gap), precasts its area spell at the tile covering the most, holds and re-aims it and
 ///   releases on area_min_targets, a close monster or the hold's end, then walks back again. Its kills are its own (m_kills) within
 ///   kill_credit_ms of a release; it loots them when the pit ends. The pack's back-off and break-off do not run meanwhile; the retreat,
@@ -351,7 +351,7 @@ private:
 	/// <summary>Gives a cast up when the bot must move or the target is gone.</summary>
 	void abandon_cast(task_context& context);
 
-	/// <summary>In a fight by spell, before a cast at the target (HH-0748 step 5): starts a pit when pit_entry_ok holds for the group round the
+	/// <summary>In a fight by spell, before a cast at the target (HH-0748 step 5): starts a pit when pit_refusal_of finds nothing against the group round the
 	/// target (prey of kinds pit_kind_ok, not left alone, no contested or non-prey monster among them, no player within
 	/// hunt.crowd_radius_tiles of its middle). True when the pit started (phase pit).</summary>
 	bool try_start_pit(task_context& context, const seen_entity& target, bot_time now);
@@ -386,6 +386,13 @@ private:
 	/// <summary>Breaks off when a pack aggroed (should_disengage, its slip rolled once a pack episode), to a tile clear of the monsters
 	/// outside it; true when it did. Never in a defence, nor again within disengage_cooldown_ms.</summary>
 	bool check_disengage(task_context& context, const std::vector<pack_npc>& pack, const threat_count& threat, bot_time now);
+	/// <summary>The break-off itself (check_disengage, a pit's bail): leaves the target (give_up::pack, its leave hold), takes no new target for
+	/// disengage_cooldown_ms, and walks disengage_tiles away from the pack, clear of the monsters outside it; the walk counts as a flight
+	/// towards leaving the spot.</summary>
+	void break_off(task_context& context, const std::vector<pack_npc>& pack, const threat_count& threat, bot_time now, std::string_view why);
+	/// <summary>A pit's bail (HH-0748 step 6): the "pit: bails" line, the pit ended early (pit_retry_seconds), every member held off for
+	/// pack.leave_cooldown_pack_ms as a break-off's target is, then the break-off.</summary>
+	void bail_pit(task_context& context, const std::vector<pack_npc>& pack, const threat_count& threat, bot_time now, std::string_view reason);
 	/// <summary>Steps back from a crowd in a fight (should_back_off, its late slip rolled once a crowd episode); true when it did.</summary>
 	bool check_back_off(task_context& context, const std::vector<pack_npc>& pack, const threat_count& threat, bot_time now);
 	/// <summary>Whether an episode whose condition is gone has been quiet closing_memory_ms (quiet_since is stamped on the first quiet
@@ -583,7 +590,8 @@ private:
 		int walk_fails = 0;
 	};
 	pit_run m_pit;
-	bot_time m_pit_retry_ms = 0;      // no new pit before this (pit_retry_seconds after an early end)
+	bot_time m_pit_retry_ms = 0;      // no new pit before this (pit_retry_seconds after an early end or a bail)
+	std::uint16_t m_pit_refused_target = 0;   // the target whose pit refusal was last logged (once a target)
 
 	// Packs (HH-0686)
 	bot_time m_back_off_ready_ms = 0;                  // no back-off before this (back_off_cooldown_ms)

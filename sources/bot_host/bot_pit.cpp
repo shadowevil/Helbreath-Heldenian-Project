@@ -42,10 +42,84 @@ int pit_gap(const magic_settings& settings, bot_time cast_frames_ms)
 	return std::max(settings.pit_gap_tiles, walked + 2);
 }
 
-bool pit_entry_ok(const magic_settings& settings, const pit_entry& entry)
+std::string_view pit_refusal_name(pit_refusal::type why)
 {
-	return settings.pit_tactic && entry.knows_area_spell && entry.group >= settings.pit_min_group && entry.players_near == 0 && !entry.vetoed
-		&& !entry.on_cooldown;
+	switch (why)
+	{
+	case pit_refusal::none:          return "none";
+	case pit_refusal::off:           return "pits off";
+	case pit_refusal::no_area_spell: return "no area spell";
+	case pit_refusal::small_group:   return "group too small";
+	case pit_refusal::players:       return "a player near";
+	case pit_refusal::vetoed:        return "a monster to keep clear of";
+	case pit_refusal::hurt:          return "HP too low";
+	case pit_refusal::ringed:        return "attackers next to it";
+	case pit_refusal::under_attack:  return "hit from outside the group";
+	case pit_refusal::potions:       return "too few health potions";
+	case pit_refusal::poisoned:      return "poisoned";
+	case pit_refusal::mana:          return "mana for too few area casts";
+	case pit_refusal::weak_spell:    return "area spell too weak for the kind";
+	case pit_refusal::threat:        return "group hits too hard";
+	}
+	return "?";
+}
+
+pit_refusal::type pit_vitals_refusal(const magic_settings& settings, const pit_entry& entry)
+{
+	constexpr double share_epsilon = 1e-9;   // a share times an HP is not exact in binary: the line itself passes
+	const double max_hp = std::max(entry.max_hp, 1);
+	if (entry.hp < settings.pit_enter_hp_share * max_hp - share_epsilon
+		|| entry.hp - std::max(entry.burst, 0) < settings.pit_bail_hp_share * max_hp - share_epsilon) return pit_refusal::hurt;
+	if (entry.health_potions < settings.pit_enter_potions) return pit_refusal::potions;
+	if (entry.poisoned) return pit_refusal::poisoned;
+	return pit_refusal::none;
+}
+
+pit_refusal::type pit_refusal_of(const magic_settings& settings, const pit_entry& entry)
+{
+	constexpr double share_epsilon = 1e-9;
+	const double max_hp = std::max(entry.max_hp, 1);
+	if (!settings.pit_tactic) return pit_refusal::off;
+	if (entry.area_mana <= 0) return pit_refusal::no_area_spell;
+	if (entry.group < settings.pit_min_group) return pit_refusal::small_group;
+	if (entry.players_near > 0) return pit_refusal::players;
+	if (entry.vetoed) return pit_refusal::vetoed;
+	if (const pit_refusal::type vitals = pit_vitals_refusal(settings, entry); vitals != pit_refusal::none) return vitals;
+	if (entry.adjacent >= settings.pit_bail_adjacent) return pit_refusal::ringed;
+	if (entry.outside_hitter) return pit_refusal::under_attack;
+	if (std::max(entry.mp, 0) + std::max(entry.potion_mp, 0) < settings.pit_min_area_casts * entry.area_mana) return pit_refusal::mana;
+	if (entry.area_damage < settings.pit_kill_share * std::max(entry.kind_hp, 1.0) - share_epsilon) return pit_refusal::weak_spell;
+	if (entry.group_threat >= settings.pit_max_threat_share * max_hp - share_epsilon) return pit_refusal::threat;
+	return pit_refusal::none;
+}
+
+std::string_view pit_bail_name(pit_bail::type why)
+{
+	switch (why)
+	{
+	case pit_bail::none:           return "none";
+	case pit_bail::hp:             return "hp";
+	case pit_bail::surrounded:     return "surrounded";
+	case pit_bail::mana:           return "out of mana";
+	case pit_bail::interrupts:     return "casts cut off";
+	case pit_bail::poisoned:       return "poisoned";
+	case pit_bail::potions:        return "no health potion";
+	case pit_bail::outside_hitter: return "hit from outside the pit";
+	}
+	return "?";
+}
+
+pit_bail::type pit_bail_of(const magic_settings& settings, const pit_bail_view& view)
+{
+	constexpr double share_epsilon = 1e-9;
+	if (view.hp - std::max(view.burst, 0) < settings.pit_bail_hp_share * std::max(view.max_hp, 1) - share_epsilon) return pit_bail::hp;
+	if (view.adjacent >= settings.pit_bail_adjacent) return pit_bail::surrounded;
+	if (view.mp < view.area_mana && view.mana_potions <= 0) return pit_bail::mana;
+	if (view.interrupts_in_row >= settings.pit_bail_interrupts) return pit_bail::interrupts;
+	if (view.poisoned) return pit_bail::poisoned;
+	if (view.health_potions <= 0) return pit_bail::potions;
+	if (view.outside_hitter) return pit_bail::outside_hitter;
+	return pit_bail::none;
 }
 
 std::optional<pit_aim> pit_best_aim(tile_pos self, int reach, int clearance, const std::vector<tile_pos>& players,
@@ -152,10 +226,15 @@ bool note_pit_cast(pit_cast_book& book, cast_outcome outcome, bot_time now)
 		book.last_release_ms = now;
 		if (!book.area_cast) return false;
 		++book.casts;
+		book.interrupts_in_row = 0;
 		clear_pit_cast(book);
 		return true;
 	}
-	if (outcome == cast_outcome::interrupted && book.area_cast) ++book.interrupts;
+	if (outcome == cast_outcome::interrupted && book.area_cast)
+	{
+		++book.interrupts;
+		++book.interrupts_in_row;
+	}
 	clear_pit_cast(book);
 	return false;
 }
@@ -166,14 +245,18 @@ pit_aim_move::type held_aim_move(bool has_best, bool released, bool held_safe)
 	return released || !held_safe ? pit_aim_move::abandon : pit_aim_move::keep;
 }
 
-bool knows_area_spell(const magic_settings& settings, const game_data& data, const bot_character& character)
+std::optional<area_spell_pick> best_area_spell(const magic_settings& settings, const game_data& data, const bot_character& character, const npc_info& npc)
 {
-	return std::any_of(data.magics().begin(), data.magics().end(), [&](const auto& entry)
+	std::optional<area_spell_pick> best;
+	for (const auto& [id, spell] : data.magics())
 	{
-		const magic_info& spell = entry.second;
-		return area_reach(spell) > 0 && role_of(spell) == spell_role::attack && knows_spell(character, spell.id)
-			&& cast_chance(character, spell) >= settings.min_cast_chance;
-	});
+		if (area_reach(spell) <= 0 || role_of(spell) != spell_role::attack || !knows_spell(character, id)) continue;
+		const double chance = cast_chance(character, spell);
+		if (chance < settings.min_cast_chance) continue;
+		const double damage = spell_damage(spell, character.stats.mag) * chance * spell_hit_chance(settings, character, spell, npc);
+		if (!best || damage > best->damage) best = area_spell_pick{id, spell.mana_cost, damage};
+	}
+	return best;
 }
 
 std::optional<int> cheapest_spot_spell(const magic_settings& settings, const game_data& data, const bot_character& character)

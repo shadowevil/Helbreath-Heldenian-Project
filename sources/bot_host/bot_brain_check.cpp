@@ -3242,24 +3242,88 @@ static void check_pit(check_list& checks, const game_data& data, const bot_confi
 	checks.expect(group.count == 3 && group.centre == tile_pos{10, 10} && lone.count == 1 && find_pit_group(rules, {}).count == 0,
 		"pit group: three within 4 tiles of (10,10) and the straggler out; lone monsters make groups of one");
 
-	// The entry hook (step 6 adds its risk tests): every rule alone keeps the pit off
+	// The entry hook (HH-0748 step 6, d-197): a pit exactly on every line starts; one step past any line alone keeps it off, for that reason
 	pit_entry entry;
-	entry.knows_area_spell = true;
 	entry.group = 3;
-	const auto off = [&](auto change)
+	entry.hp = 60;
+	entry.max_hp = 100;
+	entry.health_potions = 2;
+	entry.mp = 60;
+	entry.area_mana = 15;      // 4 casts: 60 MP
+	entry.area_damage = 10.0;  // half the kind's 20 HP
+	entry.kind_hp = 20.0;
+	entry.group_threat = 59.0; // under 0.6 x 100
+	const auto refusal = [&](auto change)
 	{
 		pit_entry changed = entry;
 		change(changed);
-		return !pit_entry_ok(rules, changed);
+		return pit_refusal_of(rules, changed);
 	};
 	magic_settings no_pits = rules;
 	no_pits.pit_tactic = false;
-	checks.expect(pit_entry_ok(rules, entry) && !pit_entry_ok(no_pits, entry) && off([](pit_entry& e) { e.knows_area_spell = false; })
-		&& off([](pit_entry& e) { e.group = 2; }) && off([](pit_entry& e) { e.players_near = 1; }) && off([](pit_entry& e) { e.vetoed = true; })
-		&& off([](pit_entry& e) { e.on_cooldown = true; }),
-		"pit entry: an area spell and 3 prey start one; pit_tactic off, no area spell, 2 prey, a player near (HH-0740), a veto or the retry time stop it");
-	checks.expect(!knows_area_spell(settings, data, mage(20, 24, {0})) && knows_area_spell(settings, data, mage(20, 24, {0, 10})),
-		"pit entry: magic missile alone is no area spell; energy bolt is");
+	magic_settings any_spell = rules;
+	any_spell.pit_kill_share = 0.0;
+	pit_entry weak = entry;
+	weak.area_damage = 1.0;
+	checks.expect(pit_refusal_of(rules, entry) == pit_refusal::none && pit_refusal_of(no_pits, entry) == pit_refusal::off
+		&& refusal([](pit_entry& e) { e.area_mana = 0; }) == pit_refusal::no_area_spell && refusal([](pit_entry& e) { e.group = 2; }) == pit_refusal::small_group
+		&& refusal([](pit_entry& e) { e.players_near = 1; }) == pit_refusal::players && refusal([](pit_entry& e) { e.vetoed = true; }) == pit_refusal::vetoed,
+		"pit entry: an area spell and 3 prey start one; pit_tactic off, no area spell, 2 prey, a player near (HH-0740) or a veto stop it");
+	checks.expect(refusal([](pit_entry& e) { e.hp = 59; }) == pit_refusal::hurt && refusal([](pit_entry& e) { e.health_potions = 1; }) == pit_refusal::potions
+		&& refusal([](pit_entry& e) { e.poisoned = true; }) == pit_refusal::poisoned && rules.pit_enter_hp_share == 0.6 && rules.pit_enter_potions == 2,
+		"pit entry (d-197 Riskier): 60% HP and 2 health potions start one; 59% HP, 1 potion or poison do not");
+	pit_entry vitals_only;   // what try_start_pit asks before any group scan: no group, spell or mana filled in
+	vitals_only.hp = 60;
+	vitals_only.max_hp = 100;
+	vitals_only.health_potions = 2;
+	pit_entry vitals_hurt = vitals_only;
+	vitals_hurt.hp = 59;
+	pit_entry vitals_poisoned = vitals_only;
+	vitals_poisoned.poisoned = true;
+	checks.expect(pit_vitals_refusal(rules, vitals_only) == pit_refusal::none && pit_vitals_refusal(rules, vitals_hurt) == pit_refusal::hurt
+		&& pit_vitals_refusal(rules, vitals_poisoned) == pit_refusal::poisoned,
+		"pit entry: the own-state rules alone pass at 60% HP with 2 potions and refuse 59% or poison, before any group is scanned");
+	checks.expect(refusal([](pit_entry& e) { e.burst = 30; }) == pit_refusal::none && refusal([](pit_entry& e) { e.burst = 31; }) == pit_refusal::hurt
+		&& refusal([](pit_entry& e) { e.adjacent = 2; }) == pit_refusal::none && refusal([](pit_entry& e) { e.adjacent = 3; }) == pit_refusal::ringed
+		&& refusal([](pit_entry& e) { e.outside_hitter = true; }) == pit_refusal::under_attack,
+		"pit entry: nothing the bail would act on at once - HP less the burst at 30% starts (under it not), 2 attackers next to it start (3 not), "
+		"a hitter outside the group stops it");
+	checks.expect(refusal([](pit_entry& e) { e.mp = 59; }) == pit_refusal::mana && refusal([](pit_entry& e) { e.mp = 30; e.potion_mp = 30; }) == pit_refusal::none
+		&& refusal([](pit_entry& e) { e.area_damage = 9.9; }) == pit_refusal::weak_spell && pit_refusal_of(any_spell, weak) == pit_refusal::none
+		&& refusal([](pit_entry& e) { e.group_threat = 60.0; }) == pit_refusal::threat,
+		"pit entry: MP and mana potions for pit_min_area_casts (4) casts; a cast doing pit_kill_share (0.5) of the kind's HP (0: off); the group's "
+		"hits under pit_max_threat_share (0.6) of max HP, the line itself refused");
+	// The bail (HH-0748 step 6): exactly on a line goes on, one step past it bails, for that reason
+	pit_bail_view risk;
+	risk.hp = 100;
+	risk.max_hp = 100;
+	risk.mp = 50;
+	risk.area_mana = 15;
+	risk.health_potions = 1;
+	const auto bail = [&](auto change)
+	{
+		pit_bail_view changed = risk;
+		change(changed);
+		return pit_bail_of(rules, changed);
+	};
+	checks.expect(bail([](pit_bail_view&) {}) == pit_bail::none && bail([](pit_bail_view& v) { v.hp = 30; }) == pit_bail::none
+		&& bail([](pit_bail_view& v) { v.hp = 29; }) == pit_bail::hp && bail([](pit_bail_view& v) { v.hp = 50; v.burst = 21; }) == pit_bail::hp
+		&& bail([](pit_bail_view& v) { v.hp = 50; v.burst = 20; }) == pit_bail::none && rules.pit_bail_hp_share == 0.3,
+		"pit bail (d-197): HP less the foreseen burst at 30% goes on, under it bails");
+	checks.expect(bail([](pit_bail_view& v) { v.adjacent = 3; }) == pit_bail::surrounded && bail([](pit_bail_view& v) { v.adjacent = 2; }) == pit_bail::none
+		&& bail([](pit_bail_view& v) { v.mp = 14; }) == pit_bail::mana && bail([](pit_bail_view& v) { v.mp = 14; v.mana_potions = 1; }) == pit_bail::none
+		&& bail([](pit_bail_view& v) { v.mp = 15; }) == pit_bail::none
+		&& bail([](pit_bail_view& v) { v.interrupts_in_row = 2; }) == pit_bail::interrupts && bail([](pit_bail_view& v) { v.interrupts_in_row = 1; }) == pit_bail::none,
+		"pit bail: 3 attackers next to it (2 not); MP short of one area cast with no mana potion (a potion, or the cast's own MP, goes on); 2 casts "
+		"cut off in a row (1 not)");
+	checks.expect(bail([](pit_bail_view& v) { v.poisoned = true; }) == pit_bail::poisoned && bail([](pit_bail_view& v) { v.health_potions = 0; }) == pit_bail::potions
+		&& bail([](pit_bail_view& v) { v.outside_hitter = true; }) == pit_bail::outside_hitter,
+		"pit bail: poisoned, the last health potion gone, or hit by a monster outside the pit (on_hit_idle does not run in phase pit)");
+	const npc_info* weakest = weakest_prey(data);
+	const auto area_pick = weakest ? best_area_spell(settings, data, mage(20, 24, {0, 10}), *weakest) : std::nullopt;
+	checks.expect(weakest && !best_area_spell(settings, data, mage(20, 24, {0}), *weakest) && area_pick && area_pick->magic_id == 10
+		&& area_pick->mana == data.magic(10)->mana_cost && area_pick->damage > 0.0,
+		"pit entry: magic missile alone is no area spell; energy bolt is, with its mana and a damage above 0");
 	bot_character tagger = mage(20, 24, {0, 10, 20});
 	const auto tag_spell = cheapest_spot_spell(settings, data, tagger);
 	tagger.mp = 0;
@@ -3321,6 +3385,13 @@ static void check_pit(check_list& checks, const game_data& data, const bot_confi
 	book_pit_precast(book, 7000);
 	clear_pit_cast(book);   // a tag goes out
 	const bool tag_clears = !book.area_cast && !book.precast_ms && !note_pit_cast(book, cast_outcome::released, 8000) && book.casts == 1;
+	// Step 6: cut-offs in a row feed the bail; an area release starts the row again
+	book_pit_precast(book, 9000);
+	note_pit_cast(book, cast_outcome::interrupted, 9500);
+	const bool two_in_row = book.interrupts_in_row == 2 && book.interrupts == 2;
+	book_pit_precast(book, 10000);
+	const bool row_reset = note_pit_cast(book, cast_outcome::released, 11000) && book.interrupts_in_row == 0 && book.interrupts == 2;
+	checks.expect(two_in_row && row_reset, "pit casts: casts cut off in a row are counted for the bail; an area release starts the row again");
 	checks.expect(area_counted && cleared_at_release && tag_release && cut_off && tag_clears,
 		"pit casts: an area release counts once and clears the held cast at once; a tag's release only stamps the kill credit; a hit before the "
 		"release counts an interrupt; starting a tag clears any held cast");
@@ -3611,6 +3682,25 @@ static void check_magic_config(check_list& checks, const std::filesystem::path& 
 		&& missing->magic.pit_tag_casts == 3 && missing->magic.pit_release_tiles == 2 && missing->magic.pit_max_seconds == 120,
 		"magic config (HH-0748 step 5): the pit keys are read, defaulted when missing (on, 3 prey, gap 4, 3 tags, release at 2 tiles, 120 s), "
 		"and a group of 1, a gap of 1, a still monster, a pit under 10 s, a hold past 10 s or no walk failures allowed fail the load");
+	// HH-0748 step 6: the risk keys (d-197 Riskier)
+	const auto risk_tuned = load("{\"magic\": {\"pit_enter_hp_share\": 0.8, \"pit_enter_potions\": 4, \"pit_min_area_casts\": 6, \"pit_kill_share\": 1.0, "
+		"\"pit_max_threat_share\": 0.4, \"pit_bail_hp_share\": 0.5, \"pit_bail_adjacent\": 2, \"pit_bail_interrupts\": 3}}");
+	const auto risk_enter = load("{\"magic\": {\"pit_enter_hp_share\": 1.5}}");
+	const auto risk_bail = load("{\"magic\": {\"pit_bail_hp_share\": -0.1}}");
+	const auto risk_ring = load("{\"magic\": {\"pit_bail_adjacent\": 0}}");
+	const auto risk_cuts = load("{\"magic\": {\"pit_bail_interrupts\": 0}}");
+	const auto risk_potions = load("{\"magic\": {\"pit_enter_potions\": 51}}");
+	const auto risk_casts = load("{\"magic\": {\"pit_min_area_casts\": -1}}");
+	const auto risk_kill = load("{\"magic\": {\"pit_kill_share\": 2.5}}");
+	const auto risk_threat = load("{\"magic\": {\"pit_max_threat_share\": 6.0}}");
+	checks.expect(risk_tuned && risk_tuned->magic.pit_enter_hp_share == 0.8 && risk_tuned->magic.pit_enter_potions == 4 && risk_tuned->magic.pit_min_area_casts == 6
+		&& risk_tuned->magic.pit_kill_share == 1.0 && risk_tuned->magic.pit_max_threat_share == 0.4 && risk_tuned->magic.pit_bail_hp_share == 0.5
+		&& risk_tuned->magic.pit_bail_adjacent == 2 && risk_tuned->magic.pit_bail_interrupts == 3 && !risk_enter && !risk_bail && !risk_ring && !risk_cuts
+		&& missing && missing->magic.pit_enter_hp_share == 0.6 && missing->magic.pit_enter_potions == 2 && missing->magic.pit_bail_hp_share == 0.3
+		&& missing->magic.pit_min_area_casts == 4 && missing->magic.pit_bail_adjacent == 3 && missing->magic.pit_bail_interrupts == 2
+		&& missing->magic.pit_kill_share == 0.5 && missing->magic.pit_max_threat_share == 0.6 && !risk_potions && !risk_casts && !risk_kill && !risk_threat,
+		"magic config (HH-0748 step 6): the pit risk keys are read, defaulted when missing (enter at 60% HP with 2 potions, bail at 30%, d-197), "
+		"and each refused out of its range");
 	const bool hands_ok = hands && !hands->magic.wait_for_mana && hands->magic.melee_linger_seconds == 5 && hands->magic.spot_mana_cover == 0.5
 		&& hands->magic.loadout_check_ms == defaults.loadout_check_ms && !too_eager && !over_cover;
 	checks.expect(hands_ok, "magic config (HH-0687): the hands keys are read, a loadout check under 500 ms or a mana cover past 1 fails the load");

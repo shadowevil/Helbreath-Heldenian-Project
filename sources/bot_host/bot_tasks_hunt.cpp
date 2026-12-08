@@ -1917,12 +1917,19 @@ bool hunt_task::check_disengage(task_context& context, const std::vector<pack_np
 	m_packed_since_ms.reset();
 	m_missed_closers = 0;
 	m_missed_noted = false;
-	++m_disengage_count;
 	const tile_pos at = session.navigation().position();
 	think(thought_kind::fight, session.account(), std::format("pack: disengages at ({},{}) from {} attackers next to it and {} closing (best hits "
 		"{} against {} HP); no new target for {} s", at.x, at.y, threat.adjacent, threat.closing, threat.damage(), session.hp(),
 		rules.disengage_cooldown_ms / 1000), hb::logger::level::debug);
-	drop_target(context, now, ignore_gave_up_ms, give_up::pack, "a pack aggroed");
+	break_off(context, pack, threat, now, "a pack aggroed");
+	return true;
+}
+
+void hunt_task::break_off(task_context& context, const std::vector<pack_npc>& pack, const threat_count& threat, bot_time now, std::string_view why)
+{
+	const pack_settings& rules = context.config.pack;
+	++m_disengage_count;
+	drop_target(context, now, ignore_gave_up_ms, give_up::pack, why);
 	m_wary_until_ms = now + rules.disengage_cooldown_ms;
 	// Away from the pack and clear of the monsters outside it (it would only meet another); when no such tile is found, away at all
 	std::vector<tile_pos> others;
@@ -1933,7 +1940,6 @@ bool hunt_task::check_disengage(task_context& context, const std::vector<pack_np
 	roam(context, now, threat.centre, rules.disengage_tiles, others, rules.disengage_clear_tiles);
 	if (m_phase != phase::roam && !others.empty() && rules.disengage_clear_tiles > 0) roam(context, now, threat.centre, rules.disengage_tiles);
 	if (m_phase == phase::roam) count_flight_if_walked(context.session.navigation());   // too many packs here: it leaves the spot
-	return true;
 }
 
 bool hunt_task::check_back_off(task_context& context, const std::vector<pack_npc>& pack, const threat_count& threat, bot_time now)

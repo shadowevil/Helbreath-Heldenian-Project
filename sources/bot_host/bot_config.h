@@ -363,7 +363,17 @@ struct magic_settings
 	                                       // the fastest monsters, so the pit ends instead
 	int pit_idle_end_ms = 5000;            // (500..60000) no pit monster coming or attacking this long: the pit ends
 	int pit_max_seconds = 120;             // (10..1800) a pit ends after this long whatever happens
-	int pit_retry_seconds = 60;            // (0..3600) no new pit this long after one ended early (anything but cleared)
+	int pit_retry_seconds = 60;            // (0..3600) no new pit this long after one ended early or bailed
+	// The pit's risk (HH-0748 step 6, d-197 "Riskier": enter at 60% HP with 2 potions, bail at 30%)
+	double pit_enter_hp_share = 0.6;       // (0..1) a pit starts at this share of max HP or more
+	int pit_enter_potions = 2;             // (0..50) ... with this many health potions or more, and never poisoned
+	int pit_min_area_casts = 4;            // (0..50) ... with MP and mana potions paying this many casts of its best area spell
+	double pit_kill_share = 0.5;           // (0..2) ... whose cast does this share of the kind's average HP (0: off)
+	double pit_max_threat_share = 0.6;     // (0..5) ... on a group whose best hits sum under this share of max HP
+	double pit_bail_hp_share = 0.3;        // (0..1) a pit bails when HP less the foreseen burst (HH-0702) falls under this share of max HP
+	int pit_bail_adjacent = 3;             // (1..8) ... or this many attackers stand next to it
+	int pit_bail_interrupts = 2;           // (1..20) ... or this many area casts in a row are cut off; also out of mana with no mana potion,
+	                                       // poisoned, no health potion left, or hit by a monster outside the pit
 };
 
 /// <summary>Travel and hunting-spot choice (HH-0669, d-167): the spot catalogue, the exp-per-hour estimate it learns, danger and
