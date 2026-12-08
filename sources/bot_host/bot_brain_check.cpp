@@ -3428,6 +3428,137 @@ static void check_pit(check_list& checks, const game_data& data, const bot_confi
 		"pit step: it ends cleared, when nothing came for pit_idle_end_ms (5000), with no area spell, past the leash, and at pit_max_seconds (120) even holding");
 }
 
+/// <summary>HH-0748 step 7: a spot of grouped prey ranks at the pit rate for a mage step 6's entry would let pit, and for no one else.</summary>
+static void check_pit_spots(check_list& checks, const game_data& data, const bot_config& config)
+{
+	const npc_info* prey = weakest_prey(data);
+	const magic_info* bolt = data.magic(10);
+	if (!prey || !bolt)
+	{
+		checks.expect(false, "pit spots: the weakest prey and energy bolt are in world.db");
+		return;
+	}
+	magic_settings pits = config.magic;
+	pits.min_cast_chance = 0.0;   // the cast chance is the formulas' check; this is the ranking
+	magic_settings no_pits = pits;
+	no_pits.pit_tactic = false;
+	const travel_settings& travel = config.travel;
+	const bot_time cycle = cast_cycle_ms(pits, 1000);
+	bot_character caster = mage(30, 50, {0, 10});
+	caster.stats.mag = 30;   // an energy bolt doing half a weak prey's HP (pit_kill_share): MAG 10 falls short on rabbits
+	fighter me;
+	me.level = caster.level;
+	me.hp = caster.max_hp;
+	me.max_hp = caster.max_hp;
+	me.damage_per_swing = fist_damage(caster.stats.str);
+	me.swing_ms = 700;
+	me.caution = 0.5;
+	// 9 x 9 tiles: a pit's square (radius 4) is the spot, so the weight is the group a pit finds there
+	const auto spot_of = [&](double weight) { return hunting_spot{"brain-check", 0, 0, 9, 9, prey->id, 3, false, {mix_entry{prey->id, weight}}}; };
+	const hunting_spot grouped = spot_of(3.0);
+	const hunting_spot thin = spot_of(2.9);
+	const auto prior = [&](const hunting_spot& spot, const magic_settings& magic, const bot_character& who, int potions, bool caster_build)
+	{
+		return prior_exp_per_hour(travel, data, spot, me, {}, caster_fit(magic, data, who, me, cycle, 1000, potions, caster_build),
+			pit_spot_rules_of(magic, 1000));
+	};
+	const double pitted = prior(grouped, pits, caster, 2, true);
+	const double single = prior(grouped, no_pits, caster, 2, true);
+	checks.expect(pitted > single && single > 0.0 && prior(thin, pits, caster, 2, true) == prior(thin, no_pits, caster, 2, true),
+		"pit spots: 3 prey in a pit's square rank a pit-capable mage's spot at the pit rate; 2.9 on average stay at the one-at-a-time rate",
+		std::format("{} on {}: {:.0f}/h pitting, {:.0f}/h one at a time", caster.level, prey->name, pitted, single));
+	const bot_character missile_only = mage(30, 50, {0});
+	checks.expect(prior(grouped, pits, caster, 2, false) == prior(grouped, no_pits, caster, 2, false)
+		&& prior(grouped, pits, missile_only, 2, true) == prior(grouped, no_pits, missile_only, 2, true),
+		"pit spots: no pit rate for a warrior, nor for a mage with no area spell");
+	// Step 6's entry at its boundaries: MP (no mana potions) for exactly pit_min_area_casts casts, and pit_enter_potions health potions
+	bot_character paid = caster;
+	paid.max_mp = pits.pit_min_area_casts * bolt->mana_cost;
+	paid.mp = paid.max_mp;
+	bot_character short_one = paid;
+	short_one.max_mp -= 1;
+	short_one.mp = short_one.max_mp;
+	checks.expect(prior(grouped, pits, paid, 2, true) > prior(grouped, no_pits, paid, 2, true)
+		&& prior(grouped, pits, short_one, 2, true) == prior(grouped, no_pits, short_one, 2, true)
+		&& prior(grouped, pits, caster, 1, true) == prior(grouped, no_pits, caster, 1, true),
+		"pit spots: full MP for 4 area casts and 2 health potions get the pit rate; one MP short or one potion short do not (step 6's entry)");
+	// A monster that vetoes a pit (step 7 review): one caster on average in the pit's square takes the pit rate away, under one keeps it
+	const npc_info* monster_caster = nullptr;
+	for (const auto& [id, npc] : data.npcs())
+	{
+		if (is_prey(npc) && npc.magic_level > 0) monster_caster = &npc;
+	}
+	const auto mixed = [&](double casters)
+	{
+		return hunting_spot{"brain-check", 0, 0, 9, 9, prey->id, 4, false, {mix_entry{prey->id, 3.0}, mix_entry{monster_caster ? monster_caster->id : 0, casters}}};
+	};
+	const double clean = prior(mixed(0.9), pits, caster, 2, true);
+	checks.expect(monster_caster && prior(mixed(1.0), pits, caster, 2, true) == prior(mixed(1.0), no_pits, caster, 2, true)
+		&& clean > prior(mixed(0.9), no_pits, caster, 2, true),
+		"pit spots: one monster caster on average in a pit's square keeps the one-at-a-time rate (it vetoes a pit); 0.9 does not",
+		monster_caster ? monster_caster->name : std::string("no caster prey"));
+	const npc_info* dummy = data.npc(6);
+	const int gap = pit_gap(pits, 1000);
+	checks.expect(dummy && is_training_dummy(*dummy) && !is_training_dummy(*prey) && !pit_prey(*dummy, gap) && pit_prey(*prey, gap)
+		&& (!monster_caster || !pit_prey(*monster_caster, gap))
+		&& !pit_kill_seconds(pits, data, caster, 0, 2, *dummy, cycle, gap) && pit_kill_seconds(pits, data, caster, 0, 2, *prey, cycle, gap),
+		"pit spots: a training dummy (npc_type 34) is no pit prey - no pit candidate in the hunt (pit_prey), no pit rate - nor a monster caster");
+}
+
+static travel_input sweep_input(const game_data& data, const bot_config& config, std::string_view town, int level, bool mage);
+
+/// <summary>d-197 "Low levels only": past travel.dummy_max_level a barracks dummy spot drops out while a real spot is open.</summary>
+static void check_dummy_spots(check_list& checks, const game_data& data, const bot_config& config, spot_catalogue& catalogue)
+{
+	const std::vector<hunting_spot>& all = catalogue.spots();
+	const auto dummy_spot = std::find_if(all.begin(), all.end(), [&](const hunting_spot& spot)
+	{
+		return std::all_of(spot.mix.begin(), spot.mix.end(), [&](const mix_entry& entry)
+		{
+			const npc_info* npc = data.npc(entry.npc_config_id);
+			return entry.roaming || (npc && is_training_dummy(*npc));
+		}) && spot.map.starts_with("arebrk");
+	});
+	if (dummy_spot == all.end())
+	{
+		checks.expect(false, "dummy spots: the catalogue has an Aresden barracks dummy spot");
+		return;
+	}
+	const int line = config.travel.dummy_max_level;
+	const auto ranked = [&](int level, const std::vector<hunting_spot>& spots)
+	{
+		travel_input input = sweep_input(data, config, "aresden", level, false);
+		input.current_map = dummy_spot->map;
+		return rank_spots(config.travel, data, spots, input);
+	};
+	// A real spot open both at the line and one past it
+	const std::vector<spot_rank> at_line = ranked(line, all);
+	const std::vector<spot_rank> past_line = ranked(line + 1, all);
+	std::optional<hunting_spot> real;
+	for (std::size_t i = 0; i < all.size() && i < at_line.size() && i < past_line.size() && !real; ++i)
+	{
+		const hunting_spot& spot = all[at_line[i].index];
+		const bool barracks = spot.map.starts_with("arebrk") || spot.map.starts_with("elvbrk");
+		if (!barracks && at_line[i].eligible && past_line[i].eligible) real = spot;
+	}
+	if (!real)
+	{
+		checks.expect(false, "dummy spots: a real spot is open past the level line");
+		return;
+	}
+	const std::vector<hunting_spot> pair{*dummy_spot, *real};
+	const std::vector<spot_rank> past = ranked(line + 1, pair);
+	const std::vector<spot_rank> at = ranked(line, pair);
+	const std::vector<spot_rank> only_dummies = ranked(line + 1, {*dummy_spot});
+	checks.expect(past.size() == 2 && !past[0].eligible && past[0].why_not == "training dummies are for low levels (d-197)" && past[1].eligible
+		&& at.size() == 2 && at[0].eligible && at[1].eligible && at[0].score > at[1].score && !only_dummies.empty() && only_dummies[0].eligible
+		&& line == 10,
+		"dummy spots (d-197): past dummy_max_level (10) the barracks dummies drop out while a real spot is open, and stay when none is; at the "
+		"line they are ranked as any spot and outrank the real one",
+		std::format("{} against {} at level {}: score {:.0f} against {:.0f} ({}{})", dummy_spot->key(), real->key(), line, at[0].score, at.size() > 1 ? at[1].score : 0.0,
+			at.size() > 1 && at[1].eligible ? "open" : "shut: ", at.size() > 1 ? at[1].why_not : std::string_view{}));
+}
+
 static void check_caster_loadout(check_list& checks, const game_data& data, const bot_config& config)
 {
 	// HH-0687: what a caster holds, buys and ranks spots by
@@ -3542,16 +3673,16 @@ static void check_caster_loadout(check_list& checks, const game_data& data, cons
 	const hunting_spot spot{"brain-check", 0, 0, 20, 20, prey->id, 8, false, {mix_entry{prey->id, 8.0}}};
 	const travel_settings& travel = config.travel;
 	const double by_weapon = prior_exp_per_hour(travel, data, spot, fists, {});
-	const double by_spell = prior_exp_per_hour(travel, data, spot, fists, {}, caster_fit(magic, data, caster, fists, cycle, true));
-	const bool warrior_same = !caster_fit(magic, data, caster, fists, cycle, false)
-		&& prior_exp_per_hour(travel, data, spot, fists, {}, caster_fit(magic, data, caster, fists, cycle, false)) == by_weapon;
+	const double by_spell = prior_exp_per_hour(travel, data, spot, fists, {}, caster_fit(magic, data, caster, fists, cycle, 1000, 0, true));
+	const bool warrior_same = !caster_fit(magic, data, caster, fists, cycle, 1000, 0, false)
+		&& prior_exp_per_hour(travel, data, spot, fists, {}, caster_fit(magic, data, caster, fists, cycle, 1000, 0, false)) == by_weapon;
 	// One cast's mana only: a kill needing two casts or more is no prey for it
 	bot_character shallow = caster;
 	shallow.max_mp = cheapest_attack_mana(magic, data, caster);
 	shallow.mp = shallow.max_mp;
 	const auto shallow_fight = spell_fighter(magic, data, shallow, *prey, fists, cycle, 0, false);
 	const bool needs_more = shallow_fight && shallow_fight->cover < 1.0;
-	const double short_prior = prior_exp_per_hour(travel, data, spot, fists, {}, caster_fit(magic, data, shallow, fists, cycle, true));
+	const double short_prior = prior_exp_per_hour(travel, data, spot, fists, {}, caster_fit(magic, data, shallow, fists, cycle, 1000, 0, true));
 	checks.expect(by_spell > by_weapon && warrior_same && (!needs_more || short_prior == 0.0),
 		"caster spots: ranked by its spells at full MP, not its fists; a warrior as before; a kind its full MP cannot pay for counts for nothing",
 		std::format("{} on {}: {:.0f}/h by spell, {:.0f}/h by fists; one cast of MP: cover {:.2f}, {:.0f}/h", caster.level, prey->name, by_spell, by_weapon,
@@ -3921,7 +4052,8 @@ static void check_caster_sweep(check_list& checks, const game_data& data, const 
 		travel_input input = sweep_input(data, config, "aresden", level, true);
 		input.me.max_hp = caster.max_hp;
 		input.me.hp = caster.max_hp;
-		input.by_spell = caster_fit(config.magic, data, caster, input.me, cast_cycle_ms(config.magic, 1000), true);
+		input.by_spell = caster_fit(config.magic, data, caster, input.me, cast_cycle_ms(config.magic, 1000), 1000, input.health_potions, true);
+		input.pits = pit_spot_rules_of(config.magic, 1000);
 		const std::vector<spot_rank> ranks = rank_spots(config.travel, data, spots, input);
 		const auto choice = pick_spot(ranks, 0.0, random);
 		const std::string map = choice ? spots[ranks[*choice].index].map : std::string("none");
@@ -3961,7 +4093,7 @@ static void check_caster_sweep(check_list& checks, const game_data& data, const 
 			if (!is_caster(data, caster, build_kind::mage)) continue;
 			strict.me.max_hp = caster.max_hp;
 			strict.me.hp = caster.max_hp;
-			strict.by_spell = caster_fit(config.magic, data, caster, strict.me, cast_cycle_ms(config.magic, 1000), true);
+			strict.by_spell = caster_fit(config.magic, data, caster, strict.me, cast_cycle_ms(config.magic, 1000), 1000, 0, true);
 			if (group == 2) strict.by_spell = [](const npc_info&) { return std::optional<spell_fit>(spell_fit{{}, false}); };
 		}
 		const std::vector<spot_rank> narrow = rank_spots(config.travel, data, spots, strict);
@@ -4049,7 +4181,7 @@ static void check_caster_sweep(check_list& checks, const game_data& data, const 
 	magic_settings strict = config.magic;
 	strict.spot_mana_cover = 1.0;
 	travel_input tiny = sweep_input(data, config, "aresden", first, true);
-	tiny.by_spell = caster_fit(strict, data, novice, tiny.me, cast_cycle_ms(strict, 1000), true);
+	tiny.by_spell = caster_fit(strict, data, novice, tiny.me, cast_cycle_ms(strict, 1000), 1000, 0, true);
 	const auto tiny_ranks = rank_spots(config.travel, data, spots, tiny);
 	travel_input closed = sweep_input(data, config, "aresden", first, true);
 	closed.by_spell = [&closed](const npc_info&) { return std::optional<spell_fit>(spell_fit{closed.me, false}); };
@@ -5729,6 +5861,12 @@ static void check_hunt_config(check_list& checks, const std::filesystem::path& c
 		&& !bad_band, "travel config (HH-0729): missing prey gate and death keys load "
 		"0.3, 0.6, level 10, 0.1, 0.5, 0.1, 10 levels, 0.3; tuned ones are read; a hit share of 1.5, a kill risk under 0, a gate level of 0 or an "
 		"old-level share of 2 fail the load");
+	// d-197: the dummy level line
+	const auto dummy_tuned = load("{\"travel\": {\"dummy_max_level\": 20}}");
+	const auto dummy_none = load("{\"travel\": {\"dummy_max_level\": 0}}");
+	const auto dummy_past = load("{\"travel\": {\"dummy_max_level\": 51}}");
+	checks.expect(missing && missing->travel.dummy_max_level == 10 && dummy_tuned && dummy_tuned->travel.dummy_max_level == 20 && !dummy_none && !dummy_past,
+		"travel config (d-197): dummy_max_level loads 10 when missing, is read, and 0 or past the barracks' 50 fail the load");
 	std::filesystem::remove(dir / "bots.json", ec);
 	std::filesystem::remove(dir, ec);
 }
@@ -5807,6 +5945,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_magic_learning(checks, *data, config.magic);
 		check_magic_choices(checks, *data, config);
 		check_pit(checks, *data, config);
+		check_pit_spots(checks, *data, config);
 		check_caster_loadout(checks, *data, config);
 		check_magic_parser(checks, *data);
 		map_cache maps(resolve_config_path(config_dir, config.world.mapdata_dir));
@@ -5818,6 +5957,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_spot_gate(checks, *data, config, catalogue);
 		check_travel_sweep(checks, *data, config, catalogue);
 		check_caster_sweep(checks, *data, config, catalogue);
+		check_dummy_spots(checks, *data, config, catalogue);
 		check_travel_learning(checks, *data, config, catalogue);
 		check_william(checks, *data);
 		check_social(checks, *data, config);

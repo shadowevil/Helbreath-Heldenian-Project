@@ -3,6 +3,7 @@
 #include "bot_pit.h"
 #include "bot_character.h"
 #include "bot_game_data.h"
+#include "bot_planner.h"
 #include "bot_tasks.h"
 #include "game/action/cast_range.h"
 #include <algorithm>
@@ -27,6 +28,11 @@ pit_group find_pit_group(const magic_settings& settings, const std::vector<tile_
 bool pit_kind_ok(const npc_info& npc, int gap)
 {
 	return npc.magic_level <= 0 && npc.attack_range < gap;
+}
+
+bool pit_prey(const npc_info& npc, int gap)
+{
+	return is_prey(npc) && !is_training_dummy(npc) && pit_kind_ok(npc, gap);
 }
 
 int pit_max_pack(const magic_settings& settings, double caution)
@@ -257,6 +263,38 @@ std::optional<area_spell_pick> best_area_spell(const magic_settings& settings, c
 		if (!best || damage > best->damage) best = area_spell_pick{id, spell.mana_cost, damage};
 	}
 	return best;
+}
+
+int pit_cast_mana(const game_data& data, const std::optional<area_spell_pick>& strongest, const std::optional<group_choice>& pit_spell)
+{
+	const magic_info* cast = pit_spell ? data.magic(pit_spell->choice.magic_id) : nullptr;
+	return strongest && cast ? std::max({strongest->mana, cast->mana_cost, 1}) : 0;
+}
+
+std::optional<double> pit_kill_seconds(const magic_settings& settings, const game_data& data, const bot_character& character, int potion_mp,
+	int health_potions, const npc_info& npc, bot_time cast_cycle, int gap)
+{
+	if (!settings.area_spells || !pit_prey(npc, gap)) return std::nullopt;
+	const int group = std::max(settings.pit_min_group, 1);
+	const int kind_hp = std::max((npc.hp_min + npc.hp_max) / 2, 1);
+	const std::optional<area_spell_pick> strongest = best_area_spell(settings, data, character, npc);
+	const std::vector<int> others(static_cast<std::size_t>(group - 1), kind_hp);
+	const std::optional<group_choice> pit_spell = choose_group_spell(settings, data, character, npc, kind_hp,
+		[&](int) -> std::optional<std::vector<int>> { return others; });
+	pit_entry entry;
+	entry.group = group;
+	entry.hp = character.max_hp;
+	entry.max_hp = character.max_hp;
+	entry.health_potions = health_potions;
+	entry.mp = character.mp;
+	entry.potion_mp = potion_mp;
+	entry.area_mana = pit_cast_mana(data, strongest, pit_spell);
+	entry.area_damage = strongest ? strongest->damage : 0.0;
+	entry.kind_hp = kind_hp;
+	entry.group_threat = static_cast<double>(group) * std::max(npc.max_damage, 0);
+	if (pit_refusal_of(settings, entry) != pit_refusal::none || entry.area_damage <= 0.0) return std::nullopt;
+	const double casts_to_kill = std::max(std::ceil(entry.kind_hp / entry.area_damage), 1.0);
+	return casts_to_kill * static_cast<double>(cast_cycle) / 1000.0 / group;
 }
 
 std::optional<int> cheapest_spot_spell(const magic_settings& settings, const game_data& data, const bot_character& character)

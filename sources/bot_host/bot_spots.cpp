@@ -7,6 +7,7 @@
 #include "bot_knowledge.h"
 #include "bot_magic.h"
 #include "bot_map.h"
+#include "bot_pit.h"
 #include "bot_routes.h"
 #include "bot_survival.h"
 #include <algorithm>
@@ -233,28 +234,34 @@ void spot_catalogue::build()
 }
 
 spell_fit_fn caster_fit(const magic_settings& magic, const game_data& data, const bot_character& character, const fighter& base, bot_time cast_cycle,
-	bool caster)
+	bot_time cast_frames_ms, int health_potions, bool caster)
 {
 	if (!caster) return {};
 	bot_character rested = character;
 	rested.mp = std::max(character.max_mp, 0);   // a spot is judged as the bot is when it arrives
 	const int potion_mp = mana_in_potions(data, character);
-	return [&magic, &data, rested = std::move(rested), base, cast_cycle, potion_mp](const npc_info& npc) -> std::optional<spell_fit>
+	const int gap = pit_gap(magic, cast_frames_ms);
+	return [&magic, &data, rested = std::move(rested), base, cast_cycle, potion_mp, health_potions, gap](const npc_info& npc) -> std::optional<spell_fit>
 	{
 		const auto fight = spell_fighter(magic, data, rested, npc, base, cast_cycle, potion_mp, magic.area_spells);
 		if (!fight) return std::nullopt;
-		return spell_fit{fight->me, fight->cover >= magic.spot_mana_cover};
+		return spell_fit{fight->me, fight->cover >= magic.spot_mana_cover, pit_kill_seconds(magic, data, rested, potion_mp, health_potions, npc, cast_cycle, gap)};
 	};
+}
+
+std::optional<pit_spot_rules> pit_spot_rules_of(const magic_settings& magic, bot_time cast_frames_ms)
+{
+	if (!magic.pit_tactic || !magic.area_spells) return std::nullopt;
+	return pit_spot_rules{magic.pit_min_group, magic.pit_group_radius_tiles, pit_gap(magic, cast_frames_ms)};
 }
 
 /// <summary>A monster kind's target score for the fighter: a caster's by its best spell for the kind (its weapon's record of swings aside,
 /// as the hunt does), else me's. short_of_mana: the caster's MP would not pay for the kill.</summary>
 static target_score score_kind(const npc_info& npc, const fighter& me, const std::function<const monster_stats*(int)>& monster,
-	const spell_fit_fn& by_spell, bool& short_of_mana)
+	const std::optional<spell_fit>& fit, bool& short_of_mana)
 {
 	short_of_mana = false;
 	const monster_stats* learned = monster ? monster(npc.id) : nullptr;
-	const std::optional<spell_fit> fit = by_spell ? by_spell(npc) : std::nullopt;
 	if (!fit) return score_target(npc, learned, me, 1);
 	short_of_mana = !fit->enough_mana;
 	monster_stats cast_record;
@@ -270,26 +277,50 @@ static target_score score_kind(const npc_info& npc, const fighter& me, const std
 }
 
 double prior_exp_per_hour(const travel_settings& settings, const game_data& data, const hunting_spot& spot, const fighter& me,
-	const std::function<const monster_stats*(int)>& monster, const spell_fit_fn& by_spell)
+	const std::function<const monster_stats*(int)>& monster, const spell_fit_fn& by_spell, const std::optional<pit_spot_rules>& pits_rules)
 {
+	struct taken
+	{
+		double weight = 0.0;
+		double seconds = 0.0;                  // to kill one, one at a time
+		std::optional<double> pit_seconds;     // in a pit (HH-0748 step 7)
+	};
+	std::vector<taken> kinds;
 	double total_weight = 0.0;
 	double exp = 0.0;
-	double kill_seconds = 0.0;
+	double pit_weight = 0.0;
+	double veto_weight = 0.0;   // monsters that keep a pit off (try_start_pit's blockers): no pit prey, or too strong for it
 	for (const mix_entry& entry : spot.mix)
 	{
 		if (entry.roaming) continue;   // the exp is the spot's own spawns'; what reaches it from around is danger (dangerous_share)
 		total_weight += entry.weight;
 		const npc_info* npc = data.npc(entry.npc_config_id);
-		if (!npc || is_dangerous(*npc, me.level, me.max_hp)) continue;
+		const bool dangerous = !npc || is_dangerous(*npc, me.level, me.max_hp);
+		if (pits_rules && (dangerous || !pit_prey(*npc, pits_rules->gap))) veto_weight += entry.weight;
+		if (dangerous) continue;
 		bool short_of_mana = false;
-		const target_score score = score_kind(*npc, me, monster, by_spell, short_of_mana);
+		const std::optional<spell_fit> fit = by_spell ? by_spell(*npc) : std::nullopt;
+		const target_score score = score_kind(*npc, me, monster, fit, short_of_mana);
 		if (!score.eligible || short_of_mana) continue;
 		exp += entry.weight * kill_exp(*npc, me.level);
-		kill_seconds += entry.weight * score.seconds_to_kill;
+		kinds.push_back({entry.weight, score.seconds_to_kill, fit ? fit->pit_kill_seconds : std::nullopt});
+		if (kinds.back().pit_seconds) pit_weight += entry.weight;
 	}
 	if (total_weight <= 0.0 || exp <= 0.0) return 0.0;
 	// The same density rule for a spawn area and a random cell (its share of the map's living monsters, spot_catalogue::build)
 	const double area = static_cast<double>(std::max(spot.width * spot.height, 1));
+	// The pit rate (HH-0748 step 7, design.md section 3): the kinds it would pit, when on average a pit's square (pit_group_radius_tiles each way)
+	// holds pit_min_group of them (no more than the spot holds) and under one monster that vetoes it; never slower than one at a time
+	bool pits = false;
+	if (pits_rules && pits_rules->group > 0)
+	{
+		const double square = std::pow(2.0 * pits_rules->radius_tiles + 1.0, 2.0);
+		const auto in_square = [&](double weight) { return std::min(weight / area * square, weight); };
+		constexpr double count_epsilon = 1e-9;   // a density times the square is not exact in binary: the group size itself counts
+		pits = in_square(pit_weight) >= pits_rules->group - count_epsilon && in_square(veto_weight) < 1.0;
+	}
+	double kill_seconds = 0.0;
+	for (const taken& kind : kinds) kill_seconds += kind.weight * (pits && kind.pit_seconds ? std::min(kind.seconds, *kind.pit_seconds) : kind.seconds);
 	const double search = std::clamp(settings.search_seconds * std::sqrt(area / std::max(spot.max_mobs, 1)) / 10.0, settings.min_search_seconds,
 		std::max(settings.max_search_seconds, settings.min_search_seconds));
 	return exp / total_weight / (search + kill_seconds / total_weight) * 3600.0;
@@ -301,7 +332,7 @@ bool too_strong(const npc_info& npc, const fighter& me, const std::function<cons
 	fighter rested = me;
 	rested.hp = std::max(me.max_hp, 1);
 	bool short_of_mana = false;   // not a danger: a kill it cannot pay for is only no prey (prior_exp_per_hour)
-	return !score_kind(npc, rested, monster, by_spell, short_of_mana).eligible;
+	return !score_kind(npc, rested, monster, by_spell ? by_spell(npc) : std::nullopt, short_of_mana).eligible;
 }
 
 double dangerous_share(const game_data& data, const hunting_spot& spot, const fighter& me, const std::function<const monster_stats*(int)>& monster,
@@ -609,7 +640,7 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 			out.why_not = deep;
 			continue;
 		}
-		out.prior = prior_exp_per_hour(settings, data, spot, input.me, input.monster, input.by_spell);
+		out.prior = prior_exp_per_hour(settings, data, spot, input.me, input.monster, input.by_spell, input.by_spell ? input.pits : std::nullopt);
 		if (out.prior <= 0.0)
 		{
 			out.why_not = "nothing there it would take";
@@ -639,6 +670,32 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 		}
 		out.score = score;
 		out.eligible = true;
+	}
+	// d-197 "Low levels only": past travel.dummy_max_level a spot of training dummies is not hunted while a spot of real monsters is open
+	if (level > settings.dummy_max_level)
+	{
+		const auto dummies_only = [&](const spot_rank& rank)
+		{
+			const std::vector<mix_entry>& mix = spots[rank.index].mix;
+			bool any = false;
+			for (const mix_entry& entry : mix)
+			{
+				if (entry.roaming) continue;
+				const npc_info* npc = data.npc(entry.npc_config_id);
+				if (!npc || !is_training_dummy(*npc)) return false;
+				any = true;
+			}
+			return any;
+		};
+		if (std::any_of(ranks.begin(), ranks.end(), [&](const spot_rank& rank) { return rank.eligible && !dummies_only(rank); }))
+		{
+			for (spot_rank& rank : ranks)
+			{
+				if (!rank.eligible || !dummies_only(rank)) continue;
+				rank.eligible = false;
+				rank.why_not = "training dummies are for low levels (d-197)";
+			}
+		}
 	}
 	// A caster with no spot open by spell (its full MP pays for no kill yet) is ranked by its weapon: it always has somewhere to hunt
 	const bool none_open = std::none_of(ranks.begin(), ranks.end(), [](const spot_rank& rank) { return rank.eligible; });

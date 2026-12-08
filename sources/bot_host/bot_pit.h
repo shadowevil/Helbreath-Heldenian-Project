@@ -38,6 +38,11 @@ pit_group find_pit_group(const magic_settings& settings, const std::vector<tile_
 /// <tags>magic, pit, ranged</tags>
 bool pit_kind_ok(const npc_info& npc, int gap);
 
+/// <summary>Whether a monster is pit prey (a candidate of try_start_pit, a kind the spot ranking pits): prey, no training dummy (it never comes at
+/// a tag, d-197) and pit_kind_ok. Any other monster in a pit's group vetoes it.</summary>
+/// <tags>magic, pit, prey</tags>
+bool pit_prey(const npc_info& npc, int gap);
+
 /// <summary>The most monsters a pull counts on: pit_max_pack_base - pit_max_pack_per_caution x caution, never under pit_max_pack_min.</summary>
 int pit_max_pack(const magic_settings& settings, double caution);
 
@@ -284,6 +289,21 @@ struct area_spell_pick
 /// <summary>The known area attack spell it would cast (cast chance at min_cast_chance) with the most expected damage a cast on npc (spell_damage
 /// times the cast and hit chances), whatever its MP now (the mana rules weigh that); nullopt when it knows none.</summary>
 std::optional<area_spell_pick> best_area_spell(const magic_settings& settings, const game_data& data, const bot_character& character, const npc_info& npc);
+
+/// <summary>The mana a pit's area casts are counted at (pit_min_area_casts): the dearer of the spell the pit would cast (choose_group_spell over
+/// the group) and the strongest one (best_area_spell, the kill share's), so neither runs short; 0 when either is missing (no pit).</summary>
+int pit_cast_mana(const game_data& data, const std::optional<area_spell_pick>& strongest, const std::optional<group_choice>& pit_spell);
+
+/// <summary>Spot ranking for pits (HH-0748 step 7): the seconds of casting a pit spends per monster of this kind on a group of pit_min_group,
+/// one cast_cycle a cast (the area casts to kill one at the strongest spell's expected damage, over the group each cast hits), when step 6's
+/// entry (pit_refusal_of) would let the character start one there as it arrives (full HP, no burst, no player, nothing vetoing, its MP and
+/// potions, the group's best hits); nullopt when it would be refused, or the kind is no pit prey (not prey, a training dummy, casts or hits
+/// from gap), or area spells are off.</summary>
+/// <remarks>Counts the area casts only: the tags, the walks back and the holds a real pit spends are left out, so it is an optimistic prior
+/// that the measured exp per hour (blended_exp_per_hour) corrects.</remarks>
+/// <tags>magic, pit, spots, ranking</tags>
+std::optional<double> pit_kill_seconds(const magic_settings& settings, const game_data& data, const bot_character& character, int potion_mp,
+	int health_potions, const npc_info& npc, bot_time cast_cycle, int gap);
 
 /// <summary>The tag spell (design.md section 3): the known spot attack spell (no area) of least mana it has the MP for and would cast. nullopt
 /// for none.</summary>

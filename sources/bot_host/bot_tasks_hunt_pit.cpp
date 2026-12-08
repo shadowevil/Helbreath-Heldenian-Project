@@ -51,7 +51,7 @@ bool hunt_task::try_start_pit(task_context& context, const seen_entity& target, 
 			|| std::any_of(players.begin(), players.end(), [&](tile_pos tile) { return chebyshev(tile, npc->tile) <= 1; });
 		const auto left = m_ignored.find(npc->id);
 		const bool held = left != m_ignored.end() && left->second.life == npc->life && !reached(now, left->second.until_ms);
-		if (info && is_prey(*info) && pit_kind_ok(*info, gap) && !contested && !held && chebyshev(npc->tile, target.tile) <= near_tiles)
+		if (info && pit_prey(*info, gap) && !contested && !held && chebyshev(npc->tile, target.tile) <= near_tiles)
 		{
 			candidates.push_back(npc);
 			prey.push_back(npc->tile);
@@ -89,11 +89,9 @@ bool hunt_task::try_start_pit(task_context& context, const seen_entity& target, 
 	}
 	const auto pit_spell = choose_group_spell(magic, context.data, character, *kind, static_cast<int>(entry.kind_hp),
 		[&](int) -> std::optional<std::vector<int>> { return others_hp; });
-	const magic_info* cast = pit_spell ? context.data.magic(pit_spell->choice.magic_id) : nullptr;
 	entry.mp = character.mp;
 	entry.potion_mp = mana_in_potions(context.data, character);
-	// The casts are paid at the dearer of the spell the pit would cast and the strongest one (the kill share's), so neither runs short
-	entry.area_mana = area && cast ? std::max({area->mana, cast->mana_cost, 1}) : 0;
+	entry.area_mana = pit_cast_mana(context.data, area, pit_spell);
 	entry.area_damage = area ? area->damage : 0.0;
 	if (const pit_refusal::type refusal = pit_refusal_of(magic, entry); refusal != pit_refusal::none)
 	{

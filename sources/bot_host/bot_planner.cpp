@@ -58,6 +58,12 @@ bool is_prey(const npc_info& npc)
 	return npc.exp_max > 0 && npc.hp_max > 0 && std::find(boss_configs.begin(), boss_configs.end(), npc.id) == boss_configs.end();
 }
 
+bool is_training_dummy(const npc_info& npc)
+{
+	constexpr int training_dummy_type = 34;   // npc_configs.npc_type of dummy (6) and attack_dummy (7) only
+	return npc.type == training_dummy_type;
+}
+
 int equipped_weapon(const game_data& data, const bot_character& character)
 {
 	for (const item_slot& slot : character.bag)

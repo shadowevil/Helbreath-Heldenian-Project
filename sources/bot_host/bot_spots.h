@@ -73,17 +73,34 @@ struct spell_fit
 {
 	fighter me;
 	bool enough_mana = true;
+	std::optional<double> pit_kill_seconds;   // HH-0748 step 7: a pit's casting seconds a kill on a group (bot_pit.h pit_kill_seconds);
+	                                          // nullopt when it would not pit the kind
 };
+
+/// <summary>What a spot needs for the pit rate (HH-0748 step 7), from the magic settings: pit_min_group prey within pit_group_radius_tiles of
+/// one tile, and the gap that decides which kinds a pit can hold (pit_kind_ok).</summary>
+/// <tags>spots, ranking, magic, pit</tags>
+struct pit_spot_rules
+{
+	int group = 0;
+	int radius_tiles = 0;
+	int gap = 0;
+};
+
+/// <summary>The pit_spot_rules of the magic settings and the cast frames (pit_gap); nullopt when pit_tactic or area_spells is off.</summary>
+/// <tags>spots, ranking, magic, pit</tags>
+std::optional<pit_spot_rules> pit_spot_rules_of(const magic_settings& magic, bot_time cast_frames_ms);
 
 /// <summary>A caster's spell_fit against a monster kind; nullopt for a kind it has no spell for (judged by its weapon). Empty for a warrior.</summary>
 using spell_fit_fn = std::function<std::optional<spell_fit>(const npc_info&)>;
 
 /// <summary>The ranking's spell_fit_fn for a caster (HH-0687): bot_magic.h spell_fighter from base with the character at its full MP and
 /// its mana potions, one cast a cast_cycle, area spells as the hunt allows them; enough_mana when the cover reaches magic.spot_mana_cover.
+/// The pit rate (HH-0748 step 7) when step 6's entry would let it pit the kind on arrival with its health_potions (pit_gap from cast_frames_ms).
 /// Empty when caster is false (a warrior, or a mage with no attack spell yet: its weapon ranks the spots).</summary>
 /// <tags>spots, ranking, magic</tags>
 spell_fit_fn caster_fit(const magic_settings& magic, const game_data& data, const bot_character& character, const fighter& base, bot_time cast_cycle,
-	bool caster);
+	bot_time cast_frames_ms, int health_potions, bool caster);
 
 /// <summary>The players a bot saw about a spot while it hunted there (HH-0740): the visit's average, and when (unix seconds).</summary>
 /// <tags>spots, ranking, crowd</tags>
@@ -99,6 +116,7 @@ struct travel_input
 {
 	fighter me;                       // hp at its maximum: a spot is judged as the bot is when it arrives
 	spell_fit_fn by_spell;            // a caster's fight by spell (HH-0687): its spells, not its weapon, rank the spots; empty for a warrior
+	std::optional<pit_spot_rules> pits;   // HH-0748 step 7: a caster's pit rules (pit_spot_rules_of); nullopt for no pit rate
 	std::string location;             // the character's location: NONE, aresden, elvine
 	std::string home_town;            // where it lives (its side's town, else its home town)
 	std::string current_map;
@@ -150,8 +168,11 @@ struct spot_rank
 /// walkable tiles) of the maximum_object - 30 monsters the map's generator keeps alive. A monster it learned (5 kills) uses its learned swings and damage, as score_target does.</remarks>
 /// <remarks>A caster (by_spell, HH-0687) is judged against each kind by its best spell for it, the weapon's record of swings aside; a
 /// kind whose kill its MP would not pay for counts as one it would not take.</remarks>
+/// <remarks>The pit rate (HH-0748 step 7, with pits): the kinds it would pit (spell_fit::pit_kill_seconds) at that rate when a pit's square
+/// holds pits->group of them on average and under one monster that vetoes a pit (no pit prey: a caster, a hitter from the gap, a dummy, no
+/// prey, or one too strong for it), as try_start_pit takes a group.</remarks>
 double prior_exp_per_hour(const travel_settings& settings, const game_data& data, const hunting_spot& spot, const fighter& me,
-	const std::function<const monster_stats*(int)>& monster, const spell_fit_fn& by_spell = {});
+	const std::function<const monster_stats*(int)>& monster, const spell_fit_fn& by_spell = {}, const std::optional<pit_spot_rules>& pits = std::nullopt);
 
 /// <summary>Sets the prey gate of a fighter from travel.spot_max_hit_share, spot_max_kill_risk and spot_gate_min_level (HH-0729). The
 /// one place the gate's limits enter, so the spot ranking (too_strong) and the hunt on arrival (score_target) judge a monster alike.</summary>

@@ -35,6 +35,11 @@ class world_data;
 /// centaur 39, abaddon 48 (HH-0655 plan section 2).</remarks>
 bool is_prey(const npc_info& npc);
 
+/// <summary>Whether a monster is a training dummy (npc_type 34: the barracks' dummy and attack_dummy, npc_configs). d-197: bots train on
+/// them only at low levels (travel.dummy_max_level), and a dummy is no pit prey (it does not come at a tag).</summary>
+/// <tags>planner, prey, monsters, dummy</tags>
+bool is_training_dummy(const npc_info& npc);
+
 /// <summary>The share of its swings score_target takes as hits before it has learnt a monster (a spell's damage, which carries its own
 /// chances, is divided by it, HH-0668).</summary>
 constexpr double prior_hit_chance = 0.6;

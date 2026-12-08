@@ -1299,8 +1299,9 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 
 	// A caster is judged by its spells against each kind at its full MP, not by its weapon (HH-0687)
 	input.by_spell = caster_fit(m_config.magic, m_data, character, input.me,
-		landed_cast_cycle_ms(m_config.magic, cast_cycle_ms(m_config.magic, nav.cast_frames_ms()), cast_interrupt_share()),
-		is_caster(m_data, character, m_knowledge.build()));
+		landed_cast_cycle_ms(m_config.magic, cast_cycle_ms(m_config.magic, nav.cast_frames_ms()), cast_interrupt_share()), nav.cast_frames_ms(),
+		input.health_potions, is_caster(m_data, character, m_knowledge.build()));
+	if (input.by_spell) input.pits = pit_spot_rules_of(m_config.magic, nav.cast_frames_ms());
 
 	// The whole world's spots (HH-0669), ranked
 	const std::vector<hunting_spot>& spots = context.world.spots.spots();
