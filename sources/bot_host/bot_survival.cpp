@@ -455,27 +455,63 @@ double death_weight(const death_record& death, double play_seconds)
 	return std::exp(-age / death_memory_seconds);
 }
 
-double area_danger(const std::vector<death_record>& deaths, std::string_view map, int x, int y, int width, int height, double play_seconds)
+double leveled_death_weight(const death_record& death, double play_seconds, const death_weighting& rules)
+{
+	const double weight = death_weight(death, play_seconds);
+	const bool weaker_then = rules.level_band > 0 && rules.level > 0 && death.level > 0 && death.level + rules.level_band <= rules.level;
+	return weaker_then ? weight * rules.old_level_share : weight;
+}
+
+/// <summary>Whether a death on the area's map lies within death_reach of the width x height area at (x, y).</summary>
+static bool died_near(const death_record& death, int x, int y, int width, int height)
+{
+	return death.x >= x - death_reach && death.y >= y - death_reach && death.x <= x + width - 1 + death_reach && death.y <= y + height - 1 + death_reach;
+}
+
+double area_danger(const std::vector<death_record>& deaths, std::string_view map, int x, int y, int width, int height, double play_seconds,
+	const death_weighting& rules)
 {
 	double danger = 0.0;
 	for (const death_record& death : deaths)
 	{
-		if (death.map != map) continue;
-		if (death.x < x - death_reach || death.y < y - death_reach || death.x > x + width - 1 + death_reach || death.y > y + height - 1 + death_reach) continue;
-		danger += death_weight(death, play_seconds);
+		if (death.map == map && died_near(death, x, y, width, height)) danger += leveled_death_weight(death, play_seconds, rules);
 	}
 	return danger;
 }
 
-double kind_danger(const std::vector<death_record>& deaths, int config_id, double play_seconds)
+double kind_danger(const std::vector<death_record>& deaths, int config_id, double play_seconds, const death_weighting& rules)
 {
 	if (config_id < 0) return 0.0;
 	double danger = 0.0;
 	for (const death_record& death : deaths)
 	{
-		if (death.killer_config == config_id) danger += death_weight(death, play_seconds);
+		if (death.killer_config == config_id) danger += leveled_death_weight(death, play_seconds, rules);
 	}
 	return danger * killer_kind_share;
+}
+
+double map_kind_danger(const std::vector<death_record>& deaths, const hunting_spot& spot, double play_seconds, const death_weighting& rules)
+{
+	if (rules.map_kind_share <= 0.0) return 0.0;
+	double danger = 0.0;
+	for (const death_record& death : deaths)
+	{
+		if (death.map != spot.map || death.killer_config < 0) continue;
+		const bool about = std::any_of(spot.mix.begin(), spot.mix.end(), [&](const mix_entry& entry) { return entry.npc_config_id == death.killer_config; });
+		if (about) danger += leveled_death_weight(death, play_seconds, rules);
+	}
+	return danger * rules.map_kind_share;
+}
+
+double map_danger(const std::vector<death_record>& deaths, const hunting_spot& spot, double play_seconds, const death_weighting& rules)
+{
+	if (rules.map_share <= 0.0) return 0.0;
+	double danger = 0.0;
+	for (const death_record& death : deaths)
+	{
+		if (death.map == spot.map && !died_near(death, spot.x, spot.y, spot.width, spot.height)) danger += leveled_death_weight(death, play_seconds, rules);
+	}
+	return danger * rules.map_share;
 }
 
 double danger_factor(double danger, double caution)
@@ -484,14 +520,15 @@ double danger_factor(double danger, double caution)
 }
 
 std::vector<double> spot_death_factors(const std::vector<hunting_spot>& spots, const std::vector<death_record>& deaths, double play_seconds,
-	double caution)
+	double caution, const death_weighting& rules)
 {
 	std::vector<double> factors;
 	factors.reserve(spots.size());
 	for (const hunting_spot& spot : spots)
 	{
-		const double danger = area_danger(deaths, spot.map, spot.x, spot.y, spot.width, spot.height, play_seconds)
-			+ kind_danger(deaths, spot.npc_config_id, play_seconds);
+		const double danger = area_danger(deaths, spot.map, spot.x, spot.y, spot.width, spot.height, play_seconds, rules)
+			+ std::max(kind_danger(deaths, spot.npc_config_id, play_seconds, rules), map_kind_danger(deaths, spot, play_seconds, rules))
+			+ map_danger(deaths, spot, play_seconds, rules);
 		factors.push_back(danger_factor(danger, caution));
 	}
 	return factors;

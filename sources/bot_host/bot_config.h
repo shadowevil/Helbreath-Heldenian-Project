@@ -363,6 +363,23 @@ struct travel_settings
 	double danger_caution_base = 1.5;      // ... are too strong for it: a bold bot (caution 0) takes 1.5 x the share, a careful one 0.5 x
 	double no_potion_danger_factor = 0.3;  // with no health potion the danger-share limit is this share of itself, and a slip does not widen
 	                                       // it: a bot without potions refuses spots with strong monsters (HH-0737)
+	// The prey gate (HH-0729): a monster the bot takes no new prey of, at the spot ranking and on arrival alike (score_target)
+	double spot_max_hit_share = 0.3;       // its best hit is over this share of the bot's max HP (0..1; 0 off). Giant scorpion 15, helhound 35,
+	                                       // troll 40: over 175 HP that is 0.09, 0.2, 0.23
+	double spot_max_kill_risk = 0.6;       // killing it costs more than this share of max HP, from its damage and the bot's swings (0..1; 0 off).
+	                                       // Measured: giant scorpions cost level 28 bots 15.9 HP a kill of 175 (0.09), ants 0.5-3.6. The model
+	                                       // (--brain-check, a 10-damage weapon, 196 HP) gives scorpion 0.12, zombie 0.20, skeleton 0.20, ant 0.015:
+	                                       // it ranks the kinds right and a weaker weapon scales every cost up. 0.6 keeps every d1 map and
+	                                       // huntzone open to the sweep warrior and mage (levels 20-60); lower it to keep weak bots off them
+	int spot_gate_min_level = 10;          // the two limits above hold from this level up: a new bot hunts what it can (1..200)
+	double spot_strong_kind_share = 0.1;   // a spot is skipped when a kind the gate refuses is this share of the monsters about it (0..1; 0 off);
+	                                       // with nowhere open the ranking drops this rule rather than leave the bot no spot (as HH-0737)
+	// Death memory by spot (HH-0729, bot_survival.h): what a death counts against besides the spot it was at
+	double death_map_kind_share = 0.5;     // a death by a kind counts this much against every spot on the same map that has that kind about it, roaming
+	                                       // ones too (0..2; 0 off), so helhound deaths on 2ndmiddle weigh on its spots wherever they came
+	double death_map_share = 0.1;          // a death farther than death_reach counts this much against every spot of its map (0..1; 0 off)
+	int death_level_band = 10;             // a death at a level this far under the bot's now counts death_old_level_share (0..200; 0 off)
+	double death_old_level_share = 0.3;    // ... of itself: it died as a weaker bot (0..1)
 	double danger_weight = 1.5;            // a score is multiplied by (1 - dangerous share) to this power (2 kept a level 30-45 warrior in town)
 	double bad_end_weight = 1.0;           // a score is divided by 1 + this x the visits there that ended badly (faded)
 	int bad_end_seconds = 180;             // a death this soon after a visit ended counts against that spot

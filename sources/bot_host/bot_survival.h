@@ -425,19 +425,43 @@ constexpr std::size_t max_deaths_kept = 40;
 /// <summary>A death's weight now: 1 when fresh, falling by e every death_memory_seconds of play.</summary>
 double death_weight(const death_record& death, double play_seconds);
 
+/// <summary>How a spot weighs the deaths (HH-0729, travel.death_* keys): the defaults weigh them as before. level_band 0 turns the level
+/// rule off.</summary>
+struct death_weighting
+{
+	int level = 0;                  // the bot's level now
+	int level_band = 0;             // a death at a level this far under it ...
+	double old_level_share = 1.0;   // ... counts this share
+	double map_kind_share = 0.0;    // a death by a kind counts this against every spot on its map with the kind about it (roaming too)
+	double map_share = 0.0;         // a death beyond death_reach counts this against every spot of its map
+};
+
+/// <summary>A death's weight with its level rule: death_weight, times old_level_share when it died level_band or more levels below
+/// rules.level.</summary>
+double leveled_death_weight(const death_record& death, double play_seconds, const death_weighting& rules);
+
 /// <summary>The summed weights of the deaths on map within death_reach of a width x height area at (x, y).</summary>
-double area_danger(const std::vector<death_record>& deaths, std::string_view map, int x, int y, int width, int height, double play_seconds);
+double area_danger(const std::vector<death_record>& deaths, std::string_view map, int x, int y, int width, int height, double play_seconds,
+	const death_weighting& rules = {});
 
 /// <summary>The summed weights of the deaths by a monster kind (killer_config), times killer_kind_share.</summary>
-double kind_danger(const std::vector<death_record>& deaths, int config_id, double play_seconds);
+double kind_danger(const std::vector<death_record>& deaths, int config_id, double play_seconds, const death_weighting& rules = {});
+
+/// <summary>The summed weights of the deaths on a spot's map by any kind about the spot (its mix, roaming included), times
+/// rules.map_kind_share: the helhounds that killed a bot on 2ndmiddle weigh on every spot there they roam to.</summary>
+double map_kind_danger(const std::vector<death_record>& deaths, const hunting_spot& spot, double play_seconds, const death_weighting& rules);
+
+/// <summary>The summed weights of the deaths on a spot's map, less those within death_reach of it (area_danger), times rules.map_share.</summary>
+double map_danger(const std::vector<death_record>& deaths, const hunting_spot& spot, double play_seconds, const death_weighting& rules);
 
 /// <summary>The factor a danger puts on a score: 1 / (1 + (20 + 20 x caution) x danger). A fresh death is 21 to 41 times less, so a
 /// spot it just died at loses to any comparable one (rank_spots, bot_spots.h).</summary>
 double danger_factor(double danger, double caution);
 
-/// <summary>Each spot's factor for rank_spots: the danger of deaths round it and by its monster kind.</summary>
+/// <summary>Each spot's factor for rank_spots: the danger of deaths round it (area_danger), by its monster kind or by a kind about it on its
+/// map (the larger of kind_danger and map_kind_danger) and anywhere on its map (map_danger).</summary>
 std::vector<double> spot_death_factors(const std::vector<hunting_spot>& spots, const std::vector<death_record>& deaths, double play_seconds,
-	double caution);
+	double caution, const death_weighting& rules = {});
 
 /// <summary>Drops deaths below min_death_weight, then the oldest past max_deaths_kept.</summary>
 void forget_old_deaths(std::vector<death_record>& deaths, double play_seconds);

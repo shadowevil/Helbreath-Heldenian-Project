@@ -138,6 +138,7 @@ struct spot_rank
 	int route_cost = 0;               // find_map_route's cost from where it stands
 	int depth = 0;                    // doors from its town
 	double score = 0.0;               // before the random stretch
+	bool gate_dropped = false;        // ranked by the last-resort pass with the prey gate off (HH-0729): the hunt there must not gate its prey either
 	bool by_weapon = false;           // a caster ranked by its weapon, no spot being open by its spells (HH-0687 fallback)
 };
 
@@ -150,6 +151,17 @@ struct spot_rank
 /// <remarks>A caster (by_spell, HH-0687) is judged against each kind by its best spell for it, the weapon's record of swings aside; a
 /// kind whose kill its MP would not pay for counts as one it would not take.</remarks>
 double prior_exp_per_hour(const travel_settings& settings, const game_data& data, const hunting_spot& spot, const fighter& me,
+	const std::function<const monster_stats*(int)>& monster, const spell_fit_fn& by_spell = {});
+
+/// <summary>Sets the prey gate of a fighter from travel.spot_max_hit_share, spot_max_kill_risk and spot_gate_min_level (HH-0729). The
+/// one place the gate's limits enter, so the spot ranking (too_strong) and the hunt on arrival (score_target) judge a monster alike.</summary>
+/// <tags>spots, danger, prey gate</tags>
+void apply_prey_gate(fighter& me, const travel_settings& settings);
+
+/// <summary>The largest share any one kind has among the monsters about a spot (its own and roaming) of the kinds only the prey gate
+/// refuses (too_strong for the fighter, not without the gate; HH-0729). 0 when none is.</summary>
+/// <tags>spots, danger</tags>
+double strongest_refused_share(const game_data& data, const hunting_spot& spot, const fighter& me,
 	const std::function<const monster_stats*(int)>& monster, const spell_fit_fn& by_spell = {});
 
 /// <summary>Whether a monster is too strong for the fighter at full HP: is_dangerous, a boss (no prey), or score_target would not take it
@@ -230,7 +242,9 @@ std::string_view drained(const travel_settings& settings, int depth, int health_
 /// whose level band excludes it (level_band_margin below the upper limit), unreachable, too deep (too_deep; doors from its town, else
 /// from where it stands), a spawn area whose own kind is is_dangerous or that overlaps a danger zone (danger_zones), a spot whose
 /// dangerous share (dangerous_share, roaming monsters counted) passes max_danger_share x (danger_caution_base - caution) (that limit moved
-/// input.danger_slack of the way to 1 for a slip, HH-0688; the other rules stay absolute), or a mix it would take nothing of. The
+/// input.danger_slack of the way to 1 for a slip, HH-0688; the other rules stay absolute), a spot where one kind the prey gate refuses
+/// (apply_prey_gate: its best hit over spot_max_hit_share of max HP, or a kill costing over spot_max_kill_risk) is spot_strong_kind_share
+/// of the monsters about it (HH-0729; dropped, like the no-potion limit, when it leaves nowhere open), or a mix it would take nothing of. The
 /// score: the blended exp per hour, x (1 - dangerous share)^danger_weight, x its death factor, / (1 + bad_end_weight x its bad ends
 /// there), x (1 + curiosity bonus), / (1 + route cost x door_penalty), x the bonuses for the map it stands on, its home farm and the spot
 /// it just hunted well. A caster (by_spell) with no spot open by its spells is ranked by its weapon instead (HH-0687, every rank marked

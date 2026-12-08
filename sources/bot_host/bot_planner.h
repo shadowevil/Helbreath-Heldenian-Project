@@ -49,6 +49,11 @@ struct fighter
 	double damage_per_swing = 1.0; // the average of its weapon's dice (or its fists), before misses
 	bot_time swing_ms = 700;       // between swings
 	double caution = 0.5;          // the personality trait, 0..1
+	// The prey gate (HH-0729, travel.spot_max_hit_share / spot_max_kill_risk / spot_gate_min_level; 0 shares = off): score_target takes no
+	// new prey whose best hit passes max_hit_share of max_hp, or whose kill at full HP costs more than max_kill_risk of it
+	double max_hit_share = 0.0;
+	double max_kill_risk = 0.0;
+	int gate_min_level = 0;        // the gate holds from this level up
 };
 
 /// <summary>What the bot knows of its weapon arm: the swing time and the average damage of a swing.</summary>

@@ -319,6 +319,32 @@ double dangerous_share(const game_data& data, const hunting_spot& spot, const fi
 	return total > 0.0 ? dangerous / total : 0.0;
 }
 
+void apply_prey_gate(fighter& me, const travel_settings& settings)
+{
+	me.max_hit_share = settings.spot_max_hit_share;
+	me.max_kill_risk = settings.spot_max_kill_risk;
+	me.gate_min_level = settings.spot_gate_min_level;
+}
+
+double strongest_refused_share(const game_data& data, const hunting_spot& spot, const fighter& me,
+	const std::function<const monster_stats*(int)>& monster, const spell_fit_fn& by_spell)
+{
+	fighter ungated = me;
+	ungated.max_hit_share = 0.0;
+	ungated.max_kill_risk = 0.0;
+	double total = 0.0;
+	double strongest = 0.0;
+	for (const mix_entry& entry : spot.mix)
+	{
+		const npc_info* npc = data.npc(entry.npc_config_id);
+		if (!npc || npc->exp_max <= 0) continue;
+		total += entry.weight;
+		// Only what the gate adds: a kind too strong already is the danger share's business
+		if (too_strong(*npc, me, monster, by_spell) && !too_strong(*npc, ungated, monster, by_spell)) strongest = std::max(strongest, entry.weight);
+	}
+	return total > 0.0 ? strongest / total : 0.0;
+}
+
 std::vector<int> dangerous_kinds(const game_data& data, const hunting_spot& spot, int level, int max_hp)
 {
 	std::vector<int> kinds;
@@ -453,9 +479,9 @@ std::string_view drained(const travel_settings& settings, int depth, int health_
 	return {};
 }
 
-/// <summary>rank_spots with the no-potion danger limit applied (potion_limit) or not.</summary>
+/// <summary>rank_spots with the no-potion danger limit applied (potion_limit) or not, and the strongest-kind rule (strong_rule) or not.</summary>
 static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, const game_data& data, const std::vector<hunting_spot>& spots,
-	const travel_input& input, bool potion_limit)
+	const travel_input& input, bool potion_limit, bool strong_rule)
 {
 	const world_data& world = data.world();
 	const int level = std::max(input.me.level, 1);
@@ -494,7 +520,12 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 	};
 
 	std::vector<double> death_factors;
-	if (input.deaths) death_factors = spot_death_factors(spots, *input.deaths, input.play_seconds, caution);
+	if (input.deaths)
+	{
+		const death_weighting rules{level, settings.death_level_band, settings.death_old_level_share, settings.death_map_kind_share,
+			settings.death_map_share};
+		death_factors = spot_death_factors(spots, *input.deaths, input.play_seconds, caution, rules);
+	}
 
 	std::vector<spot_rank> ranks;
 	ranks.reserve(spots.size());
@@ -553,6 +584,12 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 			out.why_not = "too many of the monsters about it are too strong for it";
 			continue;
 		}
+		if (strong_rule && settings.spot_strong_kind_share > 0.0
+			&& strongest_refused_share(data, spot, input.me, input.monster, input.by_spell) >= settings.spot_strong_kind_share)
+		{
+			out.why_not = "monsters about it out-hit it or cost too much to kill";
+			continue;
+		}
 		out.route_cost = *where.cost;
 		out.depth = where.depth;
 		if (const std::string_view deep = too_deep(settings, out.depth, input); !deep.empty())
@@ -607,16 +644,51 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 std::vector<spot_rank> rank_spots(const travel_settings& settings, const game_data& data, const std::vector<hunting_spot>& spots,
 	const travel_input& input)
 {
-	std::vector<spot_rank> ranks = rank_spots_at(settings, data, spots, input, true);
-	// A bot with no potion that the tight limit leaves nowhere to hunt keeps to the normal limit: it still moves like a real player (d-193)
+	std::vector<spot_rank> ranks = rank_spots_at(settings, data, spots, input, true, true);
+	// Nowhere to hunt under the tight rules: a bot with no potion keeps to the normal danger limit (d-193), and one the strongest-kind rule
+	// leaves nowhere drops it (HH-0729): it still moves like a real player
 	const auto open = [](const std::vector<spot_rank>& list)
 	{
 		return std::any_of(list.begin(), list.end(), [](const spot_rank& rank) { return rank.eligible; });
 	};
-	if (input.health_potions <= 0 && !open(ranks))
+	if (open(ranks)) return ranks;
+	const bool no_potions = input.health_potions <= 0;
+	if (no_potions)
 	{
-		std::vector<spot_rank> normal = rank_spots_at(settings, data, spots, input, false);
+		std::vector<spot_rank> normal = rank_spots_at(settings, data, spots, input, false, true);
 		if (open(normal)) return normal;
+	}
+	std::vector<spot_rank> loose = rank_spots_at(settings, data, spots, input, true, false);
+	if (open(loose)) return loose;
+	if (no_potions)
+	{
+		loose = rank_spots_at(settings, data, spots, input, false, false);
+		if (open(loose)) return loose;
+	}
+	// Last resort (HH-0729): the gate itself shuts every spot (a weak bot): it hunts by the old rules rather than have nowhere to go
+	if (input.me.max_hit_share > 0.0 || input.me.max_kill_risk > 0.0)
+	{
+		travel_input ungated = input;
+		ungated.me.max_hit_share = 0.0;
+		ungated.me.max_kill_risk = 0.0;
+		if (ungated.by_spell)
+		{
+			// A caster's spell fighters were built from the gated fighter: rebuild them gate-free
+			const spell_fit_fn gated_fit = ungated.by_spell;
+			ungated.by_spell = [gated_fit](const npc_info& npc)
+			{
+				auto fit = gated_fit(npc);
+				if (fit) fit->me.max_hit_share = fit->me.max_kill_risk = 0.0;
+				return fit;
+			};
+		}
+		std::vector<spot_rank> old_rules = rank_spots_at(settings, data, spots, ungated, true, false);
+		if (!open(old_rules) && no_potions) old_rules = rank_spots_at(settings, data, spots, ungated, false, false);
+		if (open(old_rules))
+		{
+			for (spot_rank& rank : old_rules) rank.gate_dropped = true;
+			return old_rules;
+		}
 	}
 	return ranks;
 }

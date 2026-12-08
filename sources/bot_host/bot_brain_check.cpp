@@ -3068,6 +3068,7 @@ static travel_input sweep_input(const game_data& data, const bot_config& config,
 {
 	travel_input input;
 	input.me = sweep_fighter(data, config.errands, level, mage);
+	apply_prey_gate(input.me, config.travel);   // judged as make_hunt judges it (HH-0729)
 	input.location = level >= 5 ? std::string(town) : std::string("NONE");
 	input.home_town = std::string(town);
 	input.current_map = std::string(town);
@@ -3497,6 +3498,226 @@ static void check_spot_danger(check_list& checks, const game_data& data, const b
 	checks.expect(std::abs(once / rank.score - 0.5) < 1e-6 && std::abs(twice / rank.score - 1.0 / 3.0) < 1e-6,
 		"spot danger: one visit that ended badly halves a spot's score, two take it to a third (bad_end_weight 1)",
 		std::format("{:.0f} -> {:.0f} -> {:.0f}", rank.score, once, twice));
+}
+
+/// <summary>HH-0729: the prey gate judges a monster alike at the spot ranking and on arrival, a refused spot loses to a safe one, and deaths
+/// weigh against a spot as the travel.death_* keys say.</summary>
+static void check_spot_gate(check_list& checks, const game_data& data, const bot_config& config, spot_catalogue& catalogue)
+{
+	constexpr int scorpion = 9;   // giant_scorpion: best hit 15, 31-36 HP
+	const npc_info* prey = data.npc(scorpion);
+	if (!prey)
+	{
+		checks.expect(false, "spot gate: the giant scorpion is in the game data");
+		return;
+	}
+	// A level-28 warrior of 175 HP (the measured bots: 15.9 HP taken a scorpion kill)
+	travel_input base = sweep_input(data, config, "aresden", 28, false);
+	base.me.max_hp = 175;
+	base.me.hp = 175;
+	base.me.max_hit_share = 0.0;   // no gate: the judgements below set theirs
+	base.me.max_kill_risk = 0.0;
+	const target_score open = score_target(*prey, nullptr, base.me, 1);
+	const double cost = open.risk;   // of the HP it has now, which is full
+	travel_settings strict = config.travel;
+	strict.spot_max_hit_share = 0.0;
+	strict.spot_max_kill_risk = cost * 0.9;
+	strict.spot_gate_min_level = 10;
+	fighter judged = base.me;
+	apply_prey_gate(judged, strict);
+	const target_score refused = score_target(*prey, nullptr, judged, 1);
+	strict.spot_max_kill_risk = cost * 1.1;
+	fighter lenient = base.me;
+	apply_prey_gate(lenient, strict);
+	travel_settings hits = config.travel;
+	hits.spot_max_kill_risk = 0.0;
+	hits.spot_max_hit_share = (prey->max_damage - 1) / 175.0;
+	fighter hard = base.me;
+	apply_prey_gate(hard, hits);
+	fighter young = hard;
+	young.level = 5;   // under spot_gate_min_level: the gate does not hold
+	checks.expect(open.eligible && !refused.eligible && refused.why_not == "costs too much HP a kill" && score_target(*prey, nullptr, lenient, 1).eligible
+		&& score_target(*prey, nullptr, hard, 1).why_not == "hits too hard" && score_target(*prey, nullptr, young, 1).eligible,
+		"prey gate: a level-28 bot of 175 HP refuses a giant scorpion when a kill costs more than spot_max_kill_risk or its best hit is over "
+		"spot_max_hit_share of its HP, takes it under the limits, and below spot_gate_min_level the gate does not hold",
+		std::format("kill cost {:.3f} of 175 HP ({:.1f} HP) with the sweep weapon; defaults refuse over {:.2f} and a best hit over {:.2f}", cost,
+			cost * 175.0, config.travel.spot_max_kill_risk, config.travel.spot_max_hit_share));
+
+	// The travel judgement and the arrival's are one function: too_strong, check_prey and score_target agree on the same fighter, a caster
+	// by its spells too
+	const auto agree = [&](const fighter& me, const spell_fit_fn& by_spell)
+	{
+		fighter arrival = me;
+		if (by_spell)
+		{
+			const auto fit = by_spell(*prey);
+			if (fit) arrival = fit->me;
+		}
+		const bool travel = too_strong(*prey, me, {}, by_spell);
+		const prey_check on_arrival = check_prey(*prey, nullptr, arrival, 1, 0);
+		return travel == !on_arrival.score.eligible;
+	};
+	const spell_fit_fn caster = [&judged](const npc_info&)
+	{
+		fighter cast = judged;
+		cast.damage_per_swing = judged.damage_per_swing * 1.5;
+		cast.swing_ms = 1200;
+		return std::optional<spell_fit>(spell_fit{cast, true});
+	};
+	checks.expect(agree(judged, {}) && agree(lenient, {}) && agree(hard, {}) && agree(judged, caster) && agree(lenient, caster) && agree(hard, caster)
+		&& too_strong(*prey, judged, {}) && !too_strong(*prey, lenient, {}),
+		"prey gate: the spot ranking's too_strong and the hunt's check_prey agree on a giant scorpion for the same fighter, by weapon or by spell");
+
+	// A spot of scorpions loses to a safe spot on the same map when the gate refuses them, and is open when it does not
+	travel_settings refusing = config.travel;
+	refusing.spot_max_hit_share = 0.0;
+	refusing.spot_max_kill_risk = cost * 0.9;
+	refusing.spot_gate_min_level = 10;
+	fighter applied;
+	apply_prey_gate(applied, refusing);
+	checks.expect(applied.max_hit_share == 0.0 && applied.max_kill_risk == refusing.spot_max_kill_risk && applied.gate_min_level == 10,
+		"prey gate: apply_prey_gate copies the three limits onto a fighter");
+	const std::vector<hunting_spot>& spots = catalogue.spots();
+	std::optional<std::pair<hunting_spot, hunting_spot>> pair;
+	for (const hunting_spot& scorpions : spots)
+	{
+		if (pair || scorpions.random_cell || scorpions.npc_config_id != scorpion) continue;
+		const std::vector<hunting_spot> alone{scorpions};
+		if (!rank_spots(config.travel, data, alone, base)[0].eligible) continue;
+		for (const hunting_spot& safe : spots)
+		{
+			if (safe.map != scorpions.map || safe.random_cell || safe.npc_config_id == scorpion) continue;
+			travel_input gated = base;
+			apply_prey_gate(gated.me, refusing);
+			const std::vector<hunting_spot> both{scorpions, safe};
+			const std::vector<spot_rank> judged = rank_spots(config.travel, data, both, gated);
+			if (!judged[0].eligible && judged[1].eligible)
+			{
+				pair = std::pair{scorpions, safe};
+				break;
+			}
+		}
+	}
+	bool loses = false;
+	bool open_ungated = false;
+	std::string where = "no scorpion spot with a safe neighbour on its map";
+	if (pair)
+	{
+		const std::vector<hunting_spot> both{pair->first, pair->second};
+		const std::vector<spot_rank> without = rank_spots(config.travel, data, both, base);
+		travel_input gated = base;
+		apply_prey_gate(gated.me, refusing);
+		const std::vector<spot_rank> with = rank_spots(config.travel, data, both, gated);
+		std::mt19937 random(11);
+		const auto pick = pick_spot(with, 0.0, random);
+		loses = !with[0].eligible && with[1].eligible && pick && *pick == 1;
+		open_ungated = without[0].eligible;
+		where = std::format("{} {} vs {}: {}", pair->first.map, pair->first.key(), pair->second.key(), std::string(with[0].why_not));
+	}
+	checks.expect(loses && open_ungated, "prey gate: a scorpion spot the gate refuses is not chosen over a safe spot on its map, and is open with no gate", where);
+
+	// Nowhere open under the gate (a weak bot, 40 HP, only scorpions to hunt): the ranking falls back to the old rules and opens it
+	if (pair)
+	{
+		const std::vector<hunting_spot> lone{pair->first};
+		travel_input weak = base;
+		weak.me.max_hp = 40;
+		weak.me.hp = 40;
+		const double weak_cost = score_target(*prey, nullptr, weak.me, 1).risk;
+		travel_settings tight = config.travel;
+		tight.spot_max_hit_share = 0.0;
+		tight.spot_max_kill_risk = std::max(weak_cost * 0.5, 0.001);
+		apply_prey_gate(weak.me, tight);
+		const bool refused_here = !score_target(*prey, nullptr, weak.me, 1).eligible;
+		const spot_rank& only = rank_spots(config.travel, data, lone, weak)[0];
+		checks.expect(refused_here && only.eligible, "prey gate: a gated weak bot the gate leaves nowhere to hunt still gets a spot, by the old rules",
+			std::format("scorpion refused: {}, spot {}: {}", refused_here, lone[0].key(), only.eligible ? std::string("open") : std::string(only.why_not)));
+		// The hunt there does not gate its prey (else it refuses every target, leaves and picks the same spot again); a normal pick does
+		travel_settings on = config.travel;
+		on.spot_max_kill_risk = cost * 0.9;   // the 175 HP bot's own limit: the scorpion is refused with the gate and taken without it
+		on.spot_max_hit_share = 0.0;
+		fighter at_spot = base.me;
+		at_spot.max_kill_risk = at_spot.max_hit_share = 0.0;
+		hunt_task::set_prey_gate(at_spot, on, only.gate_dropped);
+		fighter normal_visit = at_spot;
+		hunt_task::set_prey_gate(normal_visit, on, false);
+		checks.expect(only.gate_dropped && score_target(*prey, nullptr, at_spot, 1).eligible && !score_target(*prey, nullptr, normal_visit, 1).eligible
+			&& !rank_spots(config.travel, data, std::vector<hunting_spot>{pair->second}, base)[0].gate_dropped,
+			"prey gate: a hunt started from a last-resort pick does not gate its prey, and a normal pick's does");
+	}
+
+	// Deaths: N recent deaths at a spot lose it to a safe one; a killer's kind weighs on every spot of its map it roams to; old-level deaths weigh less
+	const travel_settings& travel = config.travel;
+	const death_weighting rules{28, travel.death_level_band, travel.death_old_level_share, travel.death_map_kind_share, travel.death_map_share};
+	std::optional<std::pair<std::size_t, std::size_t>> two;
+	travel_input plain = sweep_input(data, config, "aresden", 28, false);
+	const std::vector<spot_rank> ranked = rank_spots(travel, data, spots, plain);
+	for (std::size_t i = 0; !two && i < ranked.size(); ++i)
+	{
+		if (!ranked[i].eligible) continue;
+		for (std::size_t j = 0; j < ranked.size(); ++j)
+		{
+			if (j != i && ranked[j].eligible && ranked[j].score > 0.0 && ranked[j].score < ranked[i].score * 3.0 && spots[j].map != spots[i].map)
+			{
+				two = std::pair{i, j};
+				break;
+			}
+		}
+	}
+	bool deaths_lose = false;
+	std::string deaths_detail = "no two comparable open spots";
+	if (two)
+	{
+		const hunting_spot& usual = spots[two->first];
+		const std::vector<death_record> recent(3, death_record{usual.map, usual.x + usual.width / 2, usual.y + usual.height / 2, "npc.x.name", 28, 0.0,
+			usual.npc_config_id, 0});
+		plain.deaths = &recent;
+		const std::vector<spot_rank> after = rank_spots(travel, data, spots, plain);
+		int picked_back = 0;
+		for (std::uint32_t seed = 1; seed <= 40; ++seed)
+		{
+			std::mt19937 draw(seed);
+			const auto chosen = pick_spot(after, 0.0, draw);
+			if (chosen && *chosen == two->first) ++picked_back;
+		}
+		deaths_lose = picked_back == 0 && after[two->first].death_factor < 0.02;
+		deaths_detail = std::format("{} with 3 deaths: factor {:.4f}, picked {} of 40", usual.key(), after[two->first].death_factor, picked_back);
+	}
+	checks.expect(deaths_lose, "death memory: a spot with 3 recent deaths is never chosen over a safe spot", deaths_detail);
+
+	// A kind that killed it on 2ndmiddle weighs on its spots there wherever the death was, and on no other map
+	const hunting_spot* roamed = nullptr;
+	int kind = -1;
+	for (const hunting_spot& spot : spots)
+	{
+		if (roamed || spot.map != "2ndmiddle") continue;
+		for (const mix_entry& entry : spot.mix)
+		{
+			if (entry.roaming) kind = entry.npc_config_id;
+			if (entry.roaming) break;
+		}
+		if (kind >= 0) roamed = &spot;
+	}
+	if (roamed)
+	{
+		const std::vector<death_record> killed{{roamed->map, 0, 0, "npc.x.name", 28, 0.0, kind, 0}};
+		const std::vector<hunting_spot> one{*roamed};
+		const std::vector<double> with_kind = spot_death_factors(one, killed, 0.0, 0.5, rules);
+		const death_weighting off{28, travel.death_level_band, travel.death_old_level_share, 0.0, 0.0};
+		const std::vector<double> without_kind = spot_death_factors(one, killed, 0.0, 0.5, off);
+		hunting_spot elsewhere = *roamed;
+		elsewhere.map = "arefarm";
+		const std::vector<double> other_map = spot_death_factors({elsewhere}, killed, 0.0, 0.5, rules);
+		std::vector<death_record> weaker = killed;
+		weaker[0].level = 28 - travel.death_level_band;
+		const std::vector<double> old_level = spot_death_factors(one, weaker, 0.0, 0.5, rules);
+		checks.expect(with_kind[0] < 0.2 && without_kind[0] == 1.0 && other_map[0] > with_kind[0] && old_level[0] > with_kind[0] && old_level[0] < 1.0,
+			"death memory: a death by a kind about a spot weighs on it though the death was far away (death_map_kind_share, death_map_share), not on "
+			"another map's spots, and a death as a bot death_level_band levels weaker counts death_old_level_share of itself",
+			std::format("{} kind {}: factor {:.3f} (keys off {:.3f}, other map {:.3f}, weaker bot {:.3f})", roamed->key(), kind, with_kind[0],
+				without_kind[0], other_map[0], old_level[0]));
+	}
+	else checks.expect(false, "death memory: a spot on 2ndmiddle has a roaming kind");
 }
 
 static void check_william(check_list& checks, const game_data& data)
@@ -4743,6 +4964,27 @@ static void check_hunt_config(check_list& checks, const std::filesystem::path& c
 		&& !bad_leash && !bad_losses && !bad_contest && !bad_crowd_players && !bad_penalty && !bad_memory, "hunt config (HH-0740): missing leash, "
 		"contest and crowd keys load 12 tiles, 2 losses, 2 tiles, 4 players in 6 tiles, 6 players, a 0.6 penalty for 20 min; tuned ones are read; "
 		"a leash of 201, 0 losses, a contest of 7, 0 crowd players, a penalty of 3.5 or a memory of 0 fail the load");
+	// HH-0729: the prey gate and death keys
+	const auto gate_tuned = load("{\"travel\": {\"spot_max_hit_share\": 0.4, \"spot_max_kill_risk\": 0.2, \"spot_gate_min_level\": 20, "
+		"\"spot_strong_kind_share\": 0.2, \"death_map_kind_share\": 1.0, \"death_map_share\": 0.2, \"death_level_band\": 5, \"death_old_level_share\": 0.5}}");
+	const auto bad_hit_share = load("{\"travel\": {\"spot_max_hit_share\": 1.5}}");
+	const auto bad_kill_risk = load("{\"travel\": {\"spot_max_kill_risk\": -0.1}}");
+	const auto bad_gate_level = load("{\"travel\": {\"spot_gate_min_level\": 0}}");
+	const auto bad_old_share = load("{\"travel\": {\"death_old_level_share\": 2.0}}");
+	const auto bad_strong_share = load("{\"travel\": {\"spot_strong_kind_share\": 1.5}}");
+	const auto bad_map_kind = load("{\"travel\": {\"death_map_kind_share\": 2.5}}");
+	const auto bad_map_share = load("{\"travel\": {\"death_map_share\": -0.1}}");
+	const auto bad_band = load("{\"travel\": {\"death_level_band\": 201}}");
+	const bool gate_defaults = missing && missing->travel.spot_max_hit_share == 0.3 && missing->travel.spot_max_kill_risk == 0.6
+		&& missing->travel.spot_gate_min_level == 10 && missing->travel.spot_strong_kind_share == 0.1 && missing->travel.death_map_kind_share == 0.5
+		&& missing->travel.death_map_share == 0.1 && missing->travel.death_level_band == 10 && missing->travel.death_old_level_share == 0.3;
+	checks.expect(gate_defaults && gate_tuned && gate_tuned->travel.spot_max_hit_share == 0.4 && gate_tuned->travel.spot_max_kill_risk == 0.2
+		&& gate_tuned->travel.spot_gate_min_level == 20 && gate_tuned->travel.spot_strong_kind_share == 0.2 && gate_tuned->travel.death_map_kind_share == 1.0
+		&& gate_tuned->travel.death_map_share == 0.2 && gate_tuned->travel.death_level_band == 5 && gate_tuned->travel.death_old_level_share == 0.5
+		&& !bad_hit_share && !bad_kill_risk && !bad_gate_level && !bad_old_share && !bad_strong_share && !bad_map_kind && !bad_map_share
+		&& !bad_band, "travel config (HH-0729): missing prey gate and death keys load "
+		"0.3, 0.6, level 10, 0.1, 0.5, 0.1, 10 levels, 0.3; tuned ones are read; a hit share of 1.5, a kill risk under 0, a gate level of 0 or an "
+		"old-level share of 2 fail the load");
 	std::filesystem::remove(dir / "bots.json", ec);
 	std::filesystem::remove(dir, ec);
 }
@@ -4828,6 +5070,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_spot_catalogue(checks, catalogue);
 		check_spot_choice(checks, *data, config, catalogue);
 		check_spot_danger(checks, *data, config, catalogue);
+		check_spot_gate(checks, *data, config, catalogue);
 		check_travel_sweep(checks, *data, config, catalogue);
 		check_caster_sweep(checks, *data, config, catalogue);
 		check_travel_learning(checks, *data, config, catalogue);

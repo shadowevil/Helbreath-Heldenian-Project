@@ -1,7 +1,7 @@
 {
   "id": "HH-0729",
   "summary": "Bots: spot gating by level and HP against the monster's best hit (scorpion deaths)",
-  "status": "open",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:37:40Z",
-  "updated": "2026-12-07T21:49:29Z",
+  "updated": "2026-12-08T00:55:57Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,49 @@
       "HH-0707"
     ]
   },
-  "body": "11 of 21 deaths in 40 min were giant scorpions (`elvfarm` 5, `arefarm` 2, `aresden` 2, `elvine` 2), for example `15:06:23 bot-000003 arefarm (146,203) hp was 1`. 2ndmiddle killed 4 (helhound 3, troll 1) in 9 visits, 9.3 min, 16 potions. The bots refuse after arriving: 98 \"will not fight giant_scorpion: too hurt\", 64 \"too risky\", 40 \"hit by giant_scorpion and will not fight it\" (about 200 refuse-and-leave events, measured).\n\nFix: gate a spot on level and max HP against the monster's best hit before walking there, and let measured deaths outweigh the prior. Keys in bots.json (d-167). Code: spot eligibility, `bot_spots.cpp` (guess).\n\n**Done when:** refuse-and-leave events at scorpion spots and scorpion deaths both fall in a side-server run.\n\nSource: researcher scan of the side server bot logs 14:53-15:33, 2026-12-07 (`.claude/scratch/researcher/side/*.f.log`); user rulings in chat the same day.\n\n**Feed evidence, 2026-12-07 (researcher):** scorpions are 20 of 42 deaths (elvfarm 10, arefarm 5), 15.9 damage taken per kill vs 0.5-3.6 for ants, rabbits, slimes, snakes; 250 retreat leaves on scorpions. 2ndmiddle scores as safe (danger 17-18%, prior 64-66k exp/h, 30 plans) but killed 6 of 42 (5 helhound, 1 troll), visits 0.5-1.4 min with 0-2 kills: seed danger from killers seen on the map and add a level margin for deep maps.\n"
+  "body": "11 of 21 deaths in 40 min were giant scorpions (`elvfarm` 5, `arefarm` 2, `aresden` 2, `elvine` 2), for example `15:06:23 bot-000003 arefarm (146,203) hp was 1`. 2ndmiddle killed 4 (helhound 3, troll 1) in 9 visits, 9.3 min, 16 potions. The bots refuse after arriving: 98 \"will not fight giant_scorpion: too hurt\", 64 \"too risky\", 40 \"hit by giant_scorpion and will not fight it\" (about 200 refuse-and-leave events, measured).\n\nFix: gate a spot on level and max HP against the monster's best hit before walking there, and let measured deaths outweigh the prior. Keys in bots.json (d-167). Code: spot eligibility, `bot_spots.cpp` (guess).\n\n**Done when:** refuse-and-leave events at scorpion spots and scorpion deaths both fall in a side-server run.\n\nSource: researcher scan of the side server bot logs 14:53-15:33, 2026-12-07 (`.claude/scratch/researcher/side/*.f.log`); user rulings in chat the same day.\n\n**Feed evidence, 2026-12-07 (researcher):** scorpions are 20 of 42 deaths (elvfarm 10, arefarm 5), 15.9 damage taken per kill vs 0.5-3.6 for ants, rabbits, slimes, snakes; 250 retreat leaves on scorpions. 2ndmiddle scores as safe (danger 17-18%, prior 64-66k exp/h, 30 plans) but killed 6 of 42 (5 helhound, 1 troll), visits 0.5-1.4 min with 0-2 kills: seed danger from killers seen on the map and add a level margin for deep maps.\n\n**Review, 2026-12-07 19:2x:** passed after three rounds (real last-resort ranking with the gate off, no gate before stats arrive, the last-resort visit hunts ungated so no travel/arrival loop). Brain checks 763/763. Gate defaults loose: `spot_max_kill_risk` near 0.1-0.15 would bite scorpions but closes d1 maps to weak casters; tune live. No monster level in the data, so no level margin.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Bots stop choosing spots whose monsters out-hit them; measured deaths outweigh the prior",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Editor gates spots on level/HP vs best hit and seeds danger from deaths (bots.json keys)",
+          "status": "done",
+          "started": "2026-12-08T00:49:28Z",
+          "done": "2026-12-08T00:49:28Z"
+        },
+        {
+          "id": "S2",
+          "title": "Brain checks pass, build clean",
+          "status": "done",
+          "started": "2026-12-08T00:49:29Z",
+          "done": "2026-12-08T00:49:29Z"
+        },
+        {
+          "id": "S3",
+          "title": "Read-only review passes",
+          "status": "done",
+          "started": "2026-12-08T00:55:57Z",
+          "done": "2026-12-08T00:55:57Z"
+        },
+        {
+          "id": "S4",
+          "title": "Commit and swap in",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Live check: scorpion and 2ndmiddle deaths and refuse-and-leave fall",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

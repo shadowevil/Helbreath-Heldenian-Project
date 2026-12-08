@@ -60,13 +60,19 @@ static std::string item_name(const game_data& data, int item_id)
 	return item ? item->name : std::format("item {}", item_id);
 }
 
-hunt_task::hunt_task(task_context& context, hunting_spot spot, bot_time duration_ms, int depth)
+hunt_task::hunt_task(task_context& context, hunting_spot spot, bot_time duration_ms, int depth, bool gate_dropped)
 	: m_depth(depth)
 	, m_spot(std::move(spot))
+	, m_gate_dropped(gate_dropped)
 	, m_duration_ms(duration_ms)
 	, m_seen_deaths(context.session.deaths())
 	, m_cannot_carry_before(context.session.character().cannot_carry)
 {
+}
+
+void hunt_task::set_prey_gate(fighter& me, const travel_settings& settings, bool gate_dropped)
+{
+	if (!gate_dropped) apply_prey_gate(me, settings);
 }
 
 std::unique_ptr<hunt_task> hunt_task::defend(task_context& context, const leg_bounds& walk_bounds)
@@ -1083,6 +1089,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	me.damage_per_swing = arm.damage;
 	me.swing_ms = arm.swing_ms + (swing_jitter_min_ms + swing_jitter_max_ms) / 2;
 	me.caution = context.brain.knowledge().traits().caution;
+	set_prey_gate(me, context.config.travel, m_gate_dropped);
 
 	// A caster scores each monster by its best spell for it (HH-0668)
 	const magic_settings& magic = context.config.magic;
@@ -1241,6 +1248,8 @@ bool hunt_task::scan(task_context& context, bot_time now)
 			}
 			mana_factor = by_cast->mana_factor;
 		}
+		// The prey gate is for new prey: what hits the bot, or a defence, is fought as before (a refusal would only add escapes, HH-0729)
+		if (hitter || attacker || m_defend || boxed) mine.max_hit_share = mine.max_kill_risk = 0.0;
 		const prey_check check = check_prey(*info, learned, mine, distance, others);
 		if (check.held_back_by_hp) ++held_back;
 		if (!(check.score.eligible || boxed))

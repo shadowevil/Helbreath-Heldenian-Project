@@ -140,7 +140,13 @@ class hunt_task : public bot_task
 {
 public:
 	/// <summary>A hunt at spot for duration_ms; depth is the spot's doors from the bot's town (the drain limits).</summary>
-	hunt_task(task_context& context, hunting_spot spot, bot_time duration_ms, int depth = 0);
+	/// gate_dropped: the spot was chosen with the prey gate off (rank_spots' last resort), so this visit hunts without it too: a weak bot
+	/// the gate shut out of every spot would otherwise refuse all prey on arrival, leave, and pick the same spot again (HH-0729).
+	hunt_task(task_context& context, hunting_spot spot, bot_time duration_ms, int depth = 0, bool gate_dropped = false);
+
+	/// <summary>Sets the prey gate on the fighter a scan judges prey with, unless the visit's spot was chosen with the gate dropped
+	/// (spot_rank::gate_dropped).</summary>
+	static void set_prey_gate(fighter& me, const travel_settings& settings, bool gate_dropped);
 
 	/// <summary>A defence where the bot stands: fights back at what hits it when it can beat it, else walks away (see remarks), never to
 	/// a tile walk_bounds refuses (an escape's later flight legs, HH-0712).</summary>
@@ -430,6 +436,7 @@ private:
 	int m_zero_hits = 0;                                // landed hits in a row that did no damage
 
 	hunting_spot m_spot;
+	bool m_gate_dropped = false;       // no prey gate this visit (see the constructor)
 	std::vector<danger_zone> m_zones;
 	std::vector<int> m_zone_configs;   // the monsters of the zones: never targeted, wherever they wander
 	std::string m_map;                 // the map the kills and loot below belong to

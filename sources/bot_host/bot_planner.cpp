@@ -142,6 +142,12 @@ target_score score_target(const npc_info& npc, const monster_stats* learned, con
 		score.why_not = "one hit could kill";
 		return score;
 	}
+	const bool gated = me.level >= me.gate_min_level && me.max_hp > 0;   // no stats yet (a login): no gate
+	if (gated && me.max_hit_share > 0.0 && npc.max_damage > me.max_hit_share * std::max(me.max_hp, 1))
+	{
+		score.why_not = "hits too hard";
+		return score;
+	}
 
 	const bool known = learned && learned->samples >= learned_samples;
 	const double hp_mid = (npc.hp_min + npc.hp_max) / 2.0;
@@ -159,6 +165,12 @@ target_score score_target(const npc_info& npc, const monster_stats* learned, con
 	if (score.risk > max_risk)
 	{
 		score.why_not = "too risky";
+		return score;
+	}
+	// The kill's cost as of full HP, so the verdict does not swing with the HP it has now (the travel judgement is at full HP too)
+	if (gated && me.max_kill_risk > 0.0 && score.risk * hp_now / std::max(me.max_hp, 1) > me.max_kill_risk)
+	{
+		score.why_not = "costs too much HP a kill";
 		return score;
 	}
 	const double exp_mid = kill_exp(npc, me.level);

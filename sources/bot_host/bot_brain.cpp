@@ -1189,6 +1189,7 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 	input.me.damage_per_swing = arm.damage;
 	input.me.swing_ms = arm.swing_ms;
 	input.me.caution = traits.caution;
+	apply_prey_gate(input.me, travel);
 	input.location = character.location;
 	input.home_town = town_of(character, context.home_town);
 	input.current_map = nav.map_name();
@@ -1306,7 +1307,7 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 	const int minutes = static_cast<int>(random_between(context.random, 10, 40) * length_scale);
 	log_decision(context, std::format("hunt({} {}) {:.0f} | wander {:.2f}{} ({}, {} min)", spot.key(), what, rank.score, wander_score, note, why,
 		minutes));
-	return std::make_unique<hunt_task>(context, spot, static_cast<bot_time>(std::max(minutes, 5)) * 60000, rank.depth);
+	return std::make_unique<hunt_task>(context, spot, static_cast<bot_time>(std::max(minutes, 5)) * 60000, rank.depth, rank.gate_dropped);
 }
 
 void bot_brain::note_kill(int config_id, int swings, int damage_taken, int hits_taken, bool by_spell)
