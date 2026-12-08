@@ -1047,6 +1047,13 @@ struct exploit_settings
 	                                      // the first kick stops it for the hour, as a kick cannot be refused in advance)
 	int kick_backoff_seconds = 120;       // a finder kicked during a probe starts no probe for this long (10..3600)
 	bool stop_after_proof = true;         // a proven probe stops for the run, for every finder
+	int probe_max_ms = 15000;             // a probe still running this long after its start ends inconclusive, sends or not (1000..600000;
+	                                      // at least reply_timeout_ms)
+	bool relog_confirm = true;            // a persistent proof counts only once it survives a logout and login
+	int relog_timeout_seconds = 900;      // a proof waiting for its relog this long ends inconclusive (60..86400)
+	int journal_max_mb = 50;              // the probe journal is rotated past this size (1..1024)
+	int journal_keep = 5;                 // journal files (files, not runs: a rotated .1 counts) kept at start, this run's included;
+	                                      // older ones are deleted (1..100)
 	std::vector<std::string> disabled_probes;   // probe ids that never run
 };
 

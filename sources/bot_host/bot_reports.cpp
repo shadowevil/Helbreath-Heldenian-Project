@@ -847,12 +847,52 @@ bool refusal_watched(std::string_view reason)
 		&& std::find(settings.ignore_refusals.begin(), settings.ignore_refusals.end(), reason) == settings.ignore_refusals.end();
 }
 
+/// <summary>The topics mute_detectors muted, by account, under their own lock (the book's is not needed for them).</summary>
+struct muted_topics
+{
+	std::mutex mutex;
+	std::map<std::string, std::vector<std::string>, std::less<>> by_account;
+};
+
+static muted_topics& muted_list()
+{
+	static muted_topics list;
+	return list;
+}
+
+void mute_detectors(std::string_view account, std::vector<std::string> topics)
+{
+	muted_topics& list = muted_list();
+	const std::lock_guard lock(list.mutex);
+	list.by_account.insert_or_assign(std::string(account), std::move(topics));
+}
+
+void unmute_detectors(std::string_view account)
+{
+	muted_topics& list = muted_list();
+	const std::lock_guard lock(list.mutex);
+	if (const auto found = list.by_account.find(account); found != list.by_account.end()) list.by_account.erase(found);
+}
+
+bool detector_muted(std::string_view account, std::string_view topic)
+{
+	muted_topics& list = muted_list();
+	const std::lock_guard lock(list.mutex);
+	const auto found = list.by_account.find(account);
+	if (found == list.by_account.end()) return false;
+	return std::any_of(found->second.begin(), found->second.end(), [topic](std::string_view pattern)
+	{
+		return pattern.ends_with('*') ? topic.starts_with(pattern.substr(0, pattern.size() - 1)) : topic == pattern;
+	});
+}
+
 void note_refusal(std::string_view account, report_kind::type kind, std::string_view reason, std::string_view did, std::string_view answer)
 {
 	if (!refusal_watched(reason)) return;
+	const std::string what = std::format("refused:{}", reason);
+	if (detector_muted(account, what)) return;
 	report_book& book = reports();
 	const report_settings& settings = book.settings();
-	const std::string what = std::format("refused:{}", reason);
 	if (!book.repeated(account, what, settings.refusal_repeats, unix_ms_now())) return;
 	const std::string fact = std::format("the server refused {} {} times within {} s: {} ({})", reason, settings.refusal_repeats,
 		settings.repeat_window_seconds, did, answer);
@@ -866,6 +906,7 @@ void note_unanswered(std::string_view account, std::string_view what, std::strin
 	const report_settings& settings = book.settings();
 	if (!settings.detect_unanswered) return;
 	const std::string topic = std::format("unanswered:{}", what);
+	if (detector_muted(account, topic)) return;
 	if (!book.repeated(account, topic, settings.unanswered_repeats, unix_ms_now())) return;
 	const std::string fact = std::format("{} {} requests went unanswered within {} s: {}", settings.unanswered_repeats, what,
 		settings.repeat_window_seconds, did);

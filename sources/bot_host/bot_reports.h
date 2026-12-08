@@ -156,6 +156,17 @@ struct report_flush_guard
 	~report_flush_guard() { reports().close(); }
 };
 
+/// <summary>Mutes some of account's refusal and silence detectors: an exploit finder's probe causes refusals and silences on purpose, so
+/// while one is in flight (and for its reply window after) note_refusal and note_unanswered skip the topics it declared (HH-0757,
+/// safety.md section 5). A topic is a detector's report topic, "refused:&lt;reason&gt;" or "unanswered:&lt;what&gt;"; one ending in '*'
+/// matches by prefix. Replaces the account's earlier list; every other topic, and every other bot, still reports. Thread-safe.</summary>
+/// <tags>reports, detectors, exploit finders</tags>
+void mute_detectors(std::string_view account, std::vector<std::string> topics);
+/// <summary>Ends mute_detectors for account.</summary>
+void unmute_detectors(std::string_view account);
+/// <summary>Whether mute_detectors muted topic for account.</summary>
+bool detector_muted(std::string_view account, std::string_view topic);
+
 /// <summary>Whether note_refusal would count reason (the book on, detect_refusals set, reason not ignored): a hot caller checks it before
 /// formatting what the bot did.</summary>
 bool refusal_watched(std::string_view reason);

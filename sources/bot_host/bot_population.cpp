@@ -394,7 +394,17 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 	}
 	if (agent.finder != finder_role::none && !agent.finder_checked && agent.brain->character_known()) check_finder(agent, session);
 	// A probe starts only outside a fight; one in flight is driven to its verdict either way
-	if (agent.probes && (!fighting || agent.probes->in_flight())) run_probes(agent, session, now);
+	if (agent.probes)
+	{
+		if (!fighting || agent.probes->in_flight()) run_probes(agent, session, now);
+		else agent.probes->settle(now);
+		// A persistent proof is confirmed by a relog: the finder leaves the proper way, and is back first as it is held online
+		if (agent.probes->wants_relog() && !agent.leaving)
+		{
+			agent.leaving = true;
+			hb::logger::log<hb::log_channel::sessions>("{}: leaving to confirm a probe's proof by a relog", session.account());
+		}
+	}
 	if (agent.leave_at_ms && reached(now, *agent.leave_at_ms))
 	{
 		agent.leave_at_ms.reset();
@@ -812,6 +822,8 @@ void bot_population::run_probes(bot_agent& agent, bot_session& session, bot_time
 	if (!m_probe_board) return;
 	if (!session.server_allows_probes())
 	{
+		// A proof left waiting for its relog still ends on time, gate or not
+		agent.probes->expire_relog(session.account(), *m_probe_board, now);
 		if (!m_probe_gate_logged)
 		{
 			m_probe_gate_logged = true;

@@ -727,6 +727,11 @@ static void for_each_exploit_key(settings_type& s, visitor&& visit)
 	visit("max_kicks_per_hour", s.max_kicks_per_hour, 0, 100);
 	visit("kick_backoff_seconds", s.kick_backoff_seconds, 10, 3600);
 	visit("stop_after_proof", s.stop_after_proof, false, true);
+	visit("probe_max_ms", s.probe_max_ms, 1000, 600000);
+	visit("relog_confirm", s.relog_confirm, false, true);
+	visit("relog_timeout_seconds", s.relog_timeout_seconds, 60, 86400);
+	visit("journal_max_mb", s.journal_max_mb, 1, 1024);
+	visit("journal_keep", s.journal_keep, 1, 100);
 }
 
 /// <summary>The shared-learning keys with their ranges (d-167, HH-0699), in one place for writing, reading and checking. dir, a path, is
@@ -1347,6 +1352,10 @@ static bot_config from_json(const ordered_json& root)
 	}
 	const ordered_json exploit = read_section("exploit", config.exploit, [](auto& s, auto&& visit) { for_each_exploit_key(s, visit); });
 	read_key(exploit, "disabled_probes", config.exploit.disabled_probes);
+	if (config.exploit.probe_max_ms < config.exploit.reply_timeout_ms)
+	{
+		bad += std::format("{}exploit.probe_max_ms is under reply_timeout_ms", bad.empty() ? "" : "; ");
+	}
 	if (config.exploit.enabled)
 	{
 		// The finders come from the population's own accounts (bot_population: min(population.max, pool_size) from accounts.start)

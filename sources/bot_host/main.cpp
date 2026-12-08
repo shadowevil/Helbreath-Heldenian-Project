@@ -21,6 +21,7 @@
 #include "bot_config.h"
 #include "bot_clock.h"
 #include "bot_credentials.h"
+#include "bot_exploit.h"
 #include "bot_game_data.h"
 #include "bot_knowledge.h"
 #include "bot_log_channels.h"
@@ -361,6 +362,12 @@ static int run(int argc, char** argv)
 	// The report book (HH-0735): the files already there load, and every way out of run() writes the last changes
 	reports().configure(config->reports, reports_dir);
 	const report_flush_guard flush_reports;
+	// The probe journal and summary (HH-0757) sit beside the reports, and only when the exploit layer is on
+	if (config->exploit.enabled)
+	{
+		journal().configure(reports_dir, static_cast<std::uintmax_t>(config->exploit.journal_max_mb) * 1024 * 1024, config->exploit.journal_keep,
+			unix_ms_now());
+	}
 
 	const int number = parsed->bot_number.value_or(config->accounts.start);
 	if (parsed->once && number >= 1000000)
