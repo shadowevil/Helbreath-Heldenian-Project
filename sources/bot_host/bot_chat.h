@@ -44,18 +44,19 @@ namespace chat_kind
 	};
 }
 
-/// <summary>One line the server relayed: the sender's object id and name, its chat type and text.</summary>
-/// <tags>chat, relay</tags>
+/// <summary>One line the server relayed: the sender's object id and name, its chat type, whether the sender wore the GM tag, and text.</summary>
+/// <tags>chat, relay, game master</tags>
 struct chat_line
 {
 	std::uint16_t sender_id = 0;
 	std::string sender;
 	std::uint8_t kind = chat_kind::local;
+	bool gm = false;   // chat_relay_flag::gm_tag (protocol 21): a GM in GM mode spoke; the text starts after the flags byte, so no line shifts
 	std::string text;
 };
 
-/// <summary>A CommandChatMsg relay (PacketChatRelayHeader, 19 bytes, then the text up to its NUL or the message's end); nullopt when it
-/// is short.</summary>
+/// <summary>A CommandChatMsg relay (PacketChatRelayHeader, 19 bytes with the protocol 21 flags byte, then the text up to its NUL or the
+/// message's end); nullopt when it is short.</summary>
 std::optional<chat_line> parse_chat_relay(const char* data, std::size_t size);
 
 /// <summary>What a line said to a bot asks for.</summary>

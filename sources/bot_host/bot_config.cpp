@@ -708,6 +708,30 @@ static void for_each_party_key(settings_type& s, visitor&& visit)
 	visit("answer_cooldown_seconds", s.answer_cooldown_seconds, 0, 3600);
 }
 
+/// <summary>The /online keys with their ranges (d-167, HH-0678), in one place for writing, reading and checking.</summary>
+/// <tags>bots.json, online list</tags>
+template <typename settings_type, typename visitor>
+static void for_each_online_key(settings_type& s, visitor&& visit)
+{
+	visit("enabled", s.enabled, false, true);
+	visit("cooldown_seconds", s.cooldown_seconds, 30, 86400);
+	visit("max_per_window", s.max_per_window, 1, 20);
+	visit("window_minutes", s.window_minutes, 1, 1440);
+	visit("fresh_seconds", s.fresh_seconds, 10, 86400);
+	visit("reply_wait_seconds", s.reply_wait_seconds, 2, 120);
+	visit("backoff_seconds", s.backoff_seconds, 30, 86400);
+	visit("max_backoff_seconds", s.max_backoff_seconds, 60, 86400);
+	visit("before_party_chance", s.before_party_chance, 0.0, 1.0);
+	visit("before_trade_chance", s.before_trade_chance, 0.0, 1.0);
+	visit("settle_seconds", s.settle_seconds, 1, 30);
+	visit("random_check_seconds", s.random_check_seconds, 30, 86400);
+	visit("random_chance", s.random_chance, 0.0, 1.0);
+	visit("use_list", s.use_list, false, true);
+	visit("trade_min_others", s.trade_min_others, 0, 1000);
+	visit("max_refresh_seconds", s.max_refresh_seconds, 30, 86400);
+	visit("max_list_entries", s.max_list_entries, 100, 200000);
+}
+
 /// <summary>The trade keys with their ranges (d-167, HH-0670), in one place for writing, reading and checking. rarity_source, a word,
 /// is read on its own.</summary>
 /// <tags>bots.json, trade</tags>
@@ -973,6 +997,8 @@ static ordered_json to_json(const bot_config& config)
 	for_each_chat_key(config.chat, [&chat](const char* name, const auto& field, auto, auto) { chat[name] = field; });
 	ordered_json party = ordered_json::object();
 	for_each_party_key(config.party, [&party](const char* name, const auto& field, auto, auto) { party[name] = field; });
+	ordered_json online = ordered_json::object();
+	for_each_online_key(config.online, [&online](const char* name, const auto& field, auto, auto) { online[name] = field; });
 	ordered_json trade = ordered_json::object();
 	for_each_trade_key(config.trade, [&trade](const char* name, const auto& field, auto, auto) { trade[name] = field; });
 	trade["rarity_source"] = config.trade.rarity_source;
@@ -1064,6 +1090,7 @@ static ordered_json to_json(const bot_config& config)
 		{"pvp", pvp},
 		{"chat", chat},
 		{"party", party},
+		{"online", online},
 		{"trade", trade},
 		{"thoughts", thoughts},
 		{"perf", perf},
@@ -1410,6 +1437,11 @@ static bot_config from_json(const ordered_json& root)
 	if (config.party.answer_delay_min_ms > config.party.answer_delay_max_ms)
 	{
 		bad += std::format("{}party.answer_delay_min_ms is above answer_delay_max_ms", bad.empty() ? "" : "; ");
+	}
+	read_section("online", config.online, [](auto& s, auto&& visit) { for_each_online_key(s, visit); });
+	if (config.online.max_backoff_seconds < config.online.backoff_seconds)
+	{
+		bad += std::format("{}online.max_backoff_seconds is below backoff_seconds", bad.empty() ? "" : "; ");
 	}
 	const ordered_json trade = read_section("trade", config.trade, [](auto& s, auto&& visit) { for_each_trade_key(s, visit); });
 	read_key(trade, "rarity_source", config.trade.rarity_source);

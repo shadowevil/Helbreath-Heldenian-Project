@@ -9,6 +9,7 @@
 #include "bot_errands.h"
 #include "bot_intelligence.h"
 #include "bot_knowledge.h"
+#include "bot_online.h"
 #include "bot_party.h"
 #include "bot_trade.h"
 #include <cstddef>
@@ -37,10 +38,11 @@ struct social_inbox
 	std::optional<std::string> whisper_mode;   // WhisperModeOn's name, not yet taken
 	party_state party;
 	exchange_state exchange;
+	online_view online;   // the /online list (HH-0678)
 
 	/// <summary>A CommandChatMsg relay; the bot's own echo (own_id) is dropped.</summary>
 	void on_chat(const char* data, std::size_t size, std::uint16_t own_id);
-	/// <summary>A Notify: the party's, the trade's and WhisperModeOn; true when it was one of them.</summary>
+	/// <summary>A Notify: the party's, the trade's, the /online list's and WhisperModeOn; true when it was one of them.</summary>
 	bool on_notify(std::uint16_t code, const char* data, std::size_t size, std::string_view own_name);
 	void reset();
 };
@@ -116,6 +118,7 @@ public:
 	chat_driver& chat() { return m_chat; }
 	party_driver& party() { return m_party; }
 	trade_driver& trade() { return m_trade; }
+	online_driver& online() { return m_online; }
 
 	/// <summary>The sale it advertised, while it stands and the item is still in its slot; else cleared.</summary>
 	const std::optional<trade_ad>& sale(const bot_character& character, bot_time now);
@@ -151,6 +154,7 @@ private:
 	chat_driver m_chat;
 	party_driver m_party;
 	trade_driver m_trade;
+	online_driver m_online;
 	std::optional<trade_ad> m_sale;
 	std::optional<trade_ad> m_purchase;
 	hold_ledger m_hold;

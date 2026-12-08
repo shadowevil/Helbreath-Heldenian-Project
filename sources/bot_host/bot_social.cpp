@@ -42,6 +42,12 @@ bool social_inbox::on_notify(std::uint16_t code, const char* data, std::size_t s
 	case net::Notify::WhisperModeOn:
 		if (const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyPlayerNotOnGame>(data, size)) whisper_mode = read_fixed(notify->name);
 		return true;
+	case net::Notify::OnlineList:
+		online.on_list(data, size, now_ms());
+		return true;
+	case net::Notify::OnlineListDelta:
+		online.on_delta(data, size);
+		return true;
 	default:
 		return false;
 	}
@@ -87,6 +93,7 @@ void bot_social::reset()
 	m_chat.reset();
 	m_party.reset();
 	m_trade.reset();
+	m_online.reset();
 	m_sale.reset();
 	m_purchase.reset();
 	m_hold.clear();
@@ -114,6 +121,7 @@ void bot_social::update(bot_session& session, const bot_config& config, const ga
 	// Held: the weapon stays away (set_combat_mode paces its own toggles and sends nothing once the mode reads off)
 	if (holding(now) && !fighting && session.character().combat_mode != false) session.set_combat_mode(false);   // on or unknown
 	m_trade.update(tick);
+	m_online.update(tick);
 	m_party.update(tick);
 	m_chat.update(tick);
 }

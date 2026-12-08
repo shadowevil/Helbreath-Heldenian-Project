@@ -941,6 +941,34 @@ struct party_settings
 	int answer_cooldown_seconds = 120;     // an ask from a player it answered within this is declined at once, with no hold (0..3600)
 };
 
+/// <summary>/online (HH-0678, d-175: bots use it as players do): before it looks for a party or a trade partner when its list is old, and
+/// now and then at random. Each key has its range; a value outside it fails the load (d-167).</summary>
+/// <tags>bots.json, online list, rate limit</tags>
+/// <remarks>The server never refuses /online: a call inside its cooldown is dropped silently. An unanswered one (no complete list within
+/// reply_wait_seconds) is noted and backed off (backoff_seconds, doubling per miss up to max_backoff_seconds), never resent in a loop.
+/// The bot's own gate (cooldown_seconds, max_per_window within window_minutes) holds whatever draws a request, and the server's
+/// refresh time is a floor under the cooldown. A list younger than fresh_seconds is used as it is, with no new request.</remarks>
+struct online_settings
+{
+	bool enabled = true;
+	int cooldown_seconds = 300;            // one bot asks no sooner after its last request (the server's own refresh time is a floor) (30..86400)
+	int max_per_window = 3;                // requests within window_minutes (1..20)
+	int window_minutes = 60;               // (1..1440)
+	int fresh_seconds = 600;               // a list this young is used as it is: no request before a party check or a trade shout (10..86400)
+	int reply_wait_seconds = 10;           // no complete list this long after a request: unanswered (2..120)
+	int backoff_seconds = 900;             // after an unanswered request, the first back-off; each miss in a row doubles it (30..86400)
+	int max_backoff_seconds = 7200;        // (60..86400)
+	double before_party_chance = 0.5;      // at a party check with an old list, times sociability (0..1)
+	double before_trade_chance = 0.4;      // before a sell or buy shout with an old list, times chattiness (0..1)
+	int settle_seconds = 4;                // the check or shout waits this long for the answer after a request (1..30)
+	int random_check_seconds = 300;        // how often it considers looking for no reason (30..86400)
+	double random_chance = 0.05;           // at that check, times sociability (0..1)
+	bool use_list = true;                  // a fresh list is used: a party check passes over a GM-tagged player, a shout keeps to trade_min_others (off: it is only read)
+	int trade_min_others = 1;              // a sell or buy shout waits when a fresh list shows fewer other players than this (0..1000)
+	int max_refresh_seconds = 3600;        // the longest server refresh time the gate honours: a larger (forged) value is cut to it (30..86400)
+	int max_list_entries = 20000;          // a list longer than this is dropped whole (100..200000)
+};
+
 /// <summary>Trades (HH-0670, d-179): gifts and fair deals. Value = usefulness to a player (the items row's price, worn down by
 /// durability) times 1 + rarity_weight x rarity, times own_use_factor when the bot can use it. Each key has its range; a value outside it
 /// fails the load with one line per bad key.</summary>
@@ -1182,6 +1210,7 @@ struct bot_config
 	pvp_settings pvp;
 	chat_settings chat;
 	party_settings party;
+	online_settings online;
 	trade_settings trade;
 	thought_settings thoughts;
 	perf_settings perf;

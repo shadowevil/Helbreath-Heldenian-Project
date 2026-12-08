@@ -6,6 +6,7 @@
 #include "bot_errands.h"
 #include "bot_game_data.h"
 #include "bot_intelligence.h"
+#include "bot_online.h"
 #include "bot_party.h"
 #include "bot_social.h"
 #include "bot_survival.h"
@@ -21,6 +22,7 @@
 #include <fstream>
 #include <random>
 #include <system_error>
+#include <tuple>
 #include <vector>
 
 namespace hb::bot_host
@@ -669,8 +671,273 @@ static void check_social_intelligence(check_list& checks, const bot_config& conf
 		"stream and never slip");
 }
 
+/// <summary>One OnlineList page of plain entries (name, side, flags), built from the shared structs.</summary>
+static std::vector<char> online_page(std::uint8_t page_flags, std::uint32_t refresh_ms,
+	const std::vector<std::tuple<std::string, std::uint8_t, std::uint8_t>>& entries, bool detail = false)
+{
+	auto head = social_notify<hb::net::PacketNotifyOnlineList>(net::Notify::OnlineList);
+	head.count = static_cast<std::uint16_t>(entries.size());
+	head.flags = static_cast<std::uint8_t>(page_flags | (detail ? hb::net::online_list_flag::detail : 0));
+	head.refresh_ms = refresh_ms;
+	std::vector<char> bytes = packet_bytes(head);
+	for (const auto& [name, side, flags] : entries)
+	{
+		hb::net::PacketOnlineListDetailEntry full{};
+		write_fixed(full.entry.name, name);
+		full.entry.side = side;
+		full.entry.flags = flags;
+		full.level = 120;
+		const std::vector<char> entry = detail ? packet_bytes(full) : packet_bytes(full.entry);
+		bytes.insert(bytes.end(), entry.begin(), entry.end());
+	}
+	return bytes;
+}
+
+static std::vector<char> online_delta(std::uint8_t op, std::string_view name, std::uint8_t side, std::uint8_t flags)
+{
+	auto delta = social_notify<hb::net::PacketNotifyOnlineListDelta>(net::Notify::OnlineListDelta);
+	delta.op = op;
+	write_fixed(delta.entry.name, name);
+	delta.entry.side = side;
+	delta.entry.flags = flags;
+	return packet_bytes(delta);
+}
+
+/// <summary>HH-0678: the OnlineList parse round-trips the shared structs (plain, detail, paged, cut), deltas follow the client's rules.</summary>
+static void check_online_list(check_list& checks)
+{
+	namespace flag = hb::net::online_list_flag;
+	namespace entry_flag = hb::net::online_entry_flag;
+	using entries_type = std::vector<std::tuple<std::string, std::uint8_t, std::uint8_t>>;
+	const entries_type three{{"Alwen", 1, 0}, {"Brin", 2, entry_flag::gm_tag}, {"Cato", 0, 0}};
+
+	online_view view;
+	const auto page = online_page(flag::first_page | flag::last_page, 30000, three);
+	const bool complete = view.on_list(page.data(), page.size(), 5000);
+	const online_player* brin = view.find("BRIN");
+	const bool read = complete && view.has_list() && view.players().size() == 3 && view.received_ms() == 5000 && view.refresh_ms() == 30000
+		&& view.players()[0].name == "Alwen" && view.players()[0].side == "aresden" && view.players()[2].side == "none"
+		&& brin && brin->side == "elvine" && brin->gm_tag && !brin->admin_invisible && view.others("alwen") == 2;
+	checks.expect(read, "online: an OnlineList page built from the shared structs is read back: names, sides, GM tag, the server's refresh time");
+
+	// The GM detail stride: each entry is a PacketOnlineListDetailEntry, still read by its first bytes
+	online_view detailed;
+	const auto detail_page = online_page(flag::first_page | flag::last_page, 15000, three, true);
+	const bool detail_read = detailed.on_list(detail_page.data(), detail_page.size(), 1) && detailed.players().size() == 3
+		&& detailed.players()[1].name == "Brin" && detailed.players()[1].gm_tag && detailed.players()[2].name == "Cato"
+		&& detail_page.size() == sizeof(hb::net::PacketNotifyOnlineList) + 3 * sizeof(hb::net::PacketOnlineListDetailEntry);
+	checks.expect(detail_read, "online: a GM detail page (the wider entry) is read by its stride");
+
+	// A list in pages replaces the old one only at its last page; a cut page changes nothing
+	online_view paged;
+	paged.on_list(page.data(), page.size(), 100);
+	const auto first = online_page(flag::first_page, 30000, {{"Dov", 1, 0}});
+	const auto last = online_page(flag::last_page, 30000, {{"Elm", 2, 0}});
+	const bool first_done = paged.on_list(first.data(), first.size(), 200);
+	const bool old_stands = paged.players().size() == 3 && paged.received_ms() == 100;
+	const bool last_done = paged.on_list(last.data(), last.size(), 300);
+	const bool replaced = paged.players().size() == 2 && paged.players()[0].name == "Dov" && paged.players()[1].name == "Elm" && paged.received_ms() == 300;
+	const bool cut = !paged.on_list(page.data(), page.size() - 3, 400) && !paged.on_list(page.data(), 4, 400) && paged.received_ms() == 300;
+	checks.expect(!first_done && old_stands && last_done && replaced && cut && paged.lists() == 2,
+		"online: a paged list replaces the old one at its last page only, and a short or cut message is ignored");
+
+	// Deltas: ignored before a list, then join, change and leave as the client's dialog applies them
+	online_view live;
+	const auto joined = online_delta(hb::net::online_delta_op::joined, "Fay", 1, 0);
+	const bool early = !live.on_delta(joined.data(), joined.size());
+	live.on_list(page.data(), page.size(), 1);
+	const bool added = live.on_delta(joined.data(), joined.size()) && live.players().size() == 4 && live.find("fay") && live.find("Fay")->side == "aresden";
+	const auto changed = online_delta(hb::net::online_delta_op::changed, "Alwen", 2, entry_flag::gm_tag);
+	const bool updated = live.on_delta(changed.data(), changed.size()) && live.find("Alwen")->side == "elvine" && live.find("Alwen")->gm_tag
+		&& live.players().size() == 4;
+	const auto left = online_delta(hb::net::online_delta_op::left, "Cato", 0, 0);
+	const bool removed = live.on_delta(left.data(), left.size()) && !live.find("Cato") && live.players().size() == 3;
+	const bool unknown_left = !live.on_delta(left.data(), left.size());
+	checks.expect(early && added && updated && removed && unknown_left, "online: a delta before the first list is ignored; then joined adds, changed updates and left removes");
+
+	// A count the bytes cannot hold (the detail flag widens each entry), an undefined delta op and a list past the limit change nothing
+	std::vector<char> wide = page;
+	hb::net::PacketCast<hb::net::PacketNotifyOnlineList>(wide.data(), wide.size())->flags |= flag::detail;
+	online_view guarded;
+	guarded.on_list(page.data(), page.size(), 10);
+	const bool count_refused = !guarded.on_list(wide.data(), wide.size(), 20) && guarded.received_ms() == 10 && guarded.players().size() == 3;
+	bool ops_ignored = true;
+	for (const std::uint8_t op : {0, 4, 9, 255})
+	{
+		const auto odd = online_delta(op, "Zed", 1, 0);
+		ops_ignored = ops_ignored && !guarded.on_delta(odd.data(), odd.size()) && !guarded.find("Zed") && guarded.players().size() == 3;
+	}
+	checks.expect(count_refused && ops_ignored, "online: a count the message cannot hold (detail flag set) and a delta op other than 1, 2, 3 are ignored");
+
+	online_view limited;
+	limited.set_limit(2);
+	const auto big_first = online_page(flag::first_page, 30000, three);
+	const auto big_last = online_page(flag::last_page, 30000, {{"Gus", 1, 0}});
+	const bool over = !limited.on_list(big_first.data(), big_first.size(), 1) && !limited.on_list(big_last.data(), big_last.size(), 2) && !limited.has_list();
+	limited.on_list(page.data(), page.size(), 3);   // 3 entries in one page: over the limit too
+	const auto two = online_page(flag::first_page | flag::last_page, 30000, {{"Hal", 1, 0}, {"Ivo", 2, 0}});
+	const bool under = limited.on_list(two.data(), two.size(), 4) && limited.players().size() == 2;
+	checks.expect(over && !limited.find("Gus") && under, "online: a list past online.max_list_entries is dropped whole, its later pages too; the next list within it is read");
+
+	// The inbox routes both codes and the session's reset forgets the list
+	social_inbox inbox;
+	inbox.on_notify(net::Notify::OnlineList, page.data(), page.size(), "Alwen");
+	const bool routed = inbox.online.has_list() && inbox.online.players().size() == 3;
+	inbox.reset();
+	checks.expect(routed && !inbox.online.has_list(), "online: the inbox takes the list from the notify and forgets it at a relog");
+}
+
+/// <summary>HH-0678: the protocol 21 chat relay (the 19-byte header with its flags byte) reads without shifting a line.</summary>
+static void check_chat_relay_flag(check_list& checks)
+{
+	const auto relay = [](std::uint8_t flags, std::string_view text)
+	{
+		hb::net::PacketChatRelayHeader header{};
+		header.header.msg_id = net::MsgId::CommandChatMsg;
+		header.header.msg_type = 77;
+		write_fixed(header.name, "Brin");
+		header.chat_type = chat_kind::shout;
+		header.flags = flags;
+		std::vector<char> bytes = packet_bytes(header);
+		bytes.insert(bytes.end(), text.begin(), text.end());
+		bytes.push_back('\0');
+		return bytes;
+	};
+	const auto tagged = relay(hb::net::chat_relay_flag::gm_tag, "selling a sword");
+	const auto plain = relay(0, "selling a sword");
+	const auto line_tagged = parse_chat_relay(tagged.data(), tagged.size());
+	const auto line_plain = parse_chat_relay(plain.data(), plain.size());
+	const bool tagged_ok = line_tagged && line_tagged->gm && line_tagged->text == "selling a sword" && line_tagged->sender == "Brin"
+		&& line_tagged->kind == chat_kind::shout && line_tagged->sender_id == 77;
+	const bool plain_ok = line_plain && !line_plain->gm && line_plain->text == "selling a sword" && line_plain->sender == "Brin";
+	checks.expect(sizeof(hb::net::PacketChatRelayHeader) == 19 && tagged_ok && plain_ok,
+		"online: the protocol 21 chat relay reads its flags byte (GM tag) and the text after it unshifted");
+	const bool short_ok = !parse_chat_relay(tagged.data(), 18) && parse_chat_relay(tagged.data(), 19) && parse_chat_relay(tagged.data(), 19)->text.empty();
+	checks.expect(short_ok, "online: a relay shorter than its 19-byte header is refused, one with no text reads an empty line");
+}
+
+/// <summary>HH-0678: the bot's own cooldown, the server's refresh floor, the rate cap, and the back-off after an unanswered request.</summary>
+static void check_online_gate(check_list& checks)
+{
+	online_settings settings;   // cooldown 300 s, 3 per 60 min, reply wait 10 s, back-off 900 s up to 7200 s
+	online_gate gate;
+	const bool first = gate.check(settings, 0) == online_verdict::send;
+	gate.sent(settings, 0);
+	const bool waits = gate.check(settings, 1000) == online_verdict::waiting;
+	gate.answered(settings, 2000, 30000);
+	const bool cools = gate.check(settings, 100000) == online_verdict::cooling && gate.check(settings, 299999) == online_verdict::cooling;
+	const bool again = gate.check(settings, 300000) == online_verdict::send;
+	checks.expect(first && waits && cools && again, "online: one request out at a time, then the bot's cooldown (300 s) before the next");
+
+	// The server's cooldown is a floor: a refresh time longer than the bot's own holds it
+	online_gate slow;
+	slow.sent(settings, 0);
+	slow.answered(settings, 1000, 600000);
+	checks.expect(slow.check(settings, 400000) == online_verdict::cooling && slow.check(settings, 601000 + 1000) == online_verdict::send,
+		"online: the server's refresh time (carried by the list) is a floor under the cooldown");
+
+	// A forged refresh time is cut to online.max_refresh_seconds: it cannot silence a bot for weeks
+	online_gate forged;
+	forged.sent(settings, 0);
+	forged.answered(settings, 1000, 0xFFFFFFFFu);
+	const bot_time limit = 1000 + static_cast<bot_time>(settings.max_refresh_seconds) * 1000 + 1000;
+	checks.expect(forged.next_ms() == limit && forged.check(settings, limit) == online_verdict::send,
+		"online: a refresh time past online.max_refresh_seconds is cut to it", std::format("next {} ms", forged.next_ms()));
+
+	// The cap: three in the window, the fourth waits for the first to age out
+	online_settings quick = settings;
+	quick.cooldown_seconds = 30;
+	online_gate capped;
+	bot_time at = 0;
+	int sent = 0;
+	for (; at < 3600000 && capped.check(quick, at) == online_verdict::send; at += 40000)
+	{
+		capped.sent(quick, at);
+		capped.answered(quick, at + 500, 1000);
+		++sent;
+	}
+	const bool held = sent == 3 && capped.check(quick, 3500000) == online_verdict::capped;
+	const bool freed = capped.check(quick, 3600000 + 1) == online_verdict::send;
+	checks.expect(held && freed, "online: at most online.max_per_window requests within online.window_minutes, however the draws fall",
+		std::format("{} sent in the first hour", sent));
+
+	// A request the server leaves unanswered: noted once, backed off, the back-off doubling to its ceiling, never resent in a loop
+	online_gate silent;
+	silent.sent(settings, 0);
+	const bool too_soon = !silent.expire(settings, 9999);
+	const bool noted = silent.expire(settings, 10000) && !silent.waiting() && silent.unanswered() == 1 && !silent.expire(settings, 20000);
+	const bool backed_off = silent.check(settings, 10000 + 899000) == online_verdict::cooling && silent.backoff_seconds(settings) == 900;
+	silent.sent(settings, 2000000);
+	silent.expire(settings, 2010000);
+	const bool doubled = silent.backoff_seconds(settings) == 1800 && silent.check(settings, 2010000 + 1799000) == online_verdict::cooling;
+	online_gate hopeless;
+	for (int miss = 0; miss < 6; ++miss)
+	{
+		hopeless.sent(settings, 0);
+		hopeless.expire(settings, 10000);
+	}
+	const bool ceiling = hopeless.backoff_seconds(settings) == settings.max_backoff_seconds;
+	silent.answered(settings, 2020000, 30000);
+	checks.expect(too_soon && noted && backed_off && doubled && ceiling && silent.unanswered() == 0,
+		"online: an unanswered request is noted once and backed off (900 s, doubling to 7200 s); an answer clears the misses");
+}
+
+/// <summary>HH-0678: before a party check or a trade shout, an old list is asked for and a fresh one is used as it is.</summary>
+static void check_online_triggers(check_list& checks)
+{
+	online_settings settings;   // a list is fresh 600 s
+	online_view view;
+	online_gate gate;
+	const bool old_asks = online_look_decision(settings, view, gate, 1000) == online_look::maybe;   // no list yet
+	const auto page = online_page(hb::net::online_list_flag::first_page | hb::net::online_list_flag::last_page, 30000, {{"Alwen", 1, 0}});
+	view.on_list(page.data(), page.size(), 1000);
+	const bool fresh_skips = online_look_decision(settings, view, gate, 500000) == online_look::skip;
+	const bool stale_asks = online_look_decision(settings, view, gate, 601000) == online_look::maybe;
+	gate.sent(settings, 601000);
+	const bool out_waits = online_look_decision(settings, view, gate, 603000) == online_look::wait;
+	gate.expire(settings, 611000);
+	const bool timed_out_goes_on = online_look_decision(settings, view, gate, 612000) == online_look::skip;   // backed off: the check goes on
+	checks.expect(old_asks && fresh_skips && stale_asks && out_waits && timed_out_goes_on,
+		"online: an old or missing list may be asked for before a party check, a fresh one is used as it is, a request out is waited for, and an "
+		"unanswered one never stalls the check");
+
+	online_settings off = settings;
+	off.enabled = false;
+	online_gate idle;
+	online_settings cool = settings;
+	online_gate recent;
+	recent.sent(cool, 0);
+	recent.answered(cool, 500, 1000);
+	checks.expect(online_look_decision(off, online_view{}, idle, 0) == online_look::skip
+		&& online_look_decision(cool, online_view{}, recent, 100000) == online_look::skip,
+		"online: switched off, or inside the cooldown, a check never asks");
+
+	// Who draws: sociability for a party, chattiness for a trade, both held to 0..1
+	const bool chances = std::abs(online_look_chance(settings, online_reason::party, 0.5, 0.9) - 0.25) < 1e-9
+		&& std::abs(online_look_chance(settings, online_reason::trade, 0.5, 0.5) - 0.2) < 1e-9
+		&& std::abs(online_look_chance(settings, online_reason::random_look, 1.0, 0.0) - settings.random_chance) < 1e-9
+		&& online_look_chance(settings, online_reason::party, 9.0, 0.0) <= 1.0 && online_look_chance(settings, online_reason::trade, 0.0, 0.0) == 0.0;
+	checks.expect(chances, "online: the chance of a look scales with sociability (party, random) or chattiness (trade)");
+
+	// A party check passes over a player the list tags a GM
+	party_settings party;
+	std::vector<party_candidate> seen{{"Plain", 2, false, true, false, false}, {"Tagged", 2, false, true, false, true}};
+	party_misses misses;
+	const auto names = party_targets(party, seen, {}, {}, 60000, &misses);
+	checks.expect(names == std::vector<std::string>{"Plain"} && misses.gm == 1, "online: a party check passes over a player the list tags a GM");
+}
+
+static void check_online(check_list& checks)
+{
+	check_online_list(checks);
+	check_chat_relay_flag(checks);
+	check_online_gate(checks);
+	check_online_triggers(checks);
+}
+
 void check_social(check_list& checks, const game_data& data, const bot_config& config)
 {
+	check_online(checks);
 	check_chat_templates(checks);
 	check_chat_intents(checks);
 	check_chat_limits(checks);
@@ -739,6 +1006,20 @@ void check_social_config(check_list& checks, const std::filesystem::path& config
 	const auto hunt_tuned = load("{\"hunt\": {\"sheathe_between_fights\": false, \"sheathe_idle_ms\": 9000, \"sheathe_share\": 0.25}}");
 	const auto bad_idle = load("{\"hunt\": {\"sheathe_idle_ms\": 100}}");
 	const auto bad_share = load("{\"hunt\": {\"sheathe_share\": 1.5}}");
+	const online_settings online;
+	const auto online_tuned = load("{\"online\": {\"cooldown_seconds\": 60, \"max_per_window\": 2, \"before_party_chance\": 0.9, \"use_list\": false, "
+		"\"backoff_seconds\": 120, \"max_backoff_seconds\": 240, \"random_chance\": 0.0}}");
+	const auto online_bad_cooldown = load("{\"online\": {\"cooldown_seconds\": 5}}");
+	const auto online_bad_cap = load("{\"online\": {\"max_per_window\": 0}}");
+	const auto online_bad_chance = load("{\"online\": {\"before_trade_chance\": 1.5}}");
+	const auto online_crossed = load("{\"online\": {\"backoff_seconds\": 900, \"max_backoff_seconds\": 100}}");
+	checks.expect(missing && missing->online.cooldown_seconds == online.cooldown_seconds && missing->online.max_per_window == 3
+		&& missing->online.window_minutes == 60 && missing->online.before_party_chance == online.before_party_chance && missing->online.enabled
+		&& online_tuned && online_tuned->online.cooldown_seconds == 60 && online_tuned->online.max_per_window == 2
+		&& online_tuned->online.before_party_chance == 0.9 && !online_tuned->online.use_list && online_tuned->online.random_chance == 0.0
+		&& !online_bad_cooldown && !online_bad_cap && !online_bad_chance && !online_crossed,
+		"online config: missing keys keep their defaults, tuned keys are read; a cooldown under 30 s, a cap of 0, a chance past 1 or a "
+		"back-off ceiling below its start fail the load");
 	const hunt_settings hunt;
 	checks.expect(missing && missing->hunt.sheathe_between_fights == hunt.sheathe_between_fights && missing->hunt.sheathe_idle_ms == hunt.sheathe_idle_ms
 		&& missing->hunt.sheathe_share == hunt.sheathe_share && hunt_tuned && !hunt_tuned->hunt.sheathe_between_fights

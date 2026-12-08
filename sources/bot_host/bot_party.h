@@ -70,6 +70,7 @@ struct party_candidate
 	bool combat_mode = false;
 	bool same_side = true;   // the server refuses an ask across sides (party_manager.cpp, reason 3)
 	bool fighting = false;   // a fight sign within party.invite_fight_memory_seconds: never invited mid-fight
+	bool gm = false;         // the /online list tags it a GM (HH-0678): a bot never asks or invites one
 };
 
 /// <summary>Why a bot's party checks asked no one, counted per reason for the miss_log_seconds debug line. A check due while the bot
@@ -84,6 +85,7 @@ struct party_misses
 	int nobody = 0;        // checks with no player in view
 	int bad_name = 0;      // players passed over: no name yet, or not one a request can carry
 	int armed = 0;         // ... in combat mode
+	int gm = 0;            // ... tagged a GM by the /online list
 	int other_side = 0;    // ... of the other side
 	int too_far = 0;       // ... past ask_radius_tiles
 	int asked = 0;         // ... asked within ask_cooldown_minutes

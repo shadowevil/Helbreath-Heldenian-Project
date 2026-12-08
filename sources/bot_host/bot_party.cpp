@@ -58,8 +58,8 @@ bool party_misses::any() const
 std::string party_misses::describe() const
 {
 	return std::format("{} checks ({} with nobody in view, {} drew no ask); due off a spot {}, mid-fight {}, busy {}; players passed over: "
-		"no name {}, armed {}, other side {}, too far {}, asked lately {}, in its party {}; asks or invites not sent {}; "
-		"invites {} ({} ended with no ask), not invited: armed and fighting {}, it threatened {}, invited by another bot lately {}", checks, nobody, chance, no_spot, fighting, busy, bad_name, armed, other_side,
+		"no name {}, GM {}, armed {}, other side {}, too far {}, asked lately {}, in its party {}; asks or invites not sent {}; "
+		"invites {} ({} ended with no ask), not invited: armed and fighting {}, it threatened {}, invited by another bot lately {}", checks, nobody, chance, no_spot, fighting, busy, bad_name, gm, armed, other_side,
 		too_far, asked, member, refused, invites, invite_ends, armed_fighting, threatened, invite_taken);
 }
 
@@ -94,6 +94,7 @@ static int* pass_over(const party_settings& settings, const party_candidate& can
 	const std::vector<std::string>& members, bot_time now, party_misses& misses)
 {
 	if (!is_valid_whisper_name(candidate.name)) return &misses.bad_name;
+	if (candidate.gm) return &misses.gm;
 	if (candidate.combat_mode) return &misses.armed;
 	if (!candidate.same_side) return &misses.other_side;
 	if (candidate.distance > settings.ask_radius_tiles) return &misses.too_far;
@@ -424,6 +425,14 @@ void party_driver::maybe_ask(social_tick& tick)
 		return;
 	}
 	m_due_noted = false;
+	// With an old list it may ask who is on first (as a player opens /online before looking for a party): the check waits a moment for the
+	// answer, then goes on with or without it
+	// and only with someone in view to ask or invite
+	if (!tick.session.navigation().view().players().empty() && tick.social.online().look_before(tick, online_reason::party))
+	{
+		m_next_check_ms = tick.now + static_cast<bot_time>(tick.config.online.settle_seconds) * 1000;
+		return;
+	}
 	m_next_check_ms = tick.now + static_cast<bot_time>(settings.ask_check_seconds) * 1000;
 	++m_misses.checks;
 	const bot_time ask_cooldown = static_cast<bot_time>(settings.ask_cooldown_minutes) * 60000;
@@ -432,11 +441,16 @@ void party_driver::maybe_ask(social_tick& tick)
 	const tile_pos self = nav.position();
 	const std::string own_side = tick.session.character().side();
 	const bot_time fight_memory = static_cast<bot_time>(settings.invite_fight_memory_seconds) * 1000;
+	// A fresh /online list tells a GM from a player; the side stays the one in view (the live truth)
+	const online_view& list = tick.session.social().online;
+	const bool use_list = tick.config.online.enabled && tick.config.online.use_list
+		&& list.fresh(tick.now, static_cast<bot_time>(tick.config.online.fresh_seconds) * 1000);
 	std::vector<party_candidate> seen;
 	for (const seen_entity* player : nav.view().players())
 	{
+		const online_player* listed = use_list ? list.find(player->name) : nullptr;
 		seen.push_back({player->name, chebyshev(player->tile, self), player->combat_mode, player->side == own_side,
-			player_fighting(nav.view(), *player, tick.now, fight_memory)});
+			player_fighting(nav.view(), *player, tick.now, fight_memory), listed && listed->gm_tag});
 	}
 	if (seen.empty()) ++m_misses.nobody;
 	// The chance is drawn only when someone can be asked (or invited), so a check is not spent on a roll with nobody there

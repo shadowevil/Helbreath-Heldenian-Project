@@ -76,6 +76,7 @@ std::optional<chat_line> parse_chat_relay(const char* data, std::size_t size)
 	line.sender_id = relay->header.msg_type;
 	line.sender = read_fixed(relay->name);
 	line.kind = relay->chat_type;
+	line.gm = (relay->flags & hb::net::chat_relay_flag::gm_tag) != 0;
 	const char* text = data + sizeof(hb::net::PacketChatRelayHeader);
 	const char* end = data + size;
 	line.text.assign(text, std::find(text, end, '\0'));
@@ -579,6 +580,20 @@ void chat_driver::maybe_shout(social_tick& tick)
 		std::optional<trade_ad> ad = kind == "sell" ? pick_sale(tick.config, tick.data, character, tick.traits.build, targets, tick.session.refused_equips())
 			: pick_purchase(tick.config, tick.data, character, tick.traits.build, targets);
 		if (!ad) return;
+		// As a player looks at who is on before shouting for a trade partner (HH-0678), with an ad to shout: an old list is asked for, the
+		// shout waits a moment for it, and a fresh list that shows too few others on keeps the shout back
+		const online_settings& online = tick.config.online;
+		if (tick.social.online().look_before(tick, online_reason::trade))
+		{
+			m_next_shout_check_ms = tick.now + static_cast<bot_time>(online.settle_seconds) * 1000;
+			return;
+		}
+		const online_view& list = tick.session.social().online;
+		if (online.enabled && online.use_list && list.fresh(tick.now, static_cast<bot_time>(online.fresh_seconds) * 1000)
+			&& list.others(tick.session.character_name()) < online.trade_min_others)
+		{
+			return;
+		}
 		// A slip (HH-0688) prices it a little off; never a sale below what a shop pays, never a purchase above what a shop asks
 		if (tick.mind.slips(tick.random))
 		{

@@ -16,6 +16,7 @@
     <ClCompile Include="bot_map.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_names.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_navigator.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_online.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_net.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_pack.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_pit.cpp"><Filter>Source Files</Filter></ClCompile>
@@ -82,6 +83,7 @@
     <ClInclude Include="bot_map.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_names.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_navigator.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_online.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_net.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_pack.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_pit.h"><Filter>Source Files</Filter></ClInclude>

@@ -35,6 +35,7 @@ set(BOT_HOST_SOURCES
     bot_map.cpp
     bot_names.cpp
     bot_navigator.cpp
+    bot_online.cpp
     bot_net.cpp
     bot_pack.cpp
     bot_pit.cpp
