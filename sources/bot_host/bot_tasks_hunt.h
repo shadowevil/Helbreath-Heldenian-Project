@@ -9,6 +9,7 @@
 #include "bot_planner.h"
 #include "bot_tasks.h"
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -335,8 +336,11 @@ private:
 	bool wrapping_up(bot_time now) const;
 	/// <summary>Whether a fight or loot run in hand must be left for the stop: wrapping up for stop_grace_ms already.</summary>
 	bool grace_over(bot_time now);
-	/// <summary>Leaves a target on fight_overrun: it does not die for the bot (logged as a report candidate).</summary>
-	void give_up_unkillable(task_context& context, bot_time now, tile_pos tile);
+	/// <summary>Leaves a target on fight_overrun: it does not die for the bot (logged as a report candidate, with the fight's
+	/// overrun_fight_text: HH-0755).</summary>
+	void give_up_unkillable(task_context& context, bot_time now, const seen_entity& target);
+	/// <summary>The session's motions the server refused so far, every motion_reject reason summed (HH-0755).</summary>
+	static int motions_refused(const navigator& nav);
 	/// <summary>Follows the target's damage entries: its own landed hits and the zero-damage run (a weapon's wear only for a swing). False
 	/// when the target was left (its hits do nothing, or no damage in dry_limit swings or casts: max_dry_swings, dry_cast_limit).</summary>
 	bool follow_target_hits(task_context& context, const seen_entity& target, const engagement& seen, int dry_limit, bot_time now);
@@ -537,6 +541,11 @@ private:
 	int m_hits_seen = 0;
 	int m_swings_at_hit = 0;                      // its swings when the target's damage entries last rose (own_landed_hit)
 	int m_hits_at_pick = 0;                      // its damage entries when it was picked: more since than own swings is a player
+	int m_pick_hits = 0;                          // HH-0755: the target's damage entries and damage when it was picked, never moved
+	int m_pick_damage = 0;
+	int m_dry_limit = 0;                          // HH-0755: the dry give-up follow_target_hits last applied
+	std::array<int, static_cast<std::size_t>(cast_outcome::abandoned) + 1> m_target_casts{};   // HH-0755: its cast outcomes since the pick
+	int m_refused_at_pick = 0;                    // HH-0755: motions_refused when it was picked
 	std::optional<bot_time> m_extra_since_ms;     // damage beyond its own swings (a spell, an arrow): a player sign run
 	std::optional<bot_time> m_extra_last_ms;
 	int m_idle_hp = 0;                             // HP at the last idle check: a fall means something hits it

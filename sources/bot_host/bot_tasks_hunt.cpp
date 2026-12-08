@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <format>
 #include <limits>
+#include <numeric>
 #include <utility>
 
 namespace hb::bot_host
@@ -207,17 +208,45 @@ bool hunt_task::grace_over(bot_time now)
 	return reached(now, *m_wrap_since_ms + stop_grace_ms);
 }
 
-void hunt_task::give_up_unkillable(task_context& context, bot_time now, tile_pos tile)
+void hunt_task::give_up_unkillable(task_context& context, bot_time now, const seen_entity& target)
 {
+	const tile_pos tile = target.tile;
 	const auto earlier = m_ignored.find(m_target);
 	if (earlier == m_ignored.end() || earlier->second.life != m_target_life || !earlier->second.overrun_noted)   // once an entry's life (HH-0736)
 	{
+		// What it sent and what came back (HH-0755): a mode or a refusal the host can see shows here
+		const bot_character& character = context.session.character();
+		const auto casts = [&](cast_outcome outcome) { return m_target_casts[static_cast<std::size_t>(outcome)]; };
+		overrun_fight fight;
+		fight.combat_mode = character.combat_mode_text();
+		fight.by_spell = m_by_spell;
+		fight.fists = weapon_of(context.data, character).item_id == 0;
+		fight.swings = m_swings;
+		fight.casts = m_casts;
+		fight.landed = casts(cast_outcome::landed);
+		fight.fizzled = casts(cast_outcome::fizzled);
+		fight.interrupted = casts(cast_outcome::interrupted);
+		fight.unanswered = casts(cast_outcome::unpaid) + casts(cast_outcome::refused) + casts(cast_outcome::abandoned);
+		fight.hits = std::max(target.hits_taken - m_pick_hits, 0);   // a view entry made afresh restarts its counts
+		fight.damage = std::max(target.damage_taken - m_pick_damage, 0);
+		fight.dry = m_dry_swings;
+		fight.dry_limit = m_dry_limit;
+		fight.step_backs = m_precast_step_backs;
+		fight.no_attack_exits = m_no_attack_exits;
+		fight.refused = std::max(motions_refused(context.session.navigation()) - m_refused_at_pick, 0);
 		report_candidate(context.session.account(), "unkillable", std::format("{} ({}) at ({},{}) not dead after {:.0f} s of fighting (expected "
-			"{:.1f} s); left, not taken again for {} min", npc_name(context.data, m_target_config), m_target, tile.x, tile.y,
-			fought_ms(now) / 1000.0, m_expected_kill_s, unkillable_ignore_ms / 60000), "does it heal, or is the kill-time estimate wrong for it");
+			"{:.1f} s); left, not taken again for {} min{}", npc_name(context.data, m_target_config), m_target, tile.x, tile.y,
+			fought_ms(now) / 1000.0, m_expected_kill_s, unkillable_ignore_ms / 60000, overrun_fight_text(fight)),
+			"does it heal, or is the kill-time estimate wrong for it");
 	}
 	drop_target(context, now, unkillable_ignore_ms, give_up::overrun, "it does not die");
 	roam(context, now, tile, retreat_distance);
+}
+
+int hunt_task::motions_refused(const navigator& nav)
+{
+	const auto& rejected = nav.total_stats().rejected;
+	return std::accumulate(rejected.begin(), rejected.end(), 0);
 }
 
 void hunt_task::forget_area(task_context& context)
@@ -1427,6 +1456,11 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	m_damage_seen = best->damage_taken;
 	m_zero_hits = 0;
 	m_hits_at_pick = best->hits_taken;
+	m_pick_hits = best->hits_taken;
+	m_pick_damage = best->damage_taken;
+	m_dry_limit = 0;
+	m_target_casts = {};
+	m_refused_at_pick = motions_refused(nav);
 	m_extra_since_ms.reset();
 	m_extra_last_ms.reset();
 	m_noted_joiner = false;
@@ -1669,7 +1703,7 @@ void hunt_task::update_fight(task_context& context, bot_time now)
 	}
 	if (fight_overrun(fought_ms(now), m_expected_kill_s))
 	{
-		give_up_unkillable(context, now, target->tile);
+		give_up_unkillable(context, now, *target);
 		return;
 	}
 	if (target->hits_taken - m_hits_at_pick > m_swings)
@@ -2127,6 +2161,7 @@ bool hunt_task::in_reach(tile_pos from, tile_pos target) const
 bool hunt_task::follow_target_hits(task_context& context, const seen_entity& target, const engagement& seen, int dry_limit, bot_time now)
 {
 	bot_session& session = context.session;
+	m_dry_limit = dry_limit;
 	if (target.hits_taken > m_hits_seen)
 	{
 		const int landed = target.hits_taken - m_hits_seen;
@@ -2461,6 +2496,7 @@ void hunt_task::on_cast(task_context& context, cast_outcome outcome, bot_time no
 	}
 	if (outcome == cast_outcome::interrupted) ++m_interrupts_in_row;
 	else if (outcome == cast_outcome::landed) m_interrupts_in_row = 0;
+	if (m_cast_at_target && m_target != 0) ++m_target_casts[static_cast<std::size_t>(outcome)];
 	context.brain.note_cast(outcome, now);
 	const magic_info* spell = context.data.magic(m_caster.magic_id());
 	hb::logger::debug<hb::log_channel::brain>("{}: cast of {} {}", context.session.account(), spell ? spell->name : "?", cast_outcome_name(outcome));

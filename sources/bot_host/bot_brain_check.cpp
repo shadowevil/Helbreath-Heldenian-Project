@@ -15,6 +15,7 @@
 #include "bot_pack.h"
 #include "bot_pit.h"
 #include "bot_planner.h"
+#include "bot_reports.h"
 #include "bot_routes.h"
 #include "bot_spots.h"
 #include "bot_stat_plan.h"
@@ -452,6 +453,39 @@ static void check_fight_overrun(check_list& checks)
 	checks.expect(!fight_overrun(14100, 4.0), "overrun: a slow rabbit kill (14.1 s of 4.0 s expected) is no overrun");
 	checks.expect(!fight_overrun(25000, 2.2) && fight_overrun(31000, 2.2), "overrun: a quick target still gets the 30 s floor");
 	checks.expect(!fight_overrun(39000, 4.0) && fight_overrun(41000, 4.0), "overrun: past the floor, ten times the expected time");
+
+	// HH-0755: bot-000086's rabbit, 8 magic missiles in 30 s, mode on; the tail names the mode, the casts' outcomes and the damage seen
+	bot_character armed;
+	armed.combat_mode = true;
+	bot_character unknown;
+	unknown.combat_mode.reset();
+	checks.expect(armed.combat_mode_text() == "on" && unknown.combat_mode_text() == "?", "overrun: the mode reads on, or ? before an echo");
+	overrun_fight spell;
+	spell.combat_mode = armed.combat_mode_text();
+	spell.by_spell = true;
+	spell.swings = 8;
+	spell.casts = 8;
+	spell.landed = 7;
+	spell.interrupted = 1;
+	spell.dry = 8;
+	spell.dry_limit = 40;
+	spell.step_backs = 4;
+	checks.expect(overrun_fight_text(spell) == "; fight since the pick: mode on, by spell, 8 swings, 8 casts (7 landed, 0 fizzled, 1 cut off, "
+		"0 unanswered), 0 hits for 0 damage, 8 dry of 40, 4 steps back, 0 no-attack exits, 0 motions refused",
+		"overrun: the unkillable report names the mode and what the casts did");
+	overrun_fight bare;
+	bare.combat_mode = "on";
+	bare.fists = true;
+	bare.swings = 31;
+	bare.hits = 29;
+	bare.damage = 3;
+	bare.dry_limit = hunt_task::max_dry_swings;
+	overrun_fight bare_later = bare;
+	bare_later.swings = 40;
+	bare_later.damage = 12;
+	checks.expect(overrun_fight_text(bare).find("mode on, bare-handed, 31 swings") != std::string::npos
+		&& normalize_report_fact(overrun_fight_text(bare)) == normalize_report_fact(overrun_fight_text(bare_later)),
+		"overrun: a bare-handed fight reads so; only numbers differ between two such reports, so they are one finding");
 }
 
 static void check_give_ups(check_list& checks)

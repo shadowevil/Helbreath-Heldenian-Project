@@ -215,6 +215,15 @@ bool fight_overrun(bot_time fight_ms, double expected_seconds)
 	return static_cast<double>(fight_ms) > bound_ms;
 }
 
+std::string overrun_fight_text(const overrun_fight& fight)
+{
+	return std::format("; fight since the pick: mode {}, {}, {} swings, {} casts ({} landed, {} fizzled, {} cut off, {} unanswered), {} hits "
+		"for {} damage, {} dry of {}, {} steps back, {} no-attack exits, {} motions refused", fight.combat_mode,
+		fight.by_spell ? "by spell" : fight.fists ? "bare-handed" : "by weapon", fight.swings, fight.casts, fight.landed, fight.fizzled,
+		fight.interrupted, fight.unanswered, fight.hits, fight.damage, fight.dry, fight.dry_limit, fight.step_backs, fight.no_attack_exits,
+		fight.refused);
+}
+
 bool attacker_overrides(give_up::type why)
 {
 	return why == give_up::lost || why == give_up::retreat || why == give_up::ending || why == give_up::pack;

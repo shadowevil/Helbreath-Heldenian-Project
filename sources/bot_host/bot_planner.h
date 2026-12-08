@@ -165,6 +165,35 @@ bool fight_overrun(bot_time fight_ms, double expected_seconds);
 constexpr bot_time fight_overrun_floor_ms = 30000;
 constexpr double fight_overrun_factor = 10.0;
 
+/// <summary>What the bot did in a fight it left on fight_overrun (HH-0755), for the unkillable report candidate: its combat mode, how it
+/// fought, what it sent and what came back. Counted since the target was last picked (fight_overrun's clock spans every fight with it).</summary>
+/// <tags>planner, combat, give up, report</tags>
+struct overrun_fight
+{
+	std::string_view combat_mode = "?";   // bot_character::combat_mode_text: on, off or ? (no echo yet)
+	bool by_spell = false;
+	bool fists = false;                   // no weapon in hand (weapon_of: item 0)
+	int swings = 0;                       // swings and releases at the target
+	int casts = 0;                        // of them, releases
+	int landed = 0;                       // casts the MP fall confirmed
+	int fizzled = 0;
+	int interrupted = 0;
+	int unanswered = 0;                   // unpaid, refused or abandoned casts
+	int hits = 0;                         // damage entries on the target (anyone's)
+	int damage = 0;                       // damage on the target (anyone's)
+	int dry = 0;                          // swings or casts since its last damage entry
+	int dry_limit = 0;                    // the give-up for them (max_dry_swings, or dry_cast_limit by spell)
+	int step_backs = 0;                   // steps back before a cast (magic.precast_step_back_max)
+	int no_attack_exits = 0;              // walks off a no-attack tile to cast (magic.no_attack_exit_max)
+	int refused = 0;                      // motions the server refused (any motion_reject reason)
+};
+
+/// <summary>The fight as the unkillable report candidate's tail reads it: "; fight since the pick: mode on, by spell, 8 swings, 8 casts
+/// (7 landed, 0 fizzled, 1 cut off, 0 unanswered), 0 hits for 0 damage, 8 dry of 40, 4 steps back, 0 no-attack exits, 0 motions
+/// refused". Only numbers vary within one mode and way of fighting, so such reports stay one finding (normalize_report_fact).</summary>
+/// <tags>planner, combat, give up, report</tags>
+std::string overrun_fight_text(const overrun_fight& fight);
+
 /// <summary>Why a hunt left a target; it decides whether the monster hitting the bot may be taken again before its ignore time.</summary>
 /// <tags>planner, combat, give up</tags>
 namespace give_up
