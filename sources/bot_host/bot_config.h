@@ -47,6 +47,11 @@ struct population_settings
 	int drain_minutes = 15;                // at shutdown, how long the bots get to leave through a building before they log out where they stand
 	int max_catch_up_ticks = 2;            // ticks the host's loop may run late and still catch up; past it the deadline restarts (0..50,
 	                                       // HH-0721)
+	int failure_cooldown_ms = 30000;       // after a failed session, times the failures in a row (0..3600000, HH-0758)
+	int max_cooldown_steps = 10;           // the failures in a row that still lengthen that wait (1..1000)
+	int task_retry_ms = 5000;              // after a failed task, times the failures in a row (0..600000)
+	int task_retry_max_ms = 60000;         // the longest wait after a failed task (0..3600000)
+	int max_task_failures = 5;             // failed tasks in a row before the bot is sent home (1..1000)
 };
 
 /// <summary>One weighted behaviour type, with the maps and level range it plays in.</summary>

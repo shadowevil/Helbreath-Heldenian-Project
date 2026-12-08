@@ -6224,6 +6224,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 	check_reports(checks, config_dir);
 	check_report_config(checks, config_dir);
 	check_login_batches(checks, config_dir);
+	check_backoff_config(checks, config_dir);
 	hb::logger::log("brain-check {}: {} of {} checks passed", checks.failures() == 0 ? "passed" : "FAILED", checks.checks() - checks.failures(),
 		checks.checks());
 	return checks.failures() == 0 ? 0 : 1;

@@ -280,7 +280,8 @@ private:
 	void send_keepalive();
 	void send_game(const void* data, std::size_t size);
 
-	void fail(const std::string& why);
+	/// <summary>Ends the session as failed; logged as a warning when transient (the host retries after its back-off), else as an error.</summary>
+	void fail(const std::string& why, bool transient = false);
 	void enter_state(state next);
 	std::string state_name() const;
 	char random_key();

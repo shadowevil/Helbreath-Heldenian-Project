@@ -477,4 +477,48 @@ void check_login_batches(check_list& checks, const std::filesystem::path& config
 	checks.expect(!big && !negative && !short_period && !slow_spacing, "login batches config: a value outside its range fails the load");
 }
 
+void check_backoff_config(check_list& checks, const std::filesystem::path& config_dir)
+{
+	const std::filesystem::path dir = config_dir / "brain-check-reports" / "backoff";
+	std::error_code ec;
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::create_directories(dir, ec);
+	const auto created = load_or_create_config(dir);
+	std::string written;
+	{
+		std::ifstream in(dir / "bots.json", std::ios::binary);
+		written.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+	}
+	const auto load = [&dir](std::string_view text)
+	{
+		{
+			std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
+			out << text << '\n';
+		}
+		return load_or_create_config(dir);
+	};
+	// A missing key gives its default
+	const auto partial = load("{\"population\": {\"task_retry_ms\": 7000}}");
+	const auto tuned = load("{\"population\": {\"failure_cooldown_ms\": 1000, \"max_cooldown_steps\": 3, \"task_retry_ms\": 200, "
+		"\"task_retry_max_ms\": 900, \"max_task_failures\": 2}}");
+	const auto cooldown_high = load("{\"population\": {\"failure_cooldown_ms\": 3600001}}");
+	const auto steps_zero = load("{\"population\": {\"max_cooldown_steps\": 0}}");
+	const auto retry_negative = load("{\"population\": {\"task_retry_ms\": -1}}");
+	const auto retry_max_high = load("{\"population\": {\"task_retry_max_ms\": 3600001}}");
+	const auto failures_zero = load("{\"population\": {\"max_task_failures\": 0}}");
+	std::filesystem::remove(dir / "bots.json", ec);
+	checks.expect(created && created->population.failure_cooldown_ms == 30000 && created->population.max_cooldown_steps == 10
+		&& created->population.task_retry_ms == 5000 && created->population.task_retry_max_ms == 60000 && created->population.max_task_failures == 5
+		&& written.find("\"failure_cooldown_ms\"") != std::string::npos && written.find("\"max_cooldown_steps\"") != std::string::npos
+		&& written.find("\"task_retry_ms\"") != std::string::npos && written.find("\"task_retry_max_ms\"") != std::string::npos
+		&& written.find("\"max_task_failures\"") != std::string::npos, "backoff config: a first run writes the five keys with today's values");
+	checks.expect(partial && partial->population.task_retry_ms == 7000 && partial->population.failure_cooldown_ms == 30000
+		&& partial->population.max_task_failures == 5, "backoff config: a missing key gives its default");
+	checks.expect(tuned && tuned->population.failure_cooldown_ms == 1000 && tuned->population.max_cooldown_steps == 3
+		&& tuned->population.task_retry_ms == 200 && tuned->population.task_retry_max_ms == 900 && tuned->population.max_task_failures == 2,
+		"backoff config: every key is read when tuned");
+	checks.expect(!cooldown_high && !steps_zero && !retry_negative && !retry_max_high && !failures_zero,
+		"backoff config: a value outside its range fails the load");
+}
+
 } // namespace hb::bot_host

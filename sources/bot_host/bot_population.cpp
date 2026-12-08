@@ -24,11 +24,6 @@ namespace hb::bot_host
 {
 
 constexpr bot_time minute_ms = 60000;
-constexpr bot_time failure_cooldown_ms = 30000;   // after a failed session, times the failures in a row (at most 10)
-constexpr int max_cooldown_steps = 10;
-constexpr bot_time task_retry_ms = 5000;               // after a failed task, times the failures in a row,
-constexpr bot_time task_retry_max_ms = 60000;          // ... at most this
-constexpr int max_task_failures = 5;                   // failed tasks in a row before the bot is sent home (one report line)
 constexpr bot_time drain_stagger_min_ms = 2000;        // at shutdown, each bot starts leaving this long after the drain,
 constexpr bot_time drain_stagger_max_ms = 60000;       // ... at random up to this
 constexpr std::size_t leaver_pool = 3;                 // a leaver is drawn from this many of the longest online
@@ -279,7 +274,7 @@ void bot_population::handle_agent_fault(bot_agent& agent, bot_time now, const st
 	if (!agent.session)
 	{
 		// It threw before it had a session (while logging in): wait, as after a failed login
-		agent.available_at_ms = std::max(agent.available_at_ms, now + failure_cooldown_ms);
+		agent.available_at_ms = std::max(agent.available_at_ms, now + m_context.config.population.failure_cooldown_ms);
 		bench_if_faulty(agent, now);
 		return;
 	}
@@ -457,12 +452,13 @@ void bot_population::maybe_inject_fault(bot_agent& agent, bot_time now)
 void bot_population::on_task_failed(bot_agent& agent, bot_time now)
 {
 	const bot_session& session = *agent.session;
+	const population_settings& pop = m_context.config.population;
 	++m_task_failures[std::format("{}: {}", agent.task->name(), agent.task->failure())];
 	++agent.task_failures;
-	agent.next_task_at_ms = now + std::min<bot_time>(task_retry_ms * agent.task_failures, task_retry_max_ms);
+	agent.next_task_at_ms = now + std::min<bot_time>(static_cast<bot_time>(pop.task_retry_ms) * agent.task_failures, pop.task_retry_max_ms);
 	think(thought_kind::plan, session.account(), std::format("{} task failed ({} in a row): {}", agent.task->name(), agent.task_failures,
 		agent.task->failure()), hb::logger::level::warn, hb::log_channel::sessions);
-	if (agent.task_failures == max_task_failures && !agent.leaving)
+	if (agent.task_failures == pop.max_task_failures && !agent.leaving)
 	{
 		// One line, then the bot leaves the proper way instead of failing on and on
 		report_candidate(session.account(), "task_failures", std::format("{} tasks failed in a row on {} ({},{}), the last {}: {}; the bot leaves",
@@ -514,8 +510,9 @@ void bot_population::on_session_end(bot_agent& agent, bot_time now)
 	else
 	{
 		++m_failures[session.failure_reason()];
-		agent.consecutive_failures = std::min(agent.consecutive_failures + 1, max_cooldown_steps);
-		agent.available_at_ms = now + std::max(failure_cooldown_ms * static_cast<bot_time>(agent.consecutive_failures),
+		const population_settings& pop = m_context.config.population;
+		agent.consecutive_failures = std::min(agent.consecutive_failures + 1, pop.max_cooldown_steps);
+		agent.available_at_ms = now + std::max(static_cast<bot_time>(pop.failure_cooldown_ms) * agent.consecutive_failures,
 			static_cast<bot_time>(cooldown_s) * 1000);
 	}
 	bench_if_faulty(agent, now);

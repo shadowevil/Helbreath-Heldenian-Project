@@ -75,6 +75,28 @@ static int refusal_reason(const char* data, std::size_t size)
 	return result ? static_cast<int>(result->reason) : -1;
 }
 
+/// <summary>The name of a login_fail_reason byte, as the enum spells it.</summary>
+static std::string_view refusal_reason_name(int reason)
+{
+	namespace reasons = net::login_fail_reason;
+	switch (reason)
+	{
+	case reasons::none: return "none";
+	case reasons::name_taken: return "name_taken";
+	case reasons::invalid_name: return "invalid_name";
+	case reasons::invalid_stats: return "invalid_stats";
+	case reasons::invalid_class: return "invalid_class";
+	case reasons::wrong_password: return "wrong_password";
+	case reasons::passwords_differ: return "passwords_differ";
+	case reasons::server_error: return "server_error";
+	case reasons::invalid_password: return "invalid_password";
+	case reasons::too_many_attempts: return "too_many_attempts";
+	case reasons::no_such_character: return "no_such_character";
+	case reasons::wrong_world: return "wrong_world";
+	default: return "unknown";
+	}
+}
+
 /// <summary>The step through the names on name_taken: per account, in 1..count-1, and coprime with count so a full cycle visits every name once.</summary>
 /// <tags>bot names, name collision</tags>
 /// <remarks>1 for a list of fewer than two names, which is never retried (on_create_character_reply).</remarks>
@@ -950,8 +972,28 @@ void bot_session::on_enter_game_reply(std::uint16_t code, const char* data, std:
 		return;
 
 	default:
-		fail(std::format("enter game refused: reply 0x{:X}, reason {}", code, refusal_reason(data, size)));
+	{
+		namespace reasons = net::login_fail_reason;
+		const int reason = refusal_reason(data, size);
+		const std::string_view name = refusal_reason_name(reason);
+		// server_error: the character is locked (its old session still stands after a forced logout) or the database faulted;
+		// too_many_attempts: the address has no allowance for now. Both clear, so the host's back-off retries them.
+		if (reason == reasons::server_error)
+		{
+			fail(std::format("enter game refused: reply 0x{:X}, reason {} ({}: character locked or database fault; retries after backoff)",
+				code, reason, name), true);
+		}
+		else if (reason == reasons::too_many_attempts)
+		{
+			fail(std::format("enter game refused: reply 0x{:X}, reason {} ({}: the address has no allowance for now; retries after backoff)",
+				code, reason, name), true);
+		}
+		else
+		{
+			fail(std::format("enter game refused: reply 0x{:X}, reason {} ({})", code, reason, name));
+		}
 		return;
+	}
 	}
 }
 
@@ -1218,11 +1260,12 @@ void bot_session::send_game(const void* data, std::size_t size)
 	if (result < 0) fail(std::format("game send failed: {}", result));
 }
 
-void bot_session::fail(const std::string& why)
+void bot_session::fail(const std::string& why, bool transient)
 {
 	if (finished()) return;
 	m_failure = why;
-	hb::logger::error<hb::log_channel::sessions>("{}: {}", m_account, why);
+	if (transient) hb::logger::warn<hb::log_channel::sessions>("{}: {}", m_account, why);
+	else hb::logger::error<hb::log_channel::sessions>("{}: {}", m_account, why);
 	if (m_login) m_login->close();
 	if (m_game) m_game->close();
 	enter_state(state::failed);

@@ -71,6 +71,10 @@ void check_report_config(check_list& checks, const std::filesystem::path& config
 /// 5:00, ...; off keeps logins_per_minute) and the three population keys written, read and range-checked (d-167).</summary>
 void check_login_batches(check_list& checks, const std::filesystem::path& config_dir);
 
+/// <summary>HH-0758's population back-off keys (bot_reports_check.cpp): written with today's values, read when tuned, a value outside its
+/// range fails the load (d-167).</summary>
+void check_backoff_config(check_list& checks, const std::filesystem::path& config_dir);
+
 /// <summary>Loads the game data and checks it, the personalities, the build spends and the character parser on hand-built messages;
 /// one line per check. 0 when every check passed, 1 otherwise.</summary>
 /// <tags>brain, self test, brain check</tags>

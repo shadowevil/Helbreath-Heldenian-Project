@@ -106,6 +106,18 @@ static void for_each_intelligence_key(settings_type& s, visitor&& visit)
 	visit("size_exponent", s.size_exponent, 0.1, 10.0);
 }
 
+/// <summary>The population back-off keys with their ranges (d-167, HH-0758): visit(name, field, low, high).</summary>
+/// <tags>bots.json, population, back-off</tags>
+template <typename visitor>
+static void for_each_backoff_key(population_settings& s, visitor&& visit)
+{
+	visit("failure_cooldown_ms", s.failure_cooldown_ms, 0, 3600000);
+	visit("max_cooldown_steps", s.max_cooldown_steps, 1, 1000);
+	visit("task_retry_ms", s.task_retry_ms, 0, 600000);
+	visit("task_retry_max_ms", s.task_retry_max_ms, 0, 3600000);
+	visit("max_task_failures", s.max_task_failures, 1, 1000);
+}
+
 /// <summary>The errand keys with their ranges (d-167), in one place for writing, reading and checking: visit(name, field, low, high).</summary>
 /// <tags>bots.json, errands</tags>
 template <typename settings_type, typename visitor>
@@ -893,6 +905,11 @@ static ordered_json to_json(const bot_config& config)
 			{"relogin_cooldown_seconds", config.population.relogin_cooldown_seconds},
 			{"drain_minutes", config.population.drain_minutes},
 			{"max_catch_up_ticks", config.population.max_catch_up_ticks},
+			{"failure_cooldown_ms", config.population.failure_cooldown_ms},
+			{"max_cooldown_steps", config.population.max_cooldown_steps},
+			{"task_retry_ms", config.population.task_retry_ms},
+			{"task_retry_max_ms", config.population.task_retry_max_ms},
+			{"max_task_failures", config.population.max_task_failures},
 		}},
 		{"behaviours", behaviours},
 		{"logout", {
@@ -1059,6 +1076,11 @@ static bot_config from_json(const ordered_json& root)
 	{
 		bad += std::format("population.max_catch_up_ticks = {} is outside 0..50", config.population.max_catch_up_ticks);
 	}
+	for_each_backoff_key(config.population, [&population, &bad](const char* name, int& field, int low, int high)
+	{
+		read_key(population, name, field);
+		if (field < low || field > high) bad += std::format("{}population.{} = {} is outside {}..{}", bad.empty() ? "" : "; ", name, field, low, high);
+	});
 	const population_settings& pop = config.population;
 	if (pop.login_batch_size < 0 || pop.login_batch_size > 1000)
 	{
