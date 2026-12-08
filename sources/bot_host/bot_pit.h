@@ -68,6 +68,8 @@ struct pit_entry
 	bool outside_hitter = false;     // a monster outside the group hits it (it would bail at once)
 	int health_potions = 0;
 	bool poisoned = false;
+	int sp = 0;                      // step 5b: SP for the runs back (pit_enter_sp_share of max_sp)
+	int max_sp = 0;
 	int mp = 0;
 	int potion_mp = 0;               // what its mana potions would give (mana_in_potions)
 	int area_mana = 0;               // the mana of its best area spell on the group's kind (best_area_spell); 0: none known
@@ -92,6 +94,7 @@ enum type : std::uint8_t
 	under_attack,    // a monster outside the group hits it
 	potions,         // fewer than pit_enter_potions health potions
 	poisoned,
+	tired,           // SP under pit_enter_sp_share of max SP
 	mana,            // MP and mana potions short of pit_min_area_casts area casts
 	weak_spell,      // one cast does under pit_kill_share of the kind's HP
 	threat,          // the group's best hits reach pit_max_threat_share of its max HP
@@ -99,8 +102,8 @@ enum type : std::uint8_t
 }
 
 /// <summary>The entry's own-state rules, cheap to ask before any group scan: HP at pit_enter_hp_share or more and HP less the foreseen burst
-/// at pit_bail_hp_share or more (hurt), pit_enter_potions health potions or more, not poisoned. Reads hp, burst, max_hp, health_potions and
-/// poisoned only.</summary>
+/// at pit_bail_hp_share or more (hurt), pit_enter_potions health potions or more, not poisoned, SP at pit_enter_sp_share of max SP or more
+/// (step 5b). Reads hp, burst, max_hp, health_potions, poisoned, sp and max_sp only.</summary>
 /// <tags>magic, pit, entry, risk</tags>
 pit_refusal::type pit_vitals_refusal(const magic_settings& settings, const pit_entry& entry);
 
@@ -229,7 +232,7 @@ enum type : std::uint8_t
 	cleared,     // no pit monster left in view
 	lost,        // none came or attacked for pit_idle_end_ms
 	timeout,     // pit_max_seconds
-	stamina,     // a walk back was due with SP under pit_min_sp
+	stamina,     // a run back was due with SP under pit_min_sp (a walk back needs none)
 	no_spell,    // no area cast worth it: no MP for one, or choose_group_spell finds no gain (one monster left)
 	leash,       // past hunt.leash_tiles of the spot
 };
@@ -251,6 +254,7 @@ struct pit_view
 	int tags = 0;               // tag casts started this pit
 	int max_pack = 0;           // pit_max_pack
 	int nearest = 1000;         // tiles to the nearest member, coming or not (closing_in lapses for one blocked in the bunch)
+	int nearest_coming = 1000;  // tiles to the nearest member coming at it (step 5b: only that one makes a walk back a run)
 	int gap = 4;                // pit_gap
 	int sp = 0;
 	bool has_spell = false;     // an area spell it has the MP for
@@ -270,6 +274,7 @@ struct pit_step
 {
 	pit_action::type action = pit_action::wait;
 	pit_end::type why = pit_end::none;
+	bool run = false;   // a walk back runs (a member coming at it deep inside the gap, pit_run_inside_tiles); else it walks, at no SP
 };
 
 /// <summary>The pit's state machine (HH-0748 step 5), in order: the time limit; a held cast (release once area_min_targets stand in its square,

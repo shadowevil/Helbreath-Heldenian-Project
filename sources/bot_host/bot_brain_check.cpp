@@ -3280,6 +3280,14 @@ static void check_pit(check_list& checks, const game_data& data, const bot_confi
 	vitals_hurt.hp = 59;
 	pit_entry vitals_poisoned = vitals_only;
 	vitals_poisoned.poisoned = true;
+	pit_entry rested = vitals_only;
+	rested.sp = 30;
+	rested.max_sp = 60;
+	pit_entry winded = rested;
+	winded.sp = 29;
+	checks.expect(pit_vitals_refusal(rules, rested) == pit_refusal::none && pit_vitals_refusal(rules, winded) == pit_refusal::tired
+		&& rules.pit_enter_sp_share == 0.5 && refusal([](pit_entry& e) { e.sp = 29; e.max_sp = 60; }) == pit_refusal::tired,
+		"pit entry (step 5b): SP at half of max SP starts a pit, one under refuses it (the live pits ran out of SP for the runs back)");
 	checks.expect(pit_vitals_refusal(rules, vitals_only) == pit_refusal::none && pit_vitals_refusal(rules, vitals_hurt) == pit_refusal::hurt
 		&& pit_vitals_refusal(rules, vitals_poisoned) == pit_refusal::poisoned,
 		"pit entry: the own-state rules alone pass at 60% HP with 2 potions and refuse 59% or poison, before any group is scanned");
@@ -3354,6 +3362,7 @@ static void check_pit(check_list& checks, const game_data& data, const bot_confi
 	base.tags = 1;
 	base.max_pack = 4;
 	base.nearest = 5;
+	base.nearest_coming = 5;
 	base.gap = 4;
 	base.sp = 50;
 	base.has_spell = true;
@@ -3370,10 +3379,27 @@ static void check_pit(check_list& checks, const game_data& data, const bot_confi
 	checks.expect(action_of(same) == pit_action::precast && action_of([](pit_view& v) { v.best_count = 0; }) == pit_action::wait
 		&& action_of([](pit_view& v) { v.walking = true; }) == pit_action::wait && action_of([](pit_view& v) { v.casting = true; }) == pit_action::wait,
 		"pit step: the gap open and monsters in reach precasts; none in reach yet, a walk or another cast under way waits");
-	checks.expect(action_of([](pit_view& v) { v.nearest = 3; }) == pit_action::walk_back && ends([](pit_view& v) { v.nearest = 3; v.sp = 7; }, pit_end::stamina)
+	checks.expect(action_of([](pit_view& v) { v.nearest = 3; }) == pit_action::walk_back && ends([](pit_view& v) { v.nearest = v.nearest_coming = 2; v.sp = 7; }, pit_end::stamina)
 		&& action_of([](pit_view& v) { v.coming = 0; v.untagged = 2; v.nearest = 2; }) == pit_action::walk_back,
-		"pit step: a member inside the gap is walked back from, coming or not (the first tag goes from the gap); with SP under pit_min_sp (8) the "
-		"pit ends instead");
+		"pit step: a member inside the gap is walked back from, coming or not (the first tag goes from the gap); with SP under pit_min_sp (8) a "
+		"run back ends the pit instead");
+	// Step 5b: it walks (no SP) while the gap allows, and runs only for a member coming more than pit_run_inside_tiles (1) inside the gap
+	const pit_step one_inside = step_of([](pit_view& v) { v.nearest = v.nearest_coming = 3; });
+	const pit_step two_inside = step_of([](pit_view& v) { v.nearest = v.nearest_coming = 2; });
+	const pit_step idle_close = step_of([](pit_view& v) { v.coming = 0; v.untagged = 2; v.nearest = 1; });
+	const pit_step tired_walk = step_of([](pit_view& v) { v.nearest = v.nearest_coming = 3; v.sp = 0; });
+	// Step 5b review: an idle member at 1 tile with the one coming at 6 tiles is walked from (two different monsters)
+	const pit_step idle_near_coming_far = step_of([](pit_view& v) { v.coming = 1; v.nearest = 1; v.nearest_coming = 6; });
+	magic_settings always_run = rules;
+	always_run.pit_run_inside_tiles = 0;
+	pit_view edge = base;
+	edge.nearest = edge.nearest_coming = 3;
+	checks.expect(idle_near_coming_far.action == pit_action::walk_back && !idle_near_coming_far.run,
+		"pit step (step 5b review): an idle member 1 tile off with the coming one 6 tiles off is walked from, not run from");
+	checks.expect(!one_inside.run && two_inside.action == pit_action::walk_back && two_inside.run && !idle_close.run
+		&& tired_walk.action == pit_action::walk_back && !tired_walk.run && next_pit_step(always_run, edge).run && rules.pit_run_inside_tiles == 1,
+		"pit step (step 5b): a member coming 1 tile inside the gap is walked from, even at 0 SP (a walk costs none); 2 inside runs; one not coming "
+		"is walked from however close; pit_run_inside_tiles 0 always runs");
 	// Step 5 review: the held cast's book clears at its release, so the next tag is never taken for a held area cast
 	pit_cast_book book;
 	book_pit_precast(book, 1000);
@@ -3937,6 +3963,12 @@ static void check_magic_config(check_list& checks, const std::filesystem::path& 
 		&& missing->magic.pit_kill_share == 0.5 && missing->magic.pit_max_threat_share == 0.6 && !risk_potions && !risk_casts && !risk_kill && !risk_threat,
 		"magic config (HH-0748 step 6): the pit risk keys are read, defaulted when missing (enter at 60% HP with 2 potions, bail at 30%, d-197), "
 		"and each refused out of its range");
+	const auto kite_tuned = load("{\"magic\": {\"pit_run_inside_tiles\": 0, \"pit_enter_sp_share\": 0.8}}");
+	const auto kite_far = load("{\"magic\": {\"pit_run_inside_tiles\": 11}}");
+	const auto kite_share = load("{\"magic\": {\"pit_enter_sp_share\": 1.2}}");
+	checks.expect(kite_tuned && kite_tuned->magic.pit_run_inside_tiles == 0 && kite_tuned->magic.pit_enter_sp_share == 0.8 && !kite_far && !kite_share
+		&& missing && missing->magic.pit_run_inside_tiles == 1 && missing->magic.pit_enter_sp_share == 0.5,
+		"magic config (HH-0748 step 5b): pit_run_inside_tiles (1) and pit_enter_sp_share (0.5) are read, defaulted when missing, refused out of range");
 	const auto floor_tuned = load("{\"magic\": {\"pit_bail_floor_share\": 0.1}}");
 	const auto floor_bad = load("{\"magic\": {\"pit_bail_floor_share\": 1.5}}");
 	const auto slip_tuned = load("{\"magic\": {\"pit_slip_stack_max\": 1, \"pit_slip_gap_tiles_max\": 3, \"pit_slip_bail_mild\": 0.1, "

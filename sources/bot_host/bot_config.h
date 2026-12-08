@@ -359,8 +359,12 @@ struct magic_settings
 	int pit_hold_max_ms = 2500;            // (0..10000) a ready cast is held at most this long for more of the group to come into the square
 	int pit_walk_slack_tiles = 2;          // (0..6) a walk back ends this far past the gap (and up to magic.kite_slack_tiles more)
 	int pit_walk_fail_max = 2;             // (1..10) walks back in a row that cannot start before the pit ends
-	int pit_min_sp = 8;                    // (0..500) a walk back needs this much SP: at 0 SP the server walks a run, and a walk barely outruns
-	                                       // the fastest monsters, so the pit ends instead
+	int pit_min_sp = 8;                    // (0..500) a run back needs this much SP: at 0 SP the server walks a run, and a walk barely outruns
+	                                       // the fastest monsters, so the pit ends instead (a walk back costs no SP and needs none)
+	int pit_run_inside_tiles = 1;          // (0..10) HH-0748 step 5b: it walks back (1.79 tiles/s against the fastest monster's ~1.67, no SP) and
+	                                       // runs only when a member coming at it stands more than this many tiles inside the gap (0: always runs;
+	                                       // at or above the gap: never runs)
+	double pit_enter_sp_share = 0.5;       // (0..1) a pit starts only with SP at this share of max SP or more (step 5b: runs drained 60-70 SP)
 	int pit_idle_end_ms = 5000;            // (500..60000) no pit monster coming or attacking this long: the pit ends
 	int pit_max_seconds = 120;             // (10..1800) a pit ends after this long whatever happens
 	int pit_retry_seconds = 60;            // (0..3600) no new pit this long after one ended early or bailed

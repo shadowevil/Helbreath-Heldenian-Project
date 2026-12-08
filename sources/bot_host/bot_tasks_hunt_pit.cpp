@@ -35,6 +35,8 @@ bool hunt_task::try_start_pit(task_context& context, const seen_entity& target, 
 	entry.max_hp = character.max_hp;
 	entry.health_potions = state.health_items;
 	entry.poisoned = state.poisoned;
+	entry.sp = character.sp;
+	entry.max_sp = character.max_sp;
 	if (pit_vitals_refusal(magic, entry) != pit_refusal::none) return false;
 	const int gap = pit_gap(magic, nav.cast_frames_ms());
 	const std::vector<tile_pos> players = nav.view().player_tiles();
@@ -257,7 +259,11 @@ void hunt_task::update_pit(task_context& context, bot_time now)
 			view.nearest = distance;
 			nearest = seen;
 		}
-		if (coming) ++view.coming;
+		if (coming)
+		{
+			++view.coming;
+			view.nearest_coming = std::min(view.nearest_coming, distance);
+		}
 		else if (!member->second.tagged && in_cast_reach(self, npc.tile, cast_limit))
 		{
 			++view.untagged;
@@ -391,7 +397,7 @@ void hunt_task::update_pit(task_context& context, bot_time now)
 	case pit_action::wait:      return;
 	case pit_action::end:       end_pit(context, now, pit_end_name(step.why), pit_end_early(step.why, m_pit.cast.casts)); return;
 	case pit_action::tag:       pit_tag(context, to_tag, tag_distance, now); return;
-	case pit_action::walk_back: pit_walk_back(context, nearest->tile, view, now); return;
+	case pit_action::walk_back: pit_walk_back(context, nearest->tile, step.run, view, now); return;
 	case pit_action::precast:   pit_precast(context, *spell_id, *aim, lead_ms, view, now); return;
 	case pit_action::hold:      pit_reaim(context, aim, false, reach, view, now); return;
 	case pit_action::release:   pit_reaim(context, aim, true, reach, view, now); return;
@@ -418,17 +424,18 @@ void hunt_task::pit_tag(task_context& context, const seen_entity* to_tag, int di
 		to_tag->id, to_tag->tile.x, to_tag->tile.y, distance);
 }
 
-void hunt_task::pit_walk_back(task_context& context, tile_pos from, const pit_view& view, bot_time now)
+void hunt_task::pit_walk_back(task_context& context, tile_pos from, bool run, const pit_view& view, bot_time now)
 {
 	const magic_settings& magic = context.config.magic;
 	const navigator& nav = context.session.navigation();
 	const int tiles = m_pit.gap + magic.pit_walk_slack_tiles;
-	if (walk_away(context, from, tiles, tiles + magic.kite_slack_tiles, travel_pace::flee, {}, 0, {}, context.data.world().find_map(nav.map_name())))
+	const travel_pace pace = run ? travel_pace::flee : travel_pace::sneak;   // step 5b: a walk (sneak) costs no SP
+	if (walk_away(context, from, tiles, tiles + magic.kite_slack_tiles, pace, {}, 0, {}, context.data.world().find_map(nav.map_name())))
 	{
 		++m_pit.walks;
 		m_pit.walk_fails = 0;
-		hb::logger::debug<hb::log_channel::brain>("{}: pit: walks back from ({},{}), {} tiles off, {} coming", context.session.account(), from.x, from.y,
-			view.nearest, view.coming);
+		hb::logger::debug<hb::log_channel::brain>("{}: pit: {} back from ({},{}), {} tiles off, {} coming, SP {}", context.session.account(),
+			run ? "runs" : "walks", from.x, from.y, view.nearest, view.coming, view.sp);
 	}
 	else if (++m_pit.walk_fails >= magic.pit_walk_fail_max) end_pit(context, now, "no tile to walk back to", true);
 }

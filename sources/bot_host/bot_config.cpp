@@ -270,6 +270,8 @@ static void for_each_magic_key(settings_type& s, visitor&& visit)
 	visit("pit_walk_slack_tiles", s.pit_walk_slack_tiles, 0, 6);
 	visit("pit_walk_fail_max", s.pit_walk_fail_max, 1, 10);
 	visit("pit_min_sp", s.pit_min_sp, 0, 500);
+	visit("pit_run_inside_tiles", s.pit_run_inside_tiles, 0, 10);
+	visit("pit_enter_sp_share", s.pit_enter_sp_share, 0.0, 1.0);
 	visit("pit_idle_end_ms", s.pit_idle_end_ms, 500, 60000);
 	visit("pit_max_seconds", s.pit_max_seconds, 10, 1800);
 	visit("pit_retry_seconds", s.pit_retry_seconds, 0, 3600);

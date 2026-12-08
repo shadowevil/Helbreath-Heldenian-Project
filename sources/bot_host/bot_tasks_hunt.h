@@ -370,7 +370,7 @@ private:
 	void pit_tag(task_context& context, const seen_entity* to_tag, int distance, bot_time now);
 	/// <summary>A walk back to the gap plus pit_walk_slack_tiles from the nearest member at from; pit_walk_fail_max walks in a row that cannot
 	/// start end the pit.</summary>
-	void pit_walk_back(task_context& context, tile_pos from, const pit_view& view, bot_time now);
+	void pit_walk_back(task_context& context, tile_pos from, bool run, const pit_view& view, bot_time now);
 	/// <summary>The pit's area precast at aim, held (lead_ms is the cast's frames and longest jitter; the hold's own cap lies past the pit's).</summary>
 	void pit_precast(task_context& context, int magic_id, const pit_aim& aim, bot_time lead_ms, const pit_view& view, bot_time now);
 	/// <summary>The held cast follows the best aim (held_aim_move); with no aim it keeps its tile only while that is still safe (area_aim_safe

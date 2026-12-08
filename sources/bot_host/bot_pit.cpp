@@ -65,6 +65,7 @@ std::string_view pit_refusal_name(pit_refusal::type why)
 	case pit_refusal::under_attack:  return "hit from outside the group";
 	case pit_refusal::potions:       return "too few health potions";
 	case pit_refusal::poisoned:      return "poisoned";
+	case pit_refusal::tired:         return "SP too low for the runs back";
 	case pit_refusal::mana:          return "mana for too few area casts";
 	case pit_refusal::weak_spell:    return "area spell too weak for the kind";
 	case pit_refusal::threat:        return "group hits too hard";
@@ -80,6 +81,7 @@ pit_refusal::type pit_vitals_refusal(const magic_settings& settings, const pit_e
 		|| entry.hp - std::max(entry.burst, 0) < settings.pit_bail_hp_share * max_hp - share_epsilon) return pit_refusal::hurt;
 	if (entry.health_potions < settings.pit_enter_potions) return pit_refusal::potions;
 	if (entry.poisoned) return pit_refusal::poisoned;
+	if (entry.sp < settings.pit_enter_sp_share * std::max(entry.max_sp, 0) - share_epsilon) return pit_refusal::tired;
 	return pit_refusal::none;
 }
 
@@ -224,7 +226,7 @@ std::string_view pit_end_name(pit_end::type why)
 	case pit_end::cleared:  return "cleared";
 	case pit_end::lost:     return "nothing came";
 	case pit_end::timeout:  return "time limit";
-	case pit_end::stamina:  return "out of stamina for a walk back";
+	case pit_end::stamina:  return "out of stamina for a run back";
 	case pit_end::no_spell: return "no area cast worth it (no MP, or one monster left)";
 	case pit_end::leash:    return "past the leash";
 	}
@@ -259,7 +261,10 @@ pit_step next_pit_step(const magic_settings& settings, const pit_view& view)
 	if (!view.has_spell) return end(pit_end::no_spell);
 	if (view.nearest < view.gap)
 	{
-		return view.sp < settings.pit_min_sp ? end(pit_end::stamina) : pit_step{pit_action::walk_back};
+		// Step 5b: a walk opens the gap on the fastest monsters at no SP; it runs only for one coming deep inside it
+		const bool run = view.coming > 0 && view.nearest_coming < view.gap - settings.pit_run_inside_tiles;
+		if (run && view.sp < settings.pit_min_sp) return end(pit_end::stamina);
+		return pit_step{pit_action::walk_back, pit_end::none, run};
 	}
 	if (view.coming < view.max_pack && view.untagged > 0 && view.tags < settings.pit_tag_casts) return {pit_action::tag};
 	if (view.coming == 0 || view.best_count <= 0) return {};
@@ -342,6 +347,8 @@ std::optional<double> pit_kill_seconds(const magic_settings& settings, const gam
 	entry.hp = character.max_hp;
 	entry.max_hp = character.max_hp;
 	entry.health_potions = health_potions;
+	entry.sp = character.max_sp;   // it arrives rested
+	entry.max_sp = character.max_sp;
 	entry.mp = character.mp;
 	entry.potion_mp = potion_mp;
 	entry.area_mana = pit_cast_mana(data, strongest, pit_spell);
