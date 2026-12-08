@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string_view>
 
 #include "action/action_state.h"
@@ -10,6 +11,9 @@ class CClient;
 
 namespace hb::server::teleport_handler
 {
+
+/// <summary>How long after taking damage (CClient::m_last_damage_taken_time) a player may not leave by recall scroll (HH-0275) or charged teleport (HH-0472), in GameClock ms: the client's scroll rule.</summary>
+constexpr std::uint32_t damage_lock_ms = 10000;
 
 /// <summary>What a RequestTeleport finds waiting for it (see action_state::take_teleport_approval).</summary>
 using teleport_claim = hb::server::action::action_state::teleport_claim;

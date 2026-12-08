@@ -7,6 +7,7 @@
 #include "bot_admission.h"
 #include "client.h"
 #include "npc.h"
+#include "entity_manager.h"
 #include "refusal_log.h"
 #include "entity_stream.h"
 #include "object_id_range.h"
@@ -124,6 +125,21 @@ int find_request_npc(CGame& game, int client_h, uint16_t npc_object_id, bool on_
 		return -1;
 	}
 	return npc_h;
+}
+
+bool npc_type_on_map(CGame& game, int client_h, short npc_type, std::string_view request)
+{
+	const CClient& client = *game.m_client_list[client_h];
+	const int* active = game.m_entity_manager->get_active_entity_list();
+	const int count = game.m_entity_manager->get_active_entity_count();
+	for (int i = 0; i < count; ++i)
+	{
+		const CNpc* npc = game.m_npc_list[active[i]];
+		if ((npc != nullptr) && !npc->m_is_killed && (npc->m_type == npc_type) && (npc->m_map_index == client.m_map_index))
+			return true;
+	}
+	log_target_refusal(game, client_h, request, "no such npc on the map", 0);
+	return false;
 }
 
 bool find_give_target(CGame& game, int client_h, uint16_t object_id, std::string_view request, short& owner_h, char& owner_type)

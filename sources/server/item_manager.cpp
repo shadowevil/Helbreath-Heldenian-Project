@@ -2137,9 +2137,8 @@ void ItemManager::use_item_handler(int client_h, short item_index, short dX, sho
 			{
 				// No recall within 10 s of taking damage, the client's scroll rule (HH-0275, H6). A refused recall keeps
 				// the scroll (d-131).
-				constexpr uint32_t recall_damage_lock_ms = 10000;
 				const uint32_t damaged_ms = m_game->m_client_list[client_h]->m_last_damage_taken_time;
-				if (((damaged_ms != 0) && (time - damaged_ms < recall_damage_lock_ms)) || !hb::server::teleport_handler::can_recall(*m_game, client_h))
+				if (((damaged_ms != 0) && (time - damaged_ms < hb::server::teleport_handler::damage_lock_ms)) || !hb::server::teleport_handler::can_recall(*m_game, client_h))
 				{
 					m_game->send_notify_msg(0, client_h, Notify::NoRecall, 0, 0, 0, 0);
 					break;

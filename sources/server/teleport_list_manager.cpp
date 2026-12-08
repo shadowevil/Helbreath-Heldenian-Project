@@ -12,6 +12,8 @@
 #include "packet/packet_response.h"
 #include "log.h"
 #include "notify_sender.h"
+#include "packet_guard.h"
+#include "entity/owner_type.h"
 
 #include <algorithm>
 #include <array>
@@ -130,6 +132,21 @@ namespace hb::server
 		return map != nullptr && wire_text(map->m_location_name) == entry.source_location;
 	}
 
+	/// <summary>Returns true when the NPC an entry's npc_name stands for is alive on the player's map (HH-0472, A18).</summary>
+	/// <tags>city hall, npc, security</tags>
+	/// <remarks>A18 asked for the NPC in view; the map is tested instead, as for the shop menus (HH-0271), because the menu
+	/// stays open anywhere on the map and the hall door is out of view of William. The officer stands only in the city halls,
+	/// so the town streets are still refused. Neither 2.20 nor 3.82 tests the NPC: 2.20 bound the list to the source map (the
+	/// city hall), and 3.82's location name let a player buy from any street of the town. The names in teleport_destinations
+	/// are what the client's menu sends ("William", the city hall officer), not the NPC's display name, so they map to the
+	/// NPC's type here; an unknown name has no NPC and is refused.</remarks>
+	bool teleport_list_manager::is_teleporter_on_map(int client_h, std::string_view npc_name, std::string_view request)
+	{
+		const short npc_type = (npc_name == "William") ? hb::shared::owner::William : hb::shared::owner::empty;
+		return npc_type != hb::shared::owner::empty
+			&& hb::server::packet_guard::npc_type_on_map(m_game, client_h, npc_type, request);
+	}
+
 	/// <summary>Returns the destination's map index, or -1 when this server has no such map.</summary>
 	/// <remarks>Without this check request_teleport_handler would start a server change after the gold was taken.</remarks>
 	int teleport_list_manager::dest_map_index(const teleport_destination& entry) const
@@ -217,12 +234,14 @@ namespace hb::server
 		const std::string_view npc_name = wire_text(request->name).substr(0, hb::shared::limits::NpcNameLen - 1);
 
 		std::vector<hb::net::PacketResponseTeleportListEntry> entries;
-		// 3.82: a crusade-locked player gets the locked-map notice; the empty list below closes the menu's wait.
-		if (is_map_locked(*client))
+		// Off the named NPC's map (HH-0472), or crusade-locked (3.82: with the locked-map notice), the list stays empty and
+		// its Reject closes the menu's wait.
+		const bool at_npc = is_teleporter_on_map(client_h, npc_name, "Teleport list");
+		if (at_npc && is_map_locked(*client))
 		{
 			notify_sender::send_map_locked(m_game, client_h);
 		}
-		else
+		else if (at_npc)
 		{
 			for (const teleport_destination& entry : m_destinations)
 			{
@@ -267,6 +286,9 @@ namespace hb::server
 		const teleport_destination* entry = find(request->teleport_id);
 		if (entry == nullptr || !is_on_source(*entry, *client))
 			return;
+		// Nor is one bought off the map of the entry's own NPC (HH-0472): dropped the same way.
+		if (!is_teleporter_on_map(client_h, entry->npc_name, "Charged teleport"))
+			return;
 
 		const int dest_index = dest_map_index(*entry);
 		if (dest_index == -1)
@@ -282,8 +304,11 @@ namespace hb::server
 			notify_sender::send_map_locked(m_game, client_h);
 			return;
 		}
-		if (m_game.m_map_list[client->m_map_index]->m_is_recall_impossible && m_game.m_is_apocalypse_mode
-			&& client->m_hp > 0)
+		// The recall scroll's 10 s damage lock (A18): no paid way out of a fight either.
+		const uint32_t damaged_ms = client->m_last_damage_taken_time;
+		const bool recently_damaged = damaged_ms != 0 && GameClock::GetTimeMS() - damaged_ms < teleport_handler::damage_lock_ms;
+		if (recently_damaged || (m_game.m_map_list[client->m_map_index]->m_is_recall_impossible && m_game.m_is_apocalypse_mode
+			&& client->m_hp > 0))
 		{
 			m_game.send_notify_msg(0, client_h, net_msg::Notify::NoRecall, 0, 0, 0, nullptr);
 			return;

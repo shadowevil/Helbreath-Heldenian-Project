@@ -33,6 +33,11 @@ void log_unknown_message(CGame& game, int client_h, std::uint32_t msg_id);
 /// <remarks>The shop, bank and repair dialogs stay open anywhere on the map (only a map change closes them, HH-0271), so those requests check the map, not a tile range.</remarks>
 int find_request_npc(CGame& game, int client_h, uint16_t npc_object_id, bool on_screen, std::string_view request);
 
+/// <summary>True when a live NPC of this type is on the player's map, for a request that names its NPC by name or not at all (the city hall teleport list and charged teleport). Otherwise a capped security line and false.</summary>
+/// <tags>npc, packet, security</tags>
+/// <remarks>The map, not a tile range, as find_request_npc without on_screen: the menu stays open anywhere on the map (HH-0271), so a range would refuse an honest player who walked to the door. Walks the active NPC list (CEntityManager::get_active_entity_list), not every slot.</remarks>
+bool npc_type_on_map(CGame& game, int client_h, short npc_type, std::string_view request);
+
 /// <summary>The player or NPC a give or trade names by its object id: another live player on the giver's map within view, or an NPC as find_request_npc finds it. Otherwise a capped security line and false.</summary>
 /// <tags>give, exchange, packet, security, range</tags>
 /// <remarks>The client gates a give at 4 tiles when it is clicked; the view range leaves the target room to move before the request arrives.</remarks>

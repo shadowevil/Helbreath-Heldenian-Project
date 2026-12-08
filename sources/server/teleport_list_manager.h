@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 class CGame;
@@ -74,6 +75,7 @@ namespace hb::server
 		/// <remarks>The list shows exactly the entries this returns 0 for.</remarks>
 		[[nodiscard]] int16_t refusal(const teleport_destination& entry, const CClient& client) const;
 		[[nodiscard]] bool is_on_source(const teleport_destination& entry, const CClient& client) const;
+		[[nodiscard]] bool is_teleporter_on_map(int client_h, std::string_view npc_name, std::string_view request);
 		[[nodiscard]] int dest_map_index(const teleport_destination& entry) const;
 		[[nodiscard]] const teleport_destination* find(int teleport_id) const;
 		[[nodiscard]] bool is_map_locked(const CClient& client) const;
