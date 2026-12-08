@@ -281,6 +281,11 @@ static void for_each_magic_key(settings_type& s, visitor&& visit)
 	visit("pit_bail_hp_share", s.pit_bail_hp_share, 0.0, 1.0);
 	visit("pit_bail_adjacent", s.pit_bail_adjacent, 1, 8);
 	visit("pit_bail_interrupts", s.pit_bail_interrupts, 1, 20);
+	visit("pit_bail_floor_share", s.pit_bail_floor_share, 0.0, 1.0);
+	visit("pit_slip_stack_max", s.pit_slip_stack_max, 1, 10);
+	visit("pit_slip_gap_tiles_max", s.pit_slip_gap_tiles_max, 1, 5);
+	visit("pit_slip_bail_mild", s.pit_slip_bail_mild, 0.0, 1.0);
+	visit("pit_slip_bail_gross", s.pit_slip_bail_gross, 0.0, 1.0);
 }
 
 /// <summary>The travel keys with their ranges (d-167, HH-0669), in one place for writing, reading and checking: visit(name, field, low,
@@ -1141,6 +1146,7 @@ static bot_config from_json(const ordered_json& root)
 	});
 	const magic_settings& g = config.magic;
 	if (g.cast_distance_min > g.cast_distance_max) bad += std::format("{}magic.cast_distance_min is above cast_distance_max", bad.empty() ? "" : "; ");
+	if (g.pit_slip_bail_mild > g.pit_slip_bail_gross) bad += std::format("{}magic.pit_slip_bail_mild is above pit_slip_bail_gross", bad.empty() ? "" : "; ");
 	if (g.release_jitter_min_ms > g.release_jitter_max_ms)
 	{
 		bad += std::format("{}magic.release_jitter_min_ms is above release_jitter_max_ms", bad.empty() ? "" : "; ");

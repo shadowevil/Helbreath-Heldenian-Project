@@ -11,6 +11,8 @@
 #include "bot_map.h"
 #include <cstdint>
 #include <optional>
+#include <random>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -20,6 +22,7 @@ namespace hb::bot_host
 class game_data;
 struct bot_character;
 struct npc_info;
+struct wits;
 
 /// <summary>A group of prey: the tile at its middle and how many stand within pit_group_radius_tiles of it.</summary>
 struct pit_group
@@ -126,6 +129,7 @@ struct pit_bail_view
 	bool poisoned = false;
 	int health_potions = 0;
 	bool outside_hitter = false;     // a monster that is no pit member hits it (on_hit_idle does not run in phase pit)
+	double late_share = 0.0;         // a late-bail slip (pit_slips::bail_late): the HP line drops this share, never under pit_bail_floor_share
 };
 
 /// <summary>Why a pit bails.</summary>
@@ -166,6 +170,39 @@ struct pit_aim
 /// <tags>magic, pit, aim, area</tags>
 std::optional<pit_aim> pit_best_aim(tile_pos self, int reach, int clearance, const std::vector<tile_pos>& players,
 	const std::vector<area_neighbour>& monsters);
+
+/// <summary>The aim at exactly one tile, under pit_best_aim's rules (outside the caster's own reach, inside the cast range, a square scan_area
+/// does not veto, a monster in it); nullopt when the tile breaks one. An id-aim slip aims here, so a slip never lifts a veto.</summary>
+/// <tags>magic, pit, aim, area</tags>
+std::optional<pit_aim> pit_aim_at(tile_pos self, int reach, int clearance, const std::vector<tile_pos>& players, const std::vector<area_neighbour>& monsters,
+	tile_pos aim);
+
+/// <summary>A pit's intelligence slips (HH-0748 step 8, design.md section 6), rolled once as it would start, each through wits::slips: they
+/// make a pit worse, never unsafe (the aim vetoes, the caster's own reach and the bail floor hold under every one).</summary>
+/// <tags>magic, pit, intelligence, mistakes</tags>
+struct pit_slips
+{
+	bool skip = false;          // passes the pit chance up (no pit)
+	int stack_short = 0;        // releases with this many fewer stacked than area_min_targets (pit_view::stack_short)
+	bool id_aim = false;        // aims at the nearest member's own tile (pit_aim_at) instead of the best tile; the best when that tile fails
+	int gap_short = 0;          // tiles the gap falls short (pit_slip_gap)
+	double bail_late = 0.0;     // share of max HP the bail line drops (pit_bail_view::late_share)
+	bool habit_shield = false;  // shields on the pull with no hitters (shield_threat::habit)
+
+	/// <summary>Whether any slip was rolled.</summary>
+	bool any() const;
+	/// <summary>The slips past skip, for the mistake line; empty for none.</summary>
+	std::string describe() const;
+};
+
+/// <summary>Rolls a pit's slips: skip first (then nothing else); a fewer-stacked slip of wits::count up to pit_slip_stack_max (and
+/// area_min_targets - 1); a gap up to pit_slip_gap_tiles_max tiles short; a late bail of wits::grow(pit_slip_bail_mild, pit_slip_bail_gross)
+/// of the way from pit_bail_hp_share to pit_bail_floor_share. At intelligence 1 nothing is drawn and nothing slips.</summary>
+/// <tags>magic, pit, intelligence, mistakes</tags>
+pit_slips roll_pit_slips(const magic_settings& settings, const wits& wit, std::mt19937& random);
+
+/// <summary>The gap a gap slip leaves: gap less gap_short, never under 2 (a member a tile off would cut every cast).</summary>
+int pit_slip_gap(int gap, const pit_slips& slips);
 
 /// <summary>The pit's next move.</summary>
 namespace pit_action
@@ -221,6 +258,7 @@ struct pit_view
 	bool casting = false;       // a cast is out that is no held pit cast (a tag, a shield, a release waiting for its answer)
 	bool holding = false;       // a pit precast is out or open
 	int best_count = 0;         // pit_best_aim's count now (0: no aim)
+	int stack_short = 0;        // a fewer-stacked slip (pit_slips): releases at area_min_targets less this, never under 1
 	bot_time held_ms = 0;       // how long a ready pit cast has been held (past its frames and jitter)
 	bot_time idle_ms = 0;       // since a pit monster last came or attacked (or the pit started, or the last tag)
 	bot_time elapsed_ms = 0;    // since the pit started

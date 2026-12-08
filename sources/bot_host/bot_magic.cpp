@@ -383,7 +383,7 @@ bool wants_shield(const magic_settings& settings, bool traveller, int protection
 	// Any protection on (a shield already, or another kind): the server takes the mana and puts up no second (player_magic_protect)
 	if (traveller || shield_mana <= 0 || protection != protect_kind::none) return false;
 	if (mp < shield_mana + settings.protect_mp_reserve_casts * cheapest_mana || threat.unconfirmed >= settings.shield_retry_max) return false;
-	if (threat.pit_pull) return threat.damage > 0.0;
+	if (threat.pit_pull) return threat.damage > 0.0 || threat.habit;
 	if (threat.one_cast_kill || threat.damage <= 0.0) return false;
 	constexpr double share_epsilon = 1e-9;   // a share times an HP is not exact in binary: the line itself shields
 	return threat.damage >= settings.shield_threat_share * std::max(threat.max_hp, 1) - share_epsilon && threat.fight_seconds >= settings.shield_min_fight_seconds;

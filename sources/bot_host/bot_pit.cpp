@@ -3,11 +3,13 @@
 #include "bot_pit.h"
 #include "bot_character.h"
 #include "bot_game_data.h"
+#include "bot_intelligence.h"
 #include "bot_planner.h"
 #include "bot_tasks.h"
 #include "game/action/cast_range.h"
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <limits>
 
 namespace hb::bot_host
@@ -118,7 +120,9 @@ std::string_view pit_bail_name(pit_bail::type why)
 pit_bail::type pit_bail_of(const magic_settings& settings, const pit_bail_view& view)
 {
 	constexpr double share_epsilon = 1e-9;
-	if (view.hp - std::max(view.burst, 0) < settings.pit_bail_hp_share * std::max(view.max_hp, 1) - share_epsilon) return pit_bail::hp;
+	const double floor_share = std::min(settings.pit_bail_floor_share, settings.pit_bail_hp_share);
+	const double line_share = std::max(settings.pit_bail_hp_share - std::max(view.late_share, 0.0), floor_share);
+	if (view.hp - std::max(view.burst, 0) < line_share * std::max(view.max_hp, 1) - share_epsilon) return pit_bail::hp;
 	if (view.adjacent >= settings.pit_bail_adjacent) return pit_bail::surrounded;
 	if (view.mp < view.area_mana && view.mana_potions <= 0) return pit_bail::mana;
 	if (view.interrupts_in_row >= settings.pit_bail_interrupts) return pit_bail::interrupts;
@@ -132,8 +136,6 @@ std::optional<pit_aim> pit_best_aim(tile_pos self, int reach, int clearance, con
 	const std::vector<area_neighbour>& monsters)
 {
 	if (reach <= 0) return std::nullopt;
-	constexpr double no_budget = std::numeric_limits<double>::infinity();   // a pit is a pack on purpose: only the vetoes stand
-	constexpr int cast_limit = hb::shared::action::cast_range::rows_down;
 	std::optional<pit_aim> best;
 	int best_from_self = 0;
 	for (const area_neighbour& monster : monsters)
@@ -143,22 +145,75 @@ std::optional<pit_aim> pit_best_aim(tile_pos self, int reach, int clearance, con
 		{
 			for (int dx = -reach; dx <= reach; ++dx)
 			{
-				const tile_pos aim{monster.tile.x + dx, monster.tile.y + dy};
+				const std::optional<pit_aim> here = pit_aim_at(self, reach, clearance, players, monsters, {monster.tile.x + dx, monster.tile.y + dy});
+				if (!here) continue;
+				const tile_pos aim = here->tile;
 				const int from_self = chebyshev(self, aim);
-				if (from_self <= reach || !in_cast_reach(self, aim, cast_limit)) continue;
-				const area_square square = scan_area(aim, reach, clearance, players, monsters, no_budget);
-				const int count = square.vetoed ? 0 : static_cast<int>(square.hp_left.size());
-				if (count == 0) continue;
-				const bool better = !best || count > best->count
-					|| (count == best->count && (from_self > best_from_self
+				const bool better = !best || here->count > best->count
+					|| (here->count == best->count && (from_self > best_from_self
 						|| (from_self == best_from_self && (aim.y < best->tile.y || (aim.y == best->tile.y && aim.x < best->tile.x)))));
 				if (!better) continue;
-				best = pit_aim{aim, count};
+				best = here;
 				best_from_self = from_self;
 			}
 		}
 	}
 	return best;
+}
+
+std::optional<pit_aim> pit_aim_at(tile_pos self, int reach, int clearance, const std::vector<tile_pos>& players, const std::vector<area_neighbour>& monsters,
+	tile_pos aim)
+{
+	constexpr double no_budget = std::numeric_limits<double>::infinity();   // a pit is a pack on purpose: only the vetoes stand
+	constexpr int cast_limit = hb::shared::action::cast_range::rows_down;
+	if (reach <= 0 || chebyshev(self, aim) <= reach || !in_cast_reach(self, aim, cast_limit)) return std::nullopt;
+	const area_square square = scan_area(aim, reach, clearance, players, monsters, no_budget);
+	const int count = square.vetoed ? 0 : static_cast<int>(square.hp_left.size());
+	if (count == 0) return std::nullopt;
+	return pit_aim{aim, count};
+}
+
+pit_slips roll_pit_slips(const magic_settings& settings, const wits& wit, std::mt19937& random)
+{
+	pit_slips slips;
+	slips.skip = wit.slips(random);
+	if (slips.skip) return slips;   // no pit: nothing else to get wrong
+	if (wit.slips(random)) slips.stack_short = wit.count(random, std::clamp(settings.area_min_targets - 1, 1, std::max(settings.pit_slip_stack_max, 1)));
+	slips.id_aim = wit.slips(random);
+	if (wit.slips(random)) slips.gap_short = wit.count(random, std::max(settings.pit_slip_gap_tiles_max, 1));
+	if (wit.slips(random))
+	{
+		slips.bail_late = std::clamp(wit.grow(settings.pit_slip_bail_mild, settings.pit_slip_bail_gross), 0.0, 1.0)
+			* std::max(settings.pit_bail_hp_share - settings.pit_bail_floor_share, 0.0);
+	}
+	slips.habit_shield = wit.slips(random);
+	return slips;
+}
+
+int pit_slip_gap(int gap, const pit_slips& slips)
+{
+	return std::max(gap - std::max(slips.gap_short, 0), 2);
+}
+
+bool pit_slips::any() const
+{
+	return skip || stack_short > 0 || id_aim || gap_short > 0 || bail_late > 0.0 || habit_shield;
+}
+
+std::string pit_slips::describe() const
+{
+	std::string text;
+	const auto add = [&text](std::string_view part)
+	{
+		if (!text.empty()) text += "; ";
+		text += part;
+	};
+	if (stack_short > 0) add(std::format("releases with {} fewer stacked", stack_short));
+	if (id_aim) add("aims at a monster, not the best tile");
+	if (gap_short > 0) add(std::format("lets the gap fall {} tiles short", gap_short));
+	if (bail_late > 0.0) add(std::format("bails {:.0f}% of max HP late", bail_late * 100.0));
+	if (habit_shield) add("shields out of habit");
+	return text;
 }
 
 std::string_view pit_end_name(pit_end::type why)
@@ -188,7 +243,8 @@ static pit_action::type held_cast_step(const magic_settings& settings, const pit
 	const bool close = view.nearest <= settings.pit_release_tiles;
 	const bool held_out = view.held_ms >= settings.pit_hold_max_ms;
 	if (view.best_count <= 0) return view.members == 0 || close || held_out ? pit_action::drop_cast : pit_action::hold;
-	return view.best_count >= settings.area_min_targets || close || held_out ? pit_action::release : pit_action::hold;
+	const int stacked = std::max(settings.area_min_targets - std::max(view.stack_short, 0), 1);
+	return view.best_count >= stacked || close || held_out ? pit_action::release : pit_action::hold;
 }
 
 pit_step next_pit_step(const magic_settings& settings, const pit_view& view)

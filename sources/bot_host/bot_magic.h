@@ -256,10 +256,11 @@ struct shield_threat
 	bool one_cast_kill = false;  // the target dies to one more cast
 	bool pit_pull = false;       // a pit pull with hitters starts (the pit tactic's hook, HH-0748 step 5: no pits exist before it)
 	int unconfirmed = 0;         // its shield casts on this target that no mana fall confirmed (refused, fizzled, cut off): shield_retry_max ends them
+	bool habit = false;          // a habit-shield slip (HH-0748 step 8): a pit pull shields even with no hitters (mana and protection rules hold)
 };
 
 /// <summary>Whether to cast the defence shield (HH-0748 step 4): a citizen with no protection on (protection
-/// is its protect_kind), MP for it plus protect_mp_reserve_casts casts, and either a pit pull with hitters or the monsters' best hits summing
+/// is its protect_kind), MP for it plus protect_mp_reserve_casts casts, and either a pit pull with hitters (or with a habit slip) or the monsters' best hits summing
 /// to shield_threat_share of its max HP in a fight of at least shield_min_fight_seconds. Never against hitters of 0 damage nor a target that
 /// dies to one cast. A shield that lapsed is cast again under the same test.</summary>
 bool wants_shield(const magic_settings& settings, bool traveller, int protection, int mp, int shield_mana, int cheapest_mana, const shield_threat& threat);

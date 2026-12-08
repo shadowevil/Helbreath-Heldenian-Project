@@ -3,6 +3,7 @@
 #include "bot_brain.h"
 #include "bot_character.h"
 #include "bot_game_data.h"
+#include "bot_intelligence.h"
 #include "bot_log_channels.h"
 #include "bot_magic.h"
 #include "bot_pit.h"
@@ -103,12 +104,24 @@ bool hunt_task::try_start_pit(task_context& context, const seen_entity& target, 
 		}
 		return false;
 	}
+	// Intelligence (HH-0748 step 8): one roll a pit; a skip passes the chance up until the retry time, so a new player pits less
+	const wits wit = context.brain.mind();
+	const pit_slips slips = roll_pit_slips(magic, wit, context.random);
+	if (slips.skip)
+	{
+		m_pit_retry_ms = now + static_cast<bot_time>(magic.pit_retry_seconds) * 1000;
+		wit.note(session.account(), "pit", std::format("passes up a pit on {} {} and {} more", kind->name, target.id, group.count - 1));
+		return false;
+	}
+	if (slips.any()) wit.note(session.account(), "pit", slips.describe());
 
 	m_pit = pit_run{};
 	m_pit.active = true;
 	m_pit.since_ms = now;
 	m_pit.idle_since_ms = now;
-	m_pit.gap = gap;
+	m_pit.slips = slips;
+	m_pit.gap = pit_slip_gap(gap, slips);
+	m_pit.kind_gap = gap;
 	m_pit.max_pack = pit_max_pack(magic, context.brain.knowledge().traits().caution);
 	for (const seen_entity* npc : candidates)
 	{
@@ -117,7 +130,7 @@ bool hunt_task::try_start_pit(task_context& context, const seen_entity& target, 
 	m_phase = phase::pit;
 	hb::logger::log<hb::log_channel::brain>("{}: pit: starts at ({},{}) on {} {} and {} more within {} tiles, gap {} tiles, pulls up to {}",
 		session.account(), group.centre.x, group.centre.y, npc_name(context.data, target.config_id), target.id, group.count - 1,
-		magic.pit_group_radius_tiles, gap, m_pit.max_pack);
+		magic.pit_group_radius_tiles, m_pit.gap, m_pit.max_pack);
 	return true;
 }
 
@@ -232,7 +245,7 @@ void hunt_task::update_pit(task_context& context, bot_time now)
 		{
 			if (!coming) continue;
 			const npc_info* info = context.data.npc(seen->config_id);
-			if (!info || !pit_kind_ok(*info, m_pit.gap)) unfit_joiner = true;
+			if (!info || !pit_kind_ok(*info, m_pit.kind_gap)) unfit_joiner = true;
 			member = m_pit.members.emplace(npc.id, pit_member{seen->life, seen->config_id, false}).first;
 		}
 		++view.members;
@@ -278,6 +291,7 @@ void hunt_task::update_pit(task_context& context, bot_time now)
 	risk.poisoned = state.poisoned;
 	risk.health_potions = state.health_items;
 	const std::vector<const seen_entity*> npcs = nav.view().npcs();
+	risk.late_share = m_pit.slips.bail_late;
 	risk.outside_hitter = std::any_of(npcs.begin(), npcs.end(),
 		[&](const seen_entity* npc) { return !m_pit.members.contains(npc->id) && hits_me(context, *npc, now); });
 	if (const pit_bail::type bail = pit_bail_of(magic, risk); bail != pit_bail::none)
@@ -323,11 +337,19 @@ void hunt_task::update_pit(task_context& context, bot_time now)
 	}
 	const magic_info* spell = spell_id ? context.data.magic(*spell_id) : nullptr;
 	const int reach = spell ? area_reach(*spell) : 0;
-	const auto aim = busy ? std::nullopt
-		: pit_best_aim(self, reach, magic.area_clearance_tiles, nav.view().player_tiles(), area_neighbours(context, pack, 0, now));
+	std::optional<pit_aim> aim;
+	if (!busy)
+	{
+		const std::vector<tile_pos> players = nav.view().player_tiles();
+		const std::vector<area_neighbour> neighbours = area_neighbours(context, pack, 0, now);
+		// An id-aim slip aims at the nearest member's own tile under the same vetoes; the best tile when that one fails them
+		if (m_pit.slips.id_aim && nearest) aim = pit_aim_at(self, reach, magic.area_clearance_tiles, players, neighbours, nearest->tile);
+		if (!aim) aim = pit_best_aim(self, reach, magic.area_clearance_tiles, players, neighbours);
+	}
 
 	view.has_spell = reach > 0;
 	view.best_count = aim ? aim->count : 0;
+	view.stack_short = m_pit.slips.stack_short;
 	const bot_time lead_ms = nav.cast_frames_ms() + std::max(magic.release_jitter_min_ms, magic.release_jitter_max_ms);
 	view.held_ms = m_pit.cast.precast_ms ? std::max<bot_time>(now - *m_pit.cast.precast_ms - lead_ms, 0) : 0;
 	view.idle_ms = now - m_pit.idle_since_ms;
@@ -356,6 +378,7 @@ void hunt_task::update_pit(task_context& context, bot_time now)
 			pull.damage = hitters_damage;
 			pull.max_hp = character.max_hp;
 			pull.unconfirmed = m_shield_unconfirmed;
+			pull.habit = m_pit.slips.habit_shield;
 			if (cast_on_self(context, shield_to_cast(magic, context.data, character, pull), now))
 			{
 				m_shield_pending = true;

@@ -374,6 +374,13 @@ struct magic_settings
 	int pit_bail_adjacent = 3;             // (1..8) ... or this many attackers stand next to it
 	int pit_bail_interrupts = 2;           // (1..20) ... or this many area casts in a row are cut off; also out of mana with no mana potion,
 	                                       // poisoned, no health potion left, or hit by a monster outside the pit
+	double pit_bail_floor_share = 0.2;     // (0..1) HH-0748 step 8: a late-bail slip (intelligence) lowers the bail's HP line toward this share of
+	                                       // max HP and never under it (nor under pit_bail_hp_share when that is lower)
+	// HH-0748 step 8, the pit slips' sizes (d-167; how often is the one intelligence slider, d-182)
+	int pit_slip_stack_max = 2;            // (1..10) a fewer-stacked slip releases with up to this many fewer than area_min_targets (and at least 1)
+	int pit_slip_gap_tiles_max = 2;        // (1..5) a short-gap slip leaves the gap up to this many tiles short (never under 2 tiles)
+	double pit_slip_bail_mild = 0.25;      // (0..1) a late-bail slip's share of the way from pit_bail_hp_share to pit_bail_floor_share, mildest ...
+	double pit_slip_bail_gross = 1.0;      // (0..1) ... and grossest (wits::grow between them by the mistake size)
 };
 
 /// <summary>Travel and hunting-spot choice (HH-0669, d-167): the spot catalogue, the exp-per-hour estimate it learns, danger and

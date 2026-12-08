@@ -3428,6 +3428,111 @@ static void check_pit(check_list& checks, const game_data& data, const bot_confi
 		"pit step: it ends cleared, when nothing came for pit_idle_end_ms (5000), with no area spell, past the leash, and at pit_max_seconds (120) even holding");
 }
 
+/// <summary>HH-0748 step 8: a pit's intelligence slips - their rates by intelligence, the vetoes and the caster's own reach under every slip,
+/// and the late bail's floor.</summary>
+static void check_pit_slips(check_list& checks, const bot_config& config)
+{
+	const magic_settings& rules = config.magic;
+	const intelligence_settings& curve = config.brain.intelligence;
+	// Rates by band: the share of pits with any slip, and the share skipped, over many rolls
+	const auto rates = [&](double intelligence)
+	{
+		const wits wit{intelligence, curve};
+		std::mt19937 random(31);
+		int slipped = 0;
+		int skipped = 0;
+		constexpr int rolls = 4000;
+		for (int i = 0; i < rolls; ++i)
+		{
+			const pit_slips slips = roll_pit_slips(rules, wit, random);
+			slipped += slips.any() ? 1 : 0;
+			skipped += slips.skip ? 1 : 0;
+		}
+		return std::pair{static_cast<double>(slipped) / rolls, static_cast<double>(skipped) / rolls};
+	};
+	const auto dull = rates(0.2);
+	const auto middling = rates(0.6);
+	const auto bright = rates(0.9);
+	const wits perfect{1.0, curve};
+	std::mt19937 untouched(31);
+	const std::mt19937 before = untouched;
+	const pit_slips none = roll_pit_slips(rules, perfect, untouched);
+	checks.expect(dull.first > middling.first && middling.first > bright.first && dull.second > bright.second && bright.first < 0.2 && dull.first > 0.4
+		&& !none.any() && untouched == before,
+		"pit slips (d-182 one slider): bots under 0.4 slip on most pits and skip more of them; over 0.8 rarely; at 1.0 none and nothing drawn",
+		std::format("any slip / skipped: 0.2 {:.2f}/{:.2f}, 0.6 {:.2f}/{:.2f}, 0.9 {:.2f}/{:.2f}", dull.first, dull.second, middling.first, middling.second,
+			bright.first, bright.second));
+
+	// Every slip a dull bot rolls stays inside its bounds
+	const wits dullest{0.0, curve};
+	std::mt19937 random(7);
+	bool bounded = true;
+	const double bail_room = rules.pit_bail_hp_share - rules.pit_bail_floor_share;
+	for (int i = 0; i < 2000; ++i)
+	{
+		const pit_slips slips = roll_pit_slips(rules, dullest, random);
+		bounded = bounded && slips.stack_short <= std::min(std::max(rules.area_min_targets - 1, 1), rules.pit_slip_stack_max)
+			&& slips.gap_short <= rules.pit_slip_gap_tiles_max && slips.bail_late >= 0.0
+			&& slips.bail_late <= bail_room + 1e-9 && pit_slip_gap(rules.pit_gap_tiles, slips) >= 2;
+	}
+	pit_slips worst;
+	worst.gap_short = 10;
+	pit_view released;
+	released.holding = true;
+	released.best_count = 1;
+	released.nearest = 10;
+	released.stack_short = 10;
+	// Step 8 review: the joiner test keeps the unslipped gap (pit_run::kind_gap); a reach-2 kind fits a gap of 4 but not the slipped 2
+	npc_info reach_two;
+	reach_two.attack_range = 2;
+	checks.expect(pit_kind_ok(reach_two, 4) && !pit_kind_ok(reach_two, pit_slip_gap(4, worst)),
+		"pit slips: a short-gap slip would refuse a reach-2 joiner that the real gap admits, so joiners are judged at the unslipped gap");
+	checks.expect(bounded && pit_slip_gap(4, worst) == 2 && next_pit_step(rules, released).action == pit_action::release,
+		"pit slips: fewer stacked never asks under 1 monster, the gap never falls under 2 tiles, the late bail never past its floor");
+
+	// The vetoes under an id-aim slip: the nearest member's own tile is taken only when pit_best_aim's rules allow it
+	const tile_pos self{50, 50};
+	const int reach = 1;
+	const std::vector<area_neighbour> group{{{55, 50}}, {{56, 50}}};
+	const bool member_ok = pit_aim_at(self, reach, rules.area_clearance_tiles, {}, group, {55, 50}).has_value();
+	const bool player_vetoes = !pit_aim_at(self, reach, rules.area_clearance_tiles, {{56, 51}}, group, {55, 50});
+	std::vector<area_neighbour> contested = group;
+	contested[1].contested = true;
+	std::vector<area_neighbour> guard = group;
+	guard[1].prey = false;
+	const bool contested_vetoes = !pit_aim_at(self, reach, rules.area_clearance_tiles, {}, contested, {55, 50});
+	const bool guard_vetoes = !pit_aim_at(self, reach, rules.area_clearance_tiles, {}, guard, {55, 50});
+	const std::vector<area_neighbour> close{{{51, 50}}};
+	const bool own_reach = !pit_aim_at(self, reach, rules.area_clearance_tiles, {}, close, {51, 50});
+	checks.expect(member_ok && player_vetoes && contested_vetoes && guard_vetoes && own_reach,
+		"pit slips: an id-aim slip keeps every veto - a player, a contested or a non-prey monster in the square, or the caster inside its own reach, "
+		"refuse the tile (it falls back to the best aim)");
+
+	// The late bail: the line drops by the slip and never under pit_bail_floor_share (0.3 to 0.2)
+	pit_bail_view risk;
+	risk.max_hp = 100;
+	risk.mp = 50;
+	risk.area_mana = 15;
+	risk.health_potions = 1;
+	const auto bails_at = [&](int hp, double late)
+	{
+		pit_bail_view view = risk;
+		view.hp = hp;
+		view.late_share = late;
+		return pit_bail_of(rules, view) == pit_bail::hp;
+	};
+	checks.expect(rules.pit_bail_floor_share == 0.2 && !bails_at(25, 0.05) && bails_at(24, 0.05) && !bails_at(20, 0.5) && bails_at(19, 0.5) && bails_at(29, 0.0),
+		"pit slips: a late bail at 5% bails under 25% HP, not 30%; however late, never under the 20% floor (pit_bail_floor_share)");
+	shield_threat habit;
+	habit.pit_pull = true;
+	habit.max_hp = 100;
+	shield_threat calm = habit;
+	habit.habit = true;
+	checks.expect(wants_shield(rules, false, protect_kind::none, 100, 10, 5, habit) && !wants_shield(rules, false, protect_kind::none, 100, 10, 5, calm)
+		&& !wants_shield(rules, false, protect_kind::none, 20, 10, 5, habit),
+		"pit slips: a habit shield goes up on a pull with no hitters, still never without the MP reserve");
+}
+
 /// <summary>HH-0748 step 7: a spot of grouped prey ranks at the pit rate for a mage step 6's entry would let pit, and for no one else.</summary>
 static void check_pit_spots(check_list& checks, const game_data& data, const bot_config& config)
 {
@@ -3832,6 +3937,22 @@ static void check_magic_config(check_list& checks, const std::filesystem::path& 
 		&& missing->magic.pit_kill_share == 0.5 && missing->magic.pit_max_threat_share == 0.6 && !risk_potions && !risk_casts && !risk_kill && !risk_threat,
 		"magic config (HH-0748 step 6): the pit risk keys are read, defaulted when missing (enter at 60% HP with 2 potions, bail at 30%, d-197), "
 		"and each refused out of its range");
+	const auto floor_tuned = load("{\"magic\": {\"pit_bail_floor_share\": 0.1}}");
+	const auto floor_bad = load("{\"magic\": {\"pit_bail_floor_share\": 1.5}}");
+	const auto slip_tuned = load("{\"magic\": {\"pit_slip_stack_max\": 1, \"pit_slip_gap_tiles_max\": 3, \"pit_slip_bail_mild\": 0.1, "
+		"\"pit_slip_bail_gross\": 0.5}}");
+	const auto slip_stack_bad = load("{\"magic\": {\"pit_slip_stack_max\": 0}}");
+	const auto slip_gap_bad = load("{\"magic\": {\"pit_slip_gap_tiles_max\": 6}}");
+	const auto slip_mild_bad = load("{\"magic\": {\"pit_slip_bail_mild\": -0.1}}");
+	const auto slip_gross_bad = load("{\"magic\": {\"pit_slip_bail_gross\": 1.5}}");
+	const auto slip_crossed = load("{\"magic\": {\"pit_slip_bail_mild\": 0.8, \"pit_slip_bail_gross\": 0.5}}");
+	checks.expect(floor_tuned && floor_tuned->magic.pit_bail_floor_share == 0.1 && !floor_bad && missing && missing->magic.pit_bail_floor_share == 0.2
+		&& missing->magic.pit_slip_stack_max == 2 && missing->magic.pit_slip_gap_tiles_max == 2 && missing->magic.pit_slip_bail_mild == 0.25
+		&& missing->magic.pit_slip_bail_gross == 1.0 && slip_tuned && slip_tuned->magic.pit_slip_stack_max == 1 && slip_tuned->magic.pit_slip_gap_tiles_max == 3
+		&& slip_tuned->magic.pit_slip_bail_mild == 0.1 && slip_tuned->magic.pit_slip_bail_gross == 0.5 && !slip_stack_bad && !slip_gap_bad && !slip_mild_bad
+		&& !slip_gross_bad && !slip_crossed,
+		"magic config (HH-0748 step 8): pit_bail_floor_share (0.2) and the slip sizes (stack 2, gap 2 tiles, late bail 0.25..1.0 of the way) are "
+		"read, defaulted when missing, and refused out of range or with the mild late bail above the gross");
 	const bool hands_ok = hands && !hands->magic.wait_for_mana && hands->magic.melee_linger_seconds == 5 && hands->magic.spot_mana_cover == 0.5
 		&& hands->magic.loadout_check_ms == defaults.loadout_check_ms && !too_eager && !over_cover;
 	checks.expect(hands_ok, "magic config (HH-0687): the hands keys are read, a loadout check under 500 ms or a mana cover past 1 fails the load");
@@ -5946,6 +6067,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_magic_choices(checks, *data, config);
 		check_pit(checks, *data, config);
 		check_pit_spots(checks, *data, config);
+		check_pit_slips(checks, config);
 		check_caster_loadout(checks, *data, config);
 		check_magic_parser(checks, *data);
 		map_cache maps(resolve_config_path(config_dir, config.world.mapdata_dir));

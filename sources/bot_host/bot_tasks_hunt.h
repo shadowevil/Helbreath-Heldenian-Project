@@ -577,9 +577,11 @@ private:
 		bot_time since_ms = 0;
 		bot_time idle_since_ms = 0;                  // a member last came or attacked, or the last tag (next_pit_step's idle_ms)
 		std::map<std::uint16_t, pit_member> members;
-		int gap = 4;                                 // pit_gap for this caster
+		int gap = 4;                                 // the gap it keeps: pit_gap for this caster, less a short-gap slip (pit_slip_gap)
+		int kind_gap = 4;                            // pit_gap unslipped: which kinds may join (pit_kind_ok); a slip never ends a pit on a valid joiner
 		int max_pack = 2;
 		pit_cast_book cast;                          // the held area cast and the cast counts (bot_pit.h)
+		pit_slips slips;                             // its intelligence slips, rolled as it started (HH-0748 step 8)
 		tile_pos aim_tile;                           // where the held cast is aimed
 		int aim_count = 0;                           // monsters in the square at the aim now
 		bool shield_tried = false;
