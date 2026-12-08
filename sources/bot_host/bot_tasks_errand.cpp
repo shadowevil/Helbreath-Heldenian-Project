@@ -170,7 +170,7 @@ task_result errand_task::end_of_stops(task_context& context)
 supply_targets errand_task::targets(const task_context& context) const
 {
 	return errand_targets(context.config.errands, context.data, context.session.character(), context.brain.build(),
-		context.brain.knowledge().traits().caution, context.brain.knowledge().traits().road_stamina_potions);
+		context.brain.knowledge().traits().caution, context.brain.knowledge().traits().road_stamina_potions, context.brain.hunt_danger());
 }
 
 void errand_task::update_approach(task_context& context, bot_time now)
@@ -240,6 +240,11 @@ void errand_task::plan(task_context& context)
 	}
 	const std::int64_t planned = m_supply_estimate + (offer ? offer->total() : repair_cost) + spell_cost;
 	m_planned_spend = planned;
+	if (wanted.recall_by_danger && count_for(context.data, character, item_use::recall) < wanted.recall && m_supply_estimate > 0)
+	{
+		think(thought_kind::errand, context.session.account(), std::format("errand: {} recall scrolls for the danger of its hunt (danger {:.2f})", wanted.recall,
+			context.brain.hunt_danger()));
+	}
 
 	if (planned > carried && banked > 0) m_stops.push_back(stop::withdraw);
 	const bool smith = repair_slot >= 0 || offer || sells > 0;

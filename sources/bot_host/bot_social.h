@@ -61,6 +61,7 @@ struct social_tick
 	bool fighting = false;
 	bool leaving = false;
 	bot_time now = 0;
+	double hunt_danger = 0.0;          // HH-0711: of the spot it hunts (bot_brain::hunt_danger), for its recall target
 	invite_board* invites = nullptr;   // the host's, shared by every bot; none on an escape
 
 	const std::string& account() const;
@@ -107,7 +108,7 @@ public:
 	void reset();
 	/// <summary>Every tick in the game while alive, beside the task; invites is the host's board.</summary>
 	void update(bot_session& session, const bot_config& config, const game_data& data, const chat_book& book, const personality& traits,
-		const wits& mind, std::string_view spot, bool fighting, bool leaving, bot_time now, invite_board& invites);
+		const wits& mind, std::string_view spot, bool fighting, bool leaving, bot_time now, double hunt_danger, invite_board& invites);
 	/// <summary>An escape or a death: an open trade is cancelled and an unanswered ask withdrawn (the party is kept).</summary>
 	void on_escape(bot_session& session, const bot_config& config, const game_data& data, const chat_book& book, const personality& traits,
 		const wits& mind, bot_time now);
@@ -138,8 +139,9 @@ public:
 	/// <summary>Whether the hold is on: a hunt starts no new fight while it is.</summary>
 	bool holding(bot_time now) const { return m_hold.holding(now); }
 
-	/// <summary>Its supply targets (errand settings, build, caution).</summary>
-	static supply_targets targets_of(const bot_config& config, const personality& traits, int level);
+	/// <summary>Its supply targets, the errands' own (errand_targets: its gold and hunger, the danger of its hunt), so chat and trade keep and
+	/// sell what an errand would.</summary>
+	static supply_targets targets_of(const social_tick& tick);
 
 private:
 	social_tick tick_of(bot_session& session, const bot_config& config, const game_data& data, const chat_book& book, const personality& traits,

@@ -11,6 +11,7 @@
 #include "bot_survival.h"
 #include "item/item_enums.h"
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <random>
 #include <string>
@@ -25,6 +26,7 @@ class game_data;
 struct bot_character;
 struct item_info;
 struct item_slot;
+struct hunting_spot;
 
 /// <summary>The npc_configs ids of the keepers an errand visits (world.db map_npcs: one of each in every gshop, bsmith and wrhus map).</summary>
 namespace errand_keeper
@@ -108,21 +110,38 @@ struct supply_targets
 	int revitalizing = 0;    // SP potions: stamina and the poison cure
 	int food = 0;
 	int recall = 0;
+	bool recall_by_danger = false;   // HH-0711: the hunt's danger, not caution or level, raised the recall target
+	int recall_keep = 0;             // HH-0711: the recall target before the gold cap: what a bot keeps (and never sells), where recall is what it buys
 	/// <summary>The target of a use kind; 0 for any other.</summary>
 	int of(item_use::type use) const;
+	/// <summary>What a bot keeps of a use kind before it sells the surplus: of, and for recall the uncapped target.</summary>
+	int keep_of(item_use::type use) const;
 };
 
 /// <summary>The supplies a bot of this build and caution carries: base + per_caution x caution of each kind, rounded; mana for a
 /// mage only; recall scrolls from recall_min_caution or, however bold, from recall_min_level. A bot that drinks on the road
 /// (road_potions, HH-0718) carries road_potion_extra more revitalizing potions.</summary>
+/// <remarks>HH-0711: a hunt of danger recall_danger_min or more (hunt_danger, 0..1) carries recall scrolls whatever the caution: recall_danger_base +
+/// round(recall_per_danger x danger + recall_per_caution x caution) + level / recall_level_step, at most recall_danger_max and at most danger_cap
+/// (the scrolls its gold pays for, errand_targets); the larger of that and the caution and level rule's count is the target.</remarks>
 /// <tags>errands, supplies</tags>
-supply_targets supply_targets_for(const errand_settings& settings, build_kind build, double caution, int level, bool road_potions = false);
+supply_targets supply_targets_for(const errand_settings& settings, build_kind build, double caution, int level, bool road_potions = false,
+	double hunt_danger = 0.0, int danger_cap = std::numeric_limits<int>::max());
+
+/// <summary>How dangerous a hunting spot is for the recall rule, 0..1 (HH-0711): the larger of the share of its monsters that cast (magic_level above 0)
+/// or shoot from recall_ranged_range tiles, the share too strong for the bot (danger_share), and what deaths and hazards (its own and the pool's, as the
+/// spot ranking reads them: death_factor and pooled_danger, 1 for none) took off the spot's score.</summary>
+/// <tags>errands, supplies, danger</tags>
+double hunt_recall_danger(const errand_settings& settings, const game_data& data, const hunting_spot& spot, double danger_share, double death_factor,
+	double pooled_danger);
 
 /// <summary>The supplies an errand buys towards now: supply_targets_for plus the food that brings a known hunger up to
 /// food_hunger_target (the bot eats it while it shops), by the average effect of the general shop's cheapest food.</summary>
 /// <tags>errands, supplies, hunger</tags>
+/// <remarks>HH-0711: a hunt_danger raises the recall target as supply_targets_for says, its extra scrolls costing at most recall_gold_share of the gold
+/// carried and banked (cheapest_price).</remarks>
 supply_targets errand_targets(const errand_settings& settings, const game_data& data, const bot_character& character, build_kind build,
-	double caution, bool road_potions = false);
+	double caution, bool road_potions = false, double hunt_danger = 0.0);
 
 /// <summary>One purchase: quantity of an item at its unit price; use is the supply kind it fills (none for a weapon or armour).</summary>
 struct purchase

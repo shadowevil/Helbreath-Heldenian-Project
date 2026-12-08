@@ -455,7 +455,7 @@ void bot_brain::update_social(bot_session& session, const chat_book& book, std::
 	invite_board& invites)
 {
 	if (!m_character_known || session.dead()) return;
-	m_social.update(session, m_config, m_data, book, social_traits(), mind(), spot, fighting, leaving, now, invites);
+	m_social.update(session, m_config, m_data, book, social_traits(), mind(), spot, fighting, leaving, now, m_hunt_danger, invites);
 }
 
 void bot_brain::social_escape(bot_session& session, const chat_book& book, bot_time now)
@@ -1061,7 +1061,7 @@ errand_call bot_brain::assess_errand(const bot_session& session, std::string_vie
 	const errand_settings& settings = m_config.errands;
 	const bot_character& character = session.character();
 	const personality& traits = m_knowledge.traits();
-	const supply_targets targets = errand_targets(settings, m_data, character, m_knowledge.build(), traits.caution, traits.road_stamina_potions);
+	const supply_targets targets = errand_targets(settings, m_data, character, m_knowledge.build(), traits.caution, traits.road_stamina_potions, m_hunt_danger);
 	const std::vector<int> refused = session.refused_equips();
 	const bool caster = is_caster(m_data, character, m_knowledge.build());
 	errand_state state = errand_state_of(settings, m_data, character, targets, refused, false, caster);
@@ -1425,6 +1425,7 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 	const spot_stats* learned = learned_at(m_knowledge.spots(), spot);
 	m_spot = {spot.key(), rank.estimate, learned && learned->seconds > 0.0 ? learned->exp / learned->seconds * 3600.0 : 0.0, rank.learned_hours,
 		rank.visits};
+	m_hunt_danger = hunt_recall_danger(m_config.errands, m_data, spot, rank.danger_share, rank.death_factor, rank.pooled.danger);
 	const npc_info* npc = m_data.npc(spot.npc_config_id);
 	const auto own_kinds = std::count_if(spot.mix.begin(), spot.mix.end(), [](const mix_entry& entry) { return !entry.roaming; });
 	const std::string what = spot.random_cell ? std::format("mix of {} kinds, mostly {}", own_kinds, npc ? npc->name : "?")
@@ -1603,7 +1604,7 @@ std::optional<int> bot_brain::spell_to_learn(const bot_session& session, std::st
 	const errand_settings& settings = m_config.errands;
 	const std::int64_t gold = static_cast<std::int64_t>(character.gold() + bank_gold(character));
 	const supply_targets targets = errand_targets(settings, m_data, character, m_knowledge.build(), m_knowledge.traits().caution,
-		m_knowledge.traits().road_stamina_potions);
+		m_knowledge.traits().road_stamina_potions, m_hunt_danger);
 	const int free_slots = static_cast<int>(character.bag.size()) - character.bag_used();
 	const std::int64_t supplies = supply_estimate(m_data, character, targets, {gold, free_slots, settings.free_slots_after_buying, settings.supply_keep_gold});
 	if (!can_afford_spell(m_config.magic, *spell, gold - supplies)) return std::nullopt;

@@ -2315,6 +2315,130 @@ static void check_errand_choices(check_list& checks, const game_data& data, cons
 	checks.expect(supply_targets_for(settings, build_kind::warrior, 0.0, settings.recall_min_level).recall == settings.recall_count
 		&& supply_targets_for(settings, build_kind::warrior, 0.0, settings.recall_min_level - 1).recall == 0,
 		"errand supplies: a bold bot carries a recall scroll from recall_min_level (HH-0737)");
+
+	// HH-0711: scrolls by the danger of the hunt
+	{
+		constexpr int helhound_config = 14;   // casts (magic_level 5)
+		constexpr int slime_config = 0;
+		const npc_info* caster = data.npc(helhound_config);
+		const npc_info* calm = data.npc(slime_config);
+		hunting_spot caster_spot;
+		caster_spot.mix = {{helhound_config, 1.0, false}};
+		hunting_spot calm_spot;
+		calm_spot.mix = {{slime_config, 1.0, false}};
+		hunting_spot mixed_spot;
+		mixed_spot.mix = {{helhound_config, 1.0, false}, {slime_config, 3.0, false}};
+		const double caster_danger = hunt_recall_danger(settings, data, caster_spot, 0.0, 1.0, 1.0);
+		const double calm_danger = hunt_recall_danger(settings, data, calm_spot, 0.0, 1.0, 1.0);
+		const double mixed_danger = hunt_recall_danger(settings, data, mixed_spot, 0.0, 1.0, 1.0);
+		const double death_danger = hunt_recall_danger(settings, data, calm_spot, 0.0, 0.25, 0.8);
+		checks.expect(caster && calm && caster->magic_level > 0 && calm->magic_level == 0 && caster_danger == 1.0 && calm_danger < settings.recall_danger_min
+			&& std::abs(mixed_danger - 0.25) < 1e-9 && std::abs(death_danger - 0.8) < 1e-9 && hunt_recall_danger(settings, data, calm_spot, 0.6, 1.0, 1.0) == 0.6,
+			"recall danger: a spot of casters is as dangerous as can be, a calm one is under the line, a quarter casters is 0.25; the too-strong share and "
+			"the deaths and hazards the ranking read (death factor x pooled danger) count when larger",
+			std::format("casters {:.2f}, calm {:.2f}, mixed {:.2f}, deaths {:.2f}", caster_danger, calm_danger, mixed_danger, death_danger));
+
+		const supply_targets safe = supply_targets_for(settings, build_kind::warrior, 0.0, 1, false, calm_danger);
+		const supply_targets risky = supply_targets_for(settings, build_kind::warrior, 0.0, 1, false, caster_danger);
+		checks.expect(safe.recall == 0 && !safe.recall_by_danger && risky.recall >= settings.recall_danger_base && risky.recall <= settings.recall_danger_max
+			&& risky.recall_by_danger,
+			"recall danger: a bold level 1 bot on a calm map carries none; on a map of casters it carries scrolls though its caution is 0",
+			std::format("calm {}, casters {}", safe.recall, risky.recall));
+
+		const supply_targets young = supply_targets_for(settings, build_kind::warrior, 0.0, 1, false, 0.5);
+		const supply_targets old = supply_targets_for(settings, build_kind::warrior, 0.0, settings.recall_level_step * 2, false, 0.5);
+		checks.expect(old.recall > young.recall && young.recall >= settings.recall_danger_base && old.recall <= settings.recall_danger_max,
+			"recall danger: the same danger takes more scrolls from a higher level (one more a recall_level_step), never past recall_danger_max",
+			std::format("level 1: {}, level {}: {}", young.recall, settings.recall_level_step * 2, old.recall));
+
+		const supply_targets bold_one = supply_targets_for(settings, build_kind::warrior, 0.0, 1, false, 0.5);
+		const supply_targets careful_one = supply_targets_for(settings, build_kind::warrior, 1.0, 1, false, 0.5);
+		checks.expect(careful_one.recall > bold_one.recall && careful_one.recall_by_danger,
+			"recall danger: personality still varies the count (a careful bot carries more than a bold one on the same hunt)",
+			std::format("bold {}, careful {}", bold_one.recall, careful_one.recall));
+
+		// The gold cap: the scrolls danger adds cost at most recall_gold_share of the gold it holds
+		const int price = cheapest_price(data, character, item_use::recall);
+		bot_character poor = character;
+		poor.bag[0].count = static_cast<int>(price * 2);
+		bot_character modest = character;
+		modest.bag[0].count = static_cast<int>(price * 8);
+		bot_character rich = character;
+		rich.bag[0].count = static_cast<int>(price * 1000);
+		const int none_paid = errand_targets(settings, data, poor, build_kind::warrior, 0.0, false, 1.0).recall;
+		const int one_paid = errand_targets(settings, data, modest, build_kind::warrior, 0.0, false, 1.0).recall;
+		const int most_paid = errand_targets(settings, data, rich, build_kind::warrior, 0.0, false, 1.0).recall;
+		checks.expect(price > 0 && none_paid == static_cast<int>(settings.recall_gold_share * 2.0)
+			&& one_paid == std::min(static_cast<int>(settings.recall_gold_share * 8.0), risky.recall) && most_paid == risky.recall && most_paid > one_paid,
+			"recall danger: the gold cap holds (scrolls past recall_gold_share of the gold are not wanted), a rich bot wants them all",
+			std::format("price {}: 2x gold -> {}, 8x -> {}, rich -> {}", price, none_paid, one_paid, most_paid));
+
+		// A slip forgets the scrolls on the plan (HH-0688 forget_supplies); intelligence 1.0 draws nothing at all
+		std::vector<int> stock;
+		for (const shop_entry& entry : data.shop_of_npc(errand_keeper::shop)) stock.push_back(entry.item_id);
+		bot_character flush = character;
+		flush.bag[0].count = static_cast<int>(price * 1000);
+		const supply_targets wanted = errand_targets(settings, data, flush, build_kind::warrior, 0.0, false, 1.0);
+		const std::vector<purchase> bought = plan_supplies(data, flush, wanted, stock, {price * 1000, 40, 0, 0});
+		const auto scrolls_of = [](const std::vector<purchase>& lines)
+		{
+			int sum = 0;
+			for (const purchase& line : lines) sum += line.use == item_use::recall ? line.quantity : 0;
+			return sum;
+		};
+		const intelligence_settings curve;
+		const wits genius{1.0, curve};
+		const wits newbie{0.0, curve};
+		std::mt19937 dice(11);
+		const std::mt19937 untouched = dice;
+		bool genius_ok = true;
+		for (int trial = 0; trial < 200; ++trial) genius_ok = genius_ok && !genius.slips(dice);
+		genius_ok = genius_ok && dice == untouched;
+		int forgot_scrolls = 0;
+		bool kept_others = true;
+		for (int trial = 0; trial < 200; ++trial)
+		{
+			std::vector<purchase> copy = bought;
+			if (!newbie.slips(dice)) continue;
+			forget_supplies(copy, newbie, dice);
+			if (scrolls_of(copy) == 0) ++forgot_scrolls;
+			kept_others = kept_others && std::any_of(copy.begin(), copy.end(), [](const purchase& line) { return line.use == item_use::health; });
+		}
+		checks.expect(scrolls_of(bought) == wanted.recall && wanted.recall_by_danger && genius_ok && forgot_scrolls > 0 && kept_others,
+			"recall danger: the scrolls danger asks for are bought, a new player's slip forgets them at times (never the health potions), and intelligence "
+			"1.0 never slips and draws nothing", std::format("{} scrolls planned, forgotten in {} of 200 errands", scrolls_of(bought), forgot_scrolls));
+
+		// What it holds within the uncapped target is kept, whatever its gold: a drop in gold shrinks what it buys, never what it keeps (and
+		// chat and trade, which read the same targets, never offer it)
+		const auto scroll_line = std::find_if(bought.begin(), bought.end(), [](const purchase& line) { return line.use == item_use::recall; });
+		bool keeps_ok = scroll_line != bought.end() && flush.bag.size() > 3;
+		int sold = -1;
+		std::optional<trade_ad> offered;
+		if (keeps_ok)
+		{
+			bot_character holder = poor;
+			holder.bag[3] = item_slot{.item_id = scroll_line->item_id, .count = static_cast<std::uint64_t>(wanted.recall_keep)};
+			const supply_targets squeezed = errand_targets(settings, data, holder, build_kind::warrior, 0.0, false, 1.0);
+			const auto verdict_of = [&](const supply_targets& targets)
+			{
+				for (const bag_entry& entry : judge_bag(settings, data, holder, targets, {}, false))
+				{
+					if (entry.slot == 3) return entry.verdict;
+				}
+				return bag_verdict::sell;
+			};
+			sold = verdict_of(squeezed) == bag_verdict::keep ? 0 : 1;
+			keeps_ok = squeezed.recall < squeezed.recall_keep && squeezed.recall_keep == wanted.recall_keep && sold == 0
+				&& verdict_of(supply_targets_for(settings, build_kind::warrior, 0.0, 1)) != bag_verdict::keep;   // the old, danger-blind target sold them
+			bot_config chat_config;
+			chat_config.errands = settings;
+			offered = pick_sale(chat_config, data, holder, build_kind::warrior, squeezed, {});
+			keeps_ok = keeps_ok && (!offered || offered->item_id != scroll_line->item_id);
+		}
+		checks.expect(keeps_ok, "recall danger: scrolls held within the uncapped target are kept when its gold drops (what it buys shrinks, what it keeps "
+			"does not), where a danger-blind target would sell them, and pick_sale never offers them", std::format("holds {}", wanted.recall_keep));
+	}
+
 	std::vector<int> shop_ids;
 	for (const shop_entry& entry : data.shop_of_npc(errand_keeper::shop)) shop_ids.push_back(entry.item_id);
 	const auto plan = plan_supplies(data, character, careful, shop_ids, {1000, 40, 0, 0});

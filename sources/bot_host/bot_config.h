@@ -267,6 +267,15 @@ struct errand_settings
 	int recall_min_level = 10;             // so does a bot of this level or higher, however bold (HH-0737; 2.20 players carry one); a recall
 	                                       // scroll it lacks counts as out of supplies
 	int recall_count = 1;
+	// HH-0711: scrolls by the danger of where it hunts, however bold (hunt_recall_danger, supply_targets_for)
+	double recall_danger_min = 0.2;        // a hunt this dangerous or more (0..1: casters and archers, kinds too strong for it, deaths and hazards) carries scrolls
+	int recall_danger_base = 1;            // ... at least this many
+	double recall_per_danger = 2.0;        // ... plus this x the danger, rounded
+	double recall_per_caution = 1.0;       // ... plus this x its caution, rounded (personality varies the count)
+	int recall_level_step = 25;            // ... plus one a this many levels (a deeper character has more to lose)
+	int recall_danger_max = 5;             // ... never more than this
+	double recall_gold_share = 0.25;       // the scrolls it BUYS for danger, past the caution and level count, cost at most this share of its gold (carried and banked); scrolls it holds are kept up to the uncapped target (0: none bought for danger)
+	int recall_ranged_range = 3;           // a monster that shoots from this many tiles or more counts as a caster for the hunt's danger
 	double score_no_potions = 0.9;         // no health potion at all and gold for one: an urgent errand, over a worn or upgrade run (HH-0737)
 	double keep_supplies_factor = 2.0;     // supplies past this times the target are sold
 	int free_slots_after_buying = 8;       // purchases never fill the bag past this many free slots

@@ -92,9 +92,10 @@ void bot_social::reset()
 	m_hold.clear();
 }
 
-supply_targets bot_social::targets_of(const bot_config& config, const personality& traits, int level)
+supply_targets bot_social::targets_of(const social_tick& tick)
 {
-	return supply_targets_for(config.errands, traits.build, traits.caution, level, traits.road_stamina_potions);
+	return errand_targets(tick.config.errands, tick.data, tick.session.character(), tick.traits.build, tick.traits.caution, tick.traits.road_stamina_potions,
+		tick.hunt_danger);
 }
 
 social_tick bot_social::tick_of(bot_session& session, const bot_config& config, const game_data& data, const chat_book& book,
@@ -104,9 +105,10 @@ social_tick bot_social::tick_of(bot_session& session, const bot_config& config, 
 }
 
 void bot_social::update(bot_session& session, const bot_config& config, const game_data& data, const chat_book& book,
-	const personality& traits, const wits& mind, std::string_view spot, bool fighting, bool leaving, bot_time now, invite_board& invites)
+	const personality& traits, const wits& mind, std::string_view spot, bool fighting, bool leaving, bot_time now, double hunt_danger, invite_board& invites)
 {
 	social_tick tick = tick_of(session, config, data, book, traits, mind, spot, fighting, leaving, now);
+	tick.hunt_danger = hunt_danger;
 	tick.invites = &invites;
 	if (!m_hold.holding(now)) m_hold.drop();   // over
 	// Held: the weapon stays away (set_combat_mode paces its own toggles and sends nothing once the mode reads off)

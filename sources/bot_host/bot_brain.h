@@ -290,6 +290,8 @@ public:
 		int visits = 0;
 	};
 	const spot_view& current_spot() const { return m_spot; }
+	/// <summary>How dangerous the spot it hunts is for the recall rule (HH-0711, hunt_recall_danger, 0..1); 0 before its first spot.</summary>
+	double hunt_danger() const { return m_hunt_danger; }
 
 	/// <summary>The build creation spends by: the file's, else the personality's.</summary>
 	build_kind build() const { return m_knowledge.build(); }
@@ -447,6 +449,7 @@ private:
 	// Travel (HH-0669); the spot and the last good spot are kept across the run's sessions (not in the brain file), the William
 	// back-off is reset at each login
 	spot_view m_spot;
+	double m_hunt_danger = 0.0;                   // HH-0711: of m_spot, read when it was chosen
 	std::string m_last_good_spot;                 // the spot it last hunted well (hysteresis, travel.last_spot_bonus)
 	std::map<std::string, crowd_record, std::less<>> m_crowds;   // the crowd it saw at each spot it hunted (note_spot_crowd)
 	bot_time m_william_after_ms = 0;

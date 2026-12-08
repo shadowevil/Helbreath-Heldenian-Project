@@ -5,6 +5,7 @@
 #include "bot_game_data.h"
 #include "bot_magic.h"
 #include "bot_planner.h"
+#include "bot_spots.h"
 #include "game/balance_constants.h"
 #include "item/item_enums.h"
 #include "shared_calculations.h"
@@ -130,7 +131,13 @@ int supply_targets::of(item_use::type use) const
 	return 0;
 }
 
-supply_targets supply_targets_for(const errand_settings& settings, build_kind build, double caution, int level, bool road_potions)
+int supply_targets::keep_of(item_use::type use) const
+{
+	return use == item_use::recall ? std::max(recall, recall_keep) : of(use);
+}
+
+supply_targets supply_targets_for(const errand_settings& settings, build_kind build, double caution, int level, bool road_potions, double hunt_danger,
+	int danger_cap)
 {
 	const double c = std::clamp(caution, 0.0, 1.0);
 	supply_targets targets;
@@ -139,7 +146,39 @@ supply_targets supply_targets_for(const errand_settings& settings, build_kind bu
 	targets.revitalizing = whole(settings.revitalizing_base + settings.revitalizing_per_caution * c) + (road_potions ? settings.road_potion_extra : 0);
 	targets.food = whole(settings.food_base + settings.food_per_caution * c);
 	targets.recall = c >= settings.recall_min_caution || level >= settings.recall_min_level ? settings.recall_count : 0;
+	if (hunt_danger >= settings.recall_danger_min && hunt_danger > 0.0)
+	{
+		const double danger = std::clamp(hunt_danger, 0.0, 1.0);
+		const int wanted = settings.recall_danger_base + whole(settings.recall_per_danger * danger + settings.recall_per_caution * c)
+			+ std::max(level, 0) / std::max(settings.recall_level_step, 1);
+		const int uncapped = std::min(wanted, settings.recall_danger_max);
+		const int by_danger = std::min(uncapped, danger_cap);
+		targets.recall_keep = std::max(targets.recall, uncapped);
+		if (by_danger > targets.recall)
+		{
+			targets.recall = by_danger;
+			targets.recall_by_danger = true;
+		}
+	}
+	targets.recall_keep = std::max(targets.recall_keep, targets.recall);
 	return targets;
+}
+
+double hunt_recall_danger(const errand_settings& settings, const game_data& data, const hunting_spot& spot, double danger_share, double death_factor,
+	double pooled_danger)
+{
+	double total = 0.0;
+	double casting = 0.0;
+	for (const mix_entry& entry : spot.mix)
+	{
+		const npc_info* npc = data.npc(entry.npc_config_id);
+		if (!npc || entry.weight <= 0.0) continue;
+		total += entry.weight;
+		if (npc->magic_level > 0 || npc->attack_range >= settings.recall_ranged_range) casting += entry.weight;
+	}
+	const double caster_share = total > 0.0 ? casting / total : 0.0;
+	const double deaths = 1.0 - std::clamp(death_factor, 0.0, 1.0) * std::clamp(pooled_danger, 0.0, 1.0);
+	return std::clamp(std::max({caster_share, danger_share, deaths}), 0.0, 1.0);
 }
 
 /// <summary>The cheapest item of a use in the general shop's world.db stock at this CHR; nullptr when it sells none.</summary>
@@ -162,9 +201,18 @@ int cheapest_price(const game_data& data, const bot_character& character, item_u
 }
 
 supply_targets errand_targets(const errand_settings& settings, const game_data& data, const bot_character& character, build_kind build,
-	double caution, bool road_potions)
+	double caution, bool road_potions, double hunt_danger)
 {
-	supply_targets targets = supply_targets_for(settings, build, caution, character.level, road_potions);
+	// The scrolls it buys for danger cost at most recall_gold_share of its gold, carried and banked; with no price there are none (the
+	// uncapped target still decides what it keeps)
+	int danger_cap = std::numeric_limits<int>::max();
+	if (hunt_danger >= settings.recall_danger_min)
+	{
+		const int price = cheapest_price(data, character, item_use::recall);
+		const auto gold = static_cast<double>(character.gold() + bank_gold(character));
+		danger_cap = price > 0 ? static_cast<int>(std::min(settings.recall_gold_share * gold / price, static_cast<double>(settings.recall_danger_max))) : 0;
+	}
+	supply_targets targets = supply_targets_for(settings, build, caution, character.level, road_potions, hunt_danger, danger_cap);
 	const int deficit = character.hunger < 0 ? 0 : settings.food_hunger_target - character.hunger;
 	const item_info* food = deficit > 0 ? cheapest_supply(data, character, item_use::food) : nullptr;
 	const double effect = food ? average_effect(*food) : 0.0;
@@ -552,7 +600,7 @@ std::vector<bag_entry> judge_bag(const errand_settings& settings, const game_dat
 		if (use)
 		{
 			supplies[*use] += static_cast<int>(std::max<std::uint64_t>(slot.count, 1));
-			const int keep = std::max(1, whole(targets.of(*use) * settings.keep_supplies_factor));
+			const int keep = std::max(1, whole(targets.keep_of(*use) * settings.keep_supplies_factor));
 			verdict(supplies[*use] <= keep || info->sell_price <= 0 ? bag_verdict::keep : bag_verdict::sell,
 				supplies[*use] <= keep ? "supplies" : "surplus supplies");
 			continue;

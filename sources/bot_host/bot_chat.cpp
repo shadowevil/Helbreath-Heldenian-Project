@@ -494,7 +494,7 @@ std::string_view chat_driver::answer_trade(social_tick& tick, chat_intent intent
 	std::optional<trade_ad> ad = social.sale(character, tick.now);
 	if (!ad && tick.config.trade.enabled)
 	{
-		ad = pick_sale(tick.config, tick.data, character, tick.traits.build, bot_social::targets_of(tick.config, tick.traits, character.level),
+		ad = pick_sale(tick.config, tick.data, character, tick.traits.build, bot_social::targets_of(tick),
 			tick.session.refused_equips());
 		if (ad)
 		{
@@ -527,7 +527,7 @@ std::vector<std::pair<std::string_view, int>> chat_driver::shout_kinds(social_ti
 {
 	const chat_settings& settings = tick.config.chat;
 	const bot_character& character = tick.session.character();
-	const supply_targets targets = bot_social::targets_of(tick.config, tick.traits, character.level);
+	const supply_targets targets = bot_social::targets_of(tick);
 	std::vector<std::pair<std::string_view, int>> kinds;
 	if (tick.config.trade.enabled && settings.shout_weight_sell > 0
 		&& pick_sale(tick.config, tick.data, character, tick.traits.build, targets, tick.session.refused_equips())) kinds.emplace_back("sell", settings.shout_weight_sell);
@@ -573,7 +573,7 @@ void chat_driver::maybe_shout(social_tick& tick)
 	}
 
 	chat_fill values = base_fill(tick, {});
-	const supply_targets targets = bot_social::targets_of(tick.config, tick.traits, tick.session.character().level);
+	const supply_targets targets = bot_social::targets_of(tick);
 	if (kind == "sell" || kind == "buy")
 	{
 		std::optional<trade_ad> ad = kind == "sell" ? pick_sale(tick.config, tick.data, character, tick.traits.build, targets, tick.session.refused_equips())

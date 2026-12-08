@@ -158,6 +158,14 @@ static void for_each_errand_key(settings_type& s, visitor&& visit)
 	visit("recall_min_caution", s.recall_min_caution, 0.0, 1.0);
 	visit("recall_min_level", s.recall_min_level, 1, 1000);
 	visit("recall_count", s.recall_count, 0, 10);
+	visit("recall_danger_min", s.recall_danger_min, 0.0, 1.0);
+	visit("recall_danger_base", s.recall_danger_base, 0, 10);
+	visit("recall_per_danger", s.recall_per_danger, 0.0, 10.0);
+	visit("recall_per_caution", s.recall_per_caution, 0.0, 10.0);
+	visit("recall_level_step", s.recall_level_step, 1, 1000);
+	visit("recall_danger_max", s.recall_danger_max, 0, 10);
+	visit("recall_gold_share", s.recall_gold_share, 0.0, 1.0);
+	visit("recall_ranged_range", s.recall_ranged_range, 1, 30);
 	visit("score_no_potions", s.score_no_potions, 0.0, 1.0);
 	visit("keep_supplies_factor", s.keep_supplies_factor, 1.0, 10.0);
 	visit("free_slots_after_buying", s.free_slots_after_buying, 0, 50);
