@@ -48,6 +48,12 @@ void save_all_at_stop(CGame& game, const stop_deadline& deadline, std::size_t gr
 /// <tags>failed save, probe</tags>
 [[nodiscard]] std::unique_ptr<hb::server::unsaved::unsaved_sessions> make_unsaved_sessions(CGame& game);
 
+/// <summary>Lowers HP, MP and SP that stand above the player's maximum to it, with a warning and a notify each (HH-0753).
+/// The server alone sets these values, so one above the maximum is a server fault, never cause to drop the player.</summary>
+/// <tags>vitals, maximum</tags>
+void limit_vitals_to_max(CGame& game, int client_h);
+
+/// <summary>Whether the player's stats, level and experience are within what the server accepts; HP, MP and SP above the maximum are lowered, not refused.</summary>
 bool check_character_data(CGame& game, int client_h);
 
 } // namespace hb::server::player_persistence

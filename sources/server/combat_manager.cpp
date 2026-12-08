@@ -1290,9 +1290,8 @@ void CombatManager::effect_hp_up_spot(short attacker_h, char attacker_type, shor
 		if (m_game->m_client_list[target_h] == 0) return;
 		if (m_game->m_client_list[target_h]->m_is_killed) return;
 		if (hb::server::forced_logout::is_untouchable(*m_game, target_h, target_type)) return;
-		max_hp = (3 * m_game->m_client_list[target_h]->m_vit) + (2 * m_game->m_client_list[target_h]->m_level) + ((m_game->m_client_list[target_h]->m_str + m_game->m_client_list[target_h]->m_angelic_str) / 2);
-		if (m_game->m_client_list[target_h]->m_side_effect_max_hp_down != 0)
-			max_hp = max_hp - (max_hp / m_game->m_client_list[target_h]->m_side_effect_max_hp_down);
+		// The configured maximum (formulas/stats.json), the one check_character_data holds HP to (HH-0753)
+		max_hp = hb::server::player_stats::get_max_hp(*m_game, target_h);
 		if (m_game->m_client_list[target_h]->m_hp < max_hp) {
 			health::apply_delta(*m_game, health::player(target_h), hp, {attacker_h, attacker_type}, hp_cause::heal_spell,
 				{.max = max_hp, .floor = 1});
@@ -1315,7 +1314,7 @@ void CombatManager::effect_hp_up_spot(short attacker_h, char attacker_type, shor
 
 void CombatManager::effect_sp_down_spot(short attacker_h, char attacker_type, short target_h, char target_type, short v1, short v2, short v3)
 {
-	int sp, max_sp;
+	int sp;
 	uint32_t time = GameClock::GetTimeMS();
 
 	if (attacker_type == hb::shared::owner_class::Player)
@@ -1331,7 +1330,6 @@ void CombatManager::effect_sp_down_spot(short attacker_h, char attacker_type, sh
 		if (m_game->m_client_list[target_h]->m_status.slate_invincible) return;
 		if (hb::server::forced_logout::is_untouchable(*m_game, target_h, target_type)) return;
 
-		max_sp = (2 * (m_game->m_client_list[target_h]->m_str + m_game->m_client_list[target_h]->m_angelic_str)) + (2 * m_game->m_client_list[target_h]->m_level);
 		if (m_game->m_client_list[target_h]->m_sp > 0) {
 
 			if (m_game->m_client_list[target_h]->m_time_left_firm_stamina == 0) {
@@ -1363,7 +1361,8 @@ void CombatManager::effect_sp_up_spot(short attacker_h, char attacker_type, shor
 		if (m_game->m_client_list[target_h]->m_is_killed) return;
 		if (hb::server::forced_logout::is_untouchable(*m_game, target_h, target_type)) return;
 
-		max_sp = (2 * (m_game->m_client_list[target_h]->m_str + m_game->m_client_list[target_h]->m_angelic_str)) + (2 * m_game->m_client_list[target_h]->m_level);
+		// The configured maximum (formulas/stats.json), the one check_character_data holds SP to (HH-0753)
+		max_sp = hb::server::player_stats::get_max_sp(*m_game, target_h);
 		if (m_game->m_client_list[target_h]->m_sp < max_sp) {
 			m_game->m_client_list[target_h]->m_sp += sp;
 

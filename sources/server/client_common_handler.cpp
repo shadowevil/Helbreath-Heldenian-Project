@@ -304,7 +304,7 @@ static void tester_set_level(CGame& game, int client_h, int v2)
 	if (game.m_client_list[client_h]->m_levelup_pool < 0)
 		game.m_client_list[client_h]->m_levelup_pool = 0;
 
-	// Clamp HP/MP/SP — check_character_data() kicks if HP > max
+	// Clamp HP/MP/SP to the new maximums (check_character_data() would otherwise lower them with a warning)
 	health::limit_to(game, health::player(client_h), hb::server::player_stats::get_max_hp(game, client_h));
 	game.m_client_list[client_h]->m_mp = std::min(game.m_client_list[client_h]->m_mp, hb::server::player_stats::get_max_mp(game, client_h));
 	game.m_client_list[client_h]->m_sp = std::min(game.m_client_list[client_h]->m_sp, hb::server::player_stats::get_max_sp(game, client_h));

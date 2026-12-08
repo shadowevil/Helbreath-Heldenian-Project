@@ -814,10 +814,37 @@ std::unique_ptr<hb::server::unsaved::unsaved_sessions> make_unsaved_sessions(CGa
 	return std::make_unique<hb::server::unsaved::unsaved_sessions>(save, probe);
 }
 
+void limit_vitals_to_max(CGame& game, int client_h)
+{
+	CClient& player = *game.m_client_list[client_h];
+
+	const int max_hp = hb::server::player_stats::get_max_hp(game, client_h);
+	if (player.m_hp > max_hp)
+	{
+		hb::logger::warn<log_channel::security>("Vitals over maximum: ({}) player={} HP {}/{}, lowered to the maximum", player.m_ip_address, player.m_char_name, player.m_hp, max_hp);
+		health::limit_to(game, health::player(client_h), max_hp);
+		game.send_notify_msg(0, client_h, Notify::Hp, 0, 0, 0, 0);
+	}
+
+	const int max_mp = hb::server::player_stats::get_max_mp(game, client_h);
+	if (player.m_mp > max_mp)
+	{
+		hb::logger::warn<log_channel::security>("Vitals over maximum: ({}) player={} MP {}/{}, lowered to the maximum", player.m_ip_address, player.m_char_name, player.m_mp, max_mp);
+		player.m_mp = max_mp;
+		game.send_notify_msg(0, client_h, Notify::Mp, 0, 0, 0, 0);
+	}
+
+	const int max_sp = hb::server::player_stats::get_max_sp(game, client_h);
+	if (player.m_sp > max_sp)
+	{
+		hb::logger::warn<log_channel::security>("Vitals over maximum: ({}) player={} SP {}/{}, lowered to the maximum", player.m_ip_address, player.m_char_name, player.m_sp, max_sp);
+		player.m_sp = max_sp;
+		game.send_notify_msg(0, client_h, Notify::Sp, 0, 0, 0, 0);
+	}
+}
+
 bool check_character_data(CGame& game, int client_h)
 {
-	
-
 	if ((game.m_client_list[client_h]->m_str > CharPointLimit) || (game.m_client_list[client_h]->m_vit > CharPointLimit) || (game.m_client_list[client_h]->m_dex > CharPointLimit) ||
 		(game.m_client_list[client_h]->m_mag > CharPointLimit) || (game.m_client_list[client_h]->m_int > CharPointLimit) || (game.m_client_list[client_h]->m_charisma > CharPointLimit)) {
 		try
@@ -855,57 +882,7 @@ bool check_character_data(CGame& game, int client_h)
 		}
 	}
 
-	if ((game.m_client_list[client_h]->m_hp > hb::server::player_stats::get_max_hp(game, client_h)) ) {
-		try
-		{
-			if (game.m_client_list[client_h]->m_item_list[(game.m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::RightHand)])] != 0) {
-				if ((game.m_client_list[client_h]->m_item_list[(game.m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::RightHand)])]->m_id_num == 492) || (game.m_client_list[client_h]->m_item_list[(game.m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::RightHand)])]->m_id_num == 491)) {
-					if (game.m_client_list[client_h]->m_hp > (4 * (hb::server::player_stats::get_max_hp(game, client_h) / 5))) {
-
-					}
-				}
-			}
-			else if (game.m_client_list[client_h]->m_item_list[(game.m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)])] != 0) {
-				if ((game.m_client_list[client_h]->m_item_list[(game.m_client_list[client_h]->m_item_equipment_status[to_int(EquipPos::TwoHand)])]->m_id_num == 490)) {
-					if (game.m_client_list[client_h]->m_hp > (4 * (hb::server::player_stats::get_max_hp(game, client_h) / 5))) {
-
-					}
-				}
-			}
-			else {
-				hb::logger::warn<log_channel::security>("Packet Editing: ({}) Player: ({}) HP: current/maximum ({}/{}).", game.m_client_list[client_h]->m_ip_address, game.m_client_list[client_h]->m_char_name, game.m_client_list[client_h]->m_hp, hb::server::player_stats::get_max_hp(game, client_h));
-				return false;
-			}
-		}
-		catch (...)
-		{
-
-		}
-	}
-
-	if ((game.m_client_list[client_h]->m_mp > hb::server::player_stats::get_max_mp(game, client_h)) ) {
-		try
-		{
-			hb::logger::warn<log_channel::security>("Packet Editing: ({}) Player: ({}) MP: current/maximum ({}/{}).", game.m_client_list[client_h]->m_ip_address, game.m_client_list[client_h]->m_char_name, game.m_client_list[client_h]->m_mp, hb::server::player_stats::get_max_mp(game, client_h));
-			return false;
-		}
-		catch (...)
-		{
-
-		}
-	}
-
-	if ((game.m_client_list[client_h]->m_sp > hb::server::player_stats::get_max_sp(game, client_h)) ) {
-		try
-		{
-			hb::logger::warn<log_channel::security>("Packet Editing: ({}) Player: ({}) SP: current/maximum ({}/{}).", game.m_client_list[client_h]->m_ip_address, game.m_client_list[client_h]->m_char_name, game.m_client_list[client_h]->m_sp, hb::server::player_stats::get_max_sp(game, client_h));
-			return false;
-		}
-		catch (...)
-		{
-
-		}
-	}
+	limit_vitals_to_max(game, client_h);
 
 	try
 	{

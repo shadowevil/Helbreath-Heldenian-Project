@@ -212,8 +212,8 @@ bool reload_formulas(CGame& game)
 	game.m_formula_engine = std::move(temp_engine);
 	hb::server::config_distribution::compute_balance_hash(game);
 
-	// Clamp all online players' resources to new maximums so stale values
-	// don't trigger the hack detection in check_character_data()
+	// Clamp all online players' resources to the new maximums, so stale values
+	// are not left for check_character_data() to lower with a warning
 	for (int i = 1; i < hb::server::config::MaxClients; i++)
 	{
 		if (game.m_client_list[i] == nullptr) continue;
