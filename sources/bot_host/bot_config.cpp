@@ -411,6 +411,25 @@ static void for_each_idle_key(settings_type& s, visitor&& visit)
 	visit("log_seconds", s.log_seconds, 1, 3600);
 }
 
+/// <summary>The stats keys with their ranges (d-167, HH-0733), in one place for writing, reading and checking.</summary>
+/// <tags>bots.json, stats</tags>
+template <typename settings_type, typename visitor>
+static void for_each_stats_key(settings_type& s, visitor&& visit)
+{
+	visit("spend_grace_seconds", s.spend_grace_seconds, 0, 3600);
+	visit("refusal_retry_seconds", s.refusal_retry_seconds, 1, 3600);
+	visit("refusal_slow_after", s.refusal_slow_after, 1, 1000);
+	visit("refusal_slow_seconds", s.refusal_slow_seconds, 1, 3600);
+	visit("spend_after_level_up_min_ms", s.spend_after_level_up_min_ms, 0, 600000);
+	visit("spend_after_level_up_max_ms", s.spend_after_level_up_max_ms, 0, 600000);
+	visit("spend_after_login_min_ms", s.spend_after_login_min_ms, 0, 600000);
+	visit("spend_after_login_max_ms", s.spend_after_login_max_ms, 0, 600000);
+	visit("spend_between_batches_min_ms", s.spend_between_batches_min_ms, 0, 600000);
+	visit("spend_between_batches_max_ms", s.spend_between_batches_max_ms, 0, 600000);
+	visit("quiet_after_hit_ms", s.quiet_after_hit_ms, 0, 600000);
+	visit("stat_answer_timeout_ms", s.stat_answer_timeout_ms, 1000, 120000);
+}
+
 /// <summary>The hazard keys with their ranges (d-167, HH-0695), in one place for writing, reading and checking.</summary>
 /// <tags>bots.json, survival, hazard</tags>
 template <typename settings_type, typename visitor>
@@ -752,6 +771,8 @@ static ordered_json to_json(const bot_config& config)
 	for_each_escape_key(config.escape, [&escape](const char* name, const auto& field, auto, auto) { escape[name] = field; });
 	ordered_json idle = ordered_json::object();
 	for_each_idle_key(config.idle, [&idle](const char* name, const auto& field, auto, auto) { idle[name] = field; });
+	ordered_json stats = ordered_json::object();
+	for_each_stats_key(config.stats, [&stats](const char* name, const auto& field, auto, auto) { stats[name] = field; });
 	ordered_json hazard = ordered_json::object();
 	for_each_hazard_key(config.hazard, [&hazard](const char* name, const auto& field, auto, auto) { hazard[name] = field; });
 	ordered_json pvp = ordered_json::object();
@@ -835,6 +856,7 @@ static ordered_json to_json(const bot_config& config)
 		{"hunt", hunt},
 		{"escape", escape},
 		{"idle", idle},
+		{"stats", stats},
 		{"hazard", hazard},
 		{"pvp", pvp},
 		{"chat", chat},
@@ -1127,6 +1149,15 @@ static bot_config from_json(const ordered_json& root)
 	}
 	read_section("escape", config.escape, [](auto& s, auto&& visit) { for_each_escape_key(s, visit); });
 	read_section("idle", config.idle, [](auto& s, auto&& visit) { for_each_idle_key(s, visit); });
+	read_section("stats", config.stats, [](auto& s, auto&& visit) { for_each_stats_key(s, visit); });
+	{
+		const stats_settings& st = config.stats;
+		if (st.spend_after_level_up_min_ms > st.spend_after_level_up_max_ms || st.spend_after_login_min_ms > st.spend_after_login_max_ms
+			|| st.spend_between_batches_min_ms > st.spend_between_batches_max_ms)
+		{
+			bad += std::format("{}a stats spend_*_min_ms is above its max", bad.empty() ? "" : "; ");
+		}
+	}
 	read_section("hazard", config.hazard, [](auto& s, auto&& visit) { for_each_hazard_key(s, visit); });
 	read_section("pvp", config.pvp, [](auto& s, auto&& visit) { for_each_pvp_key(s, visit); });
 	if (config.pvp.misjudge_mild > config.pvp.misjudge_gross) bad += std::format("{}pvp.misjudge_mild is above misjudge_gross", bad.empty() ? "" : "; ");

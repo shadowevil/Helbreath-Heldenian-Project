@@ -564,6 +564,27 @@ struct escape_settings
 	int recall_lock_wait_max_ms = 4000;   // a hunt's leaving recall waits out a lock with at most this long left, else it ends without the scroll (0..30000)
 };
 
+/// <summary>Level-up points (HH-0665, HH-0733): when a bot spends its points, how long it may sit on them, and how it asks again after the
+/// server refused. A key outside its range, or a minimum above its maximum, fails the load.</summary>
+/// <tags>bots.json, stats, level-up points</tags>
+/// <remarks>Each pacing delay is drawn between its minimum and maximum and stretched by the pause trait. The grace replaces the old
+/// 6-minute cap on a busy bot's wait.</remarks>
+struct stats_settings
+{
+	int spend_grace_seconds = 30;         // points unspent this long are spent at once, fighting or not (0..3600)
+	int refusal_retry_seconds = 20;       // a refused or unanswered stat request is asked again after this (1..3600)
+	int refusal_slow_after = 3;           // refusals in a session before the wait grows to refusal_slow_seconds (1..1000)
+	int refusal_slow_seconds = 300;       // the wait between tries after that (1..3600)
+	int spend_after_level_up_min_ms = 4000;    // a batch is due this long after a level-up (0..600000)
+	int spend_after_level_up_max_ms = 40000;
+	int spend_after_login_min_ms = 15000;      // ... after a login that finds points waiting (0..600000)
+	int spend_after_login_max_ms = 90000;
+	int spend_between_batches_min_ms = 4000;   // ... after a batch the pool outlasted (0..600000)
+	int spend_between_batches_max_ms = 15000;
+	int quiet_after_hit_ms = 8000;        // a hit this recent counts as a fight: points wait, and a city hall trip (0..600000)
+	int stat_answer_timeout_ms = 10000;   // no change in the stats within this is a refusal (1000..120000)
+};
+
 /// <summary>Idle accounting (HH-0728, d-193): a bot sitting still longer than a player would is logged and counted. A key outside its range
 /// fails the load.</summary>
 /// <tags>bots.json, idle, report</tags>
@@ -917,6 +938,7 @@ struct bot_config
 	hunt_settings hunt;
 	escape_settings escape;
 	idle_settings idle;
+	stats_settings stats;
 	hazard_settings hazard;
 	pvp_settings pvp;
 	chat_settings chat;

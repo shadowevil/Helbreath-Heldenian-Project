@@ -1928,6 +1928,37 @@ static void check_stat_plans(check_list& checks, const brain_settings& settings)
 		"stat plan: nothing is spent with every stat at cap, or with no points");
 	checks.expect(batch_points(3, 0.0) == 3 && batch_points(9, 0.0) == 9 && batch_points(45, 0.0) == 18 && batch_points(45, 1.0) == 45
 		&& batch_points(0, 0.5) == 0, "stat plan: a batch is the whole pool up to 9, else 40% to all of it");
+
+	// Points are spent within the grace (HH-0733)
+	checks.expect(!stat_spend_due(1000, 5000, 0, 30, false) && stat_spend_due(5000, 5000, 0, 30, false),
+		"stat grace: a quiet bot spends when its pacing time comes, not before");
+	checks.expect(!stat_spend_due(10000, 5000, 0, 30, true) && stat_spend_due(30000, 5000, 0, 30, true),
+		"stat grace: a bot fighting holds its points only until stats.spend_grace_seconds, then spends in the fight");
+	checks.expect(stat_spend_due(30000, 400000, 0, 30, false) && !stat_spend_due(29999, 400000, 0, 30, false),
+		"stat grace: the grace beats a long pacing time (a slow-pausing bot)");
+	checks.expect(stat_spend_due(100, 100, 100, 0, true) && !stat_spend_due(99, 150, 100, 3600, true)
+		&& !stat_spend_due(100 + 360000, 150, 100, 3600, true) && stat_spend_due(100 + 3600000, 150, 100, 3600, true),
+		"stat grace: a grace of 0 spends at once; a long grace is the only bound on a busy bot");
+	// After a refusal the grace and the pacing restart from the retry time, so the retry is not early
+	constexpr bot_time retry_at = 20000;
+	checks.expect(!stat_spend_due(19999, retry_at, retry_at, 30, true) && stat_spend_due(retry_at, retry_at, retry_at, 30, false)
+		&& stat_spend_due(retry_at + 30000, retry_at, retry_at, 30, true),
+		"stat grace: a refused request is asked again at the retry time, and within the grace after it even when busy");
+	checks.expect(stat_can_send(false, true) && !stat_can_send(true, true) && !stat_can_send(false, false) && !stat_can_send(true, false),
+		"stat grace: a dead bot or one out of the game plans and sends nothing, however long the points have waited");
+	const stats_settings retry_keys;
+	checks.expect(stat_retry_delay_ms(1, retry_keys) == 20000 && stat_retry_delay_ms(3, retry_keys) == 20000
+		&& stat_retry_delay_ms(4, retry_keys) == 300000 && stat_retry_delay_ms(50, retry_keys) == 300000,
+		"stat refusals: asked again after 20 s, and every 300 s once more than 3 refusals have happened in the session");
+	// A capped plan stat is redistributed, a leftover below the batch size is spent whole
+	const stat_block warrior_capped{200, 30, 30, 10, 10, 10};
+	const stat_block redistributed = allocate_points(warrior, warrior_capped, 3, 10, 200);
+	checks.expect(redistributed.total() == 3 && redistributed.str == 0 && request_valid(warrior_capped, redistributed, 3, 200),
+		"stat grace: a plan stat at cap gives its points to the next plan stat, a valid request of the whole pool");
+	const stat_block only_two_free{200, 200, 199, 200, 200, 199};
+	const stat_block leftover = allocate_points(warrior, only_two_free, 3, 10, 200);
+	checks.expect(leftover.total() == 2 && request_valid(only_two_free, leftover, 3, 200) && batch_points(1, 0.9) == 1 && batch_points(2, 0.1) == 2,
+		"stat grace: points below the batch size are spent whole, and only up to what the stats can take");
 }
 
 static void check_citizenship(check_list& checks, const game_data& data)
@@ -3101,6 +3132,26 @@ static void check_magic_config(check_list& checks, const std::filesystem::path& 
 		&& idle_tuned->idle.log_seconds == 10 && idle_tuned->magic.mana_wait_max_seconds == 15 && missing && missing->idle.log_seconds == idle_defaults.log_seconds
 		&& missing->escape.rest_max_seconds == escape_defaults.rest_max_seconds && !idle_short_cap && !idle_zero_log,
 		"idle config: the rest cap, pause, shop tiles, idle log and mana wait keys are read, missing ones default, a rest cap under 5 s or an idle log of 0 fails the load");
+	// The stats keys (HH-0733)
+	const auto stats_tuned = load("{\"stats\": {\"spend_grace_seconds\": 0, \"refusal_retry_seconds\": 5}}");
+	const auto stats_grace_high = load("{\"stats\": {\"spend_grace_seconds\": 3601}}");
+	const auto stats_retry_zero = load("{\"stats\": {\"refusal_retry_seconds\": 0}}");
+	const auto stats_crossed = load("{\"stats\": {\"spend_after_login_min_ms\": 5000, \"spend_after_login_max_ms\": 1000}}");
+	const auto stats_slow_tuned = load("{\"stats\": {\"refusal_slow_after\": 5, \"refusal_slow_seconds\": 60, \"quiet_after_hit_ms\": 3000, "
+		"\"stat_answer_timeout_ms\": 5000, \"spend_between_batches_min_ms\": 1, \"spend_between_batches_max_ms\": 2}}");
+	const auto stats_timeout_short = load("{\"stats\": {\"stat_answer_timeout_ms\": 100}}");
+	const stats_settings stats_defaults;
+	checks.expect(stats_tuned && stats_tuned->stats.spend_grace_seconds == 0 && stats_tuned->stats.refusal_retry_seconds == 5 && missing
+		&& missing->stats.spend_grace_seconds == 30 && stats_defaults.spend_grace_seconds == 30 && missing->stats.refusal_retry_seconds == stats_defaults.refusal_retry_seconds
+		&& !stats_grace_high && !stats_retry_zero && !stats_crossed && !stats_timeout_short,
+		"stats config: the grace (default 30 s) and retry keys are read, missing ones default, a grace over 3600, a retry of 0, crossed pacing or a timeout under 1 s fails the load");
+	checks.expect(stats_defaults.refusal_slow_after == 3 && stats_defaults.refusal_slow_seconds == 300 && stats_defaults.quiet_after_hit_ms == 8000
+		&& stats_defaults.stat_answer_timeout_ms == 10000 && stats_defaults.spend_after_level_up_min_ms == 4000 && stats_defaults.spend_after_level_up_max_ms == 40000
+		&& stats_defaults.spend_after_login_min_ms == 15000 && stats_defaults.spend_after_login_max_ms == 90000 && stats_defaults.spend_between_batches_min_ms == 4000
+		&& stats_defaults.spend_between_batches_max_ms == 15000 && missing && missing->stats.quiet_after_hit_ms == 8000 && stats_slow_tuned
+		&& stats_slow_tuned->stats.refusal_slow_after == 5 && stats_slow_tuned->stats.refusal_slow_seconds == 60 && stats_slow_tuned->stats.quiet_after_hit_ms == 3000
+		&& stats_slow_tuned->stats.stat_answer_timeout_ms == 5000 && stats_slow_tuned->stats.spend_between_batches_max_ms == 2,
+		"stats config: the slow-retry, pacing, quiet-after-hit and answer-timeout keys default to their old values and are read when tuned");
 	const auto lock_tuned = load("{\"escape\": {\"recall_lock_ms\": 12000}}");
 	const auto lock_too_short = load("{\"escape\": {\"recall_lock_ms\": 500}}");
 	checks.expect(lock_tuned && lock_tuned->escape.recall_lock_ms == 12000 && missing && missing->escape.recall_lock_ms == escape_defaults.recall_lock_ms

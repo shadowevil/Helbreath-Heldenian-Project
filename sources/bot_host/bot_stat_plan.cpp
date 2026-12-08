@@ -111,6 +111,22 @@ int batch_points(int pool, double roll)
 	return std::clamp(share, batch_whole_pool, pool);
 }
 
+bool stat_spend_due(bot_time now, bot_time spend_at, bot_time unspent_since, int grace_seconds, bool busy)
+{
+	if (now >= unspent_since + static_cast<bot_time>(grace_seconds) * 1000) return true;
+	return now >= spend_at && !busy;
+}
+
+bool stat_can_send(bool dead, bool in_game)
+{
+	return in_game && !dead;
+}
+
+bot_time stat_retry_delay_ms(int refusals, const stats_settings& settings)
+{
+	return static_cast<bot_time>(refusals > settings.refusal_slow_after ? settings.refusal_slow_seconds : settings.refusal_retry_seconds) * 1000;
+}
+
 stat_block misplace_point(const stat_plan& plan, const stat_block& stats, const stat_block& added, int cap, std::mt19937& random)
 {
 	int from = -1;

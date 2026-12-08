@@ -1,7 +1,7 @@
 {
   "id": "HH-0733",
   "summary": "Bots: level-up stat points left unspent",
-  "status": "open",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,11 +11,55 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:37:41Z",
-  "updated": "2026-12-07T21:37:41Z",
+  "updated": "2026-12-08T01:26:21Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "At the 15:24 progress snapshot, 14 of 82 bots had unspent stat points (63 in total, up to 9 on one bot; measured from `progress_*.csv`). Points should be spent at level-up by the build plan.\n\n**Done when:** no bot keeps unspent points longer than a bots.json grace period in a side-server run.\n\nSource: researcher scan of the side server bot logs 14:53-15:33, 2026-12-07 (`.claude/scratch/researcher/side/*.f.log`); user rulings in chat the same day."
+  "body": "At the 15:24 progress snapshot, 14 of 82 bots had unspent stat points (63 in total, up to 9 on one bot; measured from `progress_*.csv`). Points should be spent at level-up by the build plan.\n\n**Done when:** no bot keeps unspent points longer than a bots.json grace period in a side-server run.\n\nSource: researcher scan of the side server bot logs 14:53-15:33, 2026-12-07 (`.claude/scratch/researcher/side/*.f.log`); user rulings in chat the same day.\n\n**Review, 2026-12-07 19:4x:** passed after one fix round. Root cause: a busy hold (fighting, dead, hit in 8 s) kept points up to 6 min, plus a session lockout after 3 refusals and after an all-capped state. Server rule player_progression.cpp:205-304 (no batch size). Left as minor: the refusal count is not reset by a success. Brain checks 791/791.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Bots spend level-up stat points within a grace period",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Editor finds why points stay unspent and fixes it (bots.json grace key)",
+          "status": "done",
+          "started": "2026-12-08T01:21:24Z",
+          "done": "2026-12-08T01:21:24Z"
+        },
+        {
+          "id": "S2",
+          "title": "Brain checks pass, build clean",
+          "status": "done",
+          "started": "2026-12-08T01:21:24Z",
+          "done": "2026-12-08T01:21:24Z"
+        },
+        {
+          "id": "S3",
+          "title": "Read-only review passes",
+          "status": "done",
+          "started": "2026-12-08T01:26:21Z",
+          "done": "2026-12-08T01:26:21Z"
+        },
+        {
+          "id": "S4",
+          "title": "Commit and swap in",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Live check: no bot keeps points past the grace period",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

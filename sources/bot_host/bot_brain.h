@@ -120,13 +120,17 @@ public:
 	/// <summary>Every tick in the game (HH-0665): spends level-up points by the stat plan, a batch at a time, the way a player opens the
 	/// stat window after a level-up or a login; then follows the request until the stats show it, a refusal or a timeout.</summary>
 	/// <remarks>
-	/// - When: a batch is due spend_after_level_up_ms after a level-up, spend_after_login_ms when it finds points waiting (a login, the
-	///   older bots' backlog), spend_between_batches_ms after a batch the pool outlasted; each stretched by the pause trait. Due while it
-	///   fights (fighting), is dead or was hit in the last quiet_after_hit_ms, it waits, but never past max_unspent_ms.
+	/// - When: a batch is due stats.spend_after_level_up_*_ms after a level-up, spend_after_login_*_ms when it finds points waiting (a login, the
+	///   older bots' backlog), spend_between_batches_*_ms after a batch the pool outlasted; each stretched by the pause trait. Due while it
+	///   fights (fighting) or was hit in the last stats.quiet_after_hit_ms, it waits, but never past
+	///   stats.spend_grace_seconds from when the points were first unspent (HH-0733; stat_spend_due), the grace overriding the pacing too.
+	///   Nothing is planned or sent while it is dead or not in the game; the grace clock runs on and it spends when it is back.
 	/// - What: batch_points of the pool, allocate_points by the plan, within the server's max_stat_value; one LevelUpSettings.
 	/// - The answer: taken when the stats equal the stats before plus the batch (SettingSuccess alone is not proof: angelic pendants send
-	///   it too, item_manager.cpp); refused on SettingFailed or no change within stat_answer_timeout_ms, then it backs off, and after
-	///   max_stat_refusals in a session spends nothing more until the next (a report candidate).
+	///   it too, item_manager.cpp); refused on SettingFailed or no change within stats.stat_answer_timeout_ms, then it asks again after stats.refusal_retry_seconds,
+	///   re-planned from the server's pool, without end; after stats.refusal_slow_after refusals in a session the wait is
+	///   stats.refusal_slow_seconds (each slowed try a warn line), and only those first refusals are report candidates. A pool no stat can
+	///   take (all at cap) stops it until the pool grows or is spent.
 	/// </remarks>
 	void update_stats(bot_session& session, bool fighting, bot_time now);
 	/// <summary>A citizenship request refused or unanswered (civil_right_task): counted in the brain file, logged as a report candidate,
@@ -221,17 +225,6 @@ public:
 	/// <summary>Its wits (HH-0688): its intelligence on the one mistake curve every behaviour rolls.</summary>
 	wits mind() const { return {m_knowledge.traits().intelligence, m_config.brain.intelligence}; }
 
-	static constexpr bot_time spend_after_level_up_min_ms = 4000;
-	static constexpr bot_time spend_after_level_up_max_ms = 40000;
-	static constexpr bot_time spend_after_login_min_ms = 15000;
-	static constexpr bot_time spend_after_login_max_ms = 90000;
-	static constexpr bot_time spend_between_batches_min_ms = 4000;
-	static constexpr bot_time spend_between_batches_max_ms = 15000;
-	static constexpr bot_time quiet_after_hit_ms = 8000;
-	static constexpr bot_time max_unspent_ms = 6 * 60 * 1000;
-	static constexpr bot_time stat_answer_timeout_ms = 10000;
-	static constexpr bot_time stat_refusal_backoff_ms = 60000;
-	static constexpr int max_stat_refusals = 3;
 	static constexpr std::int64_t citizenship_backoff_s = 10 * 60;
 	static constexpr std::int64_t citizenship_backoff_max_s = 24 * 60 * 60;
 	static constexpr bot_time trip_backoff_ms = 10 * 60 * 1000;
@@ -366,6 +359,8 @@ private:
 	bool m_was_traveller = false;                 // the character was a traveller when it became known this session
 	bool m_odd_location_warned = false;           // the "neither NONE nor a town" line was logged this session
 	int m_stat_refusals = 0;                      // this session
+	bool m_stat_capped = false;                   // every stat is at cap: nothing to spend the points on until the pool grows
+	int m_capped_pool = 0;                        // the pool when m_stat_capped was set
 	bot_time m_civil_trip_after_ms = 0;           // no city hall trip before this (a failed trip)
 
 	// Survival (HH-0666); reset at each login

@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "bot_clock.h"
+#include "bot_config.h"
 #include "bot_knowledge.h"
 #include <random>
 
@@ -48,5 +50,22 @@ stat_block misplace_point(const stat_plan& plan, const stat_block& stats, const 
 /// keeps the sum and every cap, so the request stays one the server takes.</summary>
 /// <tags>brain, stat plan, intelligence, mistakes</tags>
 stat_block misplace_points(const stat_plan& plan, const stat_block& stats, const stat_block& added, int cap, int count, std::mt19937& random);
+
+/// <summary>Whether a batch of points is due (HH-0733): its pacing time came and the bot is not busy, or the points have waited
+/// grace_seconds (stats.spend_grace_seconds) since unspent_since, busy or not.</summary>
+/// <tags>brain, stat plan, pacing</tags>
+/// <remarks>The grace is the bound on unspent points; busy (a fight, a hit) may hold a batch only until then. The caller sends nothing
+/// while the bot is dead or out of the game.</remarks>
+bool stat_spend_due(bot_time now, bot_time spend_at, bot_time unspent_since, int grace_seconds, bool busy);
+
+/// <summary>Whether a stat request may be planned and sent now (HH-0733): only in the game and alive; the grace never overrides this, so a
+/// dead bot draws no plan and logs nothing each tick.</summary>
+/// <tags>brain, stat plan</tags>
+bool stat_can_send(bool dead, bool in_game);
+
+/// <summary>The wait before a refused or unanswered stat request is asked again (HH-0733): refusal_retry_seconds, and refusal_slow_seconds
+/// once more than refusal_slow_after refusals have happened in the session.</summary>
+/// <tags>brain, stat plan, refusals</tags>
+bot_time stat_retry_delay_ms(int refusals, const stats_settings& settings);
 
 } // namespace hb::bot_host

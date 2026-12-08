@@ -68,6 +68,7 @@ void bot_brain::on_login()
 	m_was_traveller = false;
 	m_odd_location_warned = false;
 	m_stat_refusals = 0;
+	m_stat_capped = false;
 	m_civil_trip_after_ms = 0;
 	m_survival.reset();
 	m_seen_deaths = -1;
@@ -212,21 +213,29 @@ void bot_brain::update_stats(bot_session& session, bool fighting, bot_time now)
 	{
 		m_spend_at_ms.reset();
 		m_unspent_since_ms.reset();
+		m_stat_capped = false;
 		return;
 	}
-	if (m_stat_refusals >= max_stat_refusals) return;
-	if (!m_unspent_since_ms) m_unspent_since_ms = now;
-	if (level_up && (!m_spend_at_ms || *m_spend_at_ms - now > spend_after_level_up_max_ms))
+	if (m_stat_capped)
 	{
-		m_spend_at_ms = now + paced(spend_after_level_up_min_ms, spend_after_level_up_max_ms);
+		if (character.stat_points <= m_capped_pool) return;
+		m_stat_capped = false;   // the pool grew (a level-up): a stat may have room now
 	}
-	if (!m_spend_at_ms) m_spend_at_ms = now + paced(spend_after_login_min_ms, spend_after_login_max_ms);
-	if (!reached(now, *m_spend_at_ms)) return;
+	if (!m_unspent_since_ms) m_unspent_since_ms = now;
+	const stats_settings& keys = m_config.stats;
+	if (level_up && (!m_spend_at_ms || *m_spend_at_ms - now > keys.spend_after_level_up_max_ms))
+	{
+		m_spend_at_ms = now + paced(keys.spend_after_level_up_min_ms, keys.spend_after_level_up_max_ms);
+	}
+	if (!m_spend_at_ms) m_spend_at_ms = now + paced(keys.spend_after_login_min_ms, keys.spend_after_login_max_ms);
 
-	// A player opens the stat window between fights, not in one; but nobody leaves points for ever
+	// Nothing is planned or sent dead or out of the game; the clocks run on
+	if (!stat_can_send(session.dead(), session.current_state() == bot_session::state::in_game)) return;
+
+	// A player opens the stat window between fights, not in one; but nobody leaves points for ever (stats.spend_grace_seconds)
 	const auto last_hit = session.last_hp_drop_ms();
-	const bool busy = fighting || session.dead() || (last_hit && !reached(now, *last_hit + quiet_after_hit_ms));
-	if (busy && !reached(now, *m_unspent_since_ms + max_unspent_ms)) return;
+	const bool busy = fighting || (last_hit && !reached(now, *last_hit + keys.quiet_after_hit_ms));
+	if (!stat_spend_due(now, *m_spend_at_ms, *m_unspent_since_ms, keys.spend_grace_seconds, busy)) return;
 	send_stat_batch(session, now);
 }
 
@@ -252,7 +261,8 @@ void bot_brain::send_stat_batch(bot_session& session, bot_time now)
 	m_spend_at_ms.reset();
 	if (added.total() <= 0)
 	{
-		m_stat_refusals = max_stat_refusals;
+		m_stat_capped = true;
+		m_capped_pool = pool;
 		report_candidate(m_knowledge.account(), "stat_cap", std::format("{} points but no stat can take one (cap {}: {})", pool,
 			character.max_stat_value, character.stats.describe()), "is the stat plan or the server's max_stat_value wrong");
 		return;
@@ -275,27 +285,43 @@ void bot_brain::follow_stat_request(const bot_session& session, bot_time now)
 		hb::logger::log<hb::log_channel::brain>("{}: stats now {}, {} points left (plan spent {} in {} requests)", m_knowledge.account(),
 			character.stats.describe(), character.stat_points, progress.spent.describe(), progress.batches);
 		m_stat_request.reset();
-		if (character.stat_points > 0) m_spend_at_ms = now + paced(spend_between_batches_min_ms, spend_between_batches_max_ms);
+		if (character.stat_points > 0)
+		{
+			m_spend_at_ms = now + paced(m_config.stats.spend_between_batches_min_ms, m_config.stats.spend_between_batches_max_ms);
+			m_unspent_since_ms = now;
+		}
 		return;
 	}
 	const bool refused = character.settings_failed > request.failed_before;
-	if (!refused && !reached(now, request.sent_ms + stat_answer_timeout_ms)) return;
+	if (!refused && !reached(now, request.sent_ms + m_config.stats.stat_answer_timeout_ms)) return;
 	++m_stat_refusals;
 	++m_knowledge.progress().refused;
 	const std::string fact = std::format("stat request {} {} (pool now {}, {}); refusal {} of {} this session", describe_added(request.added),
-		refused ? "refused" : "unanswered", character.stat_points, character.stats.describe(), m_stat_refusals, max_stat_refusals);
-	hb::logger::warn<hb::log_channel::brain>("{}: report candidate: {}", m_knowledge.account(), fact);
-	const std::string did = std::format("asked to add {}", describe_added(request.added));
-	file_report(m_knowledge.account(), report_input{report_kind::game_bug, "refused:stat", fact, "is this rule known", did,
-		refused ? "SettingFailed" : std::format("no answer within {} ms", stat_answer_timeout_ms), {}});
-	if (m_stat_refusals >= m_config.thoughts.refusals_to_ask)
+		refused ? "refused" : "unanswered", character.stat_points, character.stats.describe(), m_stat_refusals, m_config.stats.refusal_slow_after);
+	if (m_stat_refusals <= m_config.stats.refusal_slow_after)
 	{
-		ask(m_knowledge.account(), "refused:stat", [&] { return std::format("Refused {} times by the server: {} - is this rule known?",
-			m_stat_refusals, fact); });
+		// Only the first few of a session are reports; it keeps asking again, but does not file the same fault every time
+		hb::logger::warn<hb::log_channel::brain>("{}: report candidate: {}", m_knowledge.account(), fact);
+		const std::string did = std::format("asked to add {}", describe_added(request.added));
+		file_report(m_knowledge.account(), report_input{report_kind::game_bug, "refused:stat", fact, "is this rule known", did,
+			refused ? "SettingFailed" : std::format("no answer within {} ms", m_config.stats.stat_answer_timeout_ms), {}});
+		if (m_stat_refusals >= m_config.thoughts.refusals_to_ask)
+		{
+			ask(m_knowledge.account(), "refused:stat", [&] { return std::format("Refused {} times by the server: {} - is this rule known?",
+				m_stat_refusals, fact); });
+		}
 	}
 	m_stat_request.reset();
-	// The pool the refusal re-sent is the server's: the next batch is planned from it, after a pause
-	m_spend_at_ms = now + stat_refusal_backoff_ms * m_stat_refusals;
+	// The pool the refusal re-sent is the server's: the next batch is planned from it, after a pause; never given up on
+	const bot_time wait_ms = stat_retry_delay_ms(m_stat_refusals, m_config.stats);
+	const bot_time retry_at = now + wait_ms;
+	if (m_stat_refusals > m_config.stats.refusal_slow_after)
+	{
+		hb::logger::warn<hb::log_channel::brain>("{}: stat request {} again (refusal {}), the next try in {} s", m_knowledge.account(),
+			refused ? "refused" : "unanswered", m_stat_refusals, wait_ms / 1000);
+	}
+	m_spend_at_ms = retry_at;
+	m_unspent_since_ms = retry_at;
 }
 
 bot_time bot_brain::paced(bot_time low, bot_time high)
@@ -922,7 +948,7 @@ std::unique_ptr<bot_task> bot_brain::make_civil_right(task_context& context, std
 		note = " | civil_right waits (a trip failed)";
 		return nullptr;
 	}
-	if (const auto last_hit = context.session.last_hp_drop_ms(); last_hit && !reached(now, *last_hit + quiet_after_hit_ms))
+	if (const auto last_hit = context.session.last_hp_drop_ms(); last_hit && !reached(now, *last_hit + m_config.stats.quiet_after_hit_ms))
 	{
 		note = " | civil_right waits (hit just now)";
 		return nullptr;
