@@ -352,16 +352,85 @@ bool is_special_item(const loot_settings& rules, const item_info& info)
 	return std::find(rules.special_items.begin(), rules.special_items.end(), info.name) != rules.special_items.end();
 }
 
+/// <summary>One attribute's weight: the loot key, the server's multiplier for its value, whether only melee uses it, and whether its value counts
+/// (Agile has none: it counts as 1).</summary>
+struct attribute_weight
+{
+	double loot_settings::* weight = nullptr;
+	int multiplier = 0;
+	bool melee = false;
+	bool valueless = false;
+	bool caster_only = false;
+};
+
+/// <summary>The secondary attributes by id (attribute_secondary_types; multipliers as seeded there and applied in item_manager.cpp).</summary>
+static constexpr std::array<attribute_weight, 13> secondary_weights{{
+	{},
+	{&loot_settings::poison_resistance_weight, 7},
+	{&loot_settings::hit_prob_weight, 7, true},
+	{&loot_settings::defense_ratio_weight, 7},
+	{&loot_settings::hp_recovery_weight, 7},
+	{&loot_settings::sp_recovery_weight, 7},
+	{&loot_settings::mp_recovery_weight, 7},
+	{&loot_settings::magic_resistance_weight, 7},
+	{&loot_settings::physical_absorb_weight, 3},
+	{&loot_settings::magic_absorb_weight, 3},
+	{&loot_settings::combo_damage_weight, 1, true},
+	{&loot_settings::exp_bonus_weight, 10},
+	{&loot_settings::gold_bonus_weight, 10},
+}};
+
+/// <summary>The prefix attributes by id (attribute_prefix_types). Righteous and the reserved id carry nothing a bot uses.</summary>
+static constexpr std::array<attribute_weight, 13> prefix_weights{{
+	{},
+	{&loot_settings::critical_weight, 1, true},
+	{&loot_settings::poisoning_weight, 5, true},
+	{},
+	{},
+	{&loot_settings::agile_weight, 1, true, true},
+	{&loot_settings::light_weight, 4},
+	{&loot_settings::sharp_weight, 1, true},
+	{&loot_settings::strong_weight, 7},
+	{&loot_settings::ancient_weight, 1, true},
+	{},
+	{&loot_settings::mana_converting_weight, 1, false, false, true},
+	{&loot_settings::crit_chance_weight, 1, true},
+}};
+
+double attribute_bonus(const item_slot& slot, const loot_settings& rules, bool caster)
+{
+	const auto worth = [&](const std::array<attribute_weight, 13>& table, int type, int value)
+	{
+		if (type <= 0 || type >= static_cast<int>(table.size())) return 0.0;
+		const attribute_weight& entry = table[static_cast<std::size_t>(type)];
+		if (!entry.weight || (caster && entry.melee) || (!caster && entry.caster_only)) return 0.0;
+		return rules.*entry.weight * (entry.valueless ? 1 : std::max(value, 0) * entry.multiplier);
+	};
+	return worth(prefix_weights, slot.prefix_type, slot.prefix_value) + worth(secondary_weights, slot.secondary_type, slot.secondary_value);
+}
+
+/// <summary>The wielded weapon's slot, null for bare hands.</summary>
+static const item_slot* wielded_slot(const game_data& data, const bot_character& character)
+{
+	for (const item_slot& slot : character.bag)
+	{
+		if (slot.empty() || !slot.equipped) continue;
+		const item_info* info = data.item(slot.item_id);
+		if (info && (position_of(*info) == EquipPos::RightHand || position_of(*info) == EquipPos::TwoHand)) return &slot;
+	}
+	return nullptr;
+}
+
 /// <summary>The equipped items on a place: what they are and whether one is not armour (a wand or a staff in a hand).</summary>
 struct worn_place
 {
-	int defence = 0;       // the best defence worn on the place itself
+	double defence = 0.0;  // the best worth worn on the place itself: its defence times (1 + its attribute bonus)
 	bool any = false;      // something is worn there
 	bool not_armour = false;
 	bool covered = false;  // a full-body robe covers it
 };
 
-static worn_place worn_at(const game_data& data, const bot_character& character, EquipPos place)
+static worn_place worn_at(const game_data& data, const bot_character& character, EquipPos place, const loot_settings& rules, bool caster)
 {
 	worn_place worn;
 	for (const item_slot& slot : character.bag)
@@ -374,21 +443,22 @@ static worn_place worn_at(const game_data& data, const bot_character& character,
 		if (pos != place) continue;
 		worn.any = true;
 		if (static_cast<ItemEffectType>(info->effect_type) != ItemEffectType::Defense || info->effect_values.empty()) worn.not_armour = true;
-		else worn.defence = std::max(worn.defence, info->effect_values[0]);
+		else worn.defence = std::max(worn.defence, info->effect_values[0] * (1.0 + attribute_bonus(slot, rules, caster)));
 	}
 	return worn;
 }
 
 bool is_gear_upgrade(const game_data& data, const bot_character& character, const item_info& info, const std::vector<int>& refused,
-	const loot_settings& rules, bool caster)
+	const loot_settings& rules, bool caster, const item_slot* candidate)
 {
 	if (!rules.equip_upgrades || !can_wear(info, character)) return false;
+	const double bonus = candidate ? attribute_bonus(*candidate, rules, caster) : 0.0;
 	for (const int slot : refused)
 	{
 		if (slot >= 0 && slot < static_cast<int>(character.bag.size()) && character.bag[static_cast<std::size_t>(slot)].item_id == info.id) return false;
 	}
 	const EquipPos pos = position_of(info);
-	const worn_place shield = worn_at(data, character, EquipPos::LeftHand);
+	const worn_place shield = worn_at(data, character, EquipPos::LeftHand, rules, caster);
 	if (is_melee_weapon(info))
 	{
 		if (caster || !knows_weapon_skill(character, info)) return false;
@@ -403,7 +473,10 @@ bool is_gear_upgrade(const game_data& data, const bot_character& character, cons
 			};
 			if (skill_of(info) < rules.upgrade_min_skill_share * skill_of(*wielded)) return false;
 		}
-		return weapon_rate(&info, character.stats.str) > current_weapon_rate(data, character, {}) * rules.weapon_margin;
+		const item_slot* held = wielded_slot(data, character);
+		// The fallback bag weapon current_weapon_rate may use when nothing is wielded has no attribute bonus counted (held is null then)
+		const double held_worth = current_weapon_rate(data, character, {}) * (1.0 + (held ? attribute_bonus(*held, rules, false) : 0.0));
+		return weapon_rate(&info, character.stats.str) * (1.0 + bonus) > held_worth * rules.weapon_margin;
 	}
 	if (static_cast<ItemEffectType>(info.effect_type) != ItemEffectType::Defense || info.effect_values.empty() || info.effect_values[0] <= 0) return false;
 	const bool place = pos == EquipPos::Body || pos == EquipPos::Leggings || pos == EquipPos::Boots || pos == EquipPos::Arms
@@ -414,9 +487,9 @@ bool is_gear_upgrade(const game_data& data, const bot_character& character, cons
 		const item_info* wielded = data.item(equipped_weapon(data, character));
 		if (wielded && position_of(*wielded) == EquipPos::TwoHand) return false;
 	}
-	const worn_place worn = worn_at(data, character, pos);
+	const worn_place worn = worn_at(data, character, pos, rules, caster);
 	if (worn.covered || worn.not_armour) return false;
-	return !worn.any || info.effect_values[0] > worn.defence * rules.armour_margin;
+	return !worn.any || info.effect_values[0] * (1.0 + bonus) > worn.defence * rules.armour_margin;
 }
 
 int gear_upgrade_slot(const game_data& data, const bot_character& character, const std::vector<int>& refused, const loot_settings& rules, bool caster)
@@ -426,8 +499,8 @@ int gear_upgrade_slot(const game_data& data, const bot_character& character, con
 		const item_slot& slot = character.bag[i];
 		if (slot.empty() || slot.equipped || std::find(refused.begin(), refused.end(), static_cast<int>(i)) != refused.end()) continue;
 		const item_info* info = data.item(slot.item_id);
-		if (!info || broken(*info, slot) || slot.prefix_type != 0 || slot.secondary_type != 0) continue;
-		if (is_gear_upgrade(data, character, *info, refused, rules, caster)) return static_cast<int>(i);
+		if (!info || broken(*info, slot)) continue;
+		if (is_gear_upgrade(data, character, *info, refused, rules, caster, &slot)) return static_cast<int>(i);
 	}
 	return -1;
 }
@@ -461,7 +534,14 @@ std::vector<bag_entry> judge_bag(const errand_settings& settings, const game_dat
 		const auto verdict = [&](bag_verdict v, std::string_view why) { verdicts.push_back({index, v, why}); };
 		if (slot.equipped) { verdict(bag_verdict::keep, "worn"); continue; }
 		if (!info) { verdict(bag_verdict::keep, "unknown item"); continue; }
-		if (slot.prefix_type != 0 || slot.secondary_type != 0) { verdict(bag_verdict::bank, "attributed"); continue; }
+		if (slot.prefix_type != 0 || slot.secondary_type != 0)
+		{
+			// Attributed gear it does not wear is banked unless it beats what it wears (HH-0764)
+			const bool wear = !broken(*info, slot) && is_gear_upgrade(data, character, *info, refused, settings.loot, caster, &slot);
+			if (wear) upgrades_kept.push_back(info->id);   // a plain copy of it is loot
+			verdict(wear ? bag_verdict::keep : bag_verdict::bank, wear ? "attributed gear that beats what it wears" : "attributed");
+			continue;
+		}
 		if (is_special_item(settings.loot, *info)) { verdict(bag_verdict::bank, "special item"); continue; }
 
 		std::optional<item_use::type> use;

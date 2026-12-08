@@ -206,6 +206,27 @@ static void for_each_loot_key(settings_type& s, visitor&& visit)
 	visit("weapon_margin", s.weapon_margin, 1.0, 10.0);
 	visit("armour_margin", s.armour_margin, 1.0, 10.0);
 	visit("upgrade_min_skill_share", s.upgrade_min_skill_share, 0.0, 1.0);
+	visit("exp_bonus_weight", s.exp_bonus_weight, 0.0, 1.0);
+	visit("gold_bonus_weight", s.gold_bonus_weight, 0.0, 1.0);
+	visit("hit_prob_weight", s.hit_prob_weight, 0.0, 1.0);
+	visit("defense_ratio_weight", s.defense_ratio_weight, 0.0, 1.0);
+	visit("poison_resistance_weight", s.poison_resistance_weight, 0.0, 1.0);
+	visit("magic_resistance_weight", s.magic_resistance_weight, 0.0, 1.0);
+	visit("physical_absorb_weight", s.physical_absorb_weight, 0.0, 1.0);
+	visit("magic_absorb_weight", s.magic_absorb_weight, 0.0, 1.0);
+	visit("hp_recovery_weight", s.hp_recovery_weight, 0.0, 1.0);
+	visit("sp_recovery_weight", s.sp_recovery_weight, 0.0, 1.0);
+	visit("mp_recovery_weight", s.mp_recovery_weight, 0.0, 1.0);
+	visit("combo_damage_weight", s.combo_damage_weight, 0.0, 1.0);
+	visit("sharp_weight", s.sharp_weight, 0.0, 1.0);
+	visit("ancient_weight", s.ancient_weight, 0.0, 1.0);
+	visit("critical_weight", s.critical_weight, 0.0, 1.0);
+	visit("poisoning_weight", s.poisoning_weight, 0.0, 1.0);
+	visit("agile_weight", s.agile_weight, 0.0, 1.0);
+	visit("strong_weight", s.strong_weight, 0.0, 1.0);
+	visit("light_weight", s.light_weight, 0.0, 1.0);
+	visit("mana_converting_weight", s.mana_converting_weight, 0.0, 1.0);
+	visit("crit_chance_weight", s.crit_chance_weight, 0.0, 1.0);
 	visit("special_max_carried", s.special_max_carried, 0, 50);
 	visit("left_memory_seconds", s.left_memory_seconds, 0, 3600);
 }

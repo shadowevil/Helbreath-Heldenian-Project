@@ -82,10 +82,17 @@ bool is_special_item(const loot_settings& rules, const item_info& info);
 /// and that has more defence than the piece on that place by armour_margin, or fills a bare one. A caster takes no weapon and no shield:
 /// its hands are the brain's (HH-0687). A weapon also needs its skill at upgrade_min_skill_share of the wielded weapon's skill or more
 /// (a skill-1 axe never replaces a skill-70 sword). Never an item the server refused (refused: bag slots from refused_equips; their item
-/// ids are refused wherever found). False when rules.equip_upgrades is off.</summary>
+/// ids are refused wherever found). False when rules.equip_upgrades is off. HH-0764: an item is worth its base times (1 + attribute_bonus),
+/// the worn piece the same; candidate is the bag slot being judged (its attributes), nullptr for a plain item (a drop on the ground).</summary>
 /// <tags>errands, loot, equip, upgrade</tags>
 bool is_gear_upgrade(const game_data& data, const bot_character& character, const item_info& info, const std::vector<int>& refused,
-	const loot_settings& rules, bool caster);
+	const loot_settings& rules, bool caster, const item_slot* candidate = nullptr);
+
+/// <summary>What an item's prefix and secondary attribute add to its worth (HH-0764): the sum over both of the loot weight x the real
+/// effect (value x the server's multiplier, item_manager.cpp and attribute_*_types). 0 for a plain item. A caster counts no melee
+/// attribute (attack ratio, combo, damage, critical, poison, agile, critical chance).</summary>
+/// <tags>errands, loot, attributes</tags>
+double attribute_bonus(const item_slot& slot, const loot_settings& rules, bool caster);
 
 /// <summary>The bag slot of a piece it carries that is_gear_upgrade and not worn, not broken and not refused by the server; -1 when none.</summary>
 /// <tags>errands, loot, equip, upgrade</tags>

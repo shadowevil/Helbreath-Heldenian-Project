@@ -193,6 +193,30 @@ struct loot_settings
 	double armour_margin = 1.2;            // an armour piece's defence must beat the worn piece's by this factor (a bare place takes any)
 	double upgrade_min_skill_share = 0.5;  // a weapon replaces the wielded one only when its skill is at least this share of the wielded one's
 	int special_max_carried = 8;           // quest items it holds at most, all kinds together (they are banked at the next errand)
+	// Attribute weights (HH-0764): an item with a prefix or secondary attribute is worth (1 + the sum of weight x the attribute's real
+	// effect) times what its base is worth, in the same comparison as the margins above. The effect is value x the server's multiplier
+	// (attribute_*_types): a percentage, a point of damage or a point of ratio, as the key says. Melee-only attributes count 0 for a caster, and mana converting 0 for anyone else.
+	double exp_bonus_weight = 0.03;            // per percent of experience (ExperienceBonus: value 1 or 2 x 10 = +10% or +20%)
+	double gold_bonus_weight = 0.004;          // per percent of gold dropped (GoldBonus: 5 x 10 = +50%)
+	double hit_prob_weight = 0.004;            // per point of attack ratio (HittingProb: value x 7)
+	double defense_ratio_weight = 0.004;       // per point of defence ratio (DefenseRatio: value x 7)
+	double poison_resistance_weight = 0.002;   // per point of poison resistance (value x 7)
+	double magic_resistance_weight = 0.004;    // per point of magic resistance (value x 7)
+	double physical_absorb_weight = 0.006;     // per percent of physical damage absorbed (value x 3)
+	double magic_absorb_weight = 0.006;        // per percent of magic damage absorbed (value x 3)
+	double hp_recovery_weight = 0.002;         // per point of HP recovery (value x 7)
+	double sp_recovery_weight = 0.001;         // per point of SP recovery (value x 7)
+	double mp_recovery_weight = 0.002;         // per point of MP recovery (value x 7)
+	double combo_damage_weight = 0.03;         // per point of consecutive-attack damage (ConsecutiveAttack: value x 1)
+	double sharp_weight = 0.03;                // per point of damage (Sharp prefix: value x 1)
+	double ancient_weight = 0.03;              // per point of damage (Ancient prefix: value x 1; it also hardens the weapon)
+	double critical_weight = 0.02;             // per point of Critical prefix (value x 1)
+	double poisoning_weight = 0.004;           // per point of Poisoning prefix (value x 5)
+	double agile_weight = 0.1;                 // for the Agile prefix (a swing a tick faster; it has no value)
+	double strong_weight = 0.0005;             // per percent of durability (Strong prefix: value x 7)
+	double light_weight = 0.0005;              // per percent of weight cut (Light prefix: value x 4)
+	double mana_converting_weight = 0.02;      // per point of mana converting (ManaConverting prefix, casters only: value x 1; 13 is the server's cap on the sum, the seed's max per item is 6)
+	double crit_chance_weight = 0.02;          // per point of critical chance (CritChance prefix: value x 1, capped at 20 by the server)
 	int left_memory_seconds = 120;         // a drop it left is not judged (nor logged) again this long; 0 forgets at once
 	std::vector<std::string> special_items{"an_ancient_piece_of_stone_ul", "an_ancient_piece_of_stone_ll", "an_ancient_piece_of_stone_ur",
 		"an_ancient_piece_of_stone_lr", "ancient_tablet"};   // items rows (unique_name) kept whatever they sell for, and banked rather than sold

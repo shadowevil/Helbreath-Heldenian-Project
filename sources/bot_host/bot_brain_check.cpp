@@ -1296,6 +1296,48 @@ static void check_loot(check_list& checks, const game_data& data)
 	carrying.bag[2] = item_slot{.item_id = wood_shield, .count = 1, .durability = 300};
 	checks.expect(gear_upgrade_slot(data, carrying, {}, rules, false) == 2 && gear_upgrade_slot(data, carrying, {2}, rules, false) == -1
 		&& gear_upgrade_slot(data, carrying, {}, rules, true) == -1, "loot: a carried shield is put on, unless the server refused its slot or it is a caster");
+	// Attributed gear (HH-0764): worth its base times (1 + weight x real effect); exp bonus 2 x 10 = +20% at 0.03 a percent is +0.6
+	item_slot exp_shield{.item_id = wood_shield, .count = 1, .durability = 300, .secondary_type = 11, .secondary_value = 2};
+	item_slot dull_shield{.item_id = wood_shield, .count = 1, .durability = 300, .secondary_type = 3, .secondary_value = 1};
+	item_slot sharp_dagger{.item_id = dagger, .count = 1, .durability = 300, .prefix_type = 7, .prefix_value = 13};
+	item_slot sharp_sword{.item_id = sword->id, .count = 1, .durability = 300, .prefix_type = 7, .prefix_value = 5};
+	checks.expect(std::abs(attribute_bonus(exp_shield, rules, false) - 0.6) < 1e-9 && std::abs(attribute_bonus(exp_shield, rules, true) - 0.6) < 1e-9
+		&& attribute_bonus(item_slot{.item_id = dagger}, rules, false) == 0.0,
+		"attributes: an experience bonus of 2 is +20% and worth 0.6 to a warrior and a caster; a plain item nothing",
+		std::format("{:.3f}", attribute_bonus(exp_shield, rules, false)));
+	checks.expect(attribute_bonus(sharp_dagger, rules, false) > 0.3 && attribute_bonus(sharp_dagger, rules, true) == 0.0
+		&& attribute_bonus(item_slot{.item_id = dagger, .prefix_type = 5}, rules, true) == 0.0 && attribute_bonus(item_slot{.item_id = dagger, .prefix_type = 5}, rules, false) > 0.0,
+		"attributes: a caster counts no melee prefix (sharp, agile); a warrior does");
+	bot_character shield_exp = shielded;
+	shield_exp.bag[1].secondary_type = 11;
+	shield_exp.bag[1].secondary_value = 2;
+	checks.expect(is_gear_upgrade(data, shielded, *data.item(wood_shield), {}, rules, false, &exp_shield)
+		&& !is_gear_upgrade(data, shielded, *data.item(wood_shield), {}, rules, false, &dull_shield)
+		&& !is_gear_upgrade(data, shielded, *data.item(wood_shield), {}, rules, false),
+		"attributes: an exp-bonus shield is worn over the plain one it matches; a plain one and a dull attributed one are not upgrades");
+	checks.expect(!is_gear_upgrade(data, shield_exp, *data.item(wood_shield), {}, rules, false, &dull_shield)
+		&& !is_gear_upgrade(data, shield_exp, *data.item(wood_shield), {}, rules, false, &exp_shield),
+		"attributes: the exp-bonus shield it wears is not replaced by a dull or an equal one");
+	checks.expect(is_gear_upgrade(data, armed, *sword, {}, rules, false, &sharp_sword) && !is_gear_upgrade(data, armed, *sword, {}, rules, false),
+		"attributes: a sharp short sword (1.17 x 1.15) beats the dagger where the plain one is under the margin");
+	loot_settings no_exp = rules;
+	no_exp.exp_bonus_weight = 0.0;
+	checks.expect(!is_gear_upgrade(data, shielded, *data.item(wood_shield), {}, no_exp, false, &exp_shield), "attributes: exp_bonus_weight is a key (0 values it nothing)");
+	{
+		errand_settings es;
+		es.loot = rules;
+		bot_character carried = shielded;
+		carried.bag[2] = exp_shield;
+		carried.bag[3] = dull_shield;
+		const auto verdicts_of = judge_bag(es, data, carried, supply_targets{}, {}, false);
+		const auto find_verdict = [&](int slot)
+		{
+			const auto it = std::find_if(verdicts_of.begin(), verdicts_of.end(), [slot](const bag_entry& e) { return e.slot == slot; });
+			return it == verdicts_of.end() ? std::optional<bag_verdict>{} : std::optional<bag_verdict>{it->verdict};
+		};
+		checks.expect(gear_upgrade_slot(data, carried, {}, rules, false) == 2 && find_verdict(2) == bag_verdict::keep && find_verdict(3) == bag_verdict::bank,
+			"attributes: the exp-bonus shield is found to wear and kept; the dull attributed one is banked, not worn");
+	}
 	checks.expect(judged(armed, wood_shield, rules).reason == "gear that beats what it wears", "loot: a bare place's armour is kept as an upgrade",
 		std::string(judged(armed, wood_shield, rules).reason));
 	const item_info* better = nullptr;
