@@ -156,7 +156,7 @@ struct bot_character
 class character_parser
 {
 public:
-	character_parser(bot_character& character, const game_data& data, const std::string& account);
+	character_parser(bot_character& character, const game_data& data, std::string account);
 
 	/// <summary>Applies one game packet (header included); the messages it does not track are ignored.</summary>
 	void apply(const char* data, std::size_t size);
@@ -227,7 +227,7 @@ private:
 
 	bot_character& m_character;
 	const game_data& m_data;
-	const std::string& m_account;
+	std::string m_account;   // a copy: a caller's temporary (the brain check's "brain-check") must not leave it dangling
 	std::optional<bot_time> m_last_level_up_ms;   // a LevelUp whose gold has not been seen yet
 };
 

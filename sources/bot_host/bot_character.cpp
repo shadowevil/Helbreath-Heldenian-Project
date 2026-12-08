@@ -107,10 +107,10 @@ std::string bot_character::summary() const
 		items, bank_used(), known_spells(), skills);
 }
 
-character_parser::character_parser(bot_character& character, const game_data& data, const std::string& account)
+character_parser::character_parser(bot_character& character, const game_data& data, std::string account)
 	: m_character(character)
 	, m_data(data)
-	, m_account(account)
+	, m_account(std::move(account))
 {
 }
 

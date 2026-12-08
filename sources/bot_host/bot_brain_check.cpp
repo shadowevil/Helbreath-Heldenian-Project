@@ -3960,20 +3960,19 @@ static void check_spot_gate(check_list& checks, const game_data& data, const bot
 	}
 	checks.expect(loses && open_ungated, "prey gate: a scorpion spot the gate refuses is not chosen over a safe spot on its map, and is open with no gate", where);
 
-	// Nowhere open under the gate (a weak bot, 40 HP, only scorpions to hunt): the ranking falls back to the old rules and opens it
+	// Nowhere open under the gate (a gate twice as strict as the bot's own kill cost, only scorpions to hunt): the ranking falls back to the
+	// old rules and opens it. The bot keeps its HP: a 40 HP bot is shut out by the danger cap, which the old rules keep
 	if (pair)
 	{
 		const std::vector<hunting_spot> lone{pair->first};
 		travel_input weak = base;
-		weak.me.max_hp = 40;
-		weak.me.hp = 40;
 		const double weak_cost = score_target(*prey, nullptr, weak.me, 1).risk;
 		travel_settings tight = config.travel;
 		tight.spot_max_hit_share = 0.0;
 		tight.spot_max_kill_risk = std::max(weak_cost * 0.5, 0.001);
 		apply_prey_gate(weak.me, tight);
 		const bool refused_here = !score_target(*prey, nullptr, weak.me, 1).eligible;
-		const spot_rank& only = rank_spots(config.travel, data, lone, weak)[0];
+		const spot_rank only = rank_spots(config.travel, data, lone, weak)[0];   // a copy: a reference would dangle once the vector dies
 		checks.expect(refused_here && only.eligible, "prey gate: a gated weak bot the gate leaves nowhere to hunt still gets a spot, by the old rules",
 			std::format("scorpion refused: {}, spot {}: {}", refused_here, lone[0].key(), only.eligible ? std::string("open") : std::string(only.why_not)));
 		// The hunt there does not gate its prey (else it refuses every target, leaves and picks the same spot again); a normal pick does
