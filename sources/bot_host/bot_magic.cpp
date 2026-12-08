@@ -384,10 +384,55 @@ bool in_cast_reach(tile_pos from, tile_pos target, int distance)
 	return chebyshev(from, target) <= distance && hb::shared::action::in_cast_range(target.x - from.x, target.y - from.y);
 }
 
+bool area_others_clear(tile_pos aim, int reach, int clearance, const std::vector<tile_pos>& others)
+{
+	return std::none_of(others.begin(), others.end(), [&](tile_pos tile) { return chebyshev(tile, aim) <= reach + clearance; });
+}
+
 bool area_clear(tile_pos target, int reach, int clearance, tile_pos self, const std::vector<tile_pos>& others)
 {
 	if (chebyshev(self, target) <= reach) return false;
-	return std::none_of(others.begin(), others.end(), [&](tile_pos tile) { return chebyshev(tile, target) <= reach + clearance; });
+	return area_others_clear(target, reach, clearance, others);
+}
+
+bool area_aim_safe(tile_pos aim, int reach, int clearance, tile_pos self, const std::vector<tile_pos>& others)
+{
+	return area_clear(aim, reach, clearance, self, others);
+}
+
+int area_cast_distance(const magic_settings& settings, int reach)
+{
+	return std::min(std::max(settings.area_cast_distance_min, reach + 1), hb::shared::action::cast_range::rows_down);
+}
+
+area_stance::type area_stance_at(int distance, int reach, int area_distance)
+{
+	if (distance >= area_distance) return area_stance::far_enough;
+	return distance <= reach ? area_stance::inside : area_stance::spared;
+}
+
+std::optional<tile_pos> area_offset_tile(tile_pos target, int reach, int clearance, tile_pos self, const std::vector<tile_pos>& others)
+{
+	std::optional<tile_pos> best;
+	int best_from_self = 0;
+	int best_from_target = 0;
+	for (int dy = -reach; dy <= reach; ++dy)
+	{
+		for (int dx = -reach; dx <= reach; ++dx)
+		{
+			const tile_pos aim{target.x + dx, target.y + dy};
+			const int from_self = chebyshev(self, aim);
+			if (from_self <= reach || !in_cast_reach(self, aim, from_self) || !area_others_clear(aim, reach, clearance, others)) continue;
+			const int from_target = chebyshev(target, aim);
+			if (!best || from_self > best_from_self || (from_self == best_from_self && from_target < best_from_target))
+			{
+				best = aim;
+				best_from_self = from_self;
+				best_from_target = from_target;
+			}
+		}
+	}
+	return best;
 }
 
 std::vector<int> slots_blocking_cast(const game_data& data, const bot_character& character)

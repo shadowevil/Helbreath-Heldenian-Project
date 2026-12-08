@@ -495,6 +495,8 @@ private:
 	spell_caster m_caster;
 	bool m_by_spell = false;          // the target is fought by spell
 	bool m_cast_at_target = false;    // the cast out is aimed at the target (else a heal or shield on itself)
+	std::optional<tile_pos> m_offset_aim;   // HH-0748: the cast out is an area cast at this ground tile (id 0), the target in its square, the caster out of it
+	int m_offset_reach = 1;                 // the area reach of that spell
 	bool m_shield_tried = false;      // the shield draw was made for this target
 	int m_cast_distance = 1;          // drawn per target
 	int m_interrupts_in_row = 0;

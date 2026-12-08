@@ -307,6 +307,7 @@ struct magic_settings
 	double min_landed_share = 0.3;         // the kill-time estimate never counts fewer than this share of casts as uninterrupted
 	bool area_spells = true;               // area spells (energy bolt, fire ball) when no player or other monster stands in reach of the area
 	int area_clearance_tiles = 1;          // tiles past the area that must be clear too
+	int area_cast_distance_min = 3;        // an area spell is cast from at least this many tiles from the aim (and past its reach); closer, it steps back, else aims off
 	double resume_casting_mp_share = 0.35; // a mage fighting with its weapon puts it away and casts again from this share of its MP
 	int melee_below_casts = 1;             // it takes its weapon out when its MP holds fewer casts of its cheapest attack spell (no mana potion)
 	// The hands (HH-0687, bot_magic.h caster_hands): empty or a cast-allowing wand; a melee weapon only in a fight out of mana

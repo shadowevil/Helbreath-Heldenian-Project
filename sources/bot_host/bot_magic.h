@@ -233,6 +233,34 @@ bool in_cast_reach(tile_pos from, tile_pos target, int distance);
 /// monsters in view) within reach + clearance of it, so it hits nobody else's monster and no player (d-159).</summary>
 bool area_clear(tile_pos target, int reach, int clearance, tile_pos self, const std::vector<tile_pos>& others);
 
+/// <summary>The nearest distance an area spell of this reach is cast from: area_cast_distance_min, and never inside the reach itself.</summary>
+int area_cast_distance(const magic_settings& settings, int reach);
+
+/// <summary>How an area cast stands at a distance from its target (the aim of area_cast_distance's rule).</summary>
+namespace area_stance
+{
+enum type
+{
+	far_enough,   // at or past the area distance: cast at the target
+	spared,       // past the reach but short of the area distance: step back if it can, else cast at the target all the same
+	inside,       // inside the reach: step back if it can, else aim at an offset tile (area_offset_tile)
+};
+}
+
+/// <summary>The stance of a caster distance tiles from the target of an area spell of this reach and area distance.</summary>
+area_stance::type area_stance_at(int distance, int reach, int area_distance);
+
+/// <summary>Whether no tile in others lies within reach + clearance of aim (the half of area_clear that leaves the caster out).</summary>
+bool area_others_clear(tile_pos aim, int reach, int clearance, const std::vector<tile_pos>& others);
+
+/// <summary>Whether an area cast at aim may still go off: the caster outside its reach and no one in others within reach + clearance.</summary>
+bool area_aim_safe(tile_pos aim, int reach, int clearance, tile_pos self, const std::vector<tile_pos>& others);
+
+/// <summary>An aim tile for an area spell when the caster stands too close to the target to step back: a tile whose area (reach) still
+/// holds target, outside the caster's own reach, inside the server's cast range, with others clear of it. The one farthest from the caster
+/// wins, then the nearest to the target; nullopt when none. Cast at it with target id 0 (a ground cast).</summary>
+std::optional<tile_pos> area_offset_tile(tile_pos target, int reach, int clearance, tile_pos self, const std::vector<tile_pos>& others);
+
 /// <summary>Whether the character's hands let it cast: the right hand empty or a wand, the left hand and both hands empty
 /// (magic_manager.cpp player_magic_gate refuses anything else, after the release has used the precast).</summary>
 bool hands_free_for_casting(const game_data& data, const bot_character& character);

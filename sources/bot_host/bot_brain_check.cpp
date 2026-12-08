@@ -3034,6 +3034,29 @@ static void check_magic_choices(check_list& checks, const game_data& data, const
 		"magic shield: a citizen with no protection on, MP for it and its reserve, under the draw");
 	checks.expect(area_clear({10, 10}, 1, 1, {14, 10}, {}) && !area_clear({10, 10}, 1, 1, {11, 10}, {}) && !area_clear({10, 10}, 1, 1, {14, 10}, {{12, 12}})
 		&& area_clear({10, 10}, 1, 1, {14, 10}, {{13, 10}}), "magic area: clear of the caster and of anyone within reach plus clearance");
+	// HH-0748 step 2: the area cast distance and the offset aim
+	magic_settings area_rules = settings;
+	area_rules.area_cast_distance_min = 3;
+	const auto offset = area_offset_tile({10, 10}, 1, 1, {11, 10}, {});
+	const auto blocked_offset = area_offset_tile({10, 10}, 1, 1, {11, 10}, {{8, 10}});
+	const auto centre_offset = area_offset_tile({10, 10}, 1, 1, {10, 10}, {});
+	checks.expect(area_aim_safe({9, 10}, 1, 1, {11, 10}, {}) && !area_aim_safe({9, 10}, 1, 1, {10, 10}, {}) && !area_aim_safe({9, 10}, 1, 1, {11, 10}, {{10, 11}}),
+		"magic area offset: a stale aim that now covers the caster (it moved) or a player is not released there");
+	const bool distance_set =area_cast_distance(area_rules, 1) == 3 && area_cast_distance(area_rules, 3) == 4;
+	magic_settings far_rules = settings;
+	far_rules.area_cast_distance_min = 8;
+	checks.expect(area_cast_distance(far_rules, 1) == 8 && area_cast_distance(far_rules, 9) == 8,
+		"magic area distance: capped at the server's cast range rows down");
+	checks.expect(area_stance_at(5, 1, 3) == area_stance::far_enough && area_stance_at(3, 1, 3) == area_stance::far_enough
+		&& area_stance_at(2, 1, 3) == area_stance::spared && area_stance_at(1, 1, 3) == area_stance::inside && area_stance_at(0, 1, 3) == area_stance::inside,
+		"magic area stance: only a caster inside the reach aims off; one past the reach but short of the area distance casts at the target when it cannot step back");
+	area_rules.area_cast_distance_min = 2;
+	checks.expect(distance_set && area_cast_distance(area_rules, 1) == 2 && magic_settings{}.area_cast_distance_min == 3,
+		"magic area distance: the configured minimum (default 3), never inside the spell's own reach");
+	checks.expect(offset && chebyshev(*offset, {10, 10}) <= 1 && chebyshev(*offset, {11, 10}) >= 2 && offset->x == 9 && !blocked_offset && !centre_offset,
+		"magic area offset: a tile whose area holds the target but not the caster, the one farthest from the caster; none when others block it or the caster stands on the target");
+	checks.expect(area_others_clear({10, 10}, 1, 1, {{13, 10}}) && !area_others_clear({10, 10}, 1, 1, {{12, 10}}) && !area_clear({10, 10}, 1, 1, {11, 10}, {})
+		&& area_clear({10, 10}, 1, 1, {13, 10}, {}), "magic area reach: the caster inside the area's reach is not clear, the others' half stands alone");
 
 	// The hands: a weapon that is no wand, or anything in the left hand, stops a cast
 	using hb::shared::item::EquipPos;
@@ -3300,6 +3323,10 @@ static void check_magic_config(check_list& checks, const std::filesystem::path& 
 	const auto too_eager = load("{\"magic\": {\"loadout_check_ms\": 100}}");
 	const auto over_cover = load("{\"magic\": {\"spot_mana_cover\": 1.5}}");
 	const magic_settings defaults;
+	const auto area_tuned = load("{\"magic\": {\"area_cast_distance_min\": 4}}");
+	const auto area_far = load("{\"magic\": {\"area_cast_distance_min\": 9}}");
+	checks.expect(area_tuned && area_tuned->magic.area_cast_distance_min == 4 && !area_far,
+		"magic config (HH-0748): area_cast_distance_min is read and refused past the cast range");
 	const bool hands_ok = hands && !hands->magic.wait_for_mana && hands->magic.melee_linger_seconds == 5 && hands->magic.spot_mana_cover == 0.5
 		&& hands->magic.loadout_check_ms == defaults.loadout_check_ms && !too_eager && !over_cover;
 	checks.expect(hands_ok, "magic config (HH-0687): the hands keys are read, a loadout check under 500 ms or a mana cover past 1 fails the load");

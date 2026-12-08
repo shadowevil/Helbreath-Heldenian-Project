@@ -12,6 +12,7 @@
 #include "bot_spots.h"
 #include "bot_survival.h"
 #include "bot_thoughts.h"
+#include "game/action/cast_range.h"
 #include "log.h"
 #include <algorithm>
 #include <format>
@@ -1436,6 +1437,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	m_shield_tried = false;
 	m_interrupts_in_row = 0;
 	m_precast_step_backs = 0;
+	m_offset_aim.reset();
 	m_no_attack_exits = 0;
 	m_spell_roll_cast = -1;
 	m_weaker_casts = 0;
@@ -2148,6 +2150,17 @@ bool hunt_task::follow_target_hits(task_context& context, const seen_entity& tar
 	return true;
 }
 
+/// <summary>The tiles an area cast must keep clear (d-159): every player and every monster in view but the target.</summary>
+static std::vector<tile_pos> area_others(const navigator& nav, int target_id)
+{
+	std::vector<tile_pos> others = nav.view().player_tiles();
+	for (const seen_entity* npc : nav.view().npcs())
+	{
+		if (npc->id != target_id) others.push_back(npc->tile);
+	}
+	return others;
+}
+
 void hunt_task::fight_by_spell(task_context& context, const seen_entity& target, const engagement& seen, bot_time now)
 {
 	bot_session& session = context.session;
@@ -2155,7 +2168,24 @@ void hunt_task::fight_by_spell(task_context& context, const seen_entity& target,
 	const magic_settings& magic = context.config.magic;
 	if (m_caster.active())
 	{
-		if (m_caster.holding() && m_cast_at_target) m_caster.aim(target.tile);   // the server snaps the aim to the target's id anyway
+		if (m_caster.holding() && m_cast_at_target)
+		{
+			// The server snaps an id'd aim to the target's tile; an offset aim (id 0) follows the target by hand, kept when no tile is left
+			// An offset cast puts the target in the ring (value_7..9), so it deals ring damage, not the spot damage
+			if (m_offset_aim)
+			{
+				const std::vector<tile_pos> others = area_others(nav, target.id);
+				const auto moved = area_offset_tile(target.tile, m_offset_reach, magic.area_clearance_tiles, nav.position(), others);
+				if (moved) m_offset_aim = moved;
+				else if (!area_aim_safe(*m_offset_aim, m_offset_reach, magic.area_clearance_tiles, nav.position(), others))
+				{
+					m_offset_aim.reset();   // the old aim now covers the caster or someone else: never released there, the cast is dropped and re-planned
+					abandon_cast(context);
+					return;
+				}
+			}
+			m_caster.aim(m_offset_aim.value_or(target.tile));
+		}
 		return;
 	}
 	if (nav.status() == task_status::running || nav.busy()) return;   // stepping back from what cuts its casts off
@@ -2228,15 +2258,35 @@ void hunt_task::fight_by_spell(task_context& context, const seen_entity& target,
 	if (!info) return;
 	auto choice = choose_attack_spell(magic, context.data, character, *info, true);
 	const magic_info* spell = choice ? context.data.magic(choice->magic_id) : nullptr;
+	std::optional<tile_pos> offset_aim;   // an area cast aimed off the target (id 0) from too close to step back
 	if (const int reach = spell ? area_reach(*spell) : 0; reach > 0)
 	{
 		// No area spell where it would hit a player or another monster (d-159), nor the caster
-		std::vector<tile_pos> others = nav.view().player_tiles();
-		for (const seen_entity* npc : nav.view().npcs())
+		const std::vector<tile_pos> others = area_others(nav, target.id);
+		const int area_distance = area_cast_distance(magic, reach);
+		bool area_ok = area_others_clear(target.tile, reach, magic.area_clearance_tiles, others);
+		const area_stance::type stance = area_stance_at(distance, reach, area_distance);
+		if (area_ok && stance != area_stance::far_enough)
 		{
-			if (npc->id != target.id) others.push_back(npc->tile);
+			// Too close for the area: back off to the area distance first (HH-0748; it shares m_precast_step_backs with the threat step-back on
+			// purpose: one budget of steps back per target), else, with the caster inside the area, aim at a tile that holds the target but not it
+			if (m_precast_step_backs < magic.precast_step_back_max
+				&& walk_away(context, target.tile, area_distance, area_distance + magic.kite_slack_tiles, travel_pace::flee, {}, 0, {}, map))
+			{
+				++m_precast_step_backs;
+				m_cast_distance = std::clamp(std::max(m_cast_distance, area_distance + magic.kite_slack_tiles), 1, hb::shared::action::cast_range::rows_down);   // in reach from there
+				hb::logger::debug<hb::log_channel::brain>("{}: steps back from {} ({}) to cast {} from {} tiles", session.account(),
+					npc_name(context.data, m_target_config), m_target, spell->name, area_distance);
+				return;
+			}
+			if (stance == area_stance::inside)   // outside the reach the area already spares the caster: cast at the target as before
+			{
+				offset_aim = area_offset_tile(target.tile, reach, magic.area_clearance_tiles, from, others);
+				area_ok = offset_aim.has_value();
+				m_offset_reach = reach;
+			}
 		}
-		if (!area_clear(target.tile, reach, magic.area_clearance_tiles, from, others)) choice = choose_attack_spell(magic, context.data, character, *info, false);
+		if (!area_ok) choice = choose_attack_spell(magic, context.data, character, *info, false);
 	}
 	if (!choice) return;   // no MP for one: survival_guard drinks, or casting() turns to the weapon
 	// A slip casts a weaker spell (HH-0688), rolled once a release while no run of them is on: one release for a bright bot, a run of up to
@@ -2258,7 +2308,10 @@ void hunt_task::fight_by_spell(task_context& context, const seen_entity& target,
 	// A fizzle or a resist leaves no damage entry: the give-up allows the misses its chances expect (HH-0668 review M1)
 	const int dry_limit = dry_cast_limit(magic, cast_chance(character, chosen) * spell_hit_chance(magic, character, chosen, *info));
 	if (!follow_target_hits(context, target, seen, dry_limit, now)) return;
-	if (!m_caster.begin(session, context.data, choice->magic_id, target.tile, target.id, now)) return;
+	if (area_reach(chosen) <= 0) offset_aim.reset();   // a slip's weaker spell is aimed at the target
+	const tile_pos aim = offset_aim.value_or(target.tile);
+	if (!m_caster.begin(session, context.data, choice->magic_id, aim, offset_aim ? 0 : target.id, now)) return;
+	m_offset_aim = offset_aim;
 	m_cast_at_target = true;
 	m_no_attack_exits = 0;
 	if (choice->magic_id != best_choice->magic_id)
