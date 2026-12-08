@@ -109,3 +109,10 @@
 - Quotes: "Notice when the bots go idle - idle is fine, but we want to keep them moving as a real player would"; "Running away to heal is fine - but running away to wait to regen - is not unless they are out in the middle of no where, no where near a shop".
 - Decided: idle time is allowed but kept to what a real player would do, and it is measured. After running away a bot heals (drinks potions, or walks to a nearby shop to buy and drink them) and returns to the fight. Standing still to wait for natural HP or MP regeneration is allowed only when the bot is far from any shop.
 - Recorded in: HH-0727, HH-0728.
+
+## d-195 Mages cast their strongest spells and pull packs for area casts
+
+- Date: 2026-12-07.
+- Quote: "A mage has 54 intelligence but is still using Magic Missile - we should be using higher spells and higher risk. The tactic for mages is to enter a pit and round up mobs, then AoE cast on the lot"; "It is also using defense shield senselessly. We might want to think a bit harder on the mage gameplay".
+- Decided: a mage uses the strongest spells its intelligence and magic allow, not its first spell, and takes more risk to do so. The mage tactic is to enter a pit, gather a group of monsters, then cast area spells on the whole group. Buffs such as Defense Shield are cast only when they serve the fight, not by habit. Mage play is designed as a whole before it is built.
+- Recorded in: HH-0748.
