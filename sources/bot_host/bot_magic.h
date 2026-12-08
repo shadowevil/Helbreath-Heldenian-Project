@@ -429,6 +429,12 @@ public:
 	bool begin(bot_session& session, const game_data& data, int magic_id, tile_pos target, std::uint16_t target_id, bot_time now);
 	/// <summary>Moves the aim to where the target stands now (it may walk during the cast).</summary>
 	void aim(tile_pos target) { m_target = target; }
+	/// <summary>Holds the cast out (HH-0748 step 5, the pit): no release before until_ms, however ready. The server keeps a precast with no
+	/// time limit (action_state.h take_precast), so a hold costs nothing but a hit, which cuts it off. Every new cast starts unheld, and the
+	/// hold lapses at until_ms, so a hold nobody lifts never freezes the caster.</summary>
+	void hold_until(bot_time until_ms) { m_hold_until_ms = until_ms; }
+	/// <summary>Lifts the hold: the release goes as soon as the frames, the jitter and the gap allow.</summary>
+	void release_hold() { m_hold_until_ms.reset(); }
 	/// <summary>Drives the cast; returns what finished this tick.</summary>
 	cast_outcome update(bot_session& session, const magic_settings& settings, std::mt19937& random, bot_time now);
 	/// <summary>Gives the cast up before its release (the target died or went): the precast is used; abandoned when one was out. A cast
@@ -436,7 +442,12 @@ public:
 	cast_outcome abandon(bot_session& session);
 	/// <summary>Ends the cast without touching the navigator's precast (HH-0718): for an owner that lost its claim on the navigator, whose
 	/// precast may now be another caster's. A release already sent is left to run to its answer.</summary>
-	void forget() { if (holding()) m_phase = phase::idle; }
+	void forget()
+	{
+		if (!holding()) return;
+		m_phase = phase::idle;
+		m_hold_until_ms.reset();
+	}
 	/// <summary>Whether a cast is out: the bot must not move nor swing (holding) until it ends.</summary>
 	bool active() const { return m_phase != phase::idle; }
 	/// <summary>Whether the bot must stand still: a precast is out or open.</summary>
@@ -472,6 +483,7 @@ private:
 	std::uint16_t m_target_id = 0;
 	bot_time m_sent_ms = 0;          // the precast, then the release
 	bot_time m_release_at_ms = 0;    // the earliest release (the frames and the jitter; the gap is checked as it goes)
+	std::optional<bot_time> m_hold_until_ms;   // hold_until: no release before then
 	int m_interrupts_before = 0;
 	int m_mp_falls_before = 0;
 	int m_fizzles_before = 0;

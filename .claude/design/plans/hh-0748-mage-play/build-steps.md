@@ -23,6 +23,9 @@ side server (bot support, d-175). Live checks read `bot_host.log` cast lines; "h
    held and re-aimed (server expiry); if either fails, the gap rule is redesigned before building. Live: logged pits with area casts hitting 3+ monsters (the HH-0748 done-when).
 6. **Pit tactic, part B: risk gating and bail.** HP, potions, MP, caution and the bail rules; break-off and leave-hold wiring.
    Live: bails logged with a reason; deaths in pits per hour within 1.5x the non-pit rate.
+   Gates step 5 left for this step (step 5 review): no pit entered or kept while poisoned; none without health potions (the entry
+   placeholder `pit_entry_ok` in `bot_pit.h` checks none yet); a hitter that is not a pit member ends or bails the pit, since
+   `on_hit_idle` is not called in phase pit.
 7. **Spot ranking for pits.** `bot_spots.cpp:244` scores grouped prey at the pit rate. Live: mages choose grouped spots; exp per
    hour for high-INT mages above the baseline run (measured from progress csv).
 8. **Intelligence slips for pits.** Fewer stacked, id aim, short gap, late bail, habit shield, skipped pit, all through `wits`.

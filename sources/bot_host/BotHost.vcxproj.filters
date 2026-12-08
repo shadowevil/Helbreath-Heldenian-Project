@@ -18,6 +18,7 @@
     <ClCompile Include="bot_navigator.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_net.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_pack.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_pit.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_chat.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_party.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_social.cpp"><Filter>Source Files</Filter></ClCompile>
@@ -35,6 +36,7 @@
     <ClCompile Include="bot_spots.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_tasks.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_tasks_hunt.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_tasks_hunt_pit.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_tasks_survival.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_survival.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_pvp.cpp"><Filter>Source Files</Filter></ClCompile>
@@ -80,6 +82,7 @@
     <ClInclude Include="bot_navigator.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_net.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_pack.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_pit.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_chat.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_party.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_social.h"><Filter>Source Files</Filter></ClInclude>

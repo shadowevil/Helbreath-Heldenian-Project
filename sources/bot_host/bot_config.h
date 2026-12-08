@@ -300,7 +300,8 @@ struct magic_settings
 	int interrupt_prior_casts = 4;         // ... counted as this many casts
 	double interrupt_back_off_share = 0.3; // at or above this share it keeps interrupt_back_off_tiles more tiles from monsters
 	int interrupt_back_off_tiles = 2;
-	double closing_tiles_per_second = 1.5; // how fast a monster closing in covers tiles (a precast waits when one would arrive within it)
+	double closing_tiles_per_second = 1.5; // how fast a monster closing in covers tiles (a precast waits when one would arrive within it): a
+	                                       // typical speed (pit monsters 0.9-1.5); the pit's gap uses the worst case, pit_closing_tiles_per_second
 	int precast_step_back_max = 4;         // steps back in a row for a clear precast before it casts anyway (a monster it cannot outrun)
 	int no_attack_exit_tiles = 8;          // a no-attack tile is left for one this many steps off at most (attack spells are dropped there)
 	int no_attack_exit_max = 2;            // walks off a no-attack tile on one target before it is given up
@@ -341,6 +342,28 @@ struct magic_settings
 	double mana_weight = 1.0;              // how much a target that needs more MP than it has (with its potions) is marked down
 	double thrift_below_cover = 1.5;       // two spells that kill in as many casts: the harder hitting one while its MP covers this many kills,
 	                                       // else the one that costs less mana (HH-0748, bot_magic.h choose_attack_spell)
+	// The pit tactic (HH-0748 step 5, d-195, bot_pit.h): pull a group, walk back to gather it, hold a precast and cast an area spell on the lot
+	bool pit_tactic = true;                // a mage that knows an area spell pulls groups of prey
+	int pit_min_group = 3;                 // (2..20) prey within pit_group_radius_tiles of one tile that make a pit
+	int pit_group_radius_tiles = 4;        // (1..10) how far from the group's middle tile a monster still counts in the group
+	int pit_max_pack_base = 6;             // (1..20) the most monsters a pull counts on (tags stop once this many come): base - per_caution x
+	                                       // caution, never under min
+	double pit_max_pack_per_caution = 3.0; // (0..20)
+	int pit_max_pack_min = 2;              // (1..20)
+	int pit_tag_casts = 3;                 // (0..10) casts of its cheapest spot spell a pull, each at a group monster not yet coming
+	int pit_gap_tiles = 4;                 // (2..10) the nearest monster coming at least this far before it precasts; raised to what
+	                                       // pit_closing_tiles_per_second needs over the cast's frames and the release jitter (pit_gap)
+	double pit_closing_tiles_per_second = 1.7; // (0.1..10) a chasing monster's top speed: the server's 600 ms attack-step floor on its 300 ms NPC
+	                                       // tick is 1.67 tiles a second (entity_manager.cpp, derived); typical pit monsters 0.9-1.4
+	int pit_release_tiles = 2;             // (1..8) a held cast goes off once the nearest monster coming is this close, whatever the count
+	int pit_hold_max_ms = 2500;            // (0..10000) a ready cast is held at most this long for more of the group to come into the square
+	int pit_walk_slack_tiles = 2;          // (0..6) a walk back ends this far past the gap (and up to magic.kite_slack_tiles more)
+	int pit_walk_fail_max = 2;             // (1..10) walks back in a row that cannot start before the pit ends
+	int pit_min_sp = 8;                    // (0..500) a walk back needs this much SP: at 0 SP the server walks a run, and a walk barely outruns
+	                                       // the fastest monsters, so the pit ends instead
+	int pit_idle_end_ms = 5000;            // (500..60000) no pit monster coming or attacking this long: the pit ends
+	int pit_max_seconds = 120;             // (10..1800) a pit ends after this long whatever happens
+	int pit_retry_seconds = 60;            // (0..3600) no new pit this long after one ended early (anything but cleared)
 };
 
 /// <summary>Travel and hunting-spot choice (HH-0669, d-167): the spot catalogue, the exp-per-hour estimate it learns, danger and

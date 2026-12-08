@@ -5,6 +5,7 @@
 #include "bot_intelligence.h"
 #include "bot_magic.h"
 #include "bot_pack.h"
+#include "bot_pit.h"
 #include "bot_planner.h"
 #include "bot_tasks.h"
 #include <array>
@@ -32,6 +33,17 @@ bool sheathe_now(const hunt_settings& settings, double sociability, double cauti
 std::vector<pack_npc> pack_in_view(const task_context& context, bot_time now);
 /// <summary>pack_in_view into out (cleared first, its capacity kept).</summary>
 void fill_pack(const task_context& context, bot_time now, std::vector<pack_npc>& out);
+
+/// <summary>A monster's name for the logs: its npc_configs name, else its config id.</summary>
+std::string npc_name(const game_data& data, int config_id);
+
+/// <summary>Every NPC in view but target_id as an area cast weighs it (HH-0748 step 3): its tile, whether a player fights it (a veto), whether
+/// it is prey (pack holds it; else a veto), and its HP left and best hit from the pack.</summary>
+/// <tags>magic, area, veto</tags>
+std::vector<area_neighbour> area_neighbours(const task_context& context, const std::vector<pack_npc>& pack, int target_id, bot_time now);
+
+/// <summary>The tiles an area cast must keep clear (d-159): every player, every monster another player fights and every non-prey one.</summary>
+std::vector<tile_pos> area_veto_tiles(const navigator& nav, const std::vector<area_neighbour>& monsters);
 
 /// <summary>Hunts at one spot for a while: travels there, roams it, fights the best monster in view with the plain swing, picks up what
 /// its own kills drop, and goes on until its time is up.</summary>
@@ -135,6 +147,13 @@ void fill_pack(const task_context& context, bot_time now, std::vector<pack_npc>&
 ///   (unbeatable_hitter_escape), which runs unless an escape just ran (may_escape_again: the walk goes on and the next hit asks again).
 ///   The scan's rejection is a debug line. A slip (d-182) runs late: one more hit for a bright bot, up to unbeatable_slip_max_hits for a
 ///   new player, rolled once an episode; intelligence 1 draws nothing.
+/// - Pits (HH-0748 step 5, d-195, bot_pit.h, bots.json magic pit_*): a mage fighting by spell whose target stands in a group of prey
+///   (pit_entry_ok, the hook step 6 fills) turns to phase pit: a defence shield if the group can hit, tags with its cheapest spot spell, walks
+///   back whenever a member is inside the gap (pit_gap), precasts its area spell at the tile covering the most, holds and re-aims it and
+///   releases on area_min_targets, a close monster or the hold's end, then walks back again. Its kills are its own (m_kills) within
+///   kill_credit_ms of a release; it loots them when the pit ends. The pack's back-off and break-off do not run meanwhile; the retreat,
+///   box-in, hazard rules and the time cap do. Logs "pit: starts", "pit: tagged N", "pit: cast hit N" (the square's count at the release),
+///   "pit: killed", "pit: ends".
 /// </remarks>
 class hunt_task : public bot_task
 {
@@ -157,7 +176,7 @@ public:
 	task_result update(task_context& context, bot_time now) override;
 	bool busy_fighting() const override
 	{
-		return m_phase == phase::approach || m_phase == phase::fight || m_phase == phase::back_off || m_phase == phase::loot;
+		return m_phase == phase::approach || m_phase == phase::fight || m_phase == phase::back_off || m_phase == phase::loot || m_phase == phase::pit;
 	}
 	/// <summary>Books the open visit (HH-0669) when an escape, a fault or the session's end dropped the hunt: not a good one, and a bad
 	/// end when it fled a losing fight.</summary>
@@ -180,6 +199,7 @@ private:
 		approach,   // walking next to the target
 		fight,
 		back_off,   // stepping back from a crowd to a wall or corridor, then holding there for the target (HH-0686)
+		pit,        // a mage's pit (HH-0748 step 5, bot_pit.h): tag a group, walk back, hold an area cast and release it on the lot
 		loot,
 		ending,     // turning combat mode off before finishing
 	};
@@ -330,6 +350,34 @@ private:
 	void on_cast(task_context& context, cast_outcome outcome, bot_time now);
 	/// <summary>Gives a cast up when the bot must move or the target is gone.</summary>
 	void abandon_cast(task_context& context);
+
+	/// <summary>In a fight by spell, before a cast at the target (HH-0748 step 5): starts a pit when pit_entry_ok holds for the group round the
+	/// target (prey of kinds pit_kind_ok, not left alone, no contested or non-prey monster among them, no player within
+	/// hunt.crowd_radius_tiles of its middle). True when the pit started (phase pit).</summary>
+	bool try_start_pit(task_context& context, const seen_entity& target, bot_time now);
+	/// <summary>One tick of the pit (bot_pit.h next_pit_step): credits the pit monsters' deaths, retreats on low HP as any fight does, keeps
+	/// the members (any prey that comes at it joins), then shields at the pull, tags, walks back, precasts, holds and re-aims, releases or
+	/// drops the cast, or ends. The pack's back-off and break-off do not run while it lasts (the pit bail is step 6); the box-in, hazard,
+	/// retreat and escape rules do.</summary>
+	void update_pit(task_context& context, bot_time now);
+	/// <summary>Credits the deaths of pit monsters: one within kill_credit_ms of a pit release is its kill (m_kills for the loot, the hunt's
+	/// count); the member is dropped either way.</summary>
+	void settle_pit_deaths(task_context& context);
+	/// <summary>The one way a pit ends: the held cast dropped, the "pit: ends" line, the state cleared; an early end (anything but cleared)
+	/// holds new pits off for pit_retry_seconds. When the phase is still pit it loots the pit's kills, else pauses.</summary>
+	void end_pit(task_context& context, bot_time now, std::string_view why, bool early);
+	/// <summary>A tag: the cheapest spot spell at the group monster to_tag (distance tiles off); none to tag with spends the pull's tags.</summary>
+	void pit_tag(task_context& context, const seen_entity* to_tag, int distance, bot_time now);
+	/// <summary>A walk back to the gap plus pit_walk_slack_tiles from the nearest member at from; pit_walk_fail_max walks in a row that cannot
+	/// start end the pit.</summary>
+	void pit_walk_back(task_context& context, tile_pos from, const pit_view& view, bot_time now);
+	/// <summary>The pit's area precast at aim, held (lead_ms is the cast's frames and longest jitter; the hold's own cap lies past the pit's).</summary>
+	void pit_precast(task_context& context, int magic_id, const pit_aim& aim, bot_time lead_ms, const pit_view& view, bot_time now);
+	/// <summary>The held cast follows the best aim (held_aim_move); with no aim it keeps its tile only while that is still safe (area_aim_safe
+	/// against the veto tiles) and not let go, else it is dropped. With release its hold is lifted (once).</summary>
+	void pit_reaim(task_context& context, const std::optional<pit_aim>& aim, bool release, int reach, const pit_view& view, bot_time now);
+	/// <summary>Drops the held cast that covers nobody.</summary>
+	void pit_drop_cast(task_context& context, const pit_view& view);
 
 	/// <summary>The prey monsters in view as the pack rules read them (HH-0686), read once a tick (fill_pack into m_pack).</summary>
 	const std::vector<pack_npc>& pack_of(const task_context& context, bot_time now);
@@ -506,6 +554,36 @@ private:
 	int m_no_attack_exits = 0;        // HH-0739: walks off a no-attack tile on this target; one past magic.no_attack_exit_max gives it up
 	int m_spell_roll_cast = -1;       // HH-0688: the release (m_casts) the slip below was rolled for: one roll a cast, -1 none yet
 	int m_weaker_casts = 0;           // releases, this one included, that go out with a weaker spell than the best (a slip's run)
+
+	// The pit (HH-0748 step 5)
+	/// <summary>A pit monster: the life of its id (a reused id is another monster), its kind, and whether a tag cast went at it.</summary>
+	struct pit_member
+	{
+		std::uint32_t life = 0;
+		int config_id = -1;
+		bool tagged = false;
+	};
+	/// <summary>One pit's state; active only while the phase is pit (update clears a pit another rule took the phase from).</summary>
+	struct pit_run
+	{
+		bool active = false;
+		bot_time since_ms = 0;
+		bot_time idle_since_ms = 0;                  // a member last came or attacked, or the last tag (next_pit_step's idle_ms)
+		std::map<std::uint16_t, pit_member> members;
+		int gap = 4;                                 // pit_gap for this caster
+		int max_pack = 2;
+		pit_cast_book cast;                          // the held area cast and the cast counts (bot_pit.h)
+		tile_pos aim_tile;                           // where the held cast is aimed
+		int aim_count = 0;                           // monsters in the square at the aim now
+		bool shield_tried = false;
+		bool tag_logged = false;
+		int tags = 0;
+		int kills = 0;
+		int walks = 0;
+		int walk_fails = 0;
+	};
+	pit_run m_pit;
+	bot_time m_pit_retry_ms = 0;      // no new pit before this (pit_retry_seconds after an early end)
 
 	// Packs (HH-0686)
 	bot_time m_back_off_ready_ms = 0;                  // no back-off before this (back_off_cooldown_ms)

@@ -48,8 +48,7 @@ bool sheathe_now(const hunt_settings& settings, double sociability, double cauti
 	return reached(now, *idle_since_ms + static_cast<bot_time>(settings.sheathe_idle_ms * (1.0 + caution)));
 }
 
-/// <summary>A monster's name for the logs: its npc_configs name, else its config id.</summary>
-static std::string npc_name(const game_data& data, int config_id)
+std::string npc_name(const game_data& data, int config_id)
 {
 	const npc_info* npc = data.npc(config_id);
 	return npc ? npc->name : std::format("npc config {}", config_id);
@@ -98,6 +97,7 @@ std::string_view hunt_task::phase_name() const
 	case phase::approach: return "approach";
 	case phase::fight:    return "fight";
 	case phase::back_off: return "back off";
+	case phase::pit:      return "pit";
 	case phase::loot:     return "loot";
 	case phase::ending:   return "ending";
 	}
@@ -147,7 +147,10 @@ task_result hunt_task::update(task_context& context, bot_time now)
 		if (on_spot_map && m_phase != phase::travel && m_phase != phase::ending && !begin_visit(context, now)) return task_result::running;
 	}
 	if (m_caster.active()) on_cast(context, m_caster.update(session, context.config.magic, context.random, now), now);
-	if (m_caster.holding() && m_phase != phase::fight) return task_result::running;   // a heal stands still to its release
+	// Whatever took the phase from a pit (a retreat, a hazard or box-in walk, a death, a door, a drop) ended it: one exit for all (HH-0748)
+	if (m_pit.active && m_phase != phase::pit) end_pit(context, now, "another rule took over", true);
+	// A heal stands still to its release; a pit's held cast is re-aimed by update_pit
+	if (m_caster.holding() && m_phase != phase::fight && m_phase != phase::pit) return task_result::running;
 	log_pack_summary(context, now, false);
 	settle_flight(context, now);
 	if (m_leave_after_flight && session.navigation().status() != task_status::running)
@@ -164,8 +167,9 @@ task_result hunt_task::update(task_context& context, bot_time now)
 	if (watching && check_hazard(context, now)) return task_result::running;
 	// A ring closing round it (HH-0697): wherever it fights or stands at the spot, never on a walk already under way
 	// A back-off's hold at the wall or corridor tile it chose for its few sides is left alone
+	const bool walking = session.navigation().status() == task_status::running;
 	const bool at_ground = m_phase == phase::approach || m_phase == phase::fight || m_phase == phase::loot
-		|| m_phase == phase::pause || (m_phase == phase::roam && session.navigation().status() != task_status::running);
+		|| m_phase == phase::pause || ((m_phase == phase::roam || m_phase == phase::pit) && !walking);
 	if (!at_ground)
 	{
 		// A walk or a wait is no box: the recall's clock starts over, and a later box-in gets its own read
@@ -183,6 +187,7 @@ task_result hunt_task::update(task_context& context, bot_time now)
 	case phase::approach: update_approach(context, now); break;
 	case phase::fight:    update_fight(context, now); break;
 	case phase::back_off: update_back_off(context, now); break;
+	case phase::pit:      update_pit(context, now); break;
 	case phase::loot:     update_loot(context, now); break;
 	case phase::ending:   return update_ending(context, now);
 	case phase::starting: break;
@@ -941,6 +946,7 @@ bool hunt_task::check_hazard(task_context& context, bot_time now)
 	if (nav.busy()) return true;   // a step or swing still out: the walk starts at its answer
 	const hazard_zone& zone = flight->zone;
 	const bot_session& session = context.session;
+	end_pit(context, now, "a hostile unit is near", true);   // the held cast dropped and the pit counted before the walk (HH-0748)
 	if (m_target != 0) drop_target(context, now, ignore_lost_ms, give_up::lost, "a hostile unit is near");
 	// On the way to the spot: a doorway walked for through the zone (no way round) is refused a while, so the route waits rather than
 	// send it the same way in again; a unit merely closing near a clear path refuses nothing and the route goes on after the walk out
@@ -2154,7 +2160,7 @@ bool hunt_task::follow_target_hits(task_context& context, const seen_entity& tar
 /// a player's sign on it came within courtesy_ms or a player stands next to it (d-159, as player_engaged reads it; damage on it is not read,
 /// the splash itself would cause that). A spell or an arrow from a player leaves no sign, so such a fight goes unseen: a known limit. Only
 /// the pack's prey (fill_pack: HP left, best hit) is a target; a guard, a boss, a summon or a kind the data lacks is a veto.</summary>
-static std::vector<area_neighbour> area_neighbours(const task_context& context, const std::vector<pack_npc>& pack, int target_id, bot_time now)
+std::vector<area_neighbour> area_neighbours(const task_context& context, const std::vector<pack_npc>& pack, int target_id, bot_time now)
 {
 	const std::vector<tile_pos> players = context.session.navigation().view().player_tiles();
 	std::vector<area_neighbour> monsters;
@@ -2177,8 +2183,7 @@ static std::vector<area_neighbour> area_neighbours(const task_context& context, 
 	return monsters;
 }
 
-/// <summary>The tiles an area cast must keep clear (d-159): every player, every monster another player fights and every non-prey one.</summary>
-static std::vector<tile_pos> area_veto_tiles(const navigator& nav, const std::vector<area_neighbour>& monsters)
+std::vector<tile_pos> area_veto_tiles(const navigator& nav, const std::vector<area_neighbour>& monsters)
 {
 	std::vector<tile_pos> tiles = nav.view().player_tiles();
 	for (const area_neighbour& monster : monsters)
@@ -2259,6 +2264,8 @@ void hunt_task::fight_by_spell(task_context& context, const seen_entity& target,
 		}
 		return;
 	}
+	// A group round the target: a pit (HH-0748 step 5) instead of one cast at a time
+	if (try_start_pit(context, target, now)) return;
 	// A precast with a monster next to it, or closing in within the precast, is cut off by its first hit (HH-0739): step back first
 	if (m_precast_step_backs < magic.precast_step_back_max)
 	{
@@ -2414,6 +2421,15 @@ bool hunt_task::cast_on_self(task_context& context, std::optional<int> magic_id,
 void hunt_task::on_cast(task_context& context, cast_outcome outcome, bot_time now)
 {
 	if (outcome == cast_outcome::none) return;
+	if (m_pit.active && !m_shield_pending)
+	{
+		// A pit's tag or area cast: the kill credit runs from any release; the area cast's line is what a reviewer counts live
+		if (note_pit_cast(m_pit.cast, outcome, now))
+		{
+			hb::logger::log<hb::log_channel::brain>("{}: pit: cast hit {} (cast {} of the pit)", context.session.account(), m_pit.aim_count,
+				m_pit.cast.casts);
+		}
+	}
 	if (outcome == cast_outcome::released)
 	{
 		if (m_shield_pending) m_shield_cast_ms = now;   // the anti-recast window runs from the release

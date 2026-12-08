@@ -256,6 +256,23 @@ static void for_each_magic_key(settings_type& s, visitor&& visit)
 	visit("recall_jitter_max_ms", s.recall_jitter_max_ms, 0, 10000);
 	visit("mana_weight", s.mana_weight, 0.0, 10.0);
 	visit("thrift_below_cover", s.thrift_below_cover, 0.0, 100.0);
+	visit("pit_tactic", s.pit_tactic, false, true);
+	visit("pit_min_group", s.pit_min_group, 2, 20);
+	visit("pit_group_radius_tiles", s.pit_group_radius_tiles, 1, 10);
+	visit("pit_max_pack_base", s.pit_max_pack_base, 1, 20);
+	visit("pit_max_pack_per_caution", s.pit_max_pack_per_caution, 0.0, 20.0);
+	visit("pit_max_pack_min", s.pit_max_pack_min, 1, 20);
+	visit("pit_tag_casts", s.pit_tag_casts, 0, 10);
+	visit("pit_gap_tiles", s.pit_gap_tiles, 2, 10);
+	visit("pit_closing_tiles_per_second", s.pit_closing_tiles_per_second, 0.1, 10.0);
+	visit("pit_release_tiles", s.pit_release_tiles, 1, 8);
+	visit("pit_hold_max_ms", s.pit_hold_max_ms, 0, 10000);
+	visit("pit_walk_slack_tiles", s.pit_walk_slack_tiles, 0, 6);
+	visit("pit_walk_fail_max", s.pit_walk_fail_max, 1, 10);
+	visit("pit_min_sp", s.pit_min_sp, 0, 500);
+	visit("pit_idle_end_ms", s.pit_idle_end_ms, 500, 60000);
+	visit("pit_max_seconds", s.pit_max_seconds, 10, 1800);
+	visit("pit_retry_seconds", s.pit_retry_seconds, 0, 3600);
 }
 
 /// <summary>The travel keys with their ranges (d-167, HH-0669), in one place for writing, reading and checking: visit(name, field, low,

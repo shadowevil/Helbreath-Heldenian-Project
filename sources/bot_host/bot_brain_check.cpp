@@ -13,6 +13,7 @@
 #include "bot_map.h"
 #include "bot_navigator.h"
 #include "bot_pack.h"
+#include "bot_pit.h"
 #include "bot_planner.h"
 #include "bot_routes.h"
 #include "bot_spots.h"
@@ -3192,6 +3193,170 @@ static bot_character armed_mage(int level, int dagger_skill)
 	return character;
 }
 
+/// <summary>HH-0748 step 5: the pit tactic's pure decisions (bot_pit.h): the group, the kinds, the pack, the gap, the entry, the aim and every
+/// transition of the state machine.</summary>
+static void check_pit(check_list& checks, const game_data& data, const bot_config& config)
+{
+	const magic_settings& settings = config.magic;
+	magic_settings rules;   // the code defaults, whatever bots.json says
+	// The gap: 1408 ms of frames and 300 ms of jitter at 1.7 tiles a second is 2.9 tiles walked: next to it after 3, so 4 is the least
+	checks.expect(pit_gap(rules, 1408) == 4 && rules.pit_gap_tiles == 4 && rules.pit_closing_tiles_per_second == 1.7,
+		"pit gap: the default 4 tiles hold against the fastest monster (1.7 tiles a second) over the cast's 1408 ms frames and 300 ms jitter");
+	magic_settings fast = rules;
+	fast.pit_closing_tiles_per_second = 3.0;
+	magic_settings wide = rules;
+	wide.pit_gap_tiles = 6;
+	checks.expect(pit_gap(fast, 1408) == 7 && pit_gap(wide, 1408) == 6 && pit_gap(rules, 1760) == 5,
+		"pit gap: raised for a faster monster (3 tiles a second: 7) and a frozen caster's longer frames (1760 ms: 5), never under pit_gap_tiles");
+	checks.expect(pit_max_pack(rules, 0.0) == 6 && pit_max_pack(rules, 0.5) == 4 && pit_max_pack(rules, 1.0) == 3,
+		"pit pack: 6 for a bold bot, 4 at caution 0.5, 3 for a careful one");
+	magic_settings timid = rules;
+	timid.pit_max_pack_per_caution = 10.0;
+	checks.expect(pit_max_pack(timid, 1.0) == rules.pit_max_pack_min && rules.pit_max_pack_min == 2, "pit pack: never under pit_max_pack_min (2)");
+
+	// The kinds: a caster or a monster that hits from the gap cuts a held cast off whatever the gap
+	npc_info melee;
+	melee.attack_range = 1;
+	npc_info archer = melee;
+	archer.attack_range = 4;
+	npc_info caster_kind = melee;
+	caster_kind.magic_level = 3;
+	const auto kind_named = [&](std::string_view name) -> const npc_info*
+	{
+		for (const auto& [id, npc] : data.npcs())
+		{
+			if (npc.name == name) return &npc;
+		}
+		return nullptr;
+	};
+	const npc_info* skeleton = kind_named("skeleton");
+	const npc_info* orc_mage = kind_named("orc_mage");
+	const npc_info* beholder = kind_named("beholder");
+	checks.expect(pit_kind_ok(melee, 4) && !pit_kind_ok(archer, 4) && pit_kind_ok(archer, 5) && !pit_kind_ok(caster_kind, 10)
+		&& skeleton && pit_kind_ok(*skeleton, 4) && orc_mage && !pit_kind_ok(*orc_mage, 4) && beholder && !pit_kind_ok(*beholder, 4),
+		"pit kinds: no caster (orc mage) and nothing hitting from the gap (beholder, range 4); skeletons (range 2) pit");
+
+	// The group: the most tiles within pit_group_radius_tiles of one of them
+	const pit_group group = find_pit_group(rules, {{10, 10}, {11, 10}, {14, 11}, {30, 30}});
+	const pit_group lone = find_pit_group(rules, {{10, 10}, {30, 30}});
+	checks.expect(group.count == 3 && group.centre == tile_pos{10, 10} && lone.count == 1 && find_pit_group(rules, {}).count == 0,
+		"pit group: three within 4 tiles of (10,10) and the straggler out; lone monsters make groups of one");
+
+	// The entry hook (step 6 adds its risk tests): every rule alone keeps the pit off
+	pit_entry entry;
+	entry.knows_area_spell = true;
+	entry.group = 3;
+	const auto off = [&](auto change)
+	{
+		pit_entry changed = entry;
+		change(changed);
+		return !pit_entry_ok(rules, changed);
+	};
+	magic_settings no_pits = rules;
+	no_pits.pit_tactic = false;
+	checks.expect(pit_entry_ok(rules, entry) && !pit_entry_ok(no_pits, entry) && off([](pit_entry& e) { e.knows_area_spell = false; })
+		&& off([](pit_entry& e) { e.group = 2; }) && off([](pit_entry& e) { e.players_near = 1; }) && off([](pit_entry& e) { e.vetoed = true; })
+		&& off([](pit_entry& e) { e.on_cooldown = true; }),
+		"pit entry: an area spell and 3 prey start one; pit_tactic off, no area spell, 2 prey, a player near (HH-0740), a veto or the retry time stop it");
+	checks.expect(!knows_area_spell(settings, data, mage(20, 24, {0})) && knows_area_spell(settings, data, mage(20, 24, {0, 10})),
+		"pit entry: magic missile alone is no area spell; energy bolt is");
+	bot_character tagger = mage(20, 24, {0, 10, 20});
+	const auto tag_spell = cheapest_spot_spell(settings, data, tagger);
+	tagger.mp = 0;
+	checks.expect(tag_spell == 0 && !cheapest_spot_spell(settings, data, mage(20, 24, {10, 20})) && !cheapest_spot_spell(settings, data, tagger),
+		"pit tag: the cheapest spot spell (magic missile), never an area spell, none without the MP");
+
+	// The aim: the most monsters, the caster out of the square, players and non-prey kept clear
+	const auto prey_at = [](tile_pos tile) { area_neighbour monster; monster.tile = tile; monster.hp_left = 30; return monster; };
+	const std::vector<area_neighbour> three{prey_at({15, 10}), prey_at({16, 10}), prey_at({15, 11})};
+	const auto aim = pit_best_aim({10, 10}, 2, 1, {}, three);
+	const auto with_player = pit_best_aim({10, 10}, 2, 1, {{20, 10}}, three);
+	const auto close = pit_best_aim({14, 10}, 2, 1, {}, three);
+	std::vector<area_neighbour> guarded = three;
+	area_neighbour guard = prey_at({16, 11});   // next to all three: every square holding one is within reach + clearance of it
+	guard.prey = false;
+	guarded.push_back(guard);
+	checks.expect(aim && aim->count == 3 && aim->tile == tile_pos{17, 9} && with_player && with_player->count == 3 && with_player->tile.x == 16
+		&& close && close->count == 3 && chebyshev(close->tile, {14, 10}) > 2 && !pit_best_aim({10, 10}, 2, 1, {}, guarded)
+		&& !pit_best_aim({10, 10}, 0, 1, {}, three),
+		"pit aim: all three at the farthest tile from the caster; a player shifts it nearer; the caster never in its own square; a non-prey "
+		"monster in reach vetoes; a spot spell has no aim",
+		aim ? std::format("aim ({},{}) for {}", aim->tile.x, aim->tile.y, aim->count) : std::string("no aim"));
+
+	// The state machine, from a pull whose gap is open with all three in the square
+	pit_view base;
+	base.members = 3;
+	base.coming = 3;
+	base.tags = 1;
+	base.max_pack = 4;
+	base.nearest = 5;
+	base.gap = 4;
+	base.sp = 50;
+	base.has_spell = true;
+	base.best_count = 3;
+	const auto step_of = [&](auto change)
+	{
+		pit_view view = base;
+		change(view);
+		return next_pit_step(rules, view);
+	};
+	const auto action_of = [&](auto change) { return step_of(change).action; };
+	const auto ends = [&](auto change, pit_end::type why) { const pit_step step = step_of(change); return step.action == pit_action::end && step.why == why; };
+	const auto same = [](pit_view&) {};
+	checks.expect(action_of(same) == pit_action::precast && action_of([](pit_view& v) { v.best_count = 0; }) == pit_action::wait
+		&& action_of([](pit_view& v) { v.walking = true; }) == pit_action::wait && action_of([](pit_view& v) { v.casting = true; }) == pit_action::wait,
+		"pit step: the gap open and monsters in reach precasts; none in reach yet, a walk or another cast under way waits");
+	checks.expect(action_of([](pit_view& v) { v.nearest = 3; }) == pit_action::walk_back && ends([](pit_view& v) { v.nearest = 3; v.sp = 7; }, pit_end::stamina)
+		&& action_of([](pit_view& v) { v.coming = 0; v.untagged = 2; v.nearest = 2; }) == pit_action::walk_back,
+		"pit step: a member inside the gap is walked back from, coming or not (the first tag goes from the gap); with SP under pit_min_sp (8) the "
+		"pit ends instead");
+	// Step 5 review: the held cast's book clears at its release, so the next tag is never taken for a held area cast
+	pit_cast_book book;
+	book_pit_precast(book, 1000);
+	const bool area_counted = note_pit_cast(book, cast_outcome::released, 3000);
+	const bool cleared_at_release = !book.area_cast && !book.precast_ms && !book.released && book.casts == 1 && book.last_release_ms == 3000;
+	const bool tag_release = !note_pit_cast(book, cast_outcome::released, 5000) && book.casts == 1 && book.last_release_ms == 5000 && !book.area_cast;
+	book_pit_precast(book, 6000);
+	const bool cut_off = !note_pit_cast(book, cast_outcome::interrupted, 6500) && book.interrupts == 1 && !book.area_cast && !book.precast_ms;
+	book_pit_precast(book, 7000);
+	clear_pit_cast(book);   // a tag goes out
+	const bool tag_clears = !book.area_cast && !book.precast_ms && !note_pit_cast(book, cast_outcome::released, 8000) && book.casts == 1;
+	checks.expect(area_counted && cleared_at_release && tag_release && cut_off && tag_clears,
+		"pit casts: an area release counts once and clears the held cast at once; a tag's release only stamps the kill credit; a hit before the "
+		"release counts an interrupt; starting a tag clears any held cast");
+	// Step 5 review: a held cast with no aim keeps its tile only while that tile is safe and the hold is not lifted
+	checks.expect(held_aim_move(true, false, false) == pit_aim_move::follow && held_aim_move(true, true, true) == pit_aim_move::follow
+		&& held_aim_move(false, false, true) == pit_aim_move::keep && held_aim_move(false, false, false) == pit_aim_move::abandon
+		&& held_aim_move(false, true, true) == pit_aim_move::abandon,
+		"pit hold: it follows the best aim; with none it keeps a still-safe held tile, and drops the cast when that tile became unsafe or the "
+		"hold was already lifted (never released on a stale tile)");
+	checks.expect(!pit_end_early(pit_end::cleared, 0) && !pit_end_early(pit_end::no_spell, 2) && !pit_end_early(pit_end::lost, 1)
+		&& pit_end_early(pit_end::no_spell, 0) && pit_end_early(pit_end::lost, 0) && pit_end_early(pit_end::timeout, 3) && pit_end_early(pit_end::stamina, 3),
+		"pit end: cleared, or one left or nothing coming after an area cast, is a pull that worked (no retry wait); the rest are early ends");
+	checks.expect(action_of([](pit_view& v) { v.coming = 1; v.untagged = 2; }) == pit_action::tag
+		&& action_of([](pit_view& v) { v.coming = 1; v.untagged = 2; v.tags = 3; }) == pit_action::precast
+		&& action_of([](pit_view& v) { v.coming = 4; v.untagged = 2; }) == pit_action::precast
+		&& action_of([](pit_view& v) { v.coming = 0; v.untagged = 0; v.idle_ms = 1000; }) == pit_action::wait
+		&& action_of([](pit_view& v) { v.coming = 1; v.untagged = 2; v.nearest = 2; }) == pit_action::walk_back,
+		"pit step: fewer coming than the pack tags (pit_tag_casts 3 at most); a full pack, spent tags or nothing to tag casts; a near monster "
+		"comes before a tag");
+	checks.expect(action_of([](pit_view& v) { v.holding = true; }) == pit_action::release
+		&& action_of([](pit_view& v) { v.holding = true; v.best_count = 2; }) == pit_action::hold
+		&& action_of([](pit_view& v) { v.holding = true; v.best_count = 2; v.nearest = 2; }) == pit_action::release
+		&& action_of([](pit_view& v) { v.holding = true; v.best_count = 1; v.held_ms = 2500; }) == pit_action::release
+		&& action_of([](pit_view& v) { v.holding = true; v.best_count = 0; }) == pit_action::hold
+		&& action_of([](pit_view& v) { v.holding = true; v.best_count = 0; v.nearest = 2; }) == pit_action::drop_cast
+		&& action_of([](pit_view& v) { v.holding = true; v.best_count = 0; v.held_ms = 2500; }) == pit_action::drop_cast
+		&& action_of([](pit_view& v) { v.holding = true; v.best_count = 0; v.members = 0; }) == pit_action::drop_cast,
+		"pit step: a held cast goes at area_min_targets (3) in its square, when the nearest is within pit_release_tiles (2) or after "
+		"pit_hold_max_ms (2500); it holds for more meanwhile, and is dropped when it covers nobody once a monster is close, the hold ran out or nobody is left");
+	checks.expect(ends([](pit_view& v) { v.members = 0; }, pit_end::cleared) && ends([](pit_view& v) { v.coming = 0; v.idle_ms = 5000; }, pit_end::lost)
+		&& ends([](pit_view& v) { v.has_spell = false; }, pit_end::no_spell) && ends([](pit_view& v) { v.beyond_leash = true; }, pit_end::leash)
+		&& ends([](pit_view& v) { v.elapsed_ms = 120000; v.holding = true; }, pit_end::timeout)
+		&& action_of([](pit_view& v) { v.coming = 0; v.idle_ms = 4999; }) == pit_action::wait,
+		"pit step: it ends cleared, when nothing came for pit_idle_end_ms (5000), with no area spell, past the leash, and at pit_max_seconds (120) even holding");
+}
+
 static void check_caster_loadout(check_list& checks, const game_data& data, const bot_config& config)
 {
 	// HH-0687: what a caster holds, buys and ranks spots by
@@ -3429,6 +3594,23 @@ static void check_magic_config(check_list& checks, const std::filesystem::path& 
 		"magic config (HH-0748): area_min_gain (1.3) and area_min_targets (3) are read, defaulted when missing, and refused under 1.0 and under 2");
 	checks.expect(area_tuned && area_tuned->magic.area_cast_distance_min == 4 && !area_far,
 		"magic config (HH-0748): area_cast_distance_min is read and refused past the cast range");
+	// HH-0748 step 5: the pit keys
+	const auto pit_tuned = load("{\"magic\": {\"pit_tactic\": false, \"pit_min_group\": 4, \"pit_gap_tiles\": 5, \"pit_closing_tiles_per_second\": 2.0, "
+		"\"pit_hold_max_ms\": 1000, \"pit_min_sp\": 12, \"pit_max_pack_per_caution\": 2.5, \"pit_retry_seconds\": 30}}");
+	const auto pit_lone = load("{\"magic\": {\"pit_min_group\": 1}}");
+	const auto pit_tight = load("{\"magic\": {\"pit_gap_tiles\": 1}}");
+	const auto pit_still = load("{\"magic\": {\"pit_closing_tiles_per_second\": 0.0}}");
+	const auto pit_long = load("{\"magic\": {\"pit_max_seconds\": 5}}");
+	const auto pit_hold = load("{\"magic\": {\"pit_hold_max_ms\": 20000}}");
+	const auto pit_fails = load("{\"magic\": {\"pit_walk_fail_max\": 0}}");
+	checks.expect(pit_tuned && !pit_tuned->magic.pit_tactic && pit_tuned->magic.pit_min_group == 4 && pit_tuned->magic.pit_gap_tiles == 5
+		&& pit_tuned->magic.pit_closing_tiles_per_second == 2.0 && pit_tuned->magic.pit_hold_max_ms == 1000 && pit_tuned->magic.pit_min_sp == 12
+		&& pit_tuned->magic.pit_max_pack_per_caution == 2.5 && pit_tuned->magic.pit_retry_seconds == 30
+		&& pit_tuned->magic.pit_idle_end_ms == defaults.pit_idle_end_ms && !pit_lone && !pit_tight && !pit_still && !pit_long && !pit_hold && !pit_fails
+		&& missing && missing->magic.pit_walk_fail_max == 2 && missing->magic.pit_tactic && missing->magic.pit_min_group == 3 && missing->magic.pit_gap_tiles == 4
+		&& missing->magic.pit_tag_casts == 3 && missing->magic.pit_release_tiles == 2 && missing->magic.pit_max_seconds == 120,
+		"magic config (HH-0748 step 5): the pit keys are read, defaulted when missing (on, 3 prey, gap 4, 3 tags, release at 2 tiles, 120 s), "
+		"and a group of 1, a gap of 1, a still monster, a pit under 10 s, a hold past 10 s or no walk failures allowed fail the load");
 	const bool hands_ok = hands && !hands->magic.wait_for_mana && hands->magic.melee_linger_seconds == 5 && hands->magic.spot_mana_cover == 0.5
 		&& hands->magic.loadout_check_ms == defaults.loadout_check_ms && !too_eager && !over_cover;
 	checks.expect(hands_ok, "magic config (HH-0687): the hands keys are read, a loadout check under 500 ms or a mana cover past 1 fails the load");
@@ -5534,6 +5716,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_magic_formulas(checks, *data, config.magic);
 		check_magic_learning(checks, *data, config.magic);
 		check_magic_choices(checks, *data, config);
+		check_pit(checks, *data, config);
 		check_caster_loadout(checks, *data, config);
 		check_magic_parser(checks, *data);
 		map_cache maps(resolve_config_path(config_dir, config.world.mapdata_dir));

@@ -650,6 +650,7 @@ bool spell_caster::begin(bot_session& session, const game_data& data, int magic_
 	if (active() || !hands_free_for_casting(data, session.character())) return false;
 	if (session.navigation().precast(magic_id, target) != motion_result::sent) return false;
 	m_phase = phase::precasting;
+	m_hold_until_ms.reset();
 	m_magic_id = magic_id;
 	m_target = target;
 	m_target_id = target_id;
@@ -661,6 +662,7 @@ bool spell_caster::begin(bot_session& session, const game_data& data, int magic_
 cast_outcome spell_caster::finish(cast_outcome outcome)
 {
 	m_phase = phase::idle;
+	m_hold_until_ms.reset();
 	return outcome;
 }
 
@@ -716,7 +718,7 @@ cast_outcome spell_caster::update_ready(bot_session& session, const magic_settin
 	const auto& ready = nav.precast_ready();
 	if (!ready || ready->magic_id != m_magic_id || ready->tile != nav.position() || ready->map != nav.map_name())
 		return drop_precast(session, cast_outcome::abandoned);
-	if (!reached(now, m_release_at_ms)) return cast_outcome::none;
+	if (!reached(now, m_release_at_ms) || (m_hold_until_ms && !reached(now, *m_hold_until_ms))) return cast_outcome::none;
 	if (const auto last = nav.last_attack_ms(); last && !reached(now, *last + release_gap(settings))) return cast_outcome::none;
 	if (!session.cast_magic(m_target, m_magic_id, m_target_id)) return drop_precast(session, cast_outcome::abandoned);
 	nav.take_precast();

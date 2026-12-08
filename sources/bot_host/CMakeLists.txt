@@ -37,6 +37,7 @@ set(BOT_HOST_SOURCES
     bot_navigator.cpp
     bot_net.cpp
     bot_pack.cpp
+    bot_pit.cpp
     bot_chat.cpp
     bot_party.cpp
     bot_social.cpp
@@ -57,6 +58,7 @@ set(BOT_HOST_SOURCES
     bot_spots.cpp
     bot_tasks.cpp
     bot_tasks_hunt.cpp
+    bot_tasks_hunt_pit.cpp
     bot_tasks_survival.cpp
     bot_survival.cpp
     bot_pvp.cpp
