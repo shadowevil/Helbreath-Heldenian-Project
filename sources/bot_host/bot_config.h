@@ -658,6 +658,8 @@ struct hunt_settings
 	                                      // (1..20)
 	int contest_tiles = 6;                // prey with another player this near it, and no farther from it than the bot, is passed over (0..12; 0 off)
 	                                      // (6, live at 200 bots: 95% of courtesy leaves were races another bot won, its pick 5 tiles off at the median)
+	int contest_active_ms = 10000;        // HH-0767: only a player who stepped, swung or cast within this long counts for contest_tiles; an idle one
+	                                      // does not (0..300000; 0 counts every player)
 	int crowd_players = 4;                // a roam tile with this many other players or more within crowd_radius_tiles is passed over (1..50)
 	int crowd_radius_tiles = 6;           // (1..20); the same radius counts the players about the spot for travel.crowd_spot_players
 	// HH-0754, the dawdle after a kill (d-167): a slip stands dawdle_min_ms..dawdle_max_ms at its pause_scale, times dawdle_slip_mild (a

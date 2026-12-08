@@ -526,6 +526,11 @@ struct player_spot
 	tile_pos tile;
 };
 
+/// <summary>Whether a player in view counts as a contestant for prey (HH-0767): it stepped, swung or cast within active_window_ms. An idle,
+/// AFK or shopping player never made a move the bot saw, so it does not. A window of 0 counts every player.</summary>
+/// <tags>planner, courtesy</tags>
+bool player_contests(std::optional<bot_time> active_ms, bot_time now, bot_time active_window_ms);
+
 /// <summary>Whether another player will have this monster first (HH-0740): one stands within contest_tiles of it and nearer to it than the
 /// bot; at the same distance the lower object id takes it (both sides judge alike, so exactly one yields). A radius of 0 is off. The
 /// player's own hits are player_engaged's business (d-159); this is the prediction before any.</summary>

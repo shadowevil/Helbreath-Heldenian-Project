@@ -277,9 +277,47 @@ static void check_pvp_wire(check_list& checks)
 	view.reset(own_id, self);
 	view.apply_entity_updates(message.data(), message.size());
 	const seen_entity* raider = view.find(raider_id);
-	checks.expect(raider && raider->hit_me_ms && raider->cast_ms, "pvp wire: a player's swing at its tile from 2 tiles stamps them as hitting it; a cast is stamped");
+	checks.expect(raider && raider->hit_me_ms && raider->cast_ms && raider->active_ms,
+		"pvp wire: a player's swing at its tile from 2 tiles stamps them as hitting it; a cast is stamped; both stamp it active (HH-0767)");
 	checks.expect(raider && raider->name == "Raider" && raider->side == "elvine" && raider->pk && !raider->hunter && raider->gear[5] == 15,
 		"pvp wire: the body names the player's side, criminal and Civilian flags and worn weapon");
+}
+
+/// <summary>HH-0767: a player's step stamps active_ms through world_view::place; a repeat of its tile does not.</summary>
+static void check_player_active_stamp(check_list& checks)
+{
+	constexpr std::uint16_t own_id = 7;
+	constexpr std::uint16_t walker_id = 13;
+	world_view view;
+	view.reset(own_id, {100, 100});
+	const auto send = [&](hb::net::entity_op::type op, std::int16_t x, std::int16_t y)
+	{
+		hb::net::entity_entry entry;
+		entry.op = op;
+		entry.kind = hb::shared::entity_kind::player;
+		entry.object_id = walker_id;
+		entry.pos = {x, y};
+		std::vector<char> message;
+		hb::net::PacketHeader header{};
+		header.msg_id = hb::shared::net::MsgId::EntityUpdates;
+		header.msg_type = 1;
+		const char* head = reinterpret_cast<const char*>(&header);
+		message.insert(message.end(), head, head + sizeof(header));
+		hb::net::entity_entry_bytes bytes{};
+		const std::size_t used = hb::net::encode_entity_entry(entry, bytes);
+		message.insert(message.end(), bytes.begin(), bytes.begin() + used);
+		view.apply_entity_updates(message.data(), message.size());
+	};
+	send(hb::net::entity_op::move, 102, 100);
+	const seen_entity* walker = view.find(walker_id);
+	const bool placed = walker && !walker->active_ms;
+	send(hb::net::entity_op::move, 102, 100);
+	walker = view.find(walker_id);
+	const bool repeat_idle = walker && !walker->active_ms;
+	send(hb::net::entity_op::move, 103, 100);
+	walker = view.find(walker_id);
+	checks.expect(placed && repeat_idle && walker && walker->tile == tile_pos{103, 100} && walker->active_ms,
+		"pvp wire (HH-0767): a player entering view or repeating its tile is not active; a step to another tile stamps it active");
 }
 
 static void check_pvp_slip(check_list& checks, const bot_config& config)
@@ -312,6 +350,7 @@ void check_pvp(check_list& checks, const game_data& data, const bot_config& conf
 	check_pvp_answers(checks);
 	check_pvp_grudges(checks, config, config_dir);
 	check_pvp_wire(checks);
+	check_player_active_stamp(checks);
 	check_pvp_slip(checks, config);
 	// The real map rows: the shops refuse, the towns are their side's, the jails are whole-map no-attack areas
 	const map_info* shop = data.world().find_map("bsmith_1");

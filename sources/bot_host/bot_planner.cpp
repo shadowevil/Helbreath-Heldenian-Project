@@ -473,6 +473,12 @@ static int tile_distance(tile_pos a, tile_pos b)
 	return std::max(std::abs(a.x - b.x), std::abs(a.y - b.y));
 }
 
+bool player_contests(std::optional<bot_time> active_ms, bot_time now, bot_time active_window_ms)
+{
+	if (active_window_ms <= 0) return true;
+	return active_ms && now - *active_ms < active_window_ms;
+}
+
 bool contested_by_player(const std::vector<player_spot>& players, tile_pos monster, tile_pos self, std::uint16_t own_id, int contest_tiles)
 {
 	if (contest_tiles <= 0) return false;

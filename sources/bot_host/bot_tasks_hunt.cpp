@@ -1263,7 +1263,10 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	std::vector<player_spot> players;
 	if (hunt_rules.contest_tiles > 0)
 	{
-		for (const seen_entity* player : nav.view().players()) players.push_back({player->id, player->tile});
+		for (const seen_entity* player : nav.view().players())
+		{
+			if (player_contests(player->active_ms, now, hunt_rules.contest_active_ms)) players.push_back({player->id, player->tile});
+		}
 	}
 	const std::uint16_t own_id = nav.view().own_id();
 	const bool detour = !m_defend && !boxed && on_the_way(on_spot_map, tiles_from_spot(m_spot, from), hunt_rules.detour_from_spot_tiles);

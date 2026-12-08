@@ -490,6 +490,7 @@ static void for_each_hunt_key(settings_type& s, visitor&& visit)
 	visit("leash_tiles", s.leash_tiles, 0, 200);
 	visit("leash_recentre_losses", s.leash_recentre_losses, 1, 20);
 	visit("contest_tiles", s.contest_tiles, 0, 12);
+	visit("contest_active_ms", s.contest_active_ms, 0, 300000);
 	visit("crowd_players", s.crowd_players, 1, 50);
 	visit("crowd_radius_tiles", s.crowd_radius_tiles, 1, 20);
 	visit("dawdle_min_ms", s.dawdle_min_ms, 0, 60000);

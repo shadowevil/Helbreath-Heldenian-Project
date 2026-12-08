@@ -98,7 +98,11 @@ void world_view::place(std::uint16_t id, tile_pos tile, bot_time now, int config
 	seen_entity& entity = found->second;
 	if (!added)
 	{
-		if (entity.tile != tile && !hb::shared::object_id::is_player_id(id)) note_step(entity, entity.tile, tile, m_self, now);
+		if (entity.tile != tile)
+		{
+			if (hb::shared::object_id::is_player_id(id)) entity.active_ms = now;
+			else note_step(entity, entity.tile, tile, m_self, now);
+		}
 		const auto occupied = m_occupied.find(key(entity.tile.x, entity.tile.y));
 		if (occupied != m_occupied.end() && --occupied->second <= 0) m_occupied.erase(occupied);
 	}
@@ -260,7 +264,11 @@ void world_view::apply_entry(const hb::net::entity_entry& entry, bot_time now)
 		break;
 	case hb::net::entity_op::magic:
 		// No tile change and no target on the wire: a player's cast is only stamped (HH-0672)
-		if (const auto found = m_entities.find(entry.object_id); found != m_entities.end() && found->second.is_player()) found->second.cast_ms = now;
+		if (const auto found = m_entities.find(entry.object_id); found != m_entities.end() && found->second.is_player())
+		{
+			found->second.cast_ms = now;
+			found->second.active_ms = now;
+		}
 		break;
 	default:
 		break;
@@ -285,7 +293,11 @@ void world_view::on_attack(const hb::net::entity_entry& entry, bot_time now)
 	const seen_entity* attacker = find(entry.object_id);
 	if (!attacker) return;
 	const tile_pos target{attacker->tile.x + entry.attack.target_dx, attacker->tile.y + entry.attack.target_dy};
-	if (attacker->is_player()) note_player_attack(entry.object_id, target, now);
+	if (attacker->is_player())
+	{
+		m_entities[entry.object_id].active_ms = now;
+		note_player_attack(entry.object_id, target, now);
+	}
 	else note_npc_attack(entry.object_id, target, now);
 }
 

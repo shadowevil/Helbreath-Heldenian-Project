@@ -6690,6 +6690,23 @@ static void check_churn(check_list& checks)
 		&& !contested_by_player(players, {101, 101}, {110, 105}, 20, 0) && !contested_by_player({}, {101, 101}, {110, 105}, 20, hunt.contest_tiles),
 		"churn: a monster a player stands within contest_tiles of and nearer to than the bot is passed over; one the bot is nearer to, one the "
 		"player is nearer to but beyond contest_tiles from, a radius of 0 and no players are not");
+	// HH-0767: only a player who stepped, swung or cast within contest_active_ms is a contestant; the scan keeps just those
+	{
+		const bot_time at = 100000;
+		const bot_time window = hunt.contest_active_ms;
+		const std::optional<bot_time> idle;
+		const std::optional<bot_time> moved = at - window / 2;
+		const std::optional<bot_time> stale = at - window - 1;
+		const auto contested_by = [&](const std::optional<bot_time>& active)
+		{
+			std::vector<player_spot> seen;
+			if (player_contests(active, at, window)) seen.push_back({7, {100, 100}});
+			return contested_by_player(seen, {101, 101}, {110, 105}, 20, hunt.contest_tiles);
+		};
+		checks.expect(!contested_by(idle) && !contested_by(stale) && contested_by(moved) && player_contests(idle, at, 0),
+			"churn: an idle player beside a monster (never seen to move, or last active before contest_active_ms) does not make the bot pass it over; "
+			"one who moved, swung or cast within the window does; a window of 0 counts every player");
+	}
 	// At the same distance exactly one of two bots yields: the one with the higher object id
 	const std::vector<player_spot> low_id{{7, {100, 100}}};
 	const std::vector<player_spot> high_id{{20, {104, 100}}};
@@ -7453,6 +7470,11 @@ static void check_hunt_config(check_list& checks, const std::filesystem::path& c
 	const auto bad_losses = load("{\"hunt\": {\"leash_recentre_losses\": 0}}");
 	const auto bad_contest = load("{\"hunt\": {\"contest_tiles\": 13}}");
 	const auto bad_crowd_players = load("{\"hunt\": {\"crowd_players\": 0}}");
+	const auto active_tuned = load("{\"hunt\": {\"contest_active_ms\": 4000}}");
+	const auto bad_active_high = load("{\"hunt\": {\"contest_active_ms\": 300001}}");
+	const auto bad_active_low = load("{\"hunt\": {\"contest_active_ms\": -1}}");
+	checks.expect(missing && missing->hunt.contest_active_ms == 10000 && active_tuned && active_tuned->hunt.contest_active_ms == 4000
+		&& !bad_active_high && !bad_active_low, "hunt config (HH-0767): a missing contest_active_ms loads 10000, a tuned one is read, 300001 or -1 fail the load");
 	const auto bad_penalty = load("{\"travel\": {\"crowd_penalty\": 3.5}}");
 	const auto bad_memory = load("{\"travel\": {\"crowd_memory_minutes\": 0}}");
 	const bool churn_defaults = missing && missing->hunt.leash_tiles == 12 && missing->hunt.leash_recentre_losses == 2 && missing->hunt.contest_tiles == 6

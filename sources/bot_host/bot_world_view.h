@@ -99,6 +99,7 @@ struct seen_entity
 	                                             // do not lose it; an NPC's spell on the bot too (HH-0703, on_npc_cast)
 	std::optional<bot_time> cast_ms;             // a player's last spell (HH-0672): a magic entry names no target, so an HP fall with a
 	                                             // hostile caster in view is read as its hit
+	std::optional<bot_time> active_ms;           // a player's last step, swing or spell (HH-0767): an idle one is no contestant for prey
 	int hits_taken = 0;                          // damage entries seen on it while in view
 	int damage_taken = 0;                        // the damage those entries carried (0 for an absorbed hit or an immune target)
 	damage_ring recent_damage;                   // the last damage entries (HH-0672): a player heals, so its HP reads from recent damage only
