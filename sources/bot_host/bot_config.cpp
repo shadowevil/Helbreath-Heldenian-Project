@@ -172,6 +172,25 @@ static void for_each_errand_key(settings_type& s, visitor&& visit)
 	visit("supply_keep_gold", s.supply_keep_gold, 0, 1000000);
 }
 
+/// <summary>The loot keys with their ranges (d-167, HH-0734), in one place for writing, reading and checking: visit(name, field, low,
+/// high). special_items, a list, is read on its own.</summary>
+/// <tags>bots.json, loot</tags>
+template <typename settings_type, typename visitor>
+static void for_each_loot_key(settings_type& s, visitor&& visit)
+{
+	visit("sell_bar_per_stone", s.sell_bar_per_stone, 0.0, 1000.0);
+	visit("reserve_base", s.reserve_base, 0, 50);
+	visit("reserve_span", s.reserve_span, 0, 50);
+	visit("light_load_share", s.light_load_share, 0.0, 1.0);
+	visit("min_sale_gold", s.min_sale_gold, 0, 1000000);
+	visit("equip_upgrades", s.equip_upgrades, false, true);
+	visit("weapon_margin", s.weapon_margin, 1.0, 10.0);
+	visit("armour_margin", s.armour_margin, 1.0, 10.0);
+	visit("upgrade_min_skill_share", s.upgrade_min_skill_share, 0.0, 1.0);
+	visit("special_max_carried", s.special_max_carried, 0, 50);
+	visit("left_memory_seconds", s.left_memory_seconds, 0, 3600);
+}
+
 /// <summary>The magic keys with their ranges (d-167, HH-0668), in one place for writing, reading and checking: visit(name, field, low,
 /// high). learn_order, a list, is read on its own.</summary>
 /// <tags>bots.json, magic</tags>
@@ -689,6 +708,10 @@ static ordered_json to_json(const bot_config& config)
 	for_each_wander_detour_key(config.wander, [&wander](const char* name, const auto& field, auto, auto) { wander[name] = field; });
 	ordered_json errands = ordered_json::object();
 	for_each_errand_key(config.errands, [&errands](const char* name, const auto& field, auto, auto) { errands[name] = field; });
+	ordered_json loot = ordered_json::object();
+	loot["special_items"] = config.errands.loot.special_items;
+	for_each_loot_key(config.errands.loot, [&loot](const char* name, const auto& field, auto, auto) { loot[name] = field; });
+	errands["loot"] = loot;
 	ordered_json movement = ordered_json::object();
 	for_each_movement_key(config.movement, [&movement](const char* name, const auto& field, auto, auto) { movement[name] = field; });
 	for_each_movement_range(config.movement, [&movement](const char* name, const auto& range, auto, auto) { movement[name] = range_json(range); });
@@ -971,6 +994,19 @@ static bot_config from_json(const ordered_json& root)
 	if (e.approach_min_tiles > e.approach_max_tiles) bad += std::format("{}errands.approach_min_tiles is above approach_max_tiles", bad.empty() ? "" : "; ");
 	// A weapon worn enough to send it to town must also be worn enough for the blacksmith to repair
 	if (e.weapon_worn_share > e.repair_below_share) bad += std::format("{}errands.weapon_worn_share is above repair_below_share", bad.empty() ? "" : "; ");
+	// The loot keys (HH-0734): errands.loot
+	const auto loot_found = errands.find("loot");
+	const ordered_json loot = loot_found != errands.end() ? *loot_found : ordered_json::object();
+	read_key(loot, "special_items", config.errands.loot.special_items);
+	for_each_loot_key(config.errands.loot, [&loot, &bad](const char* name, auto& field, auto low, auto high)
+	{
+		read_key(loot, name, field);
+		if (field < low || field > high) bad += std::format("{}errands.loot.{} = {} is outside {}..{}", bad.empty() ? "" : "; ", name, field, low, high);
+	});
+	if (e.loot.light_load_share >= e.bag_full_weight_share)
+	{
+		bad += std::format("{}errands.loot.light_load_share is not below errands.bag_full_weight_share", bad.empty() ? "" : "; ");
+	}
 
 	// The movement keys the same way (HH-0675)
 	const ordered_json movement = section("movement");

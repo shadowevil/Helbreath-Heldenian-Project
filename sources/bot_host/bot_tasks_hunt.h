@@ -258,7 +258,8 @@ private:
 	/// <summary>note_hit, then whether a hit is pending; the mark is cleared.</summary>
 	bool take_hit(const task_context& context);
 	/// <summary>Unarmed: equips the best usable weapon in the bag, else logs "no usable weapon" once a session (every
-	/// weapon_check_ms). Never for a caster: its hands are the brain's (HH-0687).</summary>
+	/// weapon_check_ms). Then puts on a piece it carries that beats what it wears (gear_upgrade_slot, HH-0734). A caster takes no weapon
+	/// and no shield: its hands are the brain's (HH-0687).</summary>
 	void check_weapon(task_context& context, bot_time now);
 	/// <summary>A caster out of mana (bot_brain::out_of_mana) with magic.wait_for_mana and nothing hitting it: no new prey while it waits
 	/// for its MP, at most magic.mana_wait_max_seconds a wait, then it hunts with its weapon until the MP is back. Logged at each start and
@@ -542,6 +543,7 @@ private:
 	// Loot
 	std::vector<own_kill> m_kills;
 	std::vector<tile_pos> m_loot_skipped;   // tiles whose top item it chose to leave (or could not reach)
+	std::vector<left_drop> m_left_drops;    // items it judged not worth taking, not judged (nor logged) again for loot.left_memory_seconds (HH-0734)
 	std::optional<tile_pos> m_loot_tile;
 	bot_time m_loot_tile_since_ms = 0;
 	std::optional<int> m_obtained_before;   // character.items_obtained when a pickup run started

@@ -2,6 +2,8 @@
 
 #include "bot_planner.h"
 #include "bot_character.h"
+#include "bot_config.h"
+#include "bot_errands.h"
 #include "bot_game_data.h"
 #include "bot_intelligence.h"
 #include "bot_knowledge.h"
@@ -442,34 +444,68 @@ long long carried_weight(const game_data& data, const bot_character& character)
 	return total;
 }
 
-item_judgement judge_item(const game_data& data, const bot_character& character, int item_id, int count, double greed)
+void remember_left(std::vector<left_drop>& memory, tile_pos tile, int item_id, bot_time now, bot_time memory_ms)
+{
+	if (memory_ms <= 0) return;
+	const auto same = std::find_if(memory.begin(), memory.end(), [&](const left_drop& drop) { return drop.tile == tile && drop.item_id == item_id; });
+	if (same != memory.end()) same->until_ms = now + memory_ms;
+	else memory.push_back({tile, item_id, now + memory_ms});
+}
+
+bool recently_left(std::vector<left_drop>& memory, tile_pos tile, int item_id, bot_time now)
+{
+	std::erase_if(memory, [now](const left_drop& drop) { return reached(now, drop.until_ms); });
+	return std::any_of(memory.begin(), memory.end(), [&](const left_drop& drop) { return drop.tile == tile && drop.item_id == item_id; });
+}
+
+item_judgement judge_item(const game_data& data, const bot_character& character, int item_id, int count, double greed, bool caster,
+	const std::vector<int>& refused, const loot_settings& rules)
 {
 	const item_info* info = data.item(item_id);
 	if (!info) return {keep_verdict::leave, "unknown item"};
 	const long long weight = static_cast<long long>(info->weight) * std::max(count, 1);
 	const long long limit = static_cast<long long>(character.max_load) * hb::shared::balance::weight_units_per_stone;
-	if (limit > 0 && carried_weight(data, character) + weight > limit) return {keep_verdict::leave, "too heavy"};
+	const long long load_after = carried_weight(data, character) + weight;
+	if (limit > 0 && load_after > limit) return {keep_verdict::leave, "too heavy"};
 
 	std::uint64_t held = 0;
+	std::uint64_t special_held = 0;
+	bool carried_copy = false;
 	for (const item_slot& slot : character.bag)
 	{
-		if (slot.item_id == item_id) held += std::max<std::uint64_t>(slot.count, 1);
+		if (slot.empty()) continue;
+		const std::uint64_t units = std::max<std::uint64_t>(slot.count, 1);
+		const item_info* other = data.item(slot.item_id);
+		if (other && is_special_item(rules, *other)) special_held += units;
+		if (slot.item_id != item_id) continue;
+		held += units;
+		carried_copy = carried_copy || !slot.equipped;
 	}
 	const bool joins_stack = info->stackable && held > 0;
 	const int free_slots = static_cast<int>(character.bag.size()) - character.bag_used();
 	if (!joins_stack && free_slots <= 0) return {keep_verdict::leave, "bag full"};
 	if (item_id == item_ids::ItemId::Gold) return {keep_verdict::keep, "gold"};
+	if (is_special_item(rules, *info))
+	{
+		return special_held < static_cast<std::uint64_t>(rules.special_max_carried) ? item_judgement{keep_verdict::keep, "special item"}
+			: item_judgement{keep_verdict::leave, "enough of it"};
+	}
+	if (!carried_copy && is_gear_upgrade(data, character, *info, refused, rules, caster)) return {keep_verdict::keep, "gear that beats what it wears"};
 
-	const int reserve = 8 - static_cast<int>(std::lround(std::clamp(greed, 0.0, 1.0) * 6.0));
+	const int reserve = rules.reserve_base - static_cast<int>(std::lround(std::clamp(greed, 0.0, 1.0) * rules.reserve_span));
 	if (!joins_stack && free_slots <= reserve) return {keep_verdict::leave, "keeping bag room"};
 	if (info->type == consumable_item_type) return held < consumable_stack ? item_judgement{keep_verdict::keep, "consumable"} : item_judgement{keep_verdict::leave, "enough of it"};
+	if (info->sell_price <= 0) return {keep_verdict::leave, "not worth its weight"};
 
 	// Gold per stone, against a bar greed lowers: a greedy bot carries cheap junk too
 	const double stones = std::max(static_cast<double>(info->weight) / hb::shared::balance::weight_units_per_stone, 0.1);
 	const double per_stone = info->sell_price / stones;
-	const double bar = (1.0 - std::clamp(greed, 0.0, 1.0)) * 20.0;
-	if (info->sell_price <= 0 || per_stone < bar) return {keep_verdict::leave, "not worth its weight"};
-	return {keep_verdict::keep, "worth selling"};
+	const double bar = (1.0 - std::clamp(greed, 0.0, 1.0)) * rules.sell_bar_per_stone;
+	if (per_stone >= bar) return {keep_verdict::keep, "worth selling"};
+	// A light load carries anything a shop pays something for to the next errand: the weight costs it nothing yet
+	const bool light = limit > 0 && static_cast<double>(load_after) <= rules.light_load_share * static_cast<double>(limit);
+	if (light && info->sell_price / 2 >= rules.min_sale_gold) return {keep_verdict::keep, "light load, sells"};
+	return {keep_verdict::leave, "not worth its weight"};
 }
 
 bool map_admits_level(const world_data& world, std::string_view map, int level, int margin)

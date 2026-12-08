@@ -22,6 +22,7 @@ namespace hb::bot_host
 class game_data;
 struct bot_character;
 struct item_info;
+struct loot_settings;
 struct map_info;
 struct monster_stats;
 struct npc_info;
@@ -433,13 +434,36 @@ struct item_judgement
 	std::string_view reason;
 };
 
-/// <summary>Whether a looted item is worth carrying (HH-0655 plan section 3): gold always; consumables up to a stack of 10; anything
-/// else by sell price per stone against greed. Never past the carry weight, and never into the last free bag slots (a reserve of 8 down
-/// to 2 as greed rises) unless it joins a stack. Bag selling comes in B5.</summary>
+/// <summary>Whether a looted item is worth carrying (HH-0655 plan section 3, HH-0734): gold always; a quest item of the loot settings
+/// (up to special_max_carried of all kinds together); gear that beats what it wears (is_gear_upgrade: it puts it on); consumables up to a stack of 10; anything
+/// else when it sells for the bar a stone (sell_bar_per_stone x (1 - greed)) or, while the load after the pickup stays light
+/// (light_load_share of the carry weight), when the shop pays min_sale_gold for it. Never past the carry weight, and never into the last
+/// free bag slots (a reserve of reserve_base down by round(greed x reserve_span)) unless it joins a stack or is gold, a quest item or an
+/// upgrade. An upgrade the server refused (refused: bag slots, as bot_session::refused_equips) or one it already carries a copy of is
+/// no upgrade. The sale itself is the next errand's (judge_bag).</summary>
 /// <tags>planner, loot, judge item</tags>
 /// <remarks>Weights: an items row's weight is in thousandths of a stone and a stack weighs weight x count; the carry limit is the
 /// max_load formula in stones x 1000 (player_stats.cpp calc_max_load), what bot_character::max_load holds before the x 1000.</remarks>
-item_judgement judge_item(const game_data& data, const bot_character& character, int item_id, int count, double greed);
+item_judgement judge_item(const game_data& data, const bot_character& character, int item_id, int count, double greed, bool caster,
+	const std::vector<int>& refused, const loot_settings& rules);
+
+/// <summary>A ground item the bot judged not worth taking, and until when it is not judged again (HH-0734).</summary>
+/// <tags>planner, loot, judge item</tags>
+struct left_drop
+{
+	tile_pos tile;
+	int item_id = 0;
+	bot_time until_ms = 0;
+};
+
+/// <summary>Remembers that the item on a tile was left, for memory_ms (nothing for 0); the same tile and item only renew their time.</summary>
+/// <tags>planner, loot, judge item</tags>
+void remember_left(std::vector<left_drop>& memory, tile_pos tile, int item_id, bot_time now, bot_time memory_ms);
+
+/// <summary>Drops the entries whose time ran out, then whether this item on this tile was left: a different item that landed on the
+/// tile is judged afresh.</summary>
+/// <tags>planner, loot, judge item</tags>
+bool recently_left(std::vector<left_drop>& memory, tile_pos tile, int item_id, bot_time now);
 
 /// <summary>The weight the bag holds, in the items' thousandths of a stone.</summary>
 /// <tags>planner, weight</tags>

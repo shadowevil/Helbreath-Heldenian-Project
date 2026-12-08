@@ -22,6 +22,7 @@
 #include "bot_tasks_survival.h"
 #include "bot_wire.h"
 #include "bot_world_view.h"
+#include "game/balance_constants.h"
 #include "game/magic_types.h"
 #include "item/item_enums.h"
 #include "log.h"
@@ -1013,7 +1014,11 @@ static void check_resting(check_list& checks, const game_data& data)
 static void check_judge_item(check_list& checks, const game_data& data)
 {
 	bot_character character = level_one(data);
-	const auto judged = [&](int item_id, int count, double greed) { return judge_item(data, character, item_id, count, greed); };
+	// The HH-0655 rule these checks were written for: the bar alone, no light-load carry and no gear upgrades (HH-0734 adds both below)
+	loot_settings classic;
+	classic.light_load_share = 0.0;
+	classic.equip_upgrades = false;
+	const auto judged = [&](int item_id, int count, double greed) { return judge_item(data, character, item_id, count, greed, false, {}, classic); };
 	const auto kept = [&](int item_id, int count, double greed) { return judged(item_id, count, greed).verdict == keep_verdict::keep; };
 	checks.expect(kept(hb::shared::item::ItemId::Gold, 40, 0.0), "judge item: gold is always kept");
 	checks.expect(judged(30000, 1, 1.0).reason == "unknown item", "judge item: an unknown item is left");
@@ -1028,6 +1033,258 @@ static void check_judge_item(check_list& checks, const game_data& data)
 	for (std::size_t slot = 10; slot + 3 < character.bag.size(); ++slot) character.bag[slot] = item_slot{.item_id = 77, .count = 1};
 	checks.expect(judged(1, 1, 0.5).reason == "keeping bag room" && kept(hb::shared::item::ItemId::Gold, 5, 0.0),
 		"judge item: three free slots keep their room for anything but gold", std::format("{} slots used", character.bag_used()));
+}
+
+/// <summary>The loot rules of HH-0734 on a level 20 warrior: sell value against the load, gear that beats what it wears, quest items, a
+/// full bag, a heavy load, and the memory of a drop it left.</summary>
+static void check_loot(check_list& checks, const game_data& data)
+{
+	constexpr int dagger = 1;
+	constexpr int short_sword = 8;
+	constexpr int wood_shield = 79;
+	constexpr int stone_piece = 868;
+	constexpr int barbarian_hammer = 843;
+	bot_character warrior = level_one(data);
+	warrior.level = 20;
+	warrior.stats = stat_block{30, 20, 20, 10, 10, 10};
+	warrior.max_load = data.max_load(20, 30);
+	const item_info* sword = data.item(short_sword);
+	if (!sword || !data.item(dagger) || !data.item(wood_shield) || !data.item(stone_piece) || !data.item(barbarian_hammer))
+	{
+		checks.expect(false, "loot: the dagger, short sword, wood shield, stone piece and hammer are in the game data");
+		return;
+	}
+	warrior.skill_mastery.fill(30);
+	const loot_settings rules;
+	const double no_greed = 0.0;
+	const auto judged = [&](const bot_character& who, int item_id, const loot_settings& with, bool caster = false)
+	{
+		return judge_item(data, who, item_id, 1, no_greed, caster, {}, with);
+	};
+
+	// Sell value: the short sword sells at 6 gold a stone, under the bar of 20 a greedless bot asks, so only a light load carries it
+	const long long limit = static_cast<long long>(warrior.max_load) * hb::shared::balance::weight_units_per_stone;
+	loot_settings sale_only = rules;
+	sale_only.equip_upgrades = false;   // a bare-handed warrior would put the sword on: this is the sale rule alone
+	const item_judgement light = judged(warrior, short_sword, sale_only);
+	checks.expect(light.verdict == keep_verdict::keep && light.reason == "light load, sells",
+		"loot: a short sword (6 gold a stone) is carried to the shop while the load is light", std::format("{} of {} stones, {}", sword->weight / 1000,
+		warrior.max_load, light.reason));
+	loot_settings never_light = sale_only;
+	never_light.light_load_share = 0.0;
+	checks.expect(judged(warrior, short_sword, never_light).reason == "not worth its weight",
+		"loot: with no light load the short sword is under the bar and left");
+	loot_settings cheap_bar = never_light;
+	cheap_bar.sell_bar_per_stone = 5.0;
+	checks.expect(judged(warrior, short_sword, cheap_bar).reason == "worth selling", "loot: the bar is a bots.json key (5 gold a stone keeps the sword)");
+	loot_settings wide_light = never_light;
+	wide_light.light_load_share = 0.9;
+	checks.expect(judged(warrior, short_sword, wide_light).verdict == keep_verdict::keep, "loot: the light-load share is a key too");
+	loot_settings dear = sale_only;
+	dear.min_sale_gold = 1000;
+	checks.expect(judged(warrior, short_sword, dear).reason == "not worth its weight", "loot: a light load still wants min_sale_gold from the shop");
+	bot_character loaded = warrior;
+	loaded.bag[0] = item_slot{.item_id = barbarian_hammer, .count = 1};
+	const bool past_light = carried_weight(data, loaded) + sword->weight > static_cast<long long>(rules.light_load_share * static_cast<double>(limit));
+	const bool fits = carried_weight(data, loaded) + sword->weight <= limit;
+	if (past_light && fits)
+	{
+		checks.expect(judged(loaded, short_sword, sale_only).reason == "not worth its weight" && judged(warrior, short_sword, sale_only).reason == "light load, sells"
+			&& judged(loaded, short_sword, wide_light).reason == "light load, sells",
+			"loot: a hammer's load (past 0.5 of the limit, under 0.9) leaves the short sword that a light load carries, until the share is widened");
+	}
+	else
+	{
+		checks.expect(false, "loot: a hammer puts the load past light and under the limit", std::format("past light {}, fits {}", past_light, fits));
+	}
+
+	// Gear: the short sword beats a dagger, the same dagger beats nothing, the shield fills the bare left hand
+	bot_character armed = warrior;
+	armed.bag[0] = item_slot{.item_id = dagger, .count = 1, .durability = 300};
+	armed.bag[0].equipped = true;
+	const double sword_rate = weapon_rate(sword, 30);
+	const double dagger_rate = weapon_rate(data.item(dagger), 30);
+	checks.expect(std::lround(sword_rate * 100) == 561 && std::lround(dagger_rate * 100) == 481
+		&& !is_gear_upgrade(data, armed, *sword, {}, rules, false),
+		"loot: at STR 30 the short sword makes 5.61 damage a second against the dagger's 4.81: 1.17 times, under the 1.2 margin",
+		std::format("sword {:.2f}, dagger {:.2f}", sword_rate, dagger_rate));
+	checks.expect(!is_gear_upgrade(data, armed, *data.item(dagger), {}, rules, false), "loot: the dagger it wields is no upgrade for itself");
+	checks.expect(is_gear_upgrade(data, armed, *data.item(wood_shield), {}, rules, false) && !is_gear_upgrade(data, armed, *data.item(wood_shield), {}, rules, true),
+		"loot: a wood shield fills a bare left hand, but a caster takes no shield");
+	bot_character shielded = armed;
+	shielded.bag[1] = item_slot{.item_id = wood_shield, .count = 1, .durability = 300};
+	shielded.bag[1].equipped = true;
+	checks.expect(!is_gear_upgrade(data, shielded, *data.item(wood_shield), {}, rules, false), "loot: a second wood shield is no upgrade on the one it wears");
+	loot_settings off = rules;
+	off.equip_upgrades = false;
+	checks.expect(!is_gear_upgrade(data, armed, *data.item(wood_shield), {}, off, false), "loot: equip_upgrades off keeps no gear for wearing");
+	bot_character two_handed = armed;
+	const item_info* big = nullptr;
+	for (const auto& [id, info] : data.items())
+	{
+		if (info.equip_pos == static_cast<int>(hb::shared::item::EquipPos::TwoHand) && info.effect_type == static_cast<int>(hb::shared::item::ItemEffectType::Attack)
+			&& info.weapon_class != hb::shared::item::weapon_class::bow && can_wear(info, warrior) && knows_weapon_skill(warrior, info))
+		{
+			big = &info;
+			break;
+		}
+	}
+	if (big)
+	{
+		two_handed.bag[0] = item_slot{.item_id = big->id, .count = 1, .durability = 300};
+		two_handed.bag[0].equipped = true;
+		checks.expect(!is_gear_upgrade(data, two_handed, *data.item(wood_shield), {}, rules, false), "loot: no shield goes on under a two-hander",
+			std::string(big->name));
+	}
+	// A piece it carries gets put on: found by gear_upgrade_slot, skipped once the server refused its slot
+	bot_character carrying = armed;
+	carrying.bag[2] = item_slot{.item_id = wood_shield, .count = 1, .durability = 300};
+	checks.expect(gear_upgrade_slot(data, carrying, {}, rules, false) == 2 && gear_upgrade_slot(data, carrying, {2}, rules, false) == -1
+		&& gear_upgrade_slot(data, carrying, {}, rules, true) == -1, "loot: a carried shield is put on, unless the server refused its slot or it is a caster");
+	checks.expect(judged(armed, wood_shield, rules).reason == "gear that beats what it wears", "loot: a bare place's armour is kept as an upgrade",
+		std::string(judged(armed, wood_shield, rules).reason));
+	const item_info* better = nullptr;
+	for (const auto& [id, info] : data.items())
+	{
+		if (info.equip_pos == static_cast<int>(hb::shared::item::EquipPos::RightHand) && info.related_skill != data.item(dagger)->related_skill
+			&& is_gear_upgrade(data, armed, info, {}, rules, false))
+		{
+			better = &info;
+			break;
+		}
+	}
+	checks.expect(better != nullptr && judged(armed, better->id, rules).reason == "gear that beats what it wears",
+		"loot: a level 20 warrior with a dagger finds a one-handed weapon that beats it", better ? better->name : std::string("none"));
+	if (better)
+	{
+		bot_character found = armed;
+		found.bag[3] = item_slot{.item_id = better->id, .count = 1, .durability = 500};
+		checks.expect(gear_upgrade_slot(data, found, {}, rules, false) == 3 && gear_upgrade_slot(data, found, {}, rules, true) == -1,
+			"loot: a carried weapon that beats the wielded one is put on, but never by a caster");
+		const auto kept_entries = judge_bag(errand_settings{}, data, found, supply_targets{}, {});
+		const auto entry = std::find_if(kept_entries.begin(), kept_entries.end(), [](const bag_entry& e) { return e.slot == 3; });
+		checks.expect(entry != kept_entries.end() && entry->verdict == bag_verdict::keep, "loot: the errand keeps a weapon that beats the wielded one");
+		// A second copy it already carries is no upgrade: not picked up (judge_item), and sold with the loot (judge_bag)
+		bot_character twice = found;
+		twice.bag[4] = item_slot{.item_id = better->id, .count = 1, .durability = 500};
+		const auto twice_entries = judge_bag(errand_settings{}, data, twice, supply_targets{}, {});
+		const auto first = std::find_if(twice_entries.begin(), twice_entries.end(), [](const bag_entry& e) { return e.slot == 3; });
+		const auto second = std::find_if(twice_entries.begin(), twice_entries.end(), [](const bag_entry& e) { return e.slot == 4; });
+		checks.expect(judged(armed, better->id, rules).reason == "gear that beats what it wears" && judged(found, better->id, rules).reason != "gear that beats what it wears"
+			&& first != twice_entries.end() && second != twice_entries.end() && first->verdict == bag_verdict::keep && second->verdict == bag_verdict::sell,
+			"loot: a second copy of an upgrade it carries is neither picked up nor kept", std::string(judged(found, better->id, rules).reason));
+		// The server refused it (refused_equips: its slot): not an upgrade, on the ground or in the bag
+		checks.expect(is_gear_upgrade(data, found, *better, {}, rules, false) && !is_gear_upgrade(data, found, *better, {3}, rules, false)
+			&& gear_upgrade_slot(data, found, {3}, rules, false) == -1 && judge_item(data, found, better->id, 1, no_greed, false, {3}, sale_only).reason != "gear that beats what it wears",
+			"loot: a weapon the server refused (slot 3) is never an upgrade again, whether carried or found");
+		// Skill: a skill-1 weapon never replaces one it wields at skill 70 (a share of upgrade_min_skill_share of it is enough)
+		bot_character skilled = armed;
+		skilled.skill_mastery[static_cast<std::size_t>(data.item(dagger)->related_skill)] = 70;
+		skilled.skill_mastery[static_cast<std::size_t>(better->related_skill)] = 1;
+		const bool skill_one = is_gear_upgrade(data, skilled, *better, {}, rules, false);
+		skilled.skill_mastery[static_cast<std::size_t>(better->related_skill)] = 34;
+		const bool skill_34 = is_gear_upgrade(data, skilled, *better, {}, rules, false);
+		skilled.skill_mastery[static_cast<std::size_t>(better->related_skill)] = 35;
+		const bool skill_35 = is_gear_upgrade(data, skilled, *better, {}, rules, false);
+		loot_settings no_share = rules;
+		no_share.upgrade_min_skill_share = 0.0;
+		skilled.skill_mastery[static_cast<std::size_t>(better->related_skill)] = 1;
+		checks.expect(!skill_one && !skill_34 && skill_35 && is_gear_upgrade(data, skilled, *better, {}, no_share, false),
+			"loot: a weapon at skill 1 or 34 does not replace one at skill 70, at 35 (half) it does, and the share is a key",
+			std::format("skill 1: {}, 34: {}, 35: {}", skill_one, skill_34, skill_35));
+	}
+	// Full bag and a quest item over it
+	bot_character stuffed = armed;
+	for (std::size_t slot = 1; slot < stuffed.bag.size(); ++slot) stuffed.bag[slot] = item_slot{.item_id = 77, .count = 1};
+	checks.expect(judged(stuffed, wood_shield, rules).reason == "bag full" && judged(stuffed, stone_piece, rules).reason == "bag full",
+		"loot: with no free slot an upgrade and a quest item are both left", std::string(judged(stuffed, wood_shield, rules).reason));
+	// With the reserve spent (two slots free) an upgrade and a quest item are still taken, a sellable is not
+	bot_character nearly = armed;
+	for (std::size_t slot = 1; slot + 2 < nearly.bag.size(); ++slot) nearly.bag[slot] = item_slot{.item_id = 77, .count = 1};
+	checks.expect(judged(nearly, wood_shield, rules).verdict == keep_verdict::keep && judged(nearly, stone_piece, rules).reason == "special item"
+		&& judged(nearly, short_sword, never_light).reason == "keeping bag room", "loot: an upgrade and a quest item use the room a sellable may not");
+
+	// Quest items: kept at any price up to the cap, then left; the errand banks them rather than sells them
+	checks.expect(judged(warrior, stone_piece, never_light).reason == "special item" && judged(warrior, stone_piece, never_light).verdict == keep_verdict::keep,
+		"loot: an ancient stone piece (1 gold) is kept as a quest item");
+	bot_character stones = warrior;
+	for (int slot = 0; slot < rules.special_max_carried; ++slot) stones.bag[static_cast<std::size_t>(slot)] = item_slot{.item_id = stone_piece, .count = 1};
+	checks.expect(judged(stones, stone_piece, rules).reason == "enough of it", "loot: a quest item is carried up to special_max_carried");
+	bot_character mixed = warrior;
+	for (int slot = 0; slot < rules.special_max_carried; ++slot) mixed.bag[static_cast<std::size_t>(slot)] = item_slot{.item_id = slot % 2 == 0 ? 868 : 869, .count = 1};
+	checks.expect(judged(mixed, 870, rules).reason == "enough of it" && judged(mixed, 868, rules).reason == "enough of it" && judged(warrior, 870, rules).reason == "special item",
+		"loot: special_max_carried counts every kind of quest item together (eight pieces of two kinds fill it)");
+	const supply_targets none{};
+	const errand_settings errands;
+	const auto verdicts = judge_bag(errands, data, stones, none, {});
+	checks.expect(!verdicts.empty() && std::all_of(verdicts.begin(), verdicts.end(), [](const bag_entry& e) { return e.verdict == bag_verdict::bank && e.reason == "special item"; }),
+		"loot: the errand banks quest items, never sells them", std::format("{} entries", verdicts.size()));
+
+	// Too heavy beats everything but the weight check itself
+	loot_settings hammer_special = rules;
+	hammer_special.special_items.push_back(data.item(barbarian_hammer)->name);
+	checks.expect(judge_item(data, warrior, barbarian_hammer, 2, no_greed, false, {}, hammer_special).reason == "too heavy", "loot: a quest item too heavy to carry is left");
+
+	// The memory of a drop it left
+	std::vector<left_drop> memory;
+	const tile_pos here{10, 20};
+	remember_left(memory, here, short_sword, 1000, 120000);
+	checks.expect(recently_left(memory, here, short_sword, 5000) && !recently_left(memory, here, dagger, 5000) && !recently_left(memory, {11, 20}, short_sword, 5000),
+		"loot memory: the same item on the same tile is remembered; another item or tile is judged afresh");
+	remember_left(memory, here, short_sword, 100000, 120000);
+	checks.expect(recently_left(memory, here, short_sword, 200000) && !recently_left(memory, here, short_sword, 221000) && memory.empty(),
+		"loot memory: a renewal extends it, and an expired entry is forgotten");
+	std::vector<left_drop> none_kept;
+	remember_left(none_kept, here, short_sword, 1000, 0);
+	checks.expect(none_kept.empty() && !recently_left(none_kept, here, short_sword, 1000), "loot memory: 0 seconds remembers nothing");
+}
+
+static void check_loot_config(check_list& checks, const std::filesystem::path& config_dir)
+{
+	// d-167 (HH-0734): the loot keys are written with their defaults on a first run, read when tuned and range-checked
+	const std::filesystem::path dir = config_dir / "brain-check-loot";
+	std::error_code ec;
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::create_directories(dir, ec);
+	const auto created = load_or_create_config(dir);
+	std::string written;
+	{
+		std::ifstream in(dir / "bots.json", std::ios::binary);
+		written.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+	}
+	const auto load = [&dir](std::string_view text)
+	{
+		{
+			std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
+			out << text << '\n';
+		}
+		return load_or_create_config(dir);
+	};
+	const auto tuned = load("{\"errands\": {\"loot\": {\"sell_bar_per_stone\": 7.5, \"reserve_base\": 6, \"left_memory_seconds\": 30, \"equip_upgrades\": false, "
+		"\"special_items\": [\"slime_jelly\"]}}}");
+	const auto bad_memory = load("{\"errands\": {\"loot\": {\"left_memory_seconds\": 4000}}}");
+	const auto bad_light = load("{\"errands\": {\"loot\": {\"light_load_share\": 0.95}}}");
+	const auto bad_margin = load("{\"errands\": {\"loot\": {\"weapon_margin\": 0.5}}}");
+	const loot_settings defaults;
+	const bool keys_written = [&]
+	{
+		for (const char* key : {"sell_bar_per_stone", "reserve_base", "reserve_span", "light_load_share", "min_sale_gold", "equip_upgrades", "weapon_margin",
+			"armour_margin", "special_max_carried", "left_memory_seconds", "special_items"})
+		{
+			if (written.find(std::format("\"{}\"", key)) == std::string::npos) return false;
+		}
+		return written.find("\"an_ancient_piece_of_stone_ul\"") != std::string::npos;
+	}();
+	const bool created_ok = created && created->errands.loot.sell_bar_per_stone == defaults.sell_bar_per_stone && created->errands.loot.reserve_base == 8
+		&& created->errands.loot.reserve_span == 6 && created->errands.loot.left_memory_seconds == defaults.left_memory_seconds
+		&& created->errands.loot.special_items == defaults.special_items;
+	const bool tuned_ok = tuned && tuned->errands.loot.sell_bar_per_stone == 7.5 && tuned->errands.loot.reserve_base == 6
+		&& tuned->errands.loot.left_memory_seconds == 30 && !tuned->errands.loot.equip_upgrades && tuned->errands.loot.special_items.size() == 1;
+	checks.expect(keys_written && created_ok && tuned_ok && !bad_memory && !bad_light && !bad_margin, "loot config (HH-0734): a first run writes errands.loot with "
+		"its defaults (the bar of 20, the reserve of 8 less 6, the stone list), tuned keys are read; a memory over 3600 s, a light share not below "
+		"errands.bag_full_weight_share or a weapon margin under 1 fails the load");
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::remove(dir, ec);
 }
 
 static void check_spots(check_list& checks, const game_data& data)
@@ -4517,6 +4774,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_parser(checks, *data);
 		check_targets(checks, *data);
 		check_judge_item(checks, *data);
+		check_loot(checks, *data);
 		check_spots(checks, *data);
 		check_resting(checks, *data);
 		check_weapon(checks, *data);
@@ -4585,6 +4843,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 	check_hunt_config(checks, config_dir);
 	check_chasers(checks, config);
 	check_escape_config(checks, config_dir);
+	check_loot_config(checks, config_dir);
 	check_hazard_config(checks, config_dir);
 	check_pvp_config(checks, config_dir);
 	check_thoughts(checks, config_dir);

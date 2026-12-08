@@ -1,7 +1,7 @@
 {
   "id": "HH-0734",
   "summary": "Bots leave sellable or equippable loot on the ground (fixed gold-per-stone bar; no upgrade check)",
-  "status": "in_review",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:38:44Z",
-  "updated": "2026-12-08T00:05:04Z",
+  "updated": "2026-12-08T00:12:13Z",
   "links": {
     "commits": [],
     "files": [],
@@ -44,9 +44,9 @@
         {
           "id": "S3",
           "title": "bots.json keys, brain checks, build, review",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-08T00:12:12Z",
+          "done": "2026-12-08T00:12:12Z"
         },
         {
           "id": "S4",

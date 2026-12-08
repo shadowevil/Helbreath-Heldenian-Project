@@ -162,6 +162,28 @@ struct brain_settings
 	bool decision_log = true;               // one line per decision on the brain log
 };
 
+/// <summary>What a bot picks up from a kill (HH-0734, d-167): the bar for loot it would sell, the bag room it keeps, how light a load may
+/// carry anything a shop buys, the gear it wears when it beats its own, the quest items it banks, and how long it remembers a drop it
+/// left. Written under errands.loot in bots.json: the errand that sells and banks the loot reads the same keys. Each key has its range.</summary>
+/// <tags>bots.json, loot, judge item</tags>
+/// <remarks>light_load_share must stay below errands.bag_full_weight_share, or loot could fill the bag to a trip it never sends.</remarks>
+struct loot_settings
+{
+	double sell_bar_per_stone = 20.0;      // gold a stone loot must sell for, times (1 - greed), once the load is past light_load_share
+	int reserve_base = 8;                  // free bag slots kept for what matters: base less round(greed x reserve_span) ...
+	int reserve_span = 6;                  // ... so a greedy bot keeps base - span
+	double light_load_share = 0.5;         // up to this share of the carry weight after the pickup, anything that sells for min_sale_gold is kept
+	int min_sale_gold = 5;                 // what the shop pays (half the price) for a light-load pickup at least
+	bool equip_upgrades = true;            // a weapon or armour piece that beats what it wears is kept and put on
+	double weapon_margin = 1.2;            // a weapon's damage a second must beat the wielded one's by this factor
+	double armour_margin = 1.2;            // an armour piece's defence must beat the worn piece's by this factor (a bare place takes any)
+	double upgrade_min_skill_share = 0.5;  // a weapon replaces the wielded one only when its skill is at least this share of the wielded one's
+	int special_max_carried = 8;           // quest items it holds at most, all kinds together (they are banked at the next errand)
+	int left_memory_seconds = 120;         // a drop it left is not judged (nor logged) again this long; 0 forgets at once
+	std::vector<std::string> special_items{"an_ancient_piece_of_stone_ul", "an_ancient_piece_of_stone_ll", "an_ancient_piece_of_stone_ur",
+		"an_ancient_piece_of_stone_lr", "ancient_tablet"};   // items rows (unique_name) kept whatever they sell for, and banked rather than sold
+};
+
 /// <summary>Town errands (HH-0667, d-167: every part of a bot's behaviour is tunable): when a bot goes to town, what it keeps, buys,
 /// repairs and banks, and how it paces itself there. Each key has its range; a value outside it fails the load with one line per bad key.</summary>
 /// <tags>bots.json, errands, shops, bank</tags>
@@ -237,6 +259,7 @@ struct errand_settings
 	double score_starving = 0.9;
 	int food_hunger_target = 50;           // food bought on top of the target to bring hunger up to this (it eats them as it shops)
 	int supply_keep_gold = 20;             // supplies past one of each kind never spend the last of this much gold
+	loot_settings loot;                    // errands.loot (HH-0734)
 };
 
 /// <summary>Magic (HH-0668, d-167): which spells a mage learns at the wizard tower and when, how it casts (distance, the pause after the

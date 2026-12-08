@@ -2,8 +2,10 @@
 
 #include "bot_tasks_hunt.h"
 #include "bot_brain.h"
+#include "bot_errands.h"
 #include "bot_game_data.h"
 #include "bot_log_channels.h"
+#include "bot_magic.h"
 #include "bot_map.h"
 #include "bot_reports.h"
 #include "bot_routes.h"
@@ -212,6 +214,7 @@ void hunt_task::forget_area(task_context& context)
 	m_target = 0;
 	m_kills.clear();
 	m_loot_skipped.clear();
+	m_left_drops.clear();
 	m_loot_tile.reset();
 	m_ignored.clear();
 	m_fought_ms.clear();
@@ -956,17 +959,27 @@ void hunt_task::check_weapon(task_context& context, bot_time now)
 	if (!reached(now, m_next_weapon_check_ms)) return;
 	m_next_weapon_check_ms = now + weapon_check_ms;
 	bot_session& session = context.session;
-	if (is_caster(context.data, session.character(), context.brain.build())) return;   // its hands are the brain's (HH-0687)
-	if (equipped_weapon(context.data, session.character()) != 0) return;
-	if (const int slot = usable_weapon_slot(context.data, session.character(), session.refused_equips()); slot >= 0)
+	const bool caster = is_caster(context.data, session.character(), context.brain.build());   // its hands are the brain's (HH-0687)
+	if (!caster && equipped_weapon(context.data, session.character()) == 0)
 	{
-		session.equip_item(slot);
-		return;
+		if (const int slot = usable_weapon_slot(context.data, session.character(), session.refused_equips()); slot >= 0)
+		{
+			session.equip_item(slot);
+			return;
+		}
+		if (session.first_no_weapon_notice())
+		{
+			hb::logger::warn<hb::log_channel::brain>("{}: no usable weapon (broken or none); hunts bare-handed at {:.1f} damage a hit until it "
+				"can repair or buy one (B5)", session.account(), fist_damage(session.character().stats.str));
+		}
 	}
-	if (session.first_no_weapon_notice())
+	const int better = gear_upgrade_slot(context.data, session.character(), session.refused_equips(), context.config.errands.loot, caster);
+	if (better < 0) return;
+	const item_slot& slot = session.character().bag[static_cast<std::size_t>(better)];
+	if (session.equip_item(better))
 	{
-		hb::logger::warn<hb::log_channel::brain>("{}: no usable weapon (broken or none); hunts bare-handed at {:.1f} damage a hit until it "
-			"can repair or buy one (B5)", session.account(), fist_damage(session.character().stats.str));
+		hb::logger::log<hb::log_channel::brain>("{}: equips {} (slot {}), better than what it wears", session.account(), item_name(context.data, slot.item_id),
+			better);
 	}
 }
 
@@ -2317,14 +2330,18 @@ std::optional<tile_pos> hunt_task::next_loot_tile(task_context& context, bot_tim
 		if (!stack) continue;
 		const ground_item& top = stack->back();
 		if (!own_drop(top.source_npc, top.dropped, top.seen_ms, m_kills, now)) continue;  // another's item on top: the tile is not its to empty
+		if (recently_left(m_left_drops, kill.tile, top.item_id, now)) continue;   // judged a moment ago (HH-0734): not again, not logged again
+		const loot_settings& rules = context.config.errands.loot;
 		const item_judgement verdict = judge_item(context.data, context.session.character(), top.item_id, top.count,
-			context.brain.knowledge().traits().greed);
+			context.brain.knowledge().traits().greed, is_caster(context.data, context.session.character(), context.brain.build()),
+			context.session.refused_equips(), rules);
 		if (verdict.verdict == keep_verdict::leave)
 		{
 			hb::logger::log<hb::log_channel::brain>("{}: leaves {} x{} at ({},{}): {}", context.session.account(), item_name(context.data, top.item_id),
 				top.count, kill.tile.x, kill.tile.y, verdict.reason);
 			context.brain.note_items(0, 1);
 			m_loot_skipped.push_back(kill.tile);
+			remember_left(m_left_drops, kill.tile, top.item_id, now, static_cast<bot_time>(rules.left_memory_seconds) * 1000);
 			continue;
 		}
 		if (nav.view().occupied(kill.tile.x, kill.tile.y) && kill.tile != from) continue;   // someone stands on it

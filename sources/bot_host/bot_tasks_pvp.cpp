@@ -4,6 +4,7 @@
 #include "bot_brain.h"
 #include "bot_game_data.h"
 #include "bot_log_channels.h"
+#include "bot_magic.h"
 #include "bot_planner.h"
 #include "bot_survival.h"
 #include "bot_thoughts.h"
@@ -382,7 +383,8 @@ task_result pvp_task::update_loot(task_context& context, bot_time now)
 	const ground_item& top = stack->back();
 	const bool victims = top.dropped && top.source_npc == 0 && std::abs(top.seen_ms - m_death_ms) <= world_view::drop_match_ms;
 	if (!victims) return finish(context, now, true, std::format("its kill, {} items picked up; the rest is not the victim's", m_picked));
-	if (judge_item(context.data, session.character(), top.item_id, top.count, context.brain.knowledge().traits().greed).verdict == keep_verdict::leave)
+	if (judge_item(context.data, session.character(), top.item_id, top.count, context.brain.knowledge().traits().greed,
+		is_caster(context.data, session.character(), context.brain.build()), session.refused_equips(), context.config.errands.loot).verdict == keep_verdict::leave)
 	{
 		context.brain.note_items(0, 1);
 		return finish(context, now, true, std::format("its kill, {} items picked up; the next is not worth carrying", m_picked));

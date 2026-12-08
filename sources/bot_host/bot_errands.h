@@ -72,6 +72,26 @@ bool worn_on(const game_data& data, const bot_character& character, hb::shared::
 /// <tags>errands, weapon</tags>
 double weapon_rate(const item_info* info, int str);
 
+/// <summary>Whether an item is one of the loot settings' quest items (by its unique name): kept whatever it sells for, banked, never sold.</summary>
+/// <tags>errands, loot, special items</tags>
+bool is_special_item(const loot_settings& rules, const item_info& info);
+
+/// <summary>Whether an item beats what the character wears (HH-0734), the one rule for judging a drop and for putting a found piece on: a
+/// melee weapon it can wield with its skill known whose damage a second beats the wielded one's (or its fists') by weapon_margin, never
+/// into a shield's way (a two-hander); armour for body, legs, boots, arms, head or a shield (never under a two-hander) that it can wear
+/// and that has more defence than the piece on that place by armour_margin, or fills a bare one. A caster takes no weapon and no shield:
+/// its hands are the brain's (HH-0687). A weapon also needs its skill at upgrade_min_skill_share of the wielded weapon's skill or more
+/// (a skill-1 axe never replaces a skill-70 sword). Never an item the server refused (refused: bag slots from refused_equips; their item
+/// ids are refused wherever found). False when rules.equip_upgrades is off.</summary>
+/// <tags>errands, loot, equip, upgrade</tags>
+bool is_gear_upgrade(const game_data& data, const bot_character& character, const item_info& info, const std::vector<int>& refused,
+	const loot_settings& rules, bool caster);
+
+/// <summary>The bag slot of a piece it carries that is_gear_upgrade and not worn, not broken and not refused by the server; -1 when none.</summary>
+/// <tags>errands, loot, equip, upgrade</tags>
+int gear_upgrade_slot(const game_data& data, const bot_character& character, const std::vector<int>& refused, const loot_settings& rules,
+	bool caster);
+
 /// <summary>How many of each supply a bot carries, from its build and caution (errand settings: base + per_caution x caution).</summary>
 /// <tags>errands, supplies</tags>
 struct supply_targets
@@ -154,7 +174,8 @@ struct bag_entry
 /// <summary>A verdict for every bag item but gold: keep what it wears, its supplies (up to keep_supplies_factor x the target), a
 /// better weapon to equip, a broken weapon to repair when nothing is wielded, armour for an empty place, a manual it should read, and
 /// what cannot be sold; for a caster its best cast gear when it beats what it holds (HH-0687: a wand needs no wand skill to cast, so
-/// the weapon rule would sell it); bank attributed items; sell the rest.</summary>
+/// the weapon rule would sell it); gear that beats what it wears (is_gear_upgrade); bank attributed items and the loot settings' quest
+/// items; sell the rest.</summary>
 /// <tags>errands, bag, sell, bank</tags>
 std::vector<bag_entry> judge_bag(const errand_settings& settings, const game_data& data, const bot_character& character,
 	const supply_targets& targets, const std::vector<int>& refused, bool caster = false);
