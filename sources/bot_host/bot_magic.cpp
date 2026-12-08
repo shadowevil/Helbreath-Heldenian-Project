@@ -225,6 +225,17 @@ bool can_afford_spell(const magic_settings& settings, const magic_info& spell, s
 	return spell.gold_cost >= 0 && gold >= static_cast<std::int64_t>(spell.gold_cost) + settings.learn_gold_reserve;
 }
 
+/// <summary>Whether a candidate beats the best so far when both kill in as many casts (HH-0748): the one that hits harder while the MP
+/// covers thrift_below_cover kills of it (mp / the mana of casts of the harder spell), else the one that costs less mana in all.</summary>
+static bool wins_tie(const magic_settings& settings, int mp, const spell_choice& candidate, const spell_choice& best)
+{
+	const bool candidate_harder = candidate.damage > best.damage;
+	const spell_choice& harder = candidate_harder ? candidate : best;
+	const double cover = static_cast<double>(std::max(mp, 0)) / std::max(harder.casts * harder.mana, 1);
+	if (cover >= settings.thrift_below_cover) return candidate_harder;
+	return candidate.casts * candidate.mana < best.casts * best.mana;
+}
+
 /// <summary>choose_attack_spell's rule over every spell but skip_id (-1: none skipped).</summary>
 static std::optional<spell_choice> best_attack_spell(const magic_settings& settings, const game_data& data, const bot_character& character,
 	const npc_info& npc, bool area_ok, int skip_id)
@@ -239,8 +250,8 @@ static std::optional<spell_choice> best_attack_spell(const magic_settings& setti
 		const double damage = spell_damage(spell, character.stats.mag) * cast_chance(character, spell) * spell_hit_chance(settings, character, spell, npc);
 		if (damage <= 0.0) continue;
 		const int casts = static_cast<int>(std::ceil(hp / damage));
-		const bool better = !best || casts < best->casts || (casts == best->casts && casts * spell.mana_cost < best->casts * best->mana);
-		if (better) best = spell_choice{id, spell.mana_cost, damage, casts};
+		const spell_choice candidate{id, spell.mana_cost, damage, casts};
+		if (!best || casts < best->casts || (casts == best->casts && wins_tie(settings, character.mp, candidate, *best))) best = candidate;
 	}
 	return best;
 }

@@ -162,7 +162,8 @@ struct spell_choice
 
 /// <summary>The attack spell to cast at a monster: among the known attack spells it has the mana for, whose cast_chance reaches
 /// min_cast_chance (an area spell only when area_ok and area_spells), the fewest casts to kill a monster of its average HP, then the
-/// least mana for that kill (kill time first, then mana: HH-0668's kill time per MP). nullopt when none.</summary>
+/// least mana for that kill (kill time first, then mana: HH-0668's kill time per MP). Spells tied on casts go to the harder hitter while
+/// the MP covers thrift_below_cover kills of it (HH-0748), else to the cheaper kill. nullopt when none.</summary>
 /// <tags>magic, spell choice, target</tags>
 std::optional<spell_choice> choose_attack_spell(const magic_settings& settings, const game_data& data, const bot_character& character,
 	const npc_info& npc, bool area_ok);

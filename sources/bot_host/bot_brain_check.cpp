@@ -2766,7 +2766,8 @@ static void check_stamina_habits(check_list& checks, const game_data& data, cons
 		&& fresh->brain.personality.road_stamina_potions == 0.3 && fresh->movement.run_stop_sp_share.max == 0.0
 		&& fresh->movement.arrive_walk_steps.max == 0 && fresh->movement.approach_walk_tiles.max == 0
 		&& fresh->travel.road_potion_keep == 2 && fresh->magic.stamina_retry_seconds == 2
-		&& fresh->magic.learn_order == std::vector<int>{0, 1, 12, 10, 23, 20, 13, 21, 28, 30, 43, 60, 74, 81, 91};
+		&& fresh->magic.learn_order == std::vector<int>{0, 1, 12, 10, 23, 20, 13, 21, 28, 37, 30, 43, 47, 60, 74, 81, 91}
+			&& fresh->magic.thrift_below_cover == 1.5;
 	const bool tuned_ok = tuned && tuned->magic.stamina_cast_sp_share == 0.4 && tuned->magic.stamina_cast_mana_floor == 0.5
 		&& tuned->travel.road_potion_sp_share == 0.2 && tuned->travel.road_potion_min_tiles == 60 && tuned->errands.road_potion_extra == 5
 		&& tuned->brain.personality.road_stamina_potions == 0.7 && tuned->travel.road_potion_keep == 4 && tuned->magic.stamina_retry_seconds == 9;
@@ -2942,6 +2943,63 @@ static void check_magic_choices(check_list& checks, const game_data& data, const
 		"magic choice: the cheapest attack spell's mana; 0 with none");
 	checks.expect(is_caster(data, mage(1, 18, {0}), build_kind::mage) && !is_caster(data, mage(1, 18, {1}), build_kind::mage)
 		&& !is_caster(data, mage(1, 18, {0}), build_kind::warrior), "magic choice: a caster is a mage build that knows an attack spell");
+
+	// HH-0748: Lightning Arrow is a single-target attack, learnable in order, and wins a damage tie while the MP covers thrift_below_cover
+	const magic_info* arrow = data.magic(37);
+	const magic_info* triple = data.magic(47);
+	checks.expect(arrow && triple && role_of(*arrow) == spell_role::attack && area_reach(*arrow) == 0 && role_of(*triple) == spell_role::attack,
+		"magic choice: Lightning Arrow (37) is a single-target attack spell, Triple Energy Bolt (47) an attack spell");
+	if (arrow && triple)
+	{
+		const auto skilled = [](int level, int intel, const std::vector<int>& known)
+		{
+			bot_character character = mage(level, intel, known);
+			character.skill_mastery[4] = 100;   // a trained mage: the cast chance is then the level's and INT's
+			return character;
+		};
+		const std::vector<int> before_arrow{0, 1, 12, 10, 23, 20, 13, 21, 28};
+		const std::vector<int> before_triple{0, 1, 12, 10, 23, 20, 13, 21, 28, 37, 30, 43};
+		const magic_settings defaults;   // the code's learn_order: a saved bots.json keeps the one it was written with
+		int arrow_level = 0;
+		int triple_level = 0;
+		for (int level = 1; level <= 200 && (!arrow_level || !triple_level); ++level)
+		{
+			if (!arrow_level && next_spell_to_learn(defaults, data, skilled(level, 60, before_arrow), build_kind::mage) == 37) arrow_level = level;
+			if (!triple_level && next_spell_to_learn(defaults, data, skilled(level, 60, before_triple), build_kind::mage) == 47) triple_level = level;
+		}
+		checks.expect(arrow_level > 0 && triple_level > 0
+			&& next_spell_to_learn(defaults, data, skilled(arrow_level, arrow->int_limit - 1, before_arrow), build_kind::mage) != 37,
+			"magic learning: Lightning Arrow and Triple Energy Bolt are learnable from a level at INT 60, Lightning Arrow not under its INT limit",
+			std::format("37 from level {} (INT {}, gold {}), 47 from level {} (INT {})", arrow_level, arrow->int_limit, arrow->gold_cost, triple_level,
+				triple->int_limit));
+		npc_info frail;
+		frail.hp_min = 1;
+		frail.hp_max = 1;
+		frail.resist_magic = 1;
+		bot_character archer = skilled(std::max(arrow_level, 40), 60, {0, 37});
+		archer.max_mp = 1000;
+		archer.mp = arrow->mana_cost * 2;   // two casts of the arrow: cover 2
+		const auto rich = choose_attack_spell(settings, data, archer, frail, false);
+		archer.mp = static_cast<int>(arrow->mana_cost * settings.thrift_below_cover) - 1;   // just under the line, enough for the arrow
+		const auto thin = choose_attack_spell(settings, data, archer, frail, false);
+		archer.mp = static_cast<int>(std::ceil(arrow->mana_cost * settings.thrift_below_cover));   // on the line
+		const auto edge = choose_attack_spell(settings, data, archer, frail, false);
+		checks.expect(rich && thin && edge && rich->casts == 1 && thin->casts == 1 && rich->magic_id == 37 && edge->magic_id == 37 && thin->magic_id == 0,
+			"tie rule: with equal casts the harder spell at cover of thrift_below_cover or more, the cheaper under it",
+			std::format("rich {} thin {} edge {}", rich ? rich->magic_id : -1, thin ? thin->magic_id : -1, edge ? edge->magic_id : -1));
+		magic_settings thrifty = settings;
+		thrifty.thrift_below_cover = 100.0;
+		archer.mp = arrow->mana_cost * 2;
+		const auto saved = choose_attack_spell(thrifty, data, archer, frail, false);
+		npc_info tough;
+		tough.hp_min = 400;
+		tough.hp_max = 400;
+		tough.resist_magic = 1;
+		archer.mp = 1000;
+		const auto kill = choose_attack_spell(settings, data, archer, tough, false);
+		checks.expect(saved && saved->magic_id == 0 && kill && kill->magic_id == 37,
+			"tie rule: thrift_below_cover high keeps the cheaper spell; the arrow still wins on fewer casts against a tough target");
+	}
 
 	// The planner: a target needing more MP than it has (with its potions) falls down the list
 	magic_settings weighted = settings;

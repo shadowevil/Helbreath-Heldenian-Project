@@ -276,7 +276,7 @@ struct errand_settings
 struct magic_settings
 {
 	// Learning (bot_magic.h next_spell_to_learn)
-	std::vector<int> learn_order{0, 1, 12, 10, 23, 20, 13, 21, 28, 30, 43, 60, 74, 81, 91};   // magic_configs ids, the first learnable unknown one next
+	std::vector<int> learn_order{0, 1, 12, 10, 23, 20, 13, 21, 28, 37, 30, 43, 47, 60, 74, 81, 91};   // magic_configs ids, the first learnable unknown one next
 	double min_cast_chance = 0.4;          // a spell is learned and cast only when the server's cast chance for it reaches this share
 	int learn_gold_reserve = 100;          // gold kept after paying the tower
 	double score_learn_spell = 0.6;        // the errand score of a spell to learn (never urgent)
@@ -334,6 +334,8 @@ struct magic_settings
 	int recall_jitter_max_ms = 1500;       // past the server's recall lock, a recall (scroll or spell) waits up to this much more (a human's moment)
 	// The planner (bot_magic.h spell_target_factor)
 	double mana_weight = 1.0;              // how much a target that needs more MP than it has (with its potions) is marked down
+	double thrift_below_cover = 1.5;       // two spells that kill in as many casts: the harder hitting one while its MP covers this many kills,
+	                                       // else the one that costs less mana (HH-0748, bot_magic.h choose_attack_spell)
 };
 
 /// <summary>Travel and hunting-spot choice (HH-0669, d-167): the spot catalogue, the exp-per-hour estimate it learns, danger and

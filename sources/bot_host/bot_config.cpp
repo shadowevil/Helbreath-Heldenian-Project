@@ -250,6 +250,7 @@ static void for_each_magic_key(settings_type& s, visitor&& visit)
 	visit("recall_spell", s.recall_spell, false, true);
 	visit("recall_jitter_max_ms", s.recall_jitter_max_ms, 0, 10000);
 	visit("mana_weight", s.mana_weight, 0.0, 10.0);
+	visit("thrift_below_cover", s.thrift_below_cover, 0.0, 100.0);
 }
 
 /// <summary>The travel keys with their ranges (d-167, HH-0669), in one place for writing, reading and checking: visit(name, field, low,
