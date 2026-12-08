@@ -1590,6 +1590,25 @@ static void check_poison_and_potions(check_list& checks)
 	checks.expect(rest_may_defend(50, 100, 0.4) && rest_may_defend(40, 100, 0.4) && !rest_may_defend(39, 100, 0.4) && !rest_may_defend(21, 124, 0.4),
 		"haven: resting at 21/124 HP it never stands and defends; at 40% and over it may");
 	checks.expect(escape_keys.rest_reflee_max == 3, "haven: defaults to 3 runs again from a rest in one escape");
+
+	// No waiting to regenerate (HH-0728, d-193)
+	const idle_settings idle_keys;
+	const magic_settings magic_keys;
+	checks.expect(escape_keys.rest_max_seconds == 45 && escape_keys.rest_pause_seconds == 90 && escape_keys.rest_shop_tiles == 100
+		&& idle_keys.log_seconds == 20 && magic_keys.mana_wait_max_seconds == 30,
+		"idle: defaults (a rest capped at 45 s, then a 90 s pause; a shop near within 100 tiles; an idle line from 20 s; a mana wait of 30 s)");
+	checks.expect(!rest_capped(1000, 1000 + 44999, 45) && rest_capped(1000, 1000 + 45000, 45) && rest_capped(1000, 1000 + 400000, 45),
+		"idle: a rest is capped at escape.rest_max_seconds, not before");
+	const std::vector<tile_pos> doors = {{100, 100}, {101, 100}};
+	checks.expect(shop_door_within(doors, {150, 190}, 100) && !shop_door_within(doors, {150, 201}, 100) && shop_door_within({}, {0, 0}, 100)
+		&& !shop_door_within(doors, {300, 100}, 100),
+		"idle: with no potion a shop whose door is within 100 tiles is a trip (an errand, not a rest); farther, the rest is allowed; no door known counts as near");
+	checks.expect(pause_blocks_rest(true, true) && !pause_blocks_rest(true, false) && !pause_blocks_rest(false, true),
+		"idle: the pause after a rest cap blocks a rest only when a payable shop makes a trip possible; with none the rest is allowed");
+	checks.expect(rest_cap_applies(false, false) && !rest_cap_applies(true, false) && !rest_cap_applies(false, true),
+		"idle: the rest cap never ends a logout's rest or a poisoned one (its own rules do)");
+	checks.expect(!idle_long_enough(5000, 5000 + 19999, 20) && idle_long_enough(5000, 5000 + 20000, 20) && !idle_long_enough(9000, 5000, 20),
+		"idle: a stretch logs and counts from idle.log_seconds, a shorter one never");
 	checks.expect(rest_hit_wants_run(true, 21, 124, 0.4, 0, 3, false, false) && rest_hit_wants_run(true, 21, 124, 0.4, 2, 3, false, false),
 		"loop bound: hit under the share with runs left, it runs");
 	checks.expect(!rest_hit_wants_run(true, 21, 124, 0.4, 3, 3, false, false) && !rest_hit_wants_run(true, 21, 124, 0.4, 0, 0, false, false),
@@ -2998,6 +3017,17 @@ static void check_magic_config(check_list& checks, const std::filesystem::path& 
 		&& !tuned->magic.area_spells && tuned->magic.dry_cast_hits == 9 && tuned->magic.kite_tiles == defaults.kite_tiles;
 	checks.expect(missing_ok && tuned_ok && !crossed && !bad_id && !too_fast && !too_far,
 		"magic config: missing keys keep their defaults, tuned keys are read; crossed distances, a spell id past 99, a release gap under 1100 ms or a cast distance past 8 fail the load");
+	// The idle keys (HH-0728): read, defaulted when missing, and refused out of range
+	const auto idle_tuned = load("{\"escape\": {\"rest_max_seconds\": 20, \"rest_pause_seconds\": 0, \"rest_shop_tiles\": 60}, \"idle\": {\"log_seconds\": 10}, "
+		"\"magic\": {\"mana_wait_max_seconds\": 15}}");
+	const auto idle_short_cap = load("{\"escape\": {\"rest_max_seconds\": 1}}");
+	const auto idle_zero_log = load("{\"idle\": {\"log_seconds\": 0}}");
+	const escape_settings escape_defaults;
+	const idle_settings idle_defaults;
+	checks.expect(idle_tuned && idle_tuned->escape.rest_max_seconds == 20 && idle_tuned->escape.rest_pause_seconds == 0 && idle_tuned->escape.rest_shop_tiles == 60
+		&& idle_tuned->idle.log_seconds == 10 && idle_tuned->magic.mana_wait_max_seconds == 15 && missing && missing->idle.log_seconds == idle_defaults.log_seconds
+		&& missing->escape.rest_max_seconds == escape_defaults.rest_max_seconds && !idle_short_cap && !idle_zero_log,
+		"idle config: the rest cap, pause, shop tiles, idle log and mana wait keys are read, missing ones default, a rest cap under 5 s or an idle log of 0 fails the load");
 	std::filesystem::remove(dir / "bots.json", ec);
 	std::filesystem::remove(dir, ec);
 }

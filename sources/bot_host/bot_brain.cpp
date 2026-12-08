@@ -85,6 +85,7 @@ void bot_brain::on_login()
 	m_escape_route_spot.reset();
 	m_last_errand_ms.reset();
 	m_errand_failed_ms.reset();
+	m_rest_pause_until_ms = 0;
 	m_cannot_carry_seen = 0;
 	m_next_urgent_check_ms = 0;
 	m_urgent_errand = false;
@@ -807,6 +808,17 @@ std::unique_ptr<bot_task> bot_brain::make_survival(task_context& context, bool l
 	}
 	if (wants_rest(view, limits))
 	{
+		// A rest hit its cap (HH-0728): it does not wait to regenerate again at once when a trip to a shop it can pay at is possible
+		// (within the door limit, however many tiles to its door); with none it is far from any shop and the rest below is allowed
+		const bool paused = !reached(now_ms(), m_rest_pause_until_ms);
+		const bool trip_possible = paused && heal_way_now(context.session, context.home_town, now_ms(), true) == heal_way::shop;
+		if (pause_blocks_rest(paused, trip_possible))
+		{
+			m_heal_trip = true;
+			log_decision(context, std::format("heal trip 1.00 (HP {}/{} under {:.0f}%, its rest hit {} s, no health potion)", view.hp, view.max_hp,
+				limits.rest_below_hp * 100.0, m_config.escape.rest_max_seconds));
+			return nullptr;
+		}
 		if (heal_way_now(context.session, context.home_town, now_ms()) == heal_way::shop)
 		{
 			// Hurt with no potion and a shop near: it buys one and heals there rather than wait to regenerate (HH-0727)
@@ -994,7 +1006,19 @@ std::unique_ptr<bot_task> bot_brain::make_errand(task_context& context, std::str
 	return std::make_unique<errand_task>(context, std::string(call.reason));
 }
 
-heal_way bot_brain::heal_way_now(const bot_session& session, std::string_view home_town, bot_time now) const
+bool bot_brain::note_idle(const bot_session& session, std::string_view kind, bot_time since, bot_time now)
+{
+	if (!idle_long_enough(since, now, m_config.idle.log_seconds)) return false;
+	const int seconds = static_cast<int>((now - since) / 1000);
+	++m_counters.idles;
+	m_counters.idle_seconds += seconds;
+	const navigator& nav = session.navigation();
+	hb::logger::log<hb::log_channel::brain>("{}: idle {} {} s at {} ({},{})", session.account(), kind, seconds, nav.map_name(), nav.position().x,
+		nav.position().y);
+	return true;
+}
+
+heal_way bot_brain::heal_way_now(const bot_session& session, std::string_view home_town, bot_time now, bool any_distance) const
 {
 	const survival_view view = view_of(session, false);
 	const survival_thresholds limits = thresholds();
@@ -1007,6 +1031,7 @@ heal_way bot_brain::heal_way_now(const bot_session& session, std::string_view ho
 		const std::string side = character.side();
 		const auto shops = errand_buildings(side != "none" ? std::string_view(side) : home_town, "gshop");
 		const std::string_view map = session.navigation().map_name();
+		std::string first_hop;   // the map the first door of the nearest route leads to
 		for (const std::string& shop : shops)
 		{
 			if (map == shop)
@@ -1017,8 +1042,18 @@ heal_way bot_brain::heal_way_now(const bot_session& session, std::string_view ho
 			if (const auto route = find_map_route(m_data.world(), map, shop, std::max(character.level, 1)))
 			{
 				const int count = static_cast<int>(route->size());
-				if (!doors || count < *doors) doors = count;
+				if (!doors || count < *doors)
+				{
+					doors = count;
+					first_hop = route->front();
+				}
 			}
+		}
+		// A first door farther than escape.rest_shop_tiles is no shop near (HH-0728, d-193: out in the middle of nowhere it may rest)
+		if (!any_distance && doors && *doors > 0
+			&& !shop_door_within(m_data.world().door_tiles(map, first_hop), session.navigation().position(), m_config.escape.rest_shop_tiles))
+		{
+			doors.reset();
 		}
 		const int price = cheapest_price(m_data, character, item_use::health);
 		const bool backed_off = m_errand_failed_ms && !reached(now, *m_errand_failed_ms + static_cast<bot_time>(m_config.errands.failure_backoff_minutes) * 60000);

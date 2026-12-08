@@ -386,6 +386,17 @@ static void for_each_escape_key(settings_type& s, visitor&& visit)
 	visit("rest_haven_seconds", s.rest_haven_seconds, 10, 600);
 	visit("rest_defend_min_share", s.rest_defend_min_share, 0.0, 1.0);
 	visit("rest_reflee_max", s.rest_reflee_max, 0, 10);
+	visit("rest_max_seconds", s.rest_max_seconds, 5, 600);
+	visit("rest_pause_seconds", s.rest_pause_seconds, 0, 1800);
+	visit("rest_shop_tiles", s.rest_shop_tiles, 0, 1000);
+}
+
+/// <summary>The idle keys with their ranges (d-167, HH-0728), in one place for writing, reading and checking.</summary>
+/// <tags>bots.json, idle</tags>
+template <typename settings_type, typename visitor>
+static void for_each_idle_key(settings_type& s, visitor&& visit)
+{
+	visit("log_seconds", s.log_seconds, 1, 3600);
 }
 
 /// <summary>The hazard keys with their ranges (d-167, HH-0695), in one place for writing, reading and checking.</summary>
@@ -727,6 +738,8 @@ static ordered_json to_json(const bot_config& config)
 	for_each_hunt_key(config.hunt, [&hunt](const char* name, const auto& field, auto, auto) { hunt[name] = field; });
 	ordered_json escape = ordered_json::object();
 	for_each_escape_key(config.escape, [&escape](const char* name, const auto& field, auto, auto) { escape[name] = field; });
+	ordered_json idle = ordered_json::object();
+	for_each_idle_key(config.idle, [&idle](const char* name, const auto& field, auto, auto) { idle[name] = field; });
 	ordered_json hazard = ordered_json::object();
 	for_each_hazard_key(config.hazard, [&hazard](const char* name, const auto& field, auto, auto) { hazard[name] = field; });
 	ordered_json pvp = ordered_json::object();
@@ -809,6 +822,7 @@ static ordered_json to_json(const bot_config& config)
 		{"pack", pack},
 		{"hunt", hunt},
 		{"escape", escape},
+		{"idle", idle},
 		{"hazard", hazard},
 		{"pvp", pvp},
 		{"chat", chat},
@@ -1100,6 +1114,7 @@ static bot_config from_json(const ordered_json& root)
 		config.hunt.flee_walk_max_tiles = config.pack.disengage_tiles;
 	}
 	read_section("escape", config.escape, [](auto& s, auto&& visit) { for_each_escape_key(s, visit); });
+	read_section("idle", config.idle, [](auto& s, auto&& visit) { for_each_idle_key(s, visit); });
 	read_section("hazard", config.hazard, [](auto& s, auto&& visit) { for_each_hazard_key(s, visit); });
 	read_section("pvp", config.pvp, [](auto& s, auto&& visit) { for_each_pvp_key(s, visit); });
 	if (config.pvp.misjudge_mild > config.pvp.misjudge_gross) bad += std::format("{}pvp.misjudge_mild is above misjudge_gross", bad.empty() ? "" : "; ");

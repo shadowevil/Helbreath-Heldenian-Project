@@ -56,6 +56,8 @@ struct hunt_counters
 	int casts_interrupted = 0;
 	int casts_refused = 0;    // precasts refused or unanswered
 	int spells_learned = 0;
+	int idles = 0;            // rests and mana waits that lasted idle.log_seconds or more (HH-0728)
+	int idle_seconds = 0;     // their total
 };
 
 /// <summary>A bot's brain: lives as long as the run, across its sessions; the scheduler asks it for the next task.</summary>
@@ -197,12 +199,18 @@ public:
 	survival_guard& survival() { return m_survival; }
 	void note_recall() { ++m_counters.recalls; }
 	void note_rest() { ++m_counters.rests; }
+	/// <summary>A rest hit escape.rest_max_seconds (HH-0728): no rest starts for escape.rest_pause_seconds, so the planner restocks or hunts on.</summary>
+	void note_rest_capped(bot_time now) { m_rest_pause_until_ms = now + static_cast<bot_time>(m_config.escape.rest_pause_seconds) * 1000; }
+	/// <summary>An idle stretch of kind (rest, mana) that ran from since to now (HH-0728, d-193): when it lasted idle.log_seconds or more it
+	/// logs one "idle kind seconds s at map (x,y)" line and counts in the idle counters; true when it did.</summary>
+	bool note_idle(const bot_session& session, std::string_view kind, bot_time since, bot_time now);
 	/// <summary>Whether an urgent errand is due (HH-0667: the bag full, the weapon broken with no spare, starving), checked once every
 	/// errands.urgent_check_seconds: a hunt is asked to stop for it between fights. Never for a bot with no errand town.</summary>
 	bool errand_urgent(const bot_session& session, std::string_view home_town, bot_time now);
 	/// <summary>How a hurt bot out of a fight heals now (HH-0727, heal_way_for): the doors to its town's general shop by find_map_route,
-	/// whether it can pay for a potion and no errand failed within errands.failure_backoff_minutes.</summary>
-	heal_way heal_way_now(const bot_session& session, std::string_view home_town, bot_time now) const;
+	/// whether it can pay for a potion and no errand failed within errands.failure_backoff_minutes. Unless any_distance, a shop whose first
+	/// door is farther than escape.rest_shop_tiles from the bot is no shop near (HH-0728: out in the middle of nowhere it may rest).</summary>
+	heal_way heal_way_now(const bot_session& session, std::string_view home_town, bot_time now, bool any_distance = false) const;
 	/// <summary>An errand ended (errand_task): its totals counted this session and in the brain file, which is saved; a failure backs
 	/// off errands for errands.failure_backoff_minutes.</summary>
 	void note_errand(bool ok, const errand_totals& totals, const bot_session& session, bot_time now);
@@ -383,6 +391,7 @@ private:
 	int m_cannot_carry_seen = 0;                  // the session's CannotCarryMoreItem count when the last errand ended
 	bot_time m_next_urgent_check_ms = 0;
 	bool m_urgent_errand = false;
+	bot_time m_rest_pause_until_ms = 0;   // a rest hit escape.rest_max_seconds (HH-0728): no rest starts before this
 	bool m_heal_trip = false;   // make_survival chose a trip to the shop to heal (HH-0727): make_errand starts it
 	bool m_food_run_failed = false;   // the last errand left it starving with no food bought (errand_state::food_run_failed)
 

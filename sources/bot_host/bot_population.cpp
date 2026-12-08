@@ -135,7 +135,7 @@ bot_population::bot_population(const session_context& context, const std::filesy
 		"items,items_left,courtesy_skips,swings,pickups,too_fast,combat_mode,bag_used,citizen,points_unspent,stats,"
 		"hp,max_hp,hunger,poisoned,potions,food,cures,escapes,recalls,rests,deaths_remembered,"
 		"errands,errands_failed,sold_gold,spent_gold,banked_gold,bank_gold,weapon,weapon_durability,"
-		"spot,spot_exp_per_hour,spot_measured_exp_per_hour,spot_hours,spot_visits\n";
+		"spot,spot_exp_per_hour,spot_measured_exp_per_hour,spot_hours,spot_visits,idles,idle_s\n";
 	m_started_ms = now_ms();
 	m_next_progress_ms = m_started_ms + progress_interval_ms;
 	m_next_csv_ms = m_started_ms;
@@ -771,7 +771,8 @@ void bot_population::write_progress_rows(bot_time now)
 		const bot_brain::spot_view& spot = agent->brain->current_spot();
 		std::string spot_key = spot.key.empty() ? "none" : spot.key;
 		std::ranges::replace(spot_key, ',', ' ');
-		m_progress << std::format(",{},{:.0f},{:.0f},{:.2f},{}\n", spot_key, spot.estimate, spot.learned_exp_per_hour, spot.learned_hours, spot.visits);
+		m_progress << std::format(",{},{:.0f},{:.0f},{:.2f},{},{},{}\n", spot_key, spot.estimate, spot.learned_exp_per_hour, spot.learned_hours, spot.visits,
+			hunt.idles, hunt.idle_seconds);
 	}
 	m_progress.flush();
 }

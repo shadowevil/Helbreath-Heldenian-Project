@@ -245,6 +245,29 @@ enum class heal_way : std::uint8_t
 /// <tags>survival, rest, shop</tags>
 heal_way heal_way_for(const survival_view& view, const survival_thresholds& limits, std::optional<int> shop_doors, int max_doors, bool can_buy);
 
+/// <summary>Whether a shop is near enough to go to rather than rest (HH-0728, d-193: a rest to wait is for a bot out in the middle of
+/// nowhere): a door of door_tiles (the tiles on its map that lead toward the shop) lies within max_tiles of from by tiles in a line
+/// (Chebyshev). No door tile known counts as near, as before.</summary>
+/// <tags>survival, rest, shop</tags>
+bool shop_door_within(const std::vector<tile_pos>& door_tiles, tile_pos from, int max_tiles);
+
+/// <summary>Whether the rest cap ends a rest: never a logout's, never a poisoned one (it ends by its own rules, HH-0727; HH-0728 review).</summary>
+/// <tags>survival, rest</tags>
+bool rest_cap_applies(bool logout_rest, bool poisoned);
+
+/// <summary>Whether the pause after a rest cap stops a rest from starting: only when a heal trip is possible (a shop it can pay at); with
+/// none it is out in the middle of nowhere and may rest (HH-0728 review, d-193).</summary>
+/// <tags>survival, rest</tags>
+bool pause_blocks_rest(bool paused, bool trip_possible);
+
+/// <summary>Whether a rest that began at rest_started_ms has run its max_seconds (escape.rest_max_seconds, HH-0728).</summary>
+/// <tags>survival, rest</tags>
+bool rest_capped(bot_time rest_started_ms, bot_time now, int max_seconds);
+
+/// <summary>Whether an idle stretch from since_ms to now lasted log_seconds or more (idle.log_seconds, HH-0728): it is logged and counted.</summary>
+/// <tags>survival, idle</tags>
+bool idle_long_enough(bot_time since_ms, bot_time now, int log_seconds);
+
 /// <summary>The HP share at which an escape's or a poisoned rest ends, so the hunt resumes (HH-0727): the rest line when it holds
 /// potions (it drinks up to it), else the rest line plus resume_margin; never above rest_until_hp.</summary>
 /// <tags>survival, rest</tags>

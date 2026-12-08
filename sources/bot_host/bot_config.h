@@ -307,7 +307,7 @@ struct magic_settings
 	int melee_below_casts = 1;             // it takes its weapon out when its MP holds fewer casts of its cheapest attack spell (no mana potion)
 	// The hands (HH-0687, bot_magic.h caster_hands): empty or a cast-allowing wand; a melee weapon only in a fight out of mana
 	bool wait_for_mana = true;             // out of mana with no mana potion, it waits for its MP between fights rather than pull with a weapon
-	int mana_wait_max_seconds = 120;       // after waiting this long it hunts with its weapon anyway (0: never waits)
+	int mana_wait_max_seconds = 30;        // after waiting this long it hunts with its weapon anyway (0: never waits)
 	int loadout_check_ms = 3000;           // how often its hands are set outside a fight (a melee weapon put away, its wand taken out)
 	int melee_linger_seconds = 30;         // a slip (HH-0688) keeps the melee weapon in hand this long after its MP came back
 	double spot_mana_cover = 0.5;          // a spot's kind counts for a caster when its full MP and mana potions pay this share of the kill
@@ -536,6 +536,18 @@ struct escape_settings
 	double rest_defend_min_share = 0.4;   // resting under this share of the maximum HP, a monster hitting it is run from again (a fresh set of
 	                                      // flight legs), never fought (0..1)
 	int rest_reflee_max = 3;              // such runs in one escape; after them (or with no leg to run) the defence answers as before (0..10)
+	// No waiting to regenerate (HH-0728, d-193): a rest is for a bot far from any shop, and never a long one
+	int rest_max_seconds = 45;            // a rest (an escape's or a plain one) ends after this long; the planner picks its next task (5..600)
+	int rest_pause_seconds = 90;          // after such a cap no rest starts for this long: it restocks (no health potion, a shop to buy at) or hunts on (0..1800)
+	int rest_shop_tiles = 100;            // with no health potion, a shop whose first door is within this many tiles is a trip, not a rest (0..1000)
+};
+
+/// <summary>Idle accounting (HH-0728, d-193): a bot sitting still longer than a player would is logged and counted. A key outside its range
+/// fails the load.</summary>
+/// <tags>bots.json, idle, report</tags>
+struct idle_settings
+{
+	int log_seconds = 20;                 // a rest or mana wait at least this long logs one "idle" line and counts (1..3600)
 };
 
 /// <summary>Hostile units it will not fight (HH-0695): a war unit or guard of the other town (of any town once it is a criminal) is a
@@ -882,6 +894,7 @@ struct bot_config
 	pack_settings pack;
 	hunt_settings hunt;
 	escape_settings escape;
+	idle_settings idle;
 	hazard_settings hazard;
 	pvp_settings pvp;
 	chat_settings chat;

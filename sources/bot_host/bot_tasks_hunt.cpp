@@ -989,6 +989,7 @@ bool hunt_task::waits_for_mana(task_context& context, bot_time now)
 	bot_session& session = context.session;
 	if (m_defend || !magic.wait_for_mana || !context.brain.out_of_mana(session, now))
 	{
+		if (m_mana_wait_since_ms && !m_mana_wait_over) context.brain.note_idle(session, "mana", *m_mana_wait_since_ms, now);   // a cap's end counted it
 		m_mana_wait_since_ms.reset();
 		m_mana_wait_over = false;
 		return false;
@@ -1004,6 +1005,7 @@ bool hunt_task::waits_for_mana(task_context& context, bot_time now)
 	if (m_mana_wait_over) return false;
 	if (!reached(now, *m_mana_wait_since_ms + static_cast<bot_time>(magic.mana_wait_max_seconds) * 1000)) return true;
 	m_mana_wait_over = true;
+	context.brain.note_idle(session, "mana", *m_mana_wait_since_ms, now);
 	hb::logger::log<hb::log_channel::brain>("{}: waited {} s for its mana at {}/{} MP; hunts with its weapon until it is back", session.account(),
 		magic.mana_wait_max_seconds, character.mp, character.max_mp);
 	return false;

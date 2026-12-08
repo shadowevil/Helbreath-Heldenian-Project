@@ -753,6 +753,13 @@ void survival_task::update_rest(task_context& context, bot_time now)
 		finish(context, now, "rested");
 		return;
 	}
+	// No waiting to regenerate for long (HH-0728, d-193): it gets up and the planner picks its next task (a restock, else the hunt)
+	if (rest_cap_applies(m_mode == mode::logout_rest, session.character().poisoned) && rest_capped(*m_rest_started_ms, now, context.config.escape.rest_max_seconds))
+	{
+		context.brain.note_rest_capped(now);
+		finish(context, now, "rest cap");
+		return;
+	}
 	const bot_time limit = m_mode == mode::logout_rest ? logout_rest_limit_ms : rest_limit_ms;
 	if (reached(now, *m_rest_started_ms + limit))
 	{
@@ -837,6 +844,7 @@ void survival_task::finish(task_context& context, bot_time now, std::string_view
 {
 	m_caster.abandon(context.session);
 	const bot_session& session = context.session;
+	if (m_rest_started_ms) context.brain.note_idle(session, "rest", *m_rest_started_ms, now);
 	think(thought_kind::escape, session.account(), std::format("{} over after {:.0f} s: {} ({} HP{}{}{})", name(), (now - m_started_ms) / 1000.0,
 		why, session.hp(), m_phase == phase::rest ? std::format(", from {}", m_hp_at_rest) : std::string(),
 		m_mode == mode::escape ? std::format(", {} flight legs ({} walked), boxed in {} times", m_flee_legs, m_legs_walked, m_break_outs)

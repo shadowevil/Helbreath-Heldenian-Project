@@ -15,6 +15,7 @@
 #include "log.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <format>
 #include <limits>
 
@@ -290,6 +291,32 @@ heal_way heal_way_for(const survival_view& view, const survival_thresholds& limi
 	if (limits.drink_to_rest && view.health_items > 0) return heal_way::drink;
 	if (can_buy && shop_doors && *shop_doors <= max_doors) return heal_way::shop;
 	return heal_way::rest;
+}
+
+bool shop_door_within(const std::vector<tile_pos>& door_tiles, tile_pos from, int max_tiles)
+{
+	if (door_tiles.empty()) return true;
+	return std::ranges::any_of(door_tiles, [&](tile_pos door) { return std::max(std::abs(door.x - from.x), std::abs(door.y - from.y)) <= max_tiles; });
+}
+
+bool rest_cap_applies(bool logout_rest, bool poisoned)
+{
+	return !logout_rest && !poisoned;
+}
+
+bool pause_blocks_rest(bool paused, bool trip_possible)
+{
+	return paused && trip_possible;
+}
+
+bool rest_capped(bot_time rest_started_ms, bot_time now, int max_seconds)
+{
+	return reached(now, rest_started_ms + static_cast<bot_time>(max_seconds) * 1000);
+}
+
+bool idle_long_enough(bot_time since_ms, bot_time now, int log_seconds)
+{
+	return now >= since_ms && now - since_ms >= static_cast<bot_time>(log_seconds) * 1000;
 }
 
 double resume_share(const survival_view& view, const survival_thresholds& limits)
