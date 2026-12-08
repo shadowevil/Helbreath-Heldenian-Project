@@ -399,7 +399,7 @@ void bot_brain::update_hazards(bot_session& session, bot_time now)
 		{
 			// One read of its zone while it stays in view: a slip reads it short (HH-0688)
 			const wits wit = mind();
-			const int judged = judged_radius(radius, std::min(info->attack_range + 1, radius), wit, m_random);
+			const int judged = judged_radius(radius, std::min(info->attack_range + 1, radius), wit, m_random, m_config.hazard.reach_slip_mild);
 			if (judged != radius) wit.note(m_knowledge.account(), "hazard", std::format("reads the zone of {} ({}) as {} tiles, not {}", info->name, npc->id, judged, radius));
 			think(thought_kind::hazard, m_knowledge.account(), std::format("sees {} ({}) at ({},{}), hostile: keeps {} tiles off", info->name, npc->id,
 				npc->tile.x, npc->tile.y, judged), hb::logger::level::debug);
@@ -543,7 +543,7 @@ void bot_brain::update_burst(const bot_session& session, int threat, bot_time no
 		// One read of a burst as it starts: a slip sees three quarters of it (a bright bot) down to none (a new player)
 		m_burst_episode = true;
 		const wits wit = mind();
-		m_burst_seen = wit.slips(m_random) ? wit.grow(0.75, 0.0) : 1.0;
+		m_burst_seen = wit.slips(m_random) ? wit.grow(rules.burst_slip_mild, rules.burst_slip_gross) : 1.0;
 		if (m_burst_seen < 1.0)
 		{
 			wit.note(m_knowledge.account(), "burst", std::format("reads a burst of {} HP in {} ms as {:.0f}% of it", m_burst.window_damage,

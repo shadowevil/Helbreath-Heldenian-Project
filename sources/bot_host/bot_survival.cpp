@@ -655,7 +655,7 @@ void survival_guard::update(bot_session& session, const game_data& data, const p
 		m_hold_hp = 0;
 		if (mind.slips(random))
 		{
-			const bot_time late = static_cast<bot_time>(calm_reaction() * mind.grow(1.0, 3.0));
+			const bot_time late = static_cast<bot_time>(calm_reaction() * mind.grow(escape.late_use_slip_mild, escape.late_use_slip_gross));
 			m_act_at_ms += late;
 			if (*wanted == item_use::health) m_hold_hp = potion_hold_hp(limits, view.max_hp, mind);
 			mind.note(session.account(), "late_use", std::format("{} {} ms late at hp {}/{} mp {}/{}{}", item_use_name(*wanted), late, view.hp,

@@ -88,6 +88,10 @@ struct wander_settings
 	int detour_max_degrees = 135;        // ... to this (0..180, not below the minimum), drawn per wrong turn
 	double detour_left_chance = 0.5;     // to the left with this chance, else to the right (0..1)
 	int detour_tries = 8;                // waypoints drawn before the wrong turn is given up (1..100)
+	// HH-0754, the wrong turn's size (d-167): a slip strays wrong_turn_slip_mild (a bright bot) up to wrong_turn_slip_gross (a new player)
+	// times leg_max_tiles (wits::grow)
+	double wrong_turn_slip_mild = 1.0;   // (0..5)
+	double wrong_turn_slip_gross = 2.0;  // (0..5)
 };
 
 /// <summary>Joining a town (HH-0655 will request it): never below min_level (2.20 Game.cpp RequestCivilRightHandler: level 5).</summary>
@@ -263,6 +267,10 @@ struct errand_settings
 	double score_starving = 0.9;
 	int food_hunger_target = 50;           // food bought on top of the target to bring hunger up to this (it eats them as it shops)
 	int supply_keep_gold = 20;             // supplies past one of each kind never spend the last of this much gold
+	// HH-0754, the restock slip's size (d-167): a slip buys this share fewer health potions, restock_slip_mild (a bright bot) to
+	// restock_slip_gross (a new player)
+	double restock_slip_mild = 0.0;        // (0..1)
+	double restock_slip_gross = 0.5;       // (0..1)
 	loot_settings loot;                    // errands.loot (HH-0734)
 };
 
@@ -385,6 +393,10 @@ struct magic_settings
 	int pit_slip_gap_tiles_max = 2;        // (1..5) a short-gap slip leaves the gap up to this many tiles short (never under 2 tiles)
 	double pit_slip_bail_mild = 0.25;      // (0..1) a late-bail slip's share of the way from pit_bail_hp_share to pit_bail_floor_share, mildest ...
 	double pit_slip_bail_gross = 1.0;      // (0..1) ... and grossest (wits::grow between them by the mistake size)
+	// HH-0754, the melee linger's size (d-167): a slip keeps the weapon melee_linger_seconds times melee_linger_slip_mild (a bright bot)
+	// up to melee_linger_slip_gross (a new player)
+	double melee_linger_slip_mild = 1.0;   // (0..10)
+	double melee_linger_slip_gross = 3.0;  // (0..10)
 };
 
 /// <summary>Travel and hunting-spot choice (HH-0669, d-167): the spot catalogue, the exp-per-hour estimate it learns, danger and
@@ -518,6 +530,12 @@ struct pack_settings
 	// fights the attacker with the least HP left to open one. A late walk-out (a slip) waits as a late back-off does
 	int box_in_free_sides = 2;               // free sides at or below which it walks out (0..7; 0: only a closed ring is acted on)
 	int box_in_min_adjacent = 3;             // ... with this many attackers next to it or more (1..8)
+	// HH-0754, the late back-off's and late walk-out's sizes (d-167): each waits back_off_cooldown_ms times its mild (a bright bot) up to its
+	// gross (a new player)
+	double back_off_slip_mild = 0.5;         // (0..5)
+	double back_off_slip_gross = 2.0;        // (0..5)
+	double box_in_slip_mild = 0.5;           // (0..5)
+	double box_in_slip_gross = 2.0;          // (0..5)
 	// Leaves and boxes (HH-0736): a monster it just left is not taken again while a fresh one stands next to it, and a monster that
 	// hits it is not answered for this long after a leave unless nothing else stands next to it. Boxed in with no side opening, it
 	// reads a recall scroll
@@ -552,8 +570,9 @@ struct hunt_settings
 	int flee_walk_max_tiles = 16;         // a walk away from what hits it (or from a pack) takes a spot tile at most this far from the bot,
 	                                      // else a tile round it its walk's own distance + 3 off (10..100; raised to pack.disengage_tiles
 	                                      // at load when below it)
-	int chaser_late_ms = 2000;            // a slip answers a chaser while the hunt wraps up this much late, times 0.5..2 (0..2500: at most
-	                                      // 5 s late)
+	int chaser_late_ms = 2000;            // a slip answers a chaser while the hunt wraps up this much late, times chaser_slip_mild..gross (0..2500)
+	double chaser_slip_mild = 0.5;        // (0..5) HH-0754: the late answer's size for a bright bot ...
+	double chaser_slip_gross = 2.0;       // (0..5) ... and for a new player
 	// Hitters it cannot beat (HH-0703): see bot_tasks_hunt.h's Hitters remark
 	int defend_retreat_tiles = 10;        // a walk away from what hits it while not fighting ends at least this far from it, and past its
 	                                      // target search range (6..30)
@@ -570,6 +589,12 @@ struct hunt_settings
 	int contest_tiles = 2;                // prey with another player this near it, and no farther from it than the bot, is passed over (0..6; 0 off)
 	int crowd_players = 4;                // a roam tile with this many other players or more within crowd_radius_tiles is passed over (1..50)
 	int crowd_radius_tiles = 6;           // (1..20); the same radius counts the players about the spot for travel.crowd_spot_players
+	// HH-0754, the dawdle after a kill (d-167): a slip stands dawdle_min_ms..dawdle_max_ms at its pause_scale, times dawdle_slip_mild (a
+	// bright bot) up to dawdle_slip_gross (a new player)
+	int dawdle_min_ms = 1000;             // (0..60000, not above dawdle_max_ms)
+	int dawdle_max_ms = 5000;             // (0..60000)
+	double dawdle_slip_mild = 0.5;        // (0..5)
+	double dawdle_slip_gross = 2.0;       // (0..5)
 };
 
 /// <summary>The escape (HH-0693): how long an NPC's swing at the bot's own tile, from any range, marks it as an attacker. That attacker
@@ -598,6 +623,12 @@ struct escape_settings
 	int burst_window_ms = 2000;           // the damage taken within this long is measured; read as at least one round (500..10000)
 	double burst_min_share = 0.2;         // a burst: HP lost within the window at least this share of the maximum (0.01..1)
 	int burst_min_hits = 3;               // hits within the window before the measured rate replaces the threat prior (1..16)
+	// HH-0754, the slips' sizes (d-167): a misread burst is seen as this share of it, burst_slip_mild (a bright bot) to burst_slip_gross
+	// (a new player); a late potion or cure waits one more reaction time times late_use_slip_mild up to late_use_slip_gross
+	double burst_slip_mild = 0.75;        // (0..1)
+	double burst_slip_gross = 0.0;        // (0..1)
+	double late_use_slip_mild = 1.0;      // (0..10)
+	double late_use_slip_gross = 3.0;     // (0..10)
 	double burst_threat_weight = 0.5;     // the prior's share of the best hits next to it and hitting it (0..2)
 	double burst_closing_weight = 0.25;   // ... and of the best hits of monsters closing in (0..2)
 	int cast_hit_radius_tiles = 1;        // a monster's spell landing this near the bot hits it (HH-0703: world_view::on_npc_cast; the bot may
@@ -678,6 +709,9 @@ struct hazard_settings
 	int step_aside_cooldown_ms = 10000;    // a task other than a hunt is dropped to step aside at most this often (1000..120000)
 	int through_zone_refusal_ms = 30000;   // a walk stepped aside from on a path through a zone (no way round) is refused this long (1000..600000)
 	int max_door_waits = 30;               // doors held by a hostile unit in a row (2 s apart) before a trip fails (1..600)
+	// HH-0754, the misjudged zone (d-167): a slip reads a monster's zone reach_slip_mild tiles short (a bright bot) up to the most it can
+	// (a new player: down to the unit's attack range + 1, the zone's floor)
+	double reach_slip_mild = 1.0;          // (0..10)
 };
 
 /// <summary>PvP (HH-0672, d-168: bots pick their fights as players do): when a bot starts a fight with a player, answers one or runs, and

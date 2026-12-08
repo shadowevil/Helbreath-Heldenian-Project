@@ -620,7 +620,8 @@ void navigator::take_wrong_turn(std::vector<tile_pos>& steps, const tile_filter&
 {
 	// Off by detour_min..max_tiles for a bright bot; a new player strays up to twice as far (its mistake size)
 	const int low = std::max(m_settings.detour_min_tiles, 1);
-	const int high = static_cast<int>(std::lround(std::max(m_settings.detour_max_tiles, low) * m_mind.grow(1.0, 2.0)));
+	const double size = m_mind.grow(m_settings.detour_slip_mild, m_settings.detour_slip_gross);
+	const int high = static_cast<int>(std::lround(std::max(m_settings.detour_max_tiles, low) * size));
 	const int length = std::uniform_int_distribution<int>(low, std::max(high, low))(m_mistake_random);
 	// Never by a door's source tile, nor by a tile the caller avoids (a hunt's danger zones)
 	const std::vector<teleport_row>& doors = m_world.world.teleports_from(m_map_name);

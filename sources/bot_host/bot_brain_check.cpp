@@ -864,7 +864,7 @@ static void check_hazards(check_list& checks, const game_data& data, const bot_c
 	const int reach_floor = yw_aresden->attack_range + 1;
 	std::mt19937 bright_random(5);
 	const std::mt19937 bright_before = bright_random;
-	const bool bright_ok = judged_radius(war_reach, reach_floor, wits{1.0, config.brain.intelligence}, bright_random) == war_reach
+	const bool bright_ok = judged_radius(war_reach, reach_floor, wits{1.0, config.brain.intelligence}, bright_random, config.hazard.reach_slip_mild) == war_reach
 		&& bright_random == bright_before;
 	std::mt19937 newbie_random(9);
 	const wits newbie{0.0, config.brain.intelligence};
@@ -872,7 +872,7 @@ static void check_hazards(check_list& checks, const game_data& data, const bot_c
 	int short_reads = 0;
 	for (int trial = 0; trial < 400; ++trial)
 	{
-		const int judged = judged_radius(war_reach, reach_floor, newbie, newbie_random);
+		const int judged = judged_radius(war_reach, reach_floor, newbie, newbie_random, config.hazard.reach_slip_mild);
 		shortest = std::min(shortest, judged);
 		short_reads += judged < war_reach ? 1 : 0;
 	}
@@ -4019,6 +4019,30 @@ static void check_magic_config(check_list& checks, const std::filesystem::path& 
 		&& !slip_gross_bad && !slip_crossed,
 		"magic config (HH-0748 step 8): pit_bail_floor_share (0.2) and the slip sizes (stack 2, gap 2 tiles, late bail 0.25..1.0 of the way) are "
 		"read, defaulted when missing, and refused out of range or with the mild late bail above the gross");
+	// HH-0754: every other slip size is a key (d-167), defaulted to the old literal, read, and refused out of its range
+	const auto sizes_tuned = load("{\"wander\": {\"wrong_turn_slip_mild\": 0.5, \"wrong_turn_slip_gross\": 3.0}, \"errands\": {\"restock_slip_mild\": 0.1, "
+		"\"restock_slip_gross\": 0.9}, \"magic\": {\"melee_linger_slip_mild\": 2.0, \"melee_linger_slip_gross\": 4.0}, \"pack\": {\"back_off_slip_mild\": 1.0, "
+		"\"back_off_slip_gross\": 3.0, \"box_in_slip_mild\": 0.25, \"box_in_slip_gross\": 1.5}, \"hunt\": {\"chaser_slip_mild\": 1.0, \"chaser_slip_gross\": 4.0, "
+		"\"dawdle_min_ms\": 500, \"dawdle_max_ms\": 8000, \"dawdle_slip_mild\": 1.0, \"dawdle_slip_gross\": 3.0}, \"escape\": {\"burst_slip_mild\": 0.5, "
+		"\"burst_slip_gross\": 0.25, \"late_use_slip_mild\": 2.0, \"late_use_slip_gross\": 5.0}, \"hazard\": {\"reach_slip_mild\": 2.0}}");
+	const bool sizes_bad = load("{\"wander\": {\"wrong_turn_slip_gross\": 5.5}}") || load("{\"errands\": {\"restock_slip_gross\": 1.5}}")
+		|| load("{\"magic\": {\"melee_linger_slip_mild\": -1.0}}") || load("{\"pack\": {\"back_off_slip_gross\": 6.0}}") || load("{\"pack\": {\"box_in_slip_mild\": -0.5}}")
+		|| load("{\"hunt\": {\"chaser_slip_gross\": 5.5}}") || load("{\"hunt\": {\"dawdle_max_ms\": 60001}}") || load("{\"hunt\": {\"dawdle_min_ms\": 6000, \"dawdle_max_ms\": 5000}}")
+		|| load("{\"hunt\": {\"dawdle_slip_mild\": -0.1}}") || load("{\"escape\": {\"burst_slip_mild\": 1.5}}") || load("{\"escape\": {\"late_use_slip_gross\": 11.0}}")
+		|| load("{\"hazard\": {\"reach_slip_mild\": 10.5}}");
+	checks.expect(missing && missing->wander.wrong_turn_slip_mild == 1.0 && missing->wander.wrong_turn_slip_gross == 2.0 && missing->errands.restock_slip_mild == 0.0
+		&& missing->errands.restock_slip_gross == 0.5 && missing->magic.melee_linger_slip_mild == 1.0 && missing->magic.melee_linger_slip_gross == 3.0
+		&& missing->pack.back_off_slip_mild == 0.5 && missing->pack.back_off_slip_gross == 2.0 && missing->pack.box_in_slip_mild == 0.5
+		&& missing->pack.box_in_slip_gross == 2.0 && missing->hunt.chaser_slip_mild == 0.5 && missing->hunt.chaser_slip_gross == 2.0
+		&& missing->hunt.dawdle_min_ms == 1000 && missing->hunt.dawdle_max_ms == 5000 && missing->hunt.dawdle_slip_mild == 0.5
+		&& missing->hunt.dawdle_slip_gross == 2.0 && missing->escape.burst_slip_mild == 0.75 && missing->escape.burst_slip_gross == 0.0
+		&& missing->escape.late_use_slip_mild == 1.0 && missing->escape.late_use_slip_gross == 3.0 && missing->hazard.reach_slip_mild == 1.0
+		&& sizes_tuned && sizes_tuned->wander.wrong_turn_slip_gross == 3.0 && sizes_tuned->errands.restock_slip_mild == 0.1
+		&& sizes_tuned->magic.melee_linger_slip_gross == 4.0 && sizes_tuned->pack.back_off_slip_mild == 1.0 && sizes_tuned->pack.box_in_slip_gross == 1.5
+		&& sizes_tuned->hunt.chaser_slip_gross == 4.0 && sizes_tuned->hunt.dawdle_min_ms == 500 && sizes_tuned->hunt.dawdle_max_ms == 8000
+		&& sizes_tuned->escape.burst_slip_mild == 0.5 && sizes_tuned->escape.late_use_slip_gross == 5.0 && sizes_tuned->hazard.reach_slip_mild == 2.0 && !sizes_bad,
+		"slip sizes config (HH-0754): the wrong turn, restock, melee linger, back-off, box-in, chaser, dawdle, burst, late use and zone reach sizes "
+		"are read, defaulted to their old literals when missing, and refused out of range or with dawdle_min_ms above dawdle_max_ms");
 	const bool hands_ok = hands && !hands->magic.wait_for_mana && hands->magic.melee_linger_seconds == 5 && hands->magic.spot_mana_cover == 0.5
 		&& hands->magic.loadout_check_ms == defaults.loadout_check_ms && !too_eager && !over_cover;
 	checks.expect(hands_ok, "magic config (HH-0687): the hands keys are read, a loadout check under 500 ms or a mana cover past 1 fails the load");

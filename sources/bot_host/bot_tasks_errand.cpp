@@ -814,7 +814,7 @@ errand_task::step errand_task::act_shop(task_context& context, bot_time now)
 			{
 				forgot += std::format("{}the {}s", forgot.empty() ? "" : ", ", item_use_name(kind));
 			}
-			const int fewer = short_health(m_queue, wit.grow(0.0, 0.5));
+			const int fewer = short_health(m_queue, wit.grow(settings.restock_slip_mild, settings.restock_slip_gross));
 			if (!forgot.empty() || fewer > 0)
 			{
 				wit.note(session.account(), "restock", std::format("forgets {}; {} fewer health potions", forgot.empty() ? "nothing" : forgot, fewer));

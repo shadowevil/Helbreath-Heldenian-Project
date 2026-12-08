@@ -96,6 +96,8 @@ static navigator_settings navigator_settings_from(const bot_config& config)
 	navigator_settings settings;
 	settings.detour_min_tiles = config.wander.leg_min_tiles;   // a wrong turn goes a wander leg's worth off the way (HH-0688)
 	settings.detour_max_tiles = config.wander.leg_max_tiles;
+	settings.detour_slip_mild = config.wander.wrong_turn_slip_mild;
+	settings.detour_slip_gross = config.wander.wrong_turn_slip_gross;
 	settings.detour = {static_cast<double>(config.wander.detour_min_degrees), static_cast<double>(config.wander.detour_max_degrees),
 		config.wander.detour_left_chance, config.wander.detour_tries};
 	settings.step_interval_ms = movement.step_interval_ms;

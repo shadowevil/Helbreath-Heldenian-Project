@@ -86,6 +86,8 @@ struct navigator_settings
 	int no_path_tries = 15;
 	int detour_min_tiles = 6;    // HH-0688: how far off its way a wrong turn takes it, wander.leg_min_tiles .. leg_max_tiles (a wander
 	int detour_max_tiles = 25;   // leg's worth); only a walk longer than detour_max_tiles takes one
+	double detour_slip_mild = 1.0;    // HH-0754: a slip strays up to detour_max_tiles times this for a bright bot ...
+	double detour_slip_gross = 2.0;   // ... and times this for a new player (wander.wrong_turn_slip_mild, _gross)
 	detour_shape detour;
 };
 

@@ -641,10 +641,10 @@ bool refuses_after_step_aside(const std::vector<hazard_zone>& zones, tile_pos se
 	return std::any_of(out, ahead.end(), inside);
 }
 
-int judged_radius(int radius, int floor, const wits& mind, std::mt19937& random)
+int judged_radius(int radius, int floor, const wits& mind, std::mt19937& random, double mild)
 {
 	if (radius <= floor || !mind.slips(random)) return radius;
-	return radius - static_cast<int>(std::lround(mind.grow(1.0, static_cast<double>(radius - floor))));
+	return std::max(radius - static_cast<int>(std::lround(mind.grow(mild, static_cast<double>(radius - floor)))), floor);
 }
 
 std::string home_farm_of(std::string_view town)

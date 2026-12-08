@@ -757,7 +757,9 @@ void hunt_task::notice_chaser(task_context& context, bot_time now)
 	// One decision a wrap-up: a slip turns late (d-182; intelligence 1 draws nothing)
 	m_chaser_noticed_ms = now;
 	const wits wit = context.brain.mind();
-	m_chaser_late_ms = wit.slips(context.random) ? static_cast<bot_time>(context.config.hunt.chaser_late_ms * wit.grow(0.5, 2.0)) : 0;
+	const hunt_settings& hunt = context.config.hunt;
+	const double late_size = wit.grow(hunt.chaser_slip_mild, hunt.chaser_slip_gross);
+	m_chaser_late_ms = wit.slips(context.random) ? static_cast<bot_time>(hunt.chaser_late_ms * late_size) : 0;
 	const navigator& nav = session.navigation();
 	think(thought_kind::fight, session.account(), std::format("hit at {}/{} HP while the hunt wraps up ({}); answers what hits it when it can "
 		"beat it{}", session.hp(), session.character().max_hp, nav.status() == task_status::running ? "walking" : "standing",
@@ -1991,7 +1993,8 @@ bool hunt_task::check_back_off(task_context& context, const std::vector<pack_npc
 	if (!m_crowded_since_ms)
 	{
 		m_crowded_since_ms = now;
-		m_back_off_wait_ms = wit.slips(context.random) ? static_cast<bot_time>(rules.back_off_cooldown_ms * wit.grow(0.5, 2.0)) : 0;
+		const double wait_size = wit.grow(rules.back_off_slip_mild, rules.back_off_slip_gross);
+		m_back_off_wait_ms = wit.slips(context.random) ? static_cast<bot_time>(rules.back_off_cooldown_ms * wait_size) : 0;
 		if (m_back_off_wait_ms > 0)
 		{
 			wit.note(session.account(), "back_off", std::format("waits {} ms with {} attackers next to it", m_back_off_wait_ms, threat.adjacent));
@@ -2058,10 +2061,11 @@ bool hunt_task::check_box_in(task_context& context, bot_time now)
 	const bot_session& session = context.session;
 	if (!m_box_since_ms)
 	{
-		// One decision an episode: a slip walks out late, as a late back-off waits (HH-0688 sizes; d-182, no key of its own)
+		// One decision an episode: a slip walks out late, as a late back-off waits (HH-0688; sizes pack.box_in_slip_mild and _gross)
 		m_box_since_ms = now;
 		const wits wit = context.brain.mind();
-		m_box_wait_ms = risk && wit.slips(context.random) ? static_cast<bot_time>(rules.back_off_cooldown_ms * wit.grow(0.5, 2.0)) : 0;
+		const double wait_size = wit.grow(rules.box_in_slip_mild, rules.box_in_slip_gross);
+		m_box_wait_ms = risk && wit.slips(context.random) ? static_cast<bot_time>(rules.back_off_cooldown_ms * wait_size) : 0;
 		if (m_box_wait_ms > 0)
 		{
 			wit.note(session.account(), "box_in", std::format("waits {} ms with {} of 8 sides free and {} attackers next to it", m_box_wait_ms,
@@ -2544,7 +2548,9 @@ void hunt_task::on_target_died(task_context& context, const seen_death& death, b
 	if (wit.slips(context.random))
 	{
 		const double scale = context.brain.knowledge().traits().pause_scale;
-		m_dawdle_ms = static_cast<bot_time>(random_between(context.random, 1000, 5000) * scale * wit.grow(0.5, 2.0));
+		const hunt_settings& rules = context.config.hunt;
+		const double size = wit.grow(rules.dawdle_slip_mild, rules.dawdle_slip_gross);
+		m_dawdle_ms = static_cast<bot_time>(random_between(context.random, rules.dawdle_min_ms, rules.dawdle_max_ms) * scale * size);
 		wit.note(account, "dawdle", std::format("stands {} ms after the kill before it looks for the next monster", m_dawdle_ms));
 	}
 }

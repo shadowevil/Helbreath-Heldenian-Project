@@ -91,6 +91,8 @@ static void for_each_wander_detour_key(settings_type& s, visitor&& visit)
 	visit("detour_max_degrees", s.detour_max_degrees, 0, 180);
 	visit("detour_left_chance", s.detour_left_chance, 0.0, 1.0);
 	visit("detour_tries", s.detour_tries, 1, 100);
+	visit("wrong_turn_slip_mild", s.wrong_turn_slip_mild, 0.0, 5.0);
+	visit("wrong_turn_slip_gross", s.wrong_turn_slip_gross, 0.0, 5.0);
 }
 
 /// <summary>The intelligence curve keys with their ranges (d-167, HH-0688), in one place for writing, reading and checking: visit(name,
@@ -172,6 +174,8 @@ static void for_each_errand_key(settings_type& s, visitor&& visit)
 	visit("score_starving", s.score_starving, 0.0, 1.0);
 	visit("food_hunger_target", s.food_hunger_target, 0, 100);
 	visit("supply_keep_gold", s.supply_keep_gold, 0, 1000000);
+	visit("restock_slip_mild", s.restock_slip_mild, 0.0, 1.0);
+	visit("restock_slip_gross", s.restock_slip_gross, 0.0, 1.0);
 }
 
 /// <summary>The loot keys with their ranges (d-167, HH-0734), in one place for writing, reading and checking: visit(name, field, low,
@@ -288,6 +292,8 @@ static void for_each_magic_key(settings_type& s, visitor&& visit)
 	visit("pit_slip_gap_tiles_max", s.pit_slip_gap_tiles_max, 1, 5);
 	visit("pit_slip_bail_mild", s.pit_slip_bail_mild, 0.0, 1.0);
 	visit("pit_slip_bail_gross", s.pit_slip_bail_gross, 0.0, 1.0);
+	visit("melee_linger_slip_mild", s.melee_linger_slip_mild, 0.0, 10.0);
+	visit("melee_linger_slip_gross", s.melee_linger_slip_gross, 0.0, 10.0);
 }
 
 /// <summary>The travel keys with their ranges (d-167, HH-0669), in one place for writing, reading and checking: visit(name, field, low,
@@ -384,6 +390,10 @@ static void for_each_pack_key(settings_type& s, visitor&& visit)
 	visit("summary_seconds", s.summary_seconds, 10, 86400);
 	visit("box_in_free_sides", s.box_in_free_sides, 0, 7);
 	visit("box_in_min_adjacent", s.box_in_min_adjacent, 1, 8);
+	visit("back_off_slip_mild", s.back_off_slip_mild, 0.0, 5.0);
+	visit("back_off_slip_gross", s.back_off_slip_gross, 0.0, 5.0);
+	visit("box_in_slip_mild", s.box_in_slip_mild, 0.0, 5.0);
+	visit("box_in_slip_gross", s.box_in_slip_gross, 0.0, 5.0);
 	visit("leave_cooldown_ms", s.leave_cooldown_ms, 1000, 600000);
 	visit("leave_cooldown_pack_ms", s.leave_cooldown_pack_ms, 1000, 600000);
 	visit("boxed_recall_seconds", s.boxed_recall_seconds, 0, 600);
@@ -406,6 +416,8 @@ static void for_each_hunt_key(settings_type& s, visitor&& visit)
 	visit("lost_loop_window_ms", s.lost_loop_window_ms, 5000, 600000);
 	visit("flee_walk_max_tiles", s.flee_walk_max_tiles, 10, 100);
 	visit("chaser_late_ms", s.chaser_late_ms, 0, 2500);
+	visit("chaser_slip_mild", s.chaser_slip_mild, 0.0, 5.0);
+	visit("chaser_slip_gross", s.chaser_slip_gross, 0.0, 5.0);
 	visit("defend_retreat_tiles", s.defend_retreat_tiles, 6, 30);
 	visit("unbeatable_hitter_escape", s.unbeatable_hitter_escape, false, true);
 	visit("unbeatable_hits_before_escape", s.unbeatable_hits_before_escape, 1, 10);
@@ -417,6 +429,10 @@ static void for_each_hunt_key(settings_type& s, visitor&& visit)
 	visit("contest_tiles", s.contest_tiles, 0, 6);
 	visit("crowd_players", s.crowd_players, 1, 50);
 	visit("crowd_radius_tiles", s.crowd_radius_tiles, 1, 20);
+	visit("dawdle_min_ms", s.dawdle_min_ms, 0, 60000);
+	visit("dawdle_max_ms", s.dawdle_max_ms, 0, 60000);
+	visit("dawdle_slip_mild", s.dawdle_slip_mild, 0.0, 5.0);
+	visit("dawdle_slip_gross", s.dawdle_slip_gross, 0.0, 5.0);
 }
 
 /// <summary>The escape keys with their ranges (d-167, HH-0693), in one place for writing, reading and checking.</summary>
@@ -431,6 +447,10 @@ static void for_each_escape_key(settings_type& s, visitor&& visit)
 	visit("burst_window_ms", s.burst_window_ms, 500, 10000);
 	visit("burst_min_share", s.burst_min_share, 0.01, 1.0);
 	visit("burst_min_hits", s.burst_min_hits, 1, 16);
+	visit("burst_slip_mild", s.burst_slip_mild, 0.0, 1.0);
+	visit("burst_slip_gross", s.burst_slip_gross, 0.0, 1.0);
+	visit("late_use_slip_mild", s.late_use_slip_mild, 0.0, 10.0);
+	visit("late_use_slip_gross", s.late_use_slip_gross, 0.0, 10.0);
 	visit("burst_threat_weight", s.burst_threat_weight, 0.0, 2.0);
 	visit("burst_closing_weight", s.burst_closing_weight, 0.0, 2.0);
 	visit("cast_hit_radius_tiles", s.cast_hit_radius_tiles, 0, 3);
@@ -491,6 +511,7 @@ static void for_each_hazard_key(settings_type& s, visitor&& visit)
 	visit("step_aside_cooldown_ms", s.step_aside_cooldown_ms, 1000, 120000);
 	visit("through_zone_refusal_ms", s.through_zone_refusal_ms, 1000, 600000);
 	visit("max_door_waits", s.max_door_waits, 1, 600);
+	visit("reach_slip_mild", s.reach_slip_mild, 0.0, 10.0);
 }
 
 /// <summary>The PvP keys with their ranges (d-167, HH-0672), in one place for writing, reading and checking.</summary>
@@ -1197,6 +1218,7 @@ static bot_config from_json(const ordered_json& root)
 		return object;
 	};
 	read_section("hunt", config.hunt, [](auto& s, auto&& visit) { for_each_hunt_key(s, visit); });
+	if (config.hunt.dawdle_min_ms > config.hunt.dawdle_max_ms) bad += std::format("{}hunt.dawdle_min_ms is above dawdle_max_ms", bad.empty() ? "" : "; ");
 	// A break-off walks at least disengage_tiles: a walk away's bound is never shorter (HH-0701 review)
 	if (config.hunt.flee_walk_max_tiles < config.pack.disengage_tiles)
 	{

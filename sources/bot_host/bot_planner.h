@@ -656,11 +656,12 @@ void drop_hazard_goals(std::vector<tile_pos>& goals, const std::vector<hazard_zo
 /// <tags>planner, hazard, pathing</tags>
 bool refuses_after_step_aside(const std::vector<hazard_zone>& zones, tile_pos self, const std::vector<tile_pos>& ahead, bool planned_round);
 
-/// <summary>The radius a bot reads a zone as (HH-0688 slip, d-182): the radius, or after a slip short by one tile for a bright bot, down
-/// to floor for a new player (wits::grow). The caller's floor is the unit's attack range + 1, so a slip costs a chase, never a stand inside
+/// <summary>The radius a bot reads a zone as (HH-0688 slip, d-182): the radius, or after a slip short by mild tiles for a bright bot
+/// (hazard.reach_slip_mild, HH-0754), down to floor for a new player (wits::grow from mild to radius - floor), and never below floor (the
+/// result is clamped to it). The caller's floor is the unit's attack range + 1, so a slip costs a chase, never a stand inside
 /// its reach. No slip when the radius is at the floor already. Draws only when the chance is above 0, so intelligence 1 draws nothing.</summary>
 /// <tags>planner, hazard, intelligence, mistakes</tags>
-int judged_radius(int radius, int floor, const wits& mind, std::mt19937& random);
+int judged_radius(int radius, int floor, const wits& mind, std::mt19937& random, double mild);
 
 /// <summary>The farm of a home town: arefarm for aresden, elvfarm for elvine; empty for any other.</summary>
 std::string home_farm_of(std::string_view town);
