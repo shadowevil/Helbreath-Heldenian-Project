@@ -19,6 +19,7 @@
 - d-193 Bots keep moving like real players: idling is fine but bounded; running away to heal is fine, running away to wait for regen is not unless far from any shop. Before changing bot rests, waits or idling.
 - d-198 Exploit bots are 40 of the 400, across Aresden, Traveler and Elvine; every way to break the game (updates d-174's counts). Before building or sizing exploit bots.
 - d-199 Exploit bots: 16 Aresden, 16 Elvine, 8 Traveler, all 40 always online; frame probes on the bot server; enemy-kill farming is an exploit. Before building exploit probes.
+- d-200 The bot servers keep one shared bot key: no separate key for exploit bots. Before changing bot secrets or admission.
 
 ## d-159 Bots behave like real players
 
@@ -138,4 +139,11 @@
 - Date: 2026-12-08.
 - Answers (to the HH-0757 plan questions): split "16/16/8 (Recommended)" (16 Aresden, 16 Elvine, 8 Traveler); "40 always online (Recommended)"; frame-level probes "Yes, bot server only (Recommended)"; enemy-kill farming between colluding bots "Exploit (Recommended)".
 - Decided: the 40 exploit bots are 16 Aresden, 16 Elvine and 8 Traveler, and all 40 stay online (they hold 40 of the 400 slots). Malformed-frame probes may run on the bot server; a crash they cause is itself a finding. Colluding opposite-side bots farming enemy kills is filed as an exploit. Counts and split are bots.json keys (d-167).
+- Recorded in: HH-0757.
+
+## d-200 One shared bot key
+
+- Date: 2026-12-08.
+- Quote: "No new key - same key" (asked whether game/server or game/bot_server should get its own bot_secret.key before exploit probes run).
+- Decided: game/server and game/bot_server keep the same bot secret. Probes stay fenced by the server key bots.allow_probes (off by default, set only on the bot server) and by the bot host refusing to probe a server that did not allow it (HH-0757 phase 0).
 - Recorded in: HH-0757.
