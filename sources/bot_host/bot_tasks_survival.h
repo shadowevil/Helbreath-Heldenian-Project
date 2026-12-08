@@ -91,7 +91,6 @@ public:
 	static constexpr int rest_clearance = 7;
 	static constexpr int max_settle_legs = 3;
 	static constexpr int max_stalls = 2;
-	static constexpr bot_time recall_lock_ms = 10500;            // the server's 10 s and a little
 	static constexpr bot_time recall_answer_ms = 5000;
 	static constexpr bot_time escape_limit_ms = 3 * 60 * 1000;   // flee and recall, before it rests anyway
 	static constexpr bot_time rest_limit_ms = 8 * 60 * 1000;
@@ -132,6 +131,11 @@ private:
 	/// <summary>Whether a break-out has something to strike: a monster next to it (break_out_target). A guard or boss alone next to it
 	/// is not one; the old path (recall, defence, rest) takes it then.</summary>
 	bool break_out_possible(const task_context& context, bot_time now) const;
+	/// <summary>The wait after its last hit before a recall: the lock (escape.recall_lock_ms) and a human's extra moment.</summary>
+	bot_time recall_wait(task_context& context) const;
+	/// <summary>Whether the recall may go out now (HH-0732): the wait since its last hit is over, and for a scroll the guard's lock (a hit
+	/// of any task, a refusal) is down too. While it is not, the escape runs on or fights back (update_recall) and does not choose it.</summary>
+	bool recall_due(const task_context& context, bot_time now, bool scroll) const;
 	/// <summary>Leaves the break-out for a flight leg now (why goes to the thought stream).</summary>
 	void run_from_break_out(task_context& context, bot_time now, std::string_view why);
 	void update_recall(task_context& context, bot_time now);
@@ -215,7 +219,7 @@ private:
 	std::string m_threat_map;                    // the map both tiles are on
 	// Recall
 	std::optional<bot_time> m_recall_sent_ms;
-	bot_time m_recall_wait_ms = recall_lock_ms;
+	bot_time m_recall_wait_ms = 0;               // escape.recall_lock_ms and a human's extra moment, from the last hit or try (recall_wait)
 	int m_recall_tries = 0;
 	int m_placements_before = 0;
 	int m_refused_before = 0;

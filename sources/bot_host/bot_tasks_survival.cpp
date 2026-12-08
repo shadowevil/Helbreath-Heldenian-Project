@@ -112,6 +112,7 @@ void survival_task::begin(task_context& context, bot_time now)
 	{
 		m_last_hit_ms = now;   // it was attacked just now: the recall waits from here at least
 		m_last_damage_ms = now;
+		m_recall_wait_ms = recall_wait(context);
 		m_escape_start = session.navigation().position();
 		m_threat_map = session.navigation().map_name();
 		// A leg may not start yet (the cancelled walk's step in flight): update_flee retries while it is pressed
@@ -136,6 +137,17 @@ void survival_task::track_hits(const task_context& context, bot_time now)
 bool survival_task::hit_lately(bot_time now) const
 {
 	return m_last_damage_ms && !reached(now, *m_last_damage_ms + hit_memory_ms);
+}
+
+bot_time survival_task::recall_wait(task_context& context) const
+{
+	return static_cast<bot_time>(context.config.escape.recall_lock_ms) + random_between(context.random, 0, context.config.magic.recall_jitter_max_ms);
+}
+
+bool survival_task::recall_due(const task_context& context, bot_time now, bool scroll) const
+{
+	if (!m_last_hit_ms || !reached(now, *m_last_hit_ms + m_recall_wait_ms)) return false;
+	return !scroll || !context.brain.survival().recall_locked(now);
 }
 
 std::optional<tile_pos> survival_task::nearest_monster(const task_context& context, int reach) const
@@ -339,8 +351,8 @@ void survival_task::update_break_out(task_context& context, bot_time now)
 	}
 	m_break_free = std::min(m_break_free, free);   // a ring closing further lowers the bar
 	// Untouched for the server's recall lock (rare in a ring): the scroll or spell is the way out (update_recall)
-	const bool can_recall = count_for(context.data, session.character(), item_use::recall) > 0 || can_cast_recall(context);
-	if (can_recall && m_last_hit_ms && reached(now, *m_last_hit_ms + m_recall_wait_ms))
+	const bool has_scroll = count_for(context.data, session.character(), item_use::recall) > 0;
+	if ((has_scroll || can_cast_recall(context)) && recall_due(context, now, has_scroll))
 	{
 		m_phase = phase::recall;
 		return;
@@ -508,7 +520,7 @@ void survival_task::update_recall(task_context& context, bot_time now)
 		settle(context, now);
 		return;
 	}
-	if (m_last_hit_ms && !reached(now, *m_last_hit_ms + m_recall_wait_ms)) return;
+	if (!recall_due(context, now, scroll)) return;   // the lock is up (or believed so): a hit sends it running above, else it waits it out
 	if (nav.status() == task_status::running) nav.cancel();   // the teleport's init data would fail a walk
 	if (nav.busy()) return;
 	if (by_spell && !m_caster.free_hands(session, context.config.magic, context.data, now)) return;   // a held weapon or shield blocks the cast
@@ -520,7 +532,7 @@ void survival_task::update_recall(task_context& context, bot_time now)
 		// The answer wait starts at the release (update_cast)
 		if (!m_caster.begin(session, context.data, spell_id::recall, nav.position(), nav.view().own_id(), now)) return;
 		++m_recall_tries;
-		m_recall_wait_ms = recall_lock_ms + random_between(context.random, 0, context.config.magic.recall_jitter_max_ms);
+		m_recall_wait_ms = recall_wait(context);
 		think(thought_kind::escape, session.account(), std::format("casts the recall spell at {} HP, {} MP (try {})", session.hp(), character.mp,
 			m_recall_tries));
 		return;
@@ -528,7 +540,7 @@ void survival_task::update_recall(task_context& context, bot_time now)
 	if (!context.brain.survival().use_recall(session, context.data, now)) return;   // a potion's answer is still out: next tick
 	++m_recall_tries;
 	m_recall_sent_ms = now;
-	m_recall_wait_ms = recall_lock_ms + random_between(context.random, 0, context.config.magic.recall_jitter_max_ms);
+	m_recall_wait_ms = recall_wait(context);
 	think(thought_kind::escape, session.account(), std::format("reads a recall scroll at {} HP (try {})", session.hp(), m_recall_tries));
 }
 

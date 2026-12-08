@@ -7,6 +7,7 @@
 #include "bot_config.h"
 #include "bot_intelligence.h"
 #include "bot_map.h"
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -354,6 +355,39 @@ int threat_round(const bot_session& session, const game_data& data, bot_time now
 /// <tags>survival, threat, escape</tags>
 bool under_attack(const bot_session& session, const game_data& data, bot_time now, bot_time memory_ms);
 
+/// <summary>Whether an HP reading restarts the server's recall lock (HH-0732): HP fell, and not by a poison tick alone (the lock follows
+/// swings and spells only; hp_before below 0 is no reading yet).</summary>
+/// <tags>survival, recall, escape</tags>
+constexpr bool hit_locks_recall(int hp_before, int hp_now, bool poisoned, bool attacked)
+{
+	return hp_before >= 0 && hp_now < hp_before && (!poisoned || attacked);
+}
+
+/// <summary>Whether the server kept the item of a use: its use_refused count rose, or (a recall scroll) the notice.recall.restricted count did
+/// (HH-0732).</summary>
+/// <tags>survival, recall, items</tags>
+constexpr bool use_was_refused(int uses_refused, int refused_before, int recalls_refused, int restricted_before)
+{
+	return uses_refused > refused_before || recalls_refused > restricted_before;
+}
+
+/// <summary>What a hunt's leaving recall does with the server's recall lock (HH-0732): reads when it is down, waits when what is left is
+/// within wait_max_ms, else ends the hunt without the scroll.</summary>
+/// <tags>survival, recall, hunt</tags>
+enum class leaving_recall { read, wait, skip };
+constexpr leaving_recall leaving_recall_step(bot_time lock_left_ms, int wait_max_ms)
+{
+	if (lock_left_ms <= 0) return leaving_recall::read;
+	return lock_left_ms <= static_cast<bot_time>(wait_max_ms) ? leaving_recall::wait : leaving_recall::skip;
+}
+
+/// <summary>Whether a leaving recall that has been trying to send since since_ms has run out of time (HH-0732).</summary>
+/// <tags>survival, recall, hunt</tags>
+constexpr bool recall_try_expired(bot_time since_ms, bot_time now, int try_max_ms)
+{
+	return now - since_ms >= static_cast<bot_time>(try_max_ms);
+}
+
 /// <summary>The tile of the NPC or player (HH-0672) that hit the bot last within memory_ms, from any range; nullopt when none did. A
 /// player's swing counts only as player_swing_counts reads it (a refused swing is no attack).</summary>
 /// <tags>survival, threat, escape</tags>
@@ -479,7 +513,10 @@ int killer_config(const game_data& data, std::string_view killer);
 ///   emptying, else given up after answer_timeout_ms; the next waits 100 ms after the answer as the client does (item_use_ready, d-076)
 ///   plus 150-500 ms. A use the server kept (or left unanswered) blocks its kind for refusal_backoff 10-30 s (a refusal repeats while
 ///   its cause lasts), logged at info once a minute.
-/// - The recall scroll is used only on use_recall (the escape task's call), on the same channel.
+/// - The recall scroll is used only on use_recall (the escape task's, the hunt's leaving and boxed-in reads), on the same channel.
+/// - The server refuses a scroll within 10 s of damage by a swing or spell (item_manager.cpp, recall_damage_lock_ms) and keeps it
+///   (HH-0732). The guard holds that lock from what it sees (an HP fall by attack, a refused scroll) for escape.recall_lock_ms, and
+///   use_recall sends nothing while it is up, for every caller.
 /// </remarks>
 class survival_guard
 {
@@ -515,8 +552,15 @@ public:
 	/// that could kill counts as lethal, and a potion only the burst called for is a thought.</summary>
 	void update(bot_session& session, const game_data& data, const personality& traits, const escape_settings& escape, bool mage, bool fighting,
 		int threat, int burst_damage, int burst_round, std::mt19937& random, bot_time now, const wits& mind = {});
-	/// <summary>Reads a recall scroll now when one is held and no use is out; true when the request went out.</summary>
+	/// <summary>Reads a recall scroll now when one is held, no use is out and the server's recall lock is not believed up; true when the
+	/// request went out.</summary>
 	bool use_recall(bot_session& session, const game_data& data, bot_time now);
+	/// <summary>Whether the server's recall lock is believed up at now (a hit or a refused scroll within escape.recall_lock_ms).</summary>
+	bool recall_locked(bot_time now) const { return !reached(now, m_recall_lock_until_ms); }
+	/// <summary>How long the believed recall lock still has to run at now (0 when it is down).</summary>
+	bot_time recall_lock_left(bot_time now) const { return reached(now, m_recall_lock_until_ms) ? 0 : m_recall_lock_until_ms - now; }
+	/// <summary>Starts the recall lock at now for lock_ms (a hit seen, a refusal); never shortens one running.</summary>
+	void note_recall_lock(bot_time now, bot_time lock_ms) { m_recall_lock_until_ms = std::max(m_recall_lock_until_ms, now + lock_ms); }
 	/// <summary>Reads the manual in a bag slot now when no use is out (on the potions' channel, so their pacing holds); true when the
 	/// request went out. SkillTrainSuccess and ItemDepletedEraseItem answer it.</summary>
 	bool use_manual(bot_session& session, int slot, bot_time now);
@@ -534,12 +578,15 @@ private:
 		item_use::type use = item_use::health;
 		int used_before = 0;
 		int refused_before = 0;
+		int restricted_before = 0;   // character.recalls_refused: the notice a refused recall scroll sends
 		bot_time sent_ms = 0;
 	};
 
 	bool send(bot_session& session, int slot, item_use::type use, bot_time now);
-	void follow(const bot_session& session, std::mt19937& random, bot_time now);
+	void follow(const bot_session& session, std::mt19937& random, bot_time now, bot_time recall_lock_ms);
 
+	bot_time m_recall_lock_until_ms = 0;
+	int m_last_hp = -1;                       // the HP of the last tick in game, for the hits that restart the recall lock
 	std::optional<pending_use> m_pending;
 	std::optional<item_use::type> m_wanted;   // a need seen, waiting out the reaction time
 	bot_time m_act_at_ms = 0;

@@ -423,6 +423,7 @@ private:
 	bool m_visit_found_prey = false;
 	std::optional<std::uint64_t> m_death_exp;          // total exp when a death in the visit was first seen (before its loss)
 	bool m_recall_tried = false;                        // the leaving recall is tried once
+	std::optional<bot_time> m_recall_try_since_ms;      // the leaving recall's first try, which escape.recall_try_max_ms bounds
 	std::optional<bot_time> m_recall_sent_ms;
 	int m_recall_placements = 0;
 	std::map<std::uint16_t, fought_time> m_fought_ms;   // npc id -> time spent fighting it on earlier picks

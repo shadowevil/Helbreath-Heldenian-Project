@@ -397,6 +397,9 @@ static void for_each_escape_key(settings_type& s, visitor&& visit)
 	visit("rest_max_seconds", s.rest_max_seconds, 5, 600);
 	visit("rest_pause_seconds", s.rest_pause_seconds, 0, 1800);
 	visit("rest_shop_tiles", s.rest_shop_tiles, 0, 1000);
+	visit("recall_lock_ms", s.recall_lock_ms, 1000, 60000);
+	visit("recall_try_max_ms", s.recall_try_max_ms, 500, 30000);
+	visit("recall_lock_wait_max_ms", s.recall_lock_wait_max_ms, 0, 30000);
 }
 
 /// <summary>The idle keys with their ranges (d-167, HH-0728), in one place for writing, reading and checking.</summary>

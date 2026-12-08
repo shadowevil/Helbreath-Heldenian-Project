@@ -445,9 +445,27 @@ bool hunt_task::recall_before_ending(task_context& context, bot_time now)
 	const travel_settings& travel = context.config.travel;
 	if (m_recall_tried || m_defend || !travel.deep_recall_on_leave || m_depth <= travel.deep_free_doors || !(m_stop_requested || m_leaving)) return false;
 	if (count_for(context.data, session.character(), item_use::recall) == 0) return false;
-	m_recall_tried = true;   // one try: a refused read ends the hunt where it stands
+	survival_guard& guard = context.brain.survival();
+	switch (leaving_recall_step(guard.recall_lock_left(now), context.config.escape.recall_lock_wait_max_ms))
+	{
+	case leaving_recall::skip:
+		m_recall_tried = true;   // the lock has too long to run: the hunt ends where it stands
+		return false;
+	case leaving_recall::wait:
+		return true;
+	case leaving_recall::read:
+		break;
+	}
 	m_recall_placements = session.placements();
-	if (!context.brain.survival().use_recall(session, context.data, now)) return false;
+	if (!m_recall_try_since_ms) m_recall_try_since_ms = now;
+	if (!guard.use_recall(session, context.data, now))
+	{
+		// A use out or its pause: next tick, but not for ever (no slot to read, a refused send)
+		if (!recall_try_expired(*m_recall_try_since_ms, now, context.config.escape.recall_try_max_ms)) return true;
+		m_recall_tried = true;
+		return false;
+	}
+	m_recall_tried = true;   // one try: a refused read ends the hunt where it stands
 	m_recall_sent_ms = now;
 	hb::logger::log<hb::log_channel::brain>("{}: reads a recall scroll to leave {} ({} doors deep)", session.account(), m_spot.map, m_depth);
 	return true;

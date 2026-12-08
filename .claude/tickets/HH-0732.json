@@ -1,7 +1,7 @@
 {
   "id": "HH-0732",
   "summary": "Bots: reading a recall scroll the server refuses (combat lock) wastes 14-17 s in danger",
-  "status": "open",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:37:41Z",
-  "updated": "2026-12-07T21:37:41Z",
+  "updated": "2026-12-08T01:06:58Z",
   "links": {
     "commits": [],
     "files": [],
@@ -20,5 +20,49 @@
       "HH-0711"
     ]
   },
-  "body": "67 \"recall scroll in slot N kept by the server (it would do nothing now); no recall scroll for 14-17 s\" lines in 40 min (measured); it feeds 110 \"no recall scroll; rests where it fled to\". The cause is the server's refusal while recall is locked, not an empty bag (that is HH-0711).\n\nFix: the bot does not pick recall while it knows the lock is up; it runs for a shop or door instead. Code: `bot_tasks_survival.cpp:~485` (verified for the branch).\n\n**Done when:** refused recall reads fall to near zero in a side-server run.\n\nSource: researcher scan of the side server bot logs 14:53-15:33, 2026-12-07 (`.claude/scratch/researcher/side/*.f.log`); user rulings in chat the same day."
+  "body": "67 \"recall scroll in slot N kept by the server (it would do nothing now); no recall scroll for 14-17 s\" lines in 40 min (measured); it feeds 110 \"no recall scroll; rests where it fled to\". The cause is the server's refusal while recall is locked, not an empty bag (that is HH-0711).\n\nFix: the bot does not pick recall while it knows the lock is up; it runs for a shop or door instead. Code: `bot_tasks_survival.cpp:~485` (verified for the branch).\n\n**Done when:** refused recall reads fall to near zero in a side-server run.\n\nSource: researcher scan of the side server bot logs 14:53-15:33, 2026-12-07 (`.claude/scratch/researcher/side/*.f.log`); user rulings in chat the same day.\n\n**Review, 2026-12-07 19:4x:** passed after three rounds (the refusal notes the lock from either refused counter; the leaving recall waits a short lock and is bounded). Server rule: item_manager.cpp:2138-2146, 10 s from m_last_damage_taken_time (swing or spell damage, set in action/reactions.cpp:33-39). Brain checks 774/774.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Bots do not read a recall scroll while the server's recall lock is up",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Editor models the server lock and runs instead of reading (bots.json keys)",
+          "status": "done",
+          "started": "2026-12-08T01:00:55Z",
+          "done": "2026-12-08T01:00:55Z"
+        },
+        {
+          "id": "S2",
+          "title": "Brain checks pass, build clean",
+          "status": "done",
+          "started": "2026-12-08T01:00:55Z",
+          "done": "2026-12-08T01:00:55Z"
+        },
+        {
+          "id": "S3",
+          "title": "Read-only review passes",
+          "status": "done",
+          "started": "2026-12-08T01:06:58Z",
+          "done": "2026-12-08T01:06:58Z"
+        },
+        {
+          "id": "S4",
+          "title": "Commit and swap in",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Live check: kept_by_server recall refusals near zero",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

@@ -557,6 +557,10 @@ struct escape_settings
 	int rest_max_seconds = 45;            // a rest (an escape's or a plain one) ends after this long; the planner picks its next task (5..600)
 	int rest_pause_seconds = 90;          // after such a cap no rest starts for this long: it restocks (no health potion, a shop to buy at) or hunts on (0..1800)
 	int rest_shop_tiles = 100;            // with no health potion, a shop whose first door is within this many tiles is a trip, not a rest (0..1000)
+	// The server's recall lock (HH-0732): it refuses a scroll within 10 s of damage by a swing or spell and keeps the scroll
+	int recall_lock_ms = 10000;           // no scroll is read this long after a hit or a refused scroll; the server's value (1000..60000)
+	int recall_try_max_ms = 3000;         // a hunt's leaving recall that cannot send its scroll gives up after this long (500..30000)
+	int recall_lock_wait_max_ms = 4000;   // a hunt's leaving recall waits out a lock with at most this long left, else it ends without the scroll (0..30000)
 };
 
 /// <summary>Idle accounting (HH-0728, d-193): a bot sitting still longer than a player would is logged and counted. A key outside its range

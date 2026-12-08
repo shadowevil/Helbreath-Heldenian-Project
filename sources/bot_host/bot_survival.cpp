@@ -562,6 +562,8 @@ void survival_guard::reset()
 	m_critical = false;
 	m_hold_hp = 0;
 	m_next_use_ms = 0;
+	m_recall_lock_until_ms = 0;
+	m_last_hp = -1;
 	m_blocked_until = {};
 	m_next_refusal_log_ms = 0;
 	m_used = {};
@@ -584,11 +586,18 @@ void survival_guard::update(bot_session& session, const game_data& data, const p
 	{
 		m_wanted.reset();
 		m_pending.reset();   // a use out at a death: the restart's bag is no answer to it
+		m_last_hp = -1;
 		return;
 	}
+	const int hp_now = session.hp();
+	if (hit_locks_recall(m_last_hp, hp_now, session.character().poisoned, session.character().poisoned && under_attack(session, data, now, escape.attacker_memory_ms)))
+	{
+		note_recall_lock(now, escape.recall_lock_ms);
+	}
+	m_last_hp = hp_now;
 	if (m_pending)
 	{
-		follow(session, random, now);
+		follow(session, random, now, escape.recall_lock_ms);
 		return;
 	}
 	if (!reached(now, m_next_use_ms)) return;
@@ -682,7 +691,7 @@ void survival_guard::update(bot_session& session, const game_data& data, const p
 
 bool survival_guard::use_recall(bot_session& session, const game_data& data, bot_time now)
 {
-	if (m_pending || !reached(now, m_next_use_ms)) return false;
+	if (m_pending || !reached(now, m_next_use_ms) || recall_locked(now)) return false;
 	const int slot = pick_item(data, session.character(), item_use::recall, 0);
 	return slot >= 0 && send(session, slot, item_use::recall, now);
 }
@@ -696,16 +705,16 @@ bool survival_guard::send(bot_session& session, int slot, item_use::type use, bo
 {
 	const bot_character& character = session.character();
 	if (!session.use_item(slot)) return false;
-	m_pending = pending_use{slot, character.bag[static_cast<std::size_t>(slot)].item_id, use, character.items_used, character.uses_refused, now};
+	m_pending = pending_use{slot, character.bag[static_cast<std::size_t>(slot)].item_id, use, character.items_used, character.uses_refused, character.recalls_refused, now};
 	return true;
 }
 
-void survival_guard::follow(const bot_session& session, std::mt19937& random, bot_time now)
+void survival_guard::follow(const bot_session& session, std::mt19937& random, bot_time now, bot_time recall_lock_ms)
 {
 	const bot_character& character = session.character();
 	const pending_use& use = *m_pending;
 	const bool spent = character.items_used > use.used_before || character.bag[static_cast<std::size_t>(use.slot)].item_id != use.item_id;
-	const bool refused = character.uses_refused > use.refused_before;
+	const bool refused = use_was_refused(character.uses_refused, use.refused_before, character.recalls_refused, use.restricted_before);
 	const bool timed_out = reached(now, use.sent_ms + answer_timeout_ms);
 	if (!spent && !refused && !timed_out) return;
 	if (spent)
@@ -723,6 +732,7 @@ void survival_guard::follow(const bot_session& session, std::mt19937& random, bo
 	{
 		// Kept or unanswered: the same use would be kept again (a max HP it misjudges, say), so that kind waits
 		++m_used.refused;
+		if (refused && use.use == item_use::recall) note_recall_lock(now, recall_lock_ms);   // the server's lock is up: not before it could run out
 		const int backoff_s = std::uniform_int_distribution<int>(refusal_backoff_min_s, refusal_backoff_max_s)(random);
 		block(use.use, now + static_cast<bot_time>(backoff_s) * 1000);
 		const auto line = std::format("{}: {} in slot {} {}; no {} for {} s ({} refused this session)", session.account(), item_use_name(use.use),

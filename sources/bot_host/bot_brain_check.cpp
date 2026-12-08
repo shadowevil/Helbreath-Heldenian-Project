@@ -1455,6 +1455,34 @@ static void check_survival_choices(check_list& checks)
 	checks.expect(guard.blocked(9999) == use_bit(item_use::health) && guard.blocked(10000) == 0, "survival: a refusal's block lasts until its time");
 	checks.expect(survival_guard::refusal_backoff_min_s >= 10 && survival_guard::refusal_backoff_max_s <= 30
 		&& survival_guard::refusal_backoff_min_s < survival_guard::refusal_backoff_max_s, "survival: the refusal back-off is 10-30 s");
+	// The server's recall lock (HH-0732): no scroll within it after a hit, one after it, a refusal pushes the next try past it
+	{
+		const escape_settings lock_keys;
+		survival_guard locked;
+		checks.expect(lock_keys.recall_lock_ms == 10000 && !locked.recall_locked(0), "recall lock: defaults to the server's 10000 ms, down at the start");
+		checks.expect(hit_locks_recall(100, 90, false, false) && hit_locks_recall(100, 90, true, true) && !hit_locks_recall(100, 90, true, false)
+			&& !hit_locks_recall(100, 100, false, true) && !hit_locks_recall(100, 110, false, true) && !hit_locks_recall(-1, 90, false, true),
+			"recall lock: an HP fall by a hit restarts it; a poison tick alone, no fall, a rise or no earlier reading does not");
+		locked.note_recall_lock(5000, lock_keys.recall_lock_ms);
+		checks.expect(locked.recall_locked(5000) && locked.recall_locked(14999) && !locked.recall_locked(15000),
+			"recall lock: no recall chosen within the lock window after a hit, allowed after it");
+		locked.note_recall_lock(9000, lock_keys.recall_lock_ms);   // a refusal at 9000 (or another hit)
+		checks.expect(locked.recall_locked(15000) && locked.recall_locked(18999) && !locked.recall_locked(19000),
+			"recall lock: a refusal pushes the next try past the window from the refusal");
+		locked.note_recall_lock(9500, 100);
+		checks.expect(locked.recall_locked(18999) && !locked.recall_locked(19000), "recall lock: a shorter lock never cuts one running");
+		checks.expect(use_was_refused(1, 0, 0, 0) && use_was_refused(0, 0, 1, 0) && !use_was_refused(2, 2, 3, 3),
+			"recall lock: a refusal is the use_refused count or the recall notice rising, so the hunt's reads note the lock too");
+		checks.expect(lock_keys.recall_lock_wait_max_ms == 4000 && locked.recall_lock_left(9000) == 10000 && locked.recall_lock_left(19000) == 0
+			&& locked.recall_lock_left(25000) == 0, "recall lock: the time left runs down to 0");
+		checks.expect(leaving_recall_step(0, 4000) == leaving_recall::read && leaving_recall_step(4000, 4000) == leaving_recall::wait
+			&& leaving_recall_step(1, 4000) == leaving_recall::wait && leaving_recall_step(4001, 4000) == leaving_recall::skip
+			&& leaving_recall_step(1, 0) == leaving_recall::skip, "recall lock: the leaving recall reads when it is down, waits when little is left, else ends without it");
+		checks.expect(lock_keys.recall_try_max_ms == 3000 && !recall_try_expired(1000, 3999, 3000) && recall_try_expired(1000, 4000, 3000),
+			"recall lock: a leaving recall that cannot send gives up after recall_try_max_ms");
+		locked.reset();
+		checks.expect(!locked.recall_locked(0), "recall lock: a login clears it");
+	}
 	checks.expect(may_escape_again(false, false, std::nullopt, std::nullopt, 0) && !may_escape_again(false, false, std::nullopt, 1000, 5000)
 		&& may_escape_again(false, false, std::nullopt, 1000, 1000 + escape_cooldown_ms), "survival: a new escape waits out the cooldown after the last");
 	checks.expect(!may_escape_again(true, false, 100000, 1000, 200000), "survival: a cornered escape (no leg, no recall) is never replaced: it defends");
@@ -3028,6 +3056,10 @@ static void check_magic_config(check_list& checks, const std::filesystem::path& 
 		&& idle_tuned->idle.log_seconds == 10 && idle_tuned->magic.mana_wait_max_seconds == 15 && missing && missing->idle.log_seconds == idle_defaults.log_seconds
 		&& missing->escape.rest_max_seconds == escape_defaults.rest_max_seconds && !idle_short_cap && !idle_zero_log,
 		"idle config: the rest cap, pause, shop tiles, idle log and mana wait keys are read, missing ones default, a rest cap under 5 s or an idle log of 0 fails the load");
+	const auto lock_tuned = load("{\"escape\": {\"recall_lock_ms\": 12000}}");
+	const auto lock_too_short = load("{\"escape\": {\"recall_lock_ms\": 500}}");
+	checks.expect(lock_tuned && lock_tuned->escape.recall_lock_ms == 12000 && missing && missing->escape.recall_lock_ms == escape_defaults.recall_lock_ms
+		&& !lock_too_short, "recall lock config: the key is read, defaults when missing, and a lock under 1000 ms fails the load");
 	std::filesystem::remove(dir / "bots.json", ec);
 	std::filesystem::remove(dir, ec);
 }
