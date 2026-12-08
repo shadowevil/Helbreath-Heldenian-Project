@@ -1,7 +1,7 @@
 {
   "id": "HH-0734",
   "summary": "Bots leave sellable or equippable loot on the ground (fixed gold-per-stone bar; no upgrade check)",
-  "status": "in_progress",
+  "status": "in_review",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,7 +11,7 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:38:44Z",
-  "updated": "2026-12-07T23:53:34Z",
+  "updated": "2026-12-08T00:05:04Z",
   "links": {
     "commits": [],
     "files": [],
@@ -25,21 +25,21 @@
     {
       "id": "G1",
       "title": "Bots pick up and use or sell valuable loot instead of leaving it",
-      "status": "pending",
+      "status": "active",
       "steps": [
         {
           "id": "S1",
           "title": "Judge loot by sell value and equip upgrade against weight and bag space",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-08T00:04:44Z",
+          "done": "2026-12-08T00:04:44Z"
         },
         {
           "id": "S2",
           "title": "Equip an upgrade; sell the rest at the next shop errand",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-08T00:04:44Z",
+          "done": "2026-12-08T00:04:44Z"
         },
         {
           "id": "S3",
