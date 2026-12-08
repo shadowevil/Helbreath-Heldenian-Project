@@ -100,3 +100,10 @@
 - Quote: "We should also confirm bugs and exploit ticket reports, discard any tickets we have already disproved, and convert any tickets into real tickets if found to be a real issue. This means recreating it in the main server".
 - Decided: a bug or exploit report (a bot report file or a ticket built on one) is not worked as real until it is recreated on the main server (`game/server`) with a test client. A report that recreates becomes a real ticket with the recreation steps and evidence; a report that does not, or a ticket whose claim is already disproved, is closed `wont_do` with the reason.
 - Recorded in: HH-0749.
+
+## d-201 The main server always runs the newest server build
+
+- Date: 2026-12-08.
+- Quote: "main server can always be swapped and should always be the most up-to-date server".
+- Decided: `game/server` is swapped to every new committed server build without asking first, by the same quick swap as the bot server (build first, stop, swap, relaunch within a minute). It never runs an older server build than the bot server. Runtime state (account DBs, logs, generated configs) is never wiped. Supersedes the earlier practice of leaving `game/server` until the user restarts it.
+- Recorded in: HH-0753.
