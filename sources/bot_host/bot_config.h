@@ -330,9 +330,11 @@ struct magic_settings
 	double stamina_cast_sp_share = 0.2;    // a mage that knows Staminar Recovery casts it on itself below this share of its max SP (HH-0718, d-190)
 	double stamina_cast_mana_floor = 0.3;  // ... when nothing threatens it and the cast leaves at least this share of its max MP for fighting
 	int stamina_retry_seconds = 2;         // after a stamina cast given up or cut off, none sooner (0..600); a refused or unpaid one waits cast_backoff_seconds
-	double protect_chance = 0.6;           // the chance it casts its defence shield before a fight (a citizen only: the server takes a
-	                                       // traveller's mana and puts up no shield)
-	int protect_mp_reserve_casts = 3;
+	// The defence shield (a citizen only: the server takes a traveller's mana and puts up no shield), cast by threat (HH-0748 step 4)
+	double shield_threat_share = 0.15;     // when the best hits of the monsters that can hit it sum to this share of its max HP ...
+	int shield_min_fight_seconds = 8;      // ... in a fight expected to last this long (a short one is not worth the mana)
+	int shield_retry_max = 2;              // shield casts on one target that no mana fall confirmed (refused, fizzled, cut off) before it stops trying on it (0: never shields)
+	int protect_mp_reserve_casts = 3;      // MP left after a shield for this many casts of its cheapest attack spell
 	bool recall_spell = true;              // an escape with no recall scroll casts the recall spell when it knows it
 	int recall_jitter_max_ms = 1500;       // past the server's recall lock, a recall (scroll or spell) waits up to this much more (a human's moment)
 	// The planner (bot_magic.h spell_target_factor)

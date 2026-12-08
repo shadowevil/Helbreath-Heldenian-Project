@@ -1434,9 +1434,9 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	m_hit_pending = false;   // it turns to fight: an idle hit before this is answered
 	m_by_spell = by_spell;   // no spell affordable now (a potion is due): fight_by_spell waits for the MP or turns to the weapon
 	m_cast_distance = random_between(context.random, magic.cast_distance_min, magic.cast_distance_max);
-	m_shield_tried = false;
 	m_interrupts_in_row = 0;
 	m_precast_step_backs = 0;
+	m_shield_unconfirmed = 0;
 	m_offset_aim.reset();
 	m_no_attack_exits = 0;
 	m_spell_roll_cast = -1;
@@ -2275,12 +2275,6 @@ void hunt_task::fight_by_spell(task_context& context, const seen_entity& target,
 		}
 	}
 	const bot_character& character = session.character();
-	if (!m_shield_tried)
-	{
-		m_shield_tried = true;
-		const double roll = std::uniform_real_distribution<double>(0.0, 1.0)(context.random);
-		if (cast_on_self(context, shield_to_cast(magic, context.data, character, roll), now)) return;
-	}
 	const npc_info* info = context.data.npc(target.config_id);
 	if (!info) return;
 	// The monsters in a spell's square are targets (HH-0748 step 3); a player, or a monster a player fights, vetoes it (d-159), so does a
@@ -2303,6 +2297,28 @@ void hunt_task::fight_by_spell(task_context& context, const seen_entity& target,
 	{
 		choice = group->choice;
 		in_area = group->targets;
+	}
+	if (choice)
+	{
+		// A defence shield only against hitters (HH-0748 step 4): the monsters attacking or closing in, over the casts left
+		shield_threat threat;
+		threat.max_hp = character.max_hp;
+		threat.unconfirmed = m_shield_unconfirmed;
+		for (const pack_npc& npc : pack_of(context, now))
+		{
+			if (npc.max_damage > 0 && (npc.attacking || npc.closing)) threat.damage += npc.max_damage;
+		}
+		const int casts_left = static_cast<int>(std::ceil(target_hp_left / std::max(choice->damage, 0.01)));
+		threat.one_cast_kill = casts_left <= 1;
+		const bot_time cast_cycle = landed_cast_cycle_ms(magic, cast_cycle_ms(magic, nav.cast_frames_ms()), context.brain.cast_interrupt_share());
+		threat.fight_seconds = casts_left * cast_cycle / 1000.0;
+		// The notice that the shield is up follows its release: a shield just released waits two release gaps before another is judged
+		const bool just_cast = m_shield_cast_ms && now - *m_shield_cast_ms < 2 * release_gap(magic);
+		if (!just_cast && cast_on_self(context, shield_to_cast(magic, context.data, character, threat), now))
+		{
+			m_shield_pending = true;
+			return;
+		}
 	}
 	const magic_info* spell = choice ? context.data.magic(choice->magic_id) : nullptr;
 	std::optional<tile_pos> offset_aim;   // an area cast aimed off the target (id 0) from too close to step back
@@ -2400,6 +2416,7 @@ void hunt_task::on_cast(task_context& context, cast_outcome outcome, bot_time no
 	if (outcome == cast_outcome::none) return;
 	if (outcome == cast_outcome::released)
 	{
+		if (m_shield_pending) m_shield_cast_ms = now;   // the anti-recast window runs from the release
 		// A release at the target is a swing: kill credit and the courtesy count run from it
 		if (m_cast_at_target && m_target != 0)
 		{
@@ -2414,6 +2431,12 @@ void hunt_task::on_cast(task_context& context, cast_outcome outcome, bot_time no
 		}
 		return;
 	}
+	if (m_shield_pending)
+	{
+		// A shield no mana fall confirmed counts against this target (shield_retry_max); a landed one clears the count
+		m_shield_pending = false;
+		m_shield_unconfirmed = outcome == cast_outcome::landed ? 0 : m_shield_unconfirmed + 1;
+	}
 	if (outcome == cast_outcome::interrupted) ++m_interrupts_in_row;
 	else if (outcome == cast_outcome::landed) m_interrupts_in_row = 0;
 	context.brain.note_cast(outcome, now);
@@ -2424,6 +2447,7 @@ void hunt_task::on_cast(task_context& context, cast_outcome outcome, bot_time no
 void hunt_task::abandon_cast(task_context& context)
 {
 	m_caster.abandon(context.session);
+	if (!m_caster.active()) m_shield_pending = false;   // a shield dropped before its release has no answer to count; a released one keeps its answer pending
 }
 
 void hunt_task::on_target_died(task_context& context, const seen_death& death, bot_time now)

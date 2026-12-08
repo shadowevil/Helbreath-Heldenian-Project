@@ -247,9 +247,22 @@ bot_time melee_linger(const magic_settings& settings, const wits& wit, std::mt19
 /// casts of its cheapest attack spell.</summary>
 bool wants_heal_spell(const magic_settings& settings, int hp, int max_hp, int mp, int heal_mana, int cheapest_mana);
 
-/// <summary>Whether to cast the defence shield before a fight: a citizen with no protection on (protection is its protect_kind), MP for it plus protect_mp_reserve_casts
-/// casts, and the draw (roll 0..1) under protect_chance.</summary>
-bool wants_shield(const magic_settings& settings, bool traveller, int protection, int mp, int shield_mana, int cheapest_mana, double roll);
+/// <summary>What a fight asks of a defence shield (HH-0748 step 4).</summary>
+struct shield_threat
+{
+	double damage = 0.0;         // the best hits summed of the monsters that can hit it: the target and those attacking or closing in (max damage over 0)
+	int max_hp = 0;              // the caster's maximum HP
+	double fight_seconds = 0.0;  // how long the fight is expected to last (the casts left to kill the target times the cast cycle)
+	bool one_cast_kill = false;  // the target dies to one more cast
+	bool pit_pull = false;       // a pit pull with hitters starts (the pit tactic's hook, HH-0748 step 5: no pits exist before it)
+	int unconfirmed = 0;         // its shield casts on this target that no mana fall confirmed (refused, fizzled, cut off): shield_retry_max ends them
+};
+
+/// <summary>Whether to cast the defence shield (HH-0748 step 4): a citizen with no protection on (protection
+/// is its protect_kind), MP for it plus protect_mp_reserve_casts casts, and either a pit pull with hitters or the monsters' best hits summing
+/// to shield_threat_share of its max HP in a fight of at least shield_min_fight_seconds. Never against hitters of 0 damage nor a target that
+/// dies to one cast. A shield that lapsed is cast again under the same test.</summary>
+bool wants_shield(const magic_settings& settings, bool traveller, int protection, int mp, int shield_mana, int cheapest_mana, const shield_threat& threat);
 
 /// <summary>The heal spell to cast on itself now (known_spell heal and wants_heal_spell at hp); nullopt for none.</summary>
 std::optional<int> heal_to_cast(const magic_settings& settings, const game_data& data, const bot_character& character, int hp);
@@ -264,8 +277,8 @@ bool wants_stamina_cast(const magic_settings& settings, int sp, int max_sp, int 
 /// for none.</summary>
 std::optional<int> stamina_to_cast(const magic_settings& settings, const game_data& data, const bot_character& character, bool threatened);
 
-/// <summary>The defence shield to cast on itself before a fight (known_spell shield and wants_shield with the roll); nullopt for none.</summary>
-std::optional<int> shield_to_cast(const magic_settings& settings, const game_data& data, const bot_character& character, double roll);
+/// <summary>The defence shield to cast on itself in a fight (known_spell shield, the great one before the plain, and wants_shield); nullopt for none.</summary>
+std::optional<int> shield_to_cast(const magic_settings& settings, const game_data& data, const bot_character& character, const shield_threat& threat);
 
 /// <summary>The MP its mana potions would give: each one's average effect times its count.</summary>
 int mana_in_potions(const game_data& data, const bot_character& character);

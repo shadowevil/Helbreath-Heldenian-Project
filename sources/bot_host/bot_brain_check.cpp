@@ -3026,12 +3026,40 @@ static void check_magic_choices(check_list& checks, const game_data& data, const
 	rules.heal_below_hp_share = 0.6;
 	rules.heal_mp_reserve_casts = 2;
 	rules.protect_mp_reserve_casts = 3;
-	rules.protect_chance = 0.6;
+	rules.shield_threat_share = 0.15;
+	rules.shield_min_fight_seconds = 8;
 	checks.expect(wants_heal_spell(rules, 50, 100, 31, 15, 8) && !wants_heal_spell(rules, 50, 100, 30, 15, 8) && !wants_heal_spell(rules, 60, 100, 99, 15, 8),
 		"magic heal: below the HP share, with MP left for its reserve casts");
-	checks.expect(wants_shield(rules, false, 0, 43, 19, 8, 0.5) && !wants_shield(rules, false, 0, 43, 19, 8, 0.7) && !wants_shield(rules, true, 0, 99, 19, 8, 0.0)
-		&& !wants_shield(rules, false, 3, 99, 19, 8, 0.0) && !wants_shield(rules, false, 1, 99, 19, 8, 0.0) && !wants_shield(rules, false, 0, 42, 19, 8, 0.0),
-		"magic shield: a citizen with no protection on, MP for it and its reserve, under the draw");
+	// The shield by threat (HH-0748 step 4): damage, max HP, fight seconds, one-cast kill, pit pull
+	const shield_threat hitters{30.0, 200, 10.0, false, false};   // 30 of 200 HP: exactly the 0.15 share
+	const shield_threat under_share{29.0, 200, 10.0, false, false};
+	const shield_threat harmless{0.0, 200, 10.0, false, false};
+	const shield_threat one_cast{30.0, 200, 10.0, true, false};
+	const shield_threat short_fight{30.0, 200, 7.0, false, false};
+	const shield_threat edge_fight{30.0, 200, 8.0, false, false};
+	const shield_threat pit_pull{5.0, 200, 1.0, false, true};
+	const shield_threat harmless_pit{0.0, 200, 1.0, false, true};
+	checks.expect(wants_shield(rules, false, 0, 43, 19, 8, hitters) && !wants_shield(rules, false, 0, 43, 19, 8, under_share) && wants_shield(rules, false, 0, 43, 19, 8, edge_fight)
+		&& !wants_shield(rules, false, 0, 43, 19, 8, harmless) && !wants_shield(rules, false, 0, 43, 19, 8, one_cast) && !wants_shield(rules, false, 0, 43, 19, 8, short_fight),
+		"magic shield: hitters at the threat share in a fight of the minimum length; none just under the share, against a 0-damage target, a one-cast kill or a short fight");
+	checks.expect(wants_shield(rules, false, 0, 43, 19, 8, pit_pull) && !wants_shield(rules, false, 0, 43, 19, 8, harmless_pit),
+		"magic shield: a pit pull with hitters shields whatever the share and the length; one without hitters does not");
+	checks.expect(!wants_shield(rules, false, 0, 42, 19, 8, hitters) && !wants_shield(rules, false, 0, 42, 19, 8, pit_pull) && !wants_shield(rules, true, 0, 99, 19, 8, hitters)
+		&& !wants_shield(rules, false, 3, 99, 19, 8, hitters) && !wants_shield(rules, false, 1, 99, 19, 8, hitters),
+		"magic shield: MP for the shield and its reserve casts; a traveller or a character already protected casts none (a lapsed shield is cast again under the same test)");
+	magic_settings exact_rules = rules;
+	exact_rules.shield_threat_share = 0.25;   // 0.25 x 200 is exact in binary: 50 shields, 49 does not
+	const shield_threat exact_line{50.0, 200, 10.0, false, false};
+	const shield_threat exact_under{49.0, 200, 10.0, false, false};
+	const shield_threat one_failed{30.0, 200, 10.0, false, false, 1};
+	const shield_threat retries_spent{30.0, 200, 10.0, false, false, 2};
+	checks.expect(wants_shield(exact_rules, false, 0, 43, 19, 8, exact_line) && !wants_shield(exact_rules, false, 0, 43, 19, 8, exact_under)
+		&& wants_shield(rules, false, 0, 43, 19, 8, one_failed) && !wants_shield(rules, false, 0, 43, 19, 8, retries_spent) && magic_settings{}.shield_retry_max == 2,
+		"magic shield: the threat line is exact; a shield no mana fall confirmed is tried again up to shield_retry_max (2) times on a target, then not");
+	magic_settings shield_keys = rules;
+	shield_keys.shield_threat_share = 0.5;
+	checks.expect(!wants_shield(shield_keys, false, 0, 43, 19, 8, hitters) && magic_settings{}.shield_threat_share == 0.15 && magic_settings{}.shield_min_fight_seconds == 8,
+		"magic shield: the share is a key (default 0.15, minimum fight 8 seconds)");
 	checks.expect(area_clear({10, 10}, 1, 1, {14, 10}, {}) && !area_clear({10, 10}, 1, 1, {11, 10}, {}) && !area_clear({10, 10}, 1, 1, {14, 10}, {{12, 12}})
 		&& area_clear({10, 10}, 1, 1, {14, 10}, {{13, 10}}), "magic area: clear of the caster and of anyone within reach plus clearance");
 	// HH-0748 step 3: the monster half of the area veto is a count; players and contested monsters veto
@@ -3386,6 +3414,14 @@ static void check_magic_config(check_list& checks, const std::filesystem::path& 
 	const auto area_tuned = load("{\"magic\": {\"area_cast_distance_min\": 4}}");
 	const auto area_far = load("{\"magic\": {\"area_cast_distance_min\": 9}}");
 	const auto count_tuned = load("{\"magic\": {\"area_min_gain\": 2.0, \"area_min_targets\": 4}}");
+	const auto shield_tuned = load("{\"magic\": {\"shield_threat_share\": 0.3, \"shield_min_fight_seconds\": 12}}");
+	const auto shield_bad = load("{\"magic\": {\"shield_min_fight_seconds\": -1}}");
+	const auto share_bad = load("{\"magic\": {\"shield_threat_share\": 6.0}}");
+	const auto retry_bad = load("{\"magic\": {\"shield_retry_max\": 21}}");
+	const auto retry_tuned = load("{\"magic\": {\"shield_retry_max\": 5}}");
+	checks.expect(shield_tuned && shield_tuned->magic.shield_threat_share == 0.3 && shield_tuned->magic.shield_min_fight_seconds == 12 && !shield_bad && !share_bad
+		&& !retry_bad && retry_tuned && retry_tuned->magic.shield_retry_max == 5,
+		"magic config (HH-0748): shield_threat_share and shield_min_fight_seconds are read and range-checked");
 	const auto weak_gain = load("{\"magic\": {\"area_min_gain\": 0.5}}");
 	const auto lone_target = load("{\"magic\": {\"area_min_targets\": 1}}");
 	checks.expect(count_tuned && count_tuned->magic.area_min_gain == 2.0 && count_tuned->magic.area_min_targets == 4 && !weak_gain && !lone_target

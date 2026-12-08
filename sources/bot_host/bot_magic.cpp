@@ -378,11 +378,15 @@ bool wants_heal_spell(const magic_settings& settings, int hp, int max_hp, int mp
 	return mp >= heal_mana + settings.heal_mp_reserve_casts * cheapest_mana;
 }
 
-bool wants_shield(const magic_settings& settings, bool traveller, int protection, int mp, int shield_mana, int cheapest_mana, double roll)
+bool wants_shield(const magic_settings& settings, bool traveller, int protection, int mp, int shield_mana, int cheapest_mana, const shield_threat& threat)
 {
 	// Any protection on (a shield already, or another kind): the server takes the mana and puts up no second (player_magic_protect)
 	if (traveller || shield_mana <= 0 || protection != protect_kind::none) return false;
-	return mp >= shield_mana + settings.protect_mp_reserve_casts * cheapest_mana && roll < settings.protect_chance;
+	if (mp < shield_mana + settings.protect_mp_reserve_casts * cheapest_mana || threat.unconfirmed >= settings.shield_retry_max) return false;
+	if (threat.pit_pull) return threat.damage > 0.0;
+	if (threat.one_cast_kill || threat.damage <= 0.0) return false;
+	constexpr double share_epsilon = 1e-9;   // a share times an HP is not exact in binary: the line itself shields
+	return threat.damage >= settings.shield_threat_share * std::max(threat.max_hp, 1) - share_epsilon && threat.fight_seconds >= settings.shield_min_fight_seconds;
 }
 
 /// <summary>The mana of a known spell; 0 when it has no magic_configs row.</summary>
@@ -419,11 +423,11 @@ std::optional<int> stamina_to_cast(const magic_settings& settings, const game_da
 	return found;
 }
 
-std::optional<int> shield_to_cast(const magic_settings& settings, const game_data& data, const bot_character& character, double roll)
+std::optional<int> shield_to_cast(const magic_settings& settings, const game_data& data, const bot_character& character, const shield_threat& threat)
 {
 	const std::optional<int> shield = known_spell(settings, data, character, spell_role::shield);
 	if (!shield || !wants_shield(settings, character.location == "NONE", character.protect_kind, character.mp, mana_of(data, shield),
-		cheapest_attack_mana(settings, data, character), roll))
+		cheapest_attack_mana(settings, data, character), threat))
 	{
 		return std::nullopt;
 	}

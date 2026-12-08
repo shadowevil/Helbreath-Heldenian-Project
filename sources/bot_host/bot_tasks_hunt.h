@@ -68,8 +68,8 @@ void fill_pack(const task_context& context, bot_time now, std::vector<pack_npc>&
 /// - Magic (HH-0668): a caster in casting mode (bot_brain::casting) scores prey by its best attack spell (choose_attack_spell: the
 ///   damage a cast after the cast and hit chances, the cast cycle as its swing time, spell_target_factor for its mana), closes to a
 ///   distance drawn from cast_distance_min..max inside the server's cast range (in_cast_reach), frees its hands
-///   (spell_caster::free_hands) and casts (precast, frames, release). Its defence shield goes up before the first cast
-///   (shield_to_cast); an area spell only when area_clear. A release counts as a swing for the kill credit and the courtesy rules; a
+///   (spell_caster::free_hands) and casts (precast, frames, release). Its defence shield goes up when hitters threaten a
+///   long enough fight (shield_to_cast, HH-0748); an area spell only when area_clear. A release counts as a swing for the kill credit and the courtesy rules; a
 ///   kill with any cast in it teaches the hits taken only. By spell the dry give-up is dry_cast_limit casts (the fizzles and resists
 ///   its chances expect), not max_dry_swings. kite_after_interrupts casts cut off in a row with the target next to it: it steps
 ///   kite_tiles back (up to kite_slack_tiles more). While a cast holds (precast out or open) it never moves. A pause heals by
@@ -494,10 +494,12 @@ private:
 	// Magic (HH-0668)
 	spell_caster m_caster;
 	bool m_by_spell = false;          // the target is fought by spell
+	std::optional<bot_time> m_shield_cast_ms;   // HH-0748: when its last defence shield was released (the notice of it is a moment behind)
+	bool m_shield_pending = false;    // the cast out is a defence shield (its outcome counts toward m_shield_unconfirmed)
+	int m_shield_unconfirmed = 0;     // shield casts on this target no mana fall confirmed (magic.shield_retry_max)
 	bool m_cast_at_target = false;    // the cast out is aimed at the target (else a heal or shield on itself)
 	std::optional<tile_pos> m_offset_aim;   // HH-0748: the cast out is an area cast at this ground tile (id 0), the target in its square, the caster out of it
 	int m_offset_reach = 1;                 // the area reach of that spell
-	bool m_shield_tried = false;      // the shield draw was made for this target
 	int m_cast_distance = 1;          // drawn per target
 	int m_interrupts_in_row = 0;
 	int m_precast_step_backs = 0;     // HH-0739: steps back for a clear precast on this target, all its casts (magic.precast_step_back_max)

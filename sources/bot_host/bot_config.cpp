@@ -248,7 +248,9 @@ static void for_each_magic_key(settings_type& s, visitor&& visit)
 	visit("stamina_cast_sp_share", s.stamina_cast_sp_share, 0.0, 1.0);
 	visit("stamina_cast_mana_floor", s.stamina_cast_mana_floor, 0.0, 1.0);
 	visit("stamina_retry_seconds", s.stamina_retry_seconds, 0, 600);
-	visit("protect_chance", s.protect_chance, 0.0, 1.0);
+	visit("shield_threat_share", s.shield_threat_share, 0.0, 5.0);
+	visit("shield_min_fight_seconds", s.shield_min_fight_seconds, 0, 600);
+	visit("shield_retry_max", s.shield_retry_max, 0, 20);
 	visit("protect_mp_reserve_casts", s.protect_mp_reserve_casts, 0, 20);
 	visit("recall_spell", s.recall_spell, false, true);
 	visit("recall_jitter_max_ms", s.recall_jitter_max_ms, 0, 10000);
