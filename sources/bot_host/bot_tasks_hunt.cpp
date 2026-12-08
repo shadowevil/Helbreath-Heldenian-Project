@@ -2291,7 +2291,7 @@ void hunt_task::fight_by_spell(task_context& context, const seen_entity& target,
 		if (++m_no_attack_exits > magic.no_attack_exit_max
 			|| !walk_away(context, target.tile, 2, magic.no_attack_exit_tiles, travel_pace::approach, {}, 0, {}, map))
 		{
-			drop_target(context, now, ignore_gave_up_ms, give_up::lost, "no tile to cast from outside a no-attack area");
+			drop_target(context, now, ignore_gave_up_ms, give_up::no_cast_tile, "no tile to cast from outside a no-attack area");
 		}
 		return;
 	}

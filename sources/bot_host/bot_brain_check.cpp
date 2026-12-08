@@ -496,6 +496,11 @@ static void check_give_ups(check_list& checks)
 		"give-up: one left for place or HP is fought again when it hits the bot");
 	checks.expect(!attacker_overrides(give_up::dry_swings) && !attacker_overrides(give_up::too_fast) &&
 		!attacker_overrides(give_up::overrun) && !attacker_overrides(give_up::courtesy), "give-up: dry swings, timing, overrun and courtesy hold");
+	// A target left for no cast tile outside a no-attack area holds hard even while it hits the bot (HH-0760)
+	checks.expect(!attacker_overrides(give_up::no_cast_tile), "give-up: no cast tile is not undone by the monster hitting the bot");
+	checks.expect(leave_entry_hold(false, attacker_overrides(give_up::no_cast_tile), false) == leave_hold::hard
+		&& leave_entry_hold(false, attacker_overrides(give_up::no_cast_tile), true) == leave_hold::hard,
+		"give-up: a target left for no cast tile stays out of the pick for its whole ignore window, hitting or not");
 	// The slime kind its bare hands could not hurt (abs damage, special ability 3) falls behind one it has killed
 	checks.expect(damage_record_factor(0, 0) == 1.0 && damage_record_factor(3, 0) == 1.0, "damage record: untried or hurt keeps its score");
 	checks.expect(damage_record_factor(0, 1) == 0.5 && damage_record_factor(0, 3) < damage_record_factor(2, 3),

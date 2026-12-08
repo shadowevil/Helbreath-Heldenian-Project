@@ -208,6 +208,7 @@ namespace give_up
 		too_fast,     // the server refused its swings as too fast
 		overrun,      // fight_overrun: it does not die
 		pack,         // a pack aggroed round the bot (HH-0686): it broke off to re-engage later
+		no_cast_tile, // no tile to cast from outside a no-attack area (HH-0760): its hits do not bring it back, it cannot be cast at from here
 	};
 }
 
