@@ -305,8 +305,10 @@ struct magic_settings
 	int no_attack_exit_tiles = 8;          // a no-attack tile is left for one this many steps off at most (attack spells are dropped there)
 	int no_attack_exit_max = 2;            // walks off a no-attack tile on one target before it is given up
 	double min_landed_share = 0.3;         // the kill-time estimate never counts fewer than this share of casts as uninterrupted
-	bool area_spells = true;               // area spells (energy bolt, fire ball) when no player or other monster stands in reach of the area
+	bool area_spells = true;               // area spells (energy bolt, fire ball) while no player, non-prey or contested monster stands in reach of the area and the splashed pack stays under pack.disengage_min_threat_share
 	int area_clearance_tiles = 1;          // tiles past the area that must be clear too
+	double area_min_gain = 1.3;            // an area spell over a group wins when its damage over every monster in its square beats the best single-target spell's by this factor ...
+	int area_min_targets = 3;              // ... or when this many monsters (the target included) stand in the square
 	int area_cast_distance_min = 3;        // an area spell is cast from at least this many tiles from the aim (and past its reach); closer, it steps back, else aims off
 	double resume_casting_mp_share = 0.35; // a mage fighting with its weapon puts it away and casts again from this share of its MP
 	int melee_below_casts = 1;             // it takes its weapon out when its MP holds fewer casts of its cheapest attack spell (no mana potion)

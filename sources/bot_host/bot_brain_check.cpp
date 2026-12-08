@@ -3034,6 +3034,66 @@ static void check_magic_choices(check_list& checks, const game_data& data, const
 		"magic shield: a citizen with no protection on, MP for it and its reserve, under the draw");
 	checks.expect(area_clear({10, 10}, 1, 1, {14, 10}, {}) && !area_clear({10, 10}, 1, 1, {11, 10}, {}) && !area_clear({10, 10}, 1, 1, {14, 10}, {{12, 12}})
 		&& area_clear({10, 10}, 1, 1, {14, 10}, {{13, 10}}), "magic area: clear of the caster and of anyone within reach plus clearance");
+	// HH-0748 step 3: the monster half of the area veto is a count; players and contested monsters veto
+	const std::vector<tile_pos> no_players;
+	const std::vector<area_neighbour> pack3{{{10, 11}, false, 50, 5}, {{11, 10}, false, 50, 5}, {{14, 10}, false, 50, 5}};   // two inside reach 1, one past it
+	const area_square counted = scan_area({10, 10}, 1, 1, no_players, pack3, 100.0);
+	const area_square player_veto = scan_area({10, 10}, 1, 1, {{12, 10}}, pack3, 100.0);
+	const area_square player_far = scan_area({10, 10}, 1, 1, {{13, 10}}, pack3, 100.0);
+	const area_square contested = scan_area({10, 10}, 1, 1, no_players, {{{12, 10}, true, 50, 5}}, 100.0);
+	const area_square contested_far = scan_area({10, 10}, 1, 1, no_players, {{{13, 10}, true, 50, 5}}, 100.0);
+	const area_square pulls_pack = scan_area({10, 10}, 1, 1, no_players, pack3, 10.0);
+	const area_square lone_empty = scan_area({10, 10}, 1, 1, no_players, {{{14, 10}, false, 50, 99}}, 1.0);
+	const area_square just_under = scan_area({10, 10}, 1, 1, no_players, pack3, 10.5);   // the two inside hit for 10 together
+	const area_square guard_inside = scan_area({10, 10}, 1, 1, no_players, {{{11, 10}, false, 50, 0, false}}, 100.0);   // a guard, a summon, an unknown kind
+	const area_square guard_ring = scan_area({10, 10}, 1, 1, no_players, {{{12, 10}, false, 50, 0, false}}, 100.0);
+	const area_square guard_far = scan_area({10, 10}, 1, 1, no_players, {{{13, 10}, false, 50, 0, false}}, 100.0);
+	checks.expect(!counted.vetoed && counted.hp_left.size() == 2 && player_veto.vetoed && !player_far.vetoed && contested.vetoed && !contested_far.vetoed
+		&& pulls_pack.vetoed && !just_under.vetoed && !lone_empty.vetoed && lone_empty.hp_left.empty(),
+		"magic area count: monsters within the reach are counted, not vetoes; a player or a contested monster within reach + clearance vetoes; a splashed pack "
+		"whose best hits reach the threat budget vetoes, one just under it does not; monsters past the reach are untouched");
+	checks.expect(guard_inside.vetoed && guard_ring.vetoed && !guard_far.vetoed && guard_far.hp_left.empty(),
+		"magic area prey: a monster that is no prey (a guard, a boss, a summon, a kind the data lacks) within reach + clearance vetoes the cast, never counts as a target");
+	{
+		bot_character group_caster = mage(20, 24, {0, 10, 20});
+		group_caster.mp = 200;
+		group_caster.max_mp = 200;
+		npc_info grunt;
+		grunt.hp_min = 60;
+		grunt.hp_max = 60;
+		grunt.resist_magic = 1;
+		const auto splash_of = [](std::size_t others) { return [others](int) -> std::optional<std::vector<int>> { return std::vector<int>(others, 60); }; };
+		const auto vetoed_splash = [](int) -> std::optional<std::vector<int>> { return std::nullopt; };
+		const auto pack_group = choose_group_spell(settings, data, group_caster, grunt, 60, splash_of(3));
+		const auto none_inside = choose_group_spell(settings, data, group_caster, grunt, 60, splash_of(0));
+		const auto vetoed_group = choose_group_spell(settings, data, group_caster, grunt, 60, vetoed_splash);
+		magic_settings no_area_rules = settings;
+		no_area_rules.area_spells = false;
+		const auto switched_off = choose_group_spell(no_area_rules, data, group_caster, grunt, 60, splash_of(3));
+		magic_settings strict_rules = settings;
+		strict_rules.area_min_gain = 10.0;
+		strict_rules.area_min_targets = 5;
+		const auto too_few = choose_group_spell(strict_rules, data, group_caster, grunt, 60, splash_of(2));
+		const magic_info* picked = pack_group ? data.magic(pack_group->choice.magic_id) : nullptr;
+		checks.expect(pack_group && picked && area_reach(*picked) > 0 && pack_group->targets == 4 && !none_inside && !vetoed_group && !switched_off && !too_few,
+			"magic area group: an area spell over a group of monsters, the target counted; none with nobody else inside, with the square vetoed, with area_spells off "
+			"or under area_min_gain and area_min_targets");
+		// Each rule alone: the gain with the target count out of reach, the count with the gain out of reach, and the count exactly on the line
+		magic_settings gain_only = settings;
+		gain_only.area_min_gain = 1.0;
+		gain_only.area_min_targets = 50;
+		magic_settings count_only = settings;
+		count_only.area_min_gain = 10.0;
+		count_only.area_min_targets = 3;
+		const auto by_gain = choose_group_spell(gain_only, data, group_caster, grunt, 60, splash_of(1));
+		const auto by_count = choose_group_spell(count_only, data, group_caster, grunt, 60, splash_of(2));   // the target and two: exactly 3
+		const auto one_short = choose_group_spell(count_only, data, group_caster, grunt, 60, splash_of(1));   // 2 targets
+		checks.expect(by_gain && by_count && by_count->targets == 3 && !one_short,
+			"magic area group: the gain alone wins, the target count alone wins, and area_min_targets counts the target (3 targets win at 3, 2 do not)");
+		// The cap: a monster with less HP left than the ring deals adds only its HP; the target's own HP caps the spot damage too
+		checks.expect(group_damage(20.0, 8.0, 60.0, {60, 60}) == 36.0 && group_damage(20.0, 8.0, 60.0, {3, 60}) == 31.0 && group_damage(20.0, 8.0, 5.0, {1}) == 6.0,
+			"magic area group: each monster is scored at most its HP left, the target too");
+	}
 	// HH-0748 step 2: the area cast distance and the offset aim
 	magic_settings area_rules = settings;
 	area_rules.area_cast_distance_min = 3;
@@ -3042,7 +3102,7 @@ static void check_magic_choices(check_list& checks, const game_data& data, const
 	const auto centre_offset = area_offset_tile({10, 10}, 1, 1, {10, 10}, {});
 	checks.expect(area_aim_safe({9, 10}, 1, 1, {11, 10}, {}) && !area_aim_safe({9, 10}, 1, 1, {10, 10}, {}) && !area_aim_safe({9, 10}, 1, 1, {11, 10}, {{10, 11}}),
 		"magic area offset: a stale aim that now covers the caster (it moved) or a player is not released there");
-	const bool distance_set =area_cast_distance(area_rules, 1) == 3 && area_cast_distance(area_rules, 3) == 4;
+	const bool distance_set = area_cast_distance(area_rules, 1) == 3 && area_cast_distance(area_rules, 3) == 4;
 	magic_settings far_rules = settings;
 	far_rules.area_cast_distance_min = 8;
 	checks.expect(area_cast_distance(far_rules, 1) == 8 && area_cast_distance(far_rules, 9) == 8,
@@ -3325,6 +3385,12 @@ static void check_magic_config(check_list& checks, const std::filesystem::path& 
 	const magic_settings defaults;
 	const auto area_tuned = load("{\"magic\": {\"area_cast_distance_min\": 4}}");
 	const auto area_far = load("{\"magic\": {\"area_cast_distance_min\": 9}}");
+	const auto count_tuned = load("{\"magic\": {\"area_min_gain\": 2.0, \"area_min_targets\": 4}}");
+	const auto weak_gain = load("{\"magic\": {\"area_min_gain\": 0.5}}");
+	const auto lone_target = load("{\"magic\": {\"area_min_targets\": 1}}");
+	checks.expect(count_tuned && count_tuned->magic.area_min_gain == 2.0 && count_tuned->magic.area_min_targets == 4 && !weak_gain && !lone_target
+		&& missing && missing->magic.area_min_gain == defaults.area_min_gain && defaults.area_min_gain == 1.3 && defaults.area_min_targets == 3,
+		"magic config (HH-0748): area_min_gain (1.3) and area_min_targets (3) are read, defaulted when missing, and refused under 1.0 and under 2");
 	checks.expect(area_tuned && area_tuned->magic.area_cast_distance_min == 4 && !area_far,
 		"magic config (HH-0748): area_cast_distance_min is read and refused past the cast range");
 	const bool hands_ok = hands && !hands->magic.wait_for_mana && hands->magic.melee_linger_seconds == 5 && hands->magic.spot_mana_cover == 0.5

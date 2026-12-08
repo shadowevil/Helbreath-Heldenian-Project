@@ -13,6 +13,7 @@
 #include "bot_pack.h"
 #include "bot_planner.h"
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <random>
 #include <string_view>
@@ -167,6 +168,50 @@ struct spell_choice
 /// <tags>magic, spell choice, target</tags>
 std::optional<spell_choice> choose_attack_spell(const magic_settings& settings, const game_data& data, const bot_character& character,
 	const npc_info& npc, bool area_ok);
+
+/// <summary>A monster in view other than an area cast's target (HH-0748 step 3): where it stands, whether a player fights it (a veto), its
+/// HP left and its best hit.</summary>
+struct area_neighbour
+{
+	tile_pos tile;
+	bool contested = false;   // another player's fight (a sign of theirs within courtesy_ms, or one standing next to it): a veto
+	int hp_left = 1;
+	int max_damage = 0;
+	bool prey = true;         // false for a guard, a shopkeeper, a boss, a summon or a kind the data does not know: a veto, never a target
+};
+
+/// <summary>What an area cast at aim would touch: vetoed, or the HP left of each monster inside the square.</summary>
+struct area_square
+{
+	bool vetoed = false;
+	std::vector<int> hp_left;   // each splashed monster, the target not among them
+};
+
+/// <summary>The area square of a cast aimed at aim (HH-0748 step 3, replacing the monster half of area_clear). A player within reach +
+/// clearance of aim, or a contested or non-prey monster, vetoes it; so does a splashed pack whose best hits sum to threat_budget or more (a splash must
+/// not pull a pack into the break-off). Other monsters within reach are splashed and counted; those past it are not touched.</summary>
+/// <tags>magic, area, veto</tags>
+area_square scan_area(tile_pos aim, int reach, int clearance, const std::vector<tile_pos>& players, const std::vector<area_neighbour>& monsters,
+	double threat_budget);
+
+/// <summary>The expected damage of one area cast over a group: own on the target and ring on each other monster, each capped at its HP left.</summary>
+double group_damage(double own, double ring, double target_hp_left, const std::vector<int>& others_hp_left);
+
+/// <summary>An area spell chosen over a group, and the monsters in its square (the target included).</summary>
+struct group_choice
+{
+	spell_choice choice;
+	int targets = 1;
+};
+
+/// <summary>The area spell to cast when other monsters stand in its square (HH-0748 step 3): each known area spell scored by its expected
+/// damage over the target (spot and ring dice, capped at target_hp_left) and every other monster (ring dice, capped at its HP left, at the target's
+/// cast and hit chance). The best total wins over the best single-target spell when it exceeds that damage by area_min_gain, or when
+/// area_min_targets monsters stand in the square. splash_at(reach) is the square of that reach round the target: nullopt when vetoed, else
+/// the HP left of the others inside. nullopt when no area spell wins.</summary>
+/// <tags>magic, area, spell choice, group</tags>
+std::optional<group_choice> choose_group_spell(const magic_settings& settings, const game_data& data, const bot_character& character,
+	const npc_info& npc, int target_hp_left, const std::function<std::optional<std::vector<int>>(int reach)>& splash_at);
 
 /// <summary>A deliberate mistake (HH-0688): the attack spell next after best by choose_attack_spell's rule, never an area spell (so
 /// it never needs the area check, d-159), castable with the MP it has. nullopt when it knows no other.</summary>

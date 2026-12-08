@@ -2150,15 +2150,42 @@ bool hunt_task::follow_target_hits(task_context& context, const seen_entity& tar
 	return true;
 }
 
-/// <summary>The tiles an area cast must keep clear (d-159): every player and every monster in view but the target.</summary>
-static std::vector<tile_pos> area_others(const navigator& nav, int target_id)
+/// <summary>Every monster in view but the target as an area cast sees it (HH-0748 step 3): contested when
+/// a player's sign on it came within courtesy_ms or a player stands next to it (d-159, as player_engaged reads it; damage on it is not read,
+/// the splash itself would cause that). A spell or an arrow from a player leaves no sign, so such a fight goes unseen: a known limit. Only
+/// the pack's prey (fill_pack: HP left, best hit) is a target; a guard, a boss, a summon or a kind the data lacks is a veto.</summary>
+static std::vector<area_neighbour> area_neighbours(const task_context& context, const std::vector<pack_npc>& pack, int target_id, bot_time now)
 {
-	std::vector<tile_pos> others = nav.view().player_tiles();
-	for (const seen_entity* npc : nav.view().npcs())
+	const std::vector<tile_pos> players = context.session.navigation().view().player_tiles();
+	std::vector<area_neighbour> monsters;
+	for (const seen_entity* npc : context.session.navigation().view().npcs())
 	{
-		if (npc->id != target_id) others.push_back(npc->tile);
+		if (npc->id == target_id) continue;
+		const auto in_pack = std::find_if(pack.begin(), pack.end(), [&](const pack_npc& entry) { return entry.id == npc->id; });
+		area_neighbour monster;
+		monster.tile = npc->tile;
+		monster.contested = (npc->player_last_ms && now - *npc->player_last_ms < courtesy_ms)
+			|| std::any_of(players.begin(), players.end(), [&](tile_pos tile) { return chebyshev(tile, npc->tile) <= 1; });
+		monster.prey = in_pack != pack.end();
+		if (monster.prey)
+		{
+			monster.hp_left = in_pack->hp_left;
+			monster.max_damage = in_pack->max_damage;
+		}
+		monsters.push_back(monster);
 	}
-	return others;
+	return monsters;
+}
+
+/// <summary>The tiles an area cast must keep clear (d-159): every player, every monster another player fights and every non-prey one.</summary>
+static std::vector<tile_pos> area_veto_tiles(const navigator& nav, const std::vector<area_neighbour>& monsters)
+{
+	std::vector<tile_pos> tiles = nav.view().player_tiles();
+	for (const area_neighbour& monster : monsters)
+	{
+		if (monster.contested || !monster.prey) tiles.push_back(monster.tile);
+	}
+	return tiles;
 }
 
 void hunt_task::fight_by_spell(task_context& context, const seen_entity& target, const engagement& seen, bot_time now)
@@ -2174,7 +2201,7 @@ void hunt_task::fight_by_spell(task_context& context, const seen_entity& target,
 			// An offset cast puts the target in the ring (value_7..9), so it deals ring damage, not the spot damage
 			if (m_offset_aim)
 			{
-				const std::vector<tile_pos> others = area_others(nav, target.id);
+				const std::vector<tile_pos> others = area_veto_tiles(nav, area_neighbours(context, pack_of(context, now), target.id, now));
 				const auto moved = area_offset_tile(target.tile, m_offset_reach, magic.area_clearance_tiles, nav.position(), others);
 				if (moved) m_offset_aim = moved;
 				else if (!area_aim_safe(*m_offset_aim, m_offset_reach, magic.area_clearance_tiles, nav.position(), others))
@@ -2256,15 +2283,35 @@ void hunt_task::fight_by_spell(task_context& context, const seen_entity& target,
 	}
 	const npc_info* info = context.data.npc(target.config_id);
 	if (!info) return;
+	// The monsters in a spell's square are targets (HH-0748 step 3); a player, or a monster a player fights, vetoes it (d-159), so does a
+	// splashed pack that would break the caster off (disengage_min_threat_share of its HP)
+	const std::vector<area_neighbour> monsters = area_neighbours(context, pack_of(context, now), target.id, now);
+	const std::vector<tile_pos> others = area_veto_tiles(nav, monsters);
+	const std::vector<tile_pos> players = nav.view().player_tiles();
+	const double threat_budget = context.config.pack.disengage_min_threat_share * std::max(character.max_hp, 1);
+	const auto square_at = [&](tile_pos aim, int reach) { return scan_area(aim, reach, magic.area_clearance_tiles, players, monsters, threat_budget); };
 	auto choice = choose_attack_spell(magic, context.data, character, *info, true);
+	int in_area = 1;   // monsters the cast hits, the target included
+	const int target_hp_left = std::max((info->hp_min + info->hp_max) / 2 - target.damage_taken, 1);   // as fill_pack reads it
+	if (const auto group = choose_group_spell(magic, context.data, character, *info, target_hp_left,
+		[&](int reach) -> std::optional<std::vector<int>>
+		{
+			const area_square square = square_at(target.tile, reach);
+			if (square.vetoed) return std::nullopt;
+			return square.hp_left;
+		}))
+	{
+		choice = group->choice;
+		in_area = group->targets;
+	}
 	const magic_info* spell = choice ? context.data.magic(choice->magic_id) : nullptr;
 	std::optional<tile_pos> offset_aim;   // an area cast aimed off the target (id 0) from too close to step back
 	if (const int reach = spell ? area_reach(*spell) : 0; reach > 0)
 	{
-		// No area spell where it would hit a player or another monster (d-159), nor the caster
-		const std::vector<tile_pos> others = area_others(nav, target.id);
 		const int area_distance = area_cast_distance(magic, reach);
-		bool area_ok = area_others_clear(target.tile, reach, magic.area_clearance_tiles, others);
+		const area_square direct = square_at(target.tile, reach);
+		bool area_ok = !direct.vetoed;
+		if (area_ok) in_area = 1 + static_cast<int>(direct.hp_left.size());
 		const area_stance::type stance = area_stance_at(distance, reach, area_distance);
 		if (area_ok && stance != area_stance::far_enough)
 		{
@@ -2282,11 +2329,21 @@ void hunt_task::fight_by_spell(task_context& context, const seen_entity& target,
 			if (stance == area_stance::inside)   // outside the reach the area already spares the caster: cast at the target as before
 			{
 				offset_aim = area_offset_tile(target.tile, reach, magic.area_clearance_tiles, from, others);
-				area_ok = offset_aim.has_value();
+				area_ok = false;
+				if (offset_aim)
+				{
+					const area_square square = square_at(*offset_aim, reach);
+					area_ok = !square.vetoed;
+					in_area = 1 + static_cast<int>(square.hp_left.size());   // the target stands in the ring of the offset tile, not among them
+				}
 				m_offset_reach = reach;
 			}
 		}
-		if (!area_ok) choice = choose_attack_spell(magic, context.data, character, *info, false);
+		if (!area_ok)
+		{
+			choice = choose_attack_spell(magic, context.data, character, *info, false);
+			in_area = 1;
+		}
 	}
 	if (!choice) return;   // no MP for one: survival_guard drinks, or casting() turns to the weapon
 	// A slip casts a weaker spell (HH-0688), rolled once a release while no run of them is on: one release for a bright bot, a run of up to
@@ -2320,8 +2377,9 @@ void hunt_task::fight_by_spell(task_context& context, const seen_entity& target,
 		wit.note(session.account(), "spell", std::format("{} ({} casts to kill) instead of {} ({}) at {}", chosen.name, choice->casts,
 			best_spell ? best_spell->name : "?", best_choice->casts, npc_name(context.data, m_target_config)));
 	}
-	hb::logger::debug<hb::log_channel::brain>("{}: casts {} at {} ({}) on ({},{}), {} tiles, {} MP", session.account(),
-		chosen.name, npc_name(context.data, m_target_config), m_target, target.tile.x, target.tile.y, distance, character.mp);
+	hb::logger::debug<hb::log_channel::brain>("{}: casts {} at {} ({}) on ({},{}), {} tiles, {} MP{}", session.account(),
+		chosen.name, npc_name(context.data, m_target_config), m_target, target.tile.x, target.tile.y, distance, character.mp,
+		area_reach(chosen) > 0 ? std::format(", {} in area", in_area) : std::string());
 }
 
 bool hunt_task::cast_on_self(task_context& context, std::optional<int> magic_id, bot_time now)

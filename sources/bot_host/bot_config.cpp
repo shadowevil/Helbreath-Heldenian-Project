@@ -228,6 +228,8 @@ static void for_each_magic_key(settings_type& s, visitor&& visit)
 	visit("min_landed_share", s.min_landed_share, 0.05, 1.0);
 	visit("area_spells", s.area_spells, false, true);
 	visit("area_clearance_tiles", s.area_clearance_tiles, 0, 5);
+	visit("area_min_gain", s.area_min_gain, 1.0, 10.0);
+	visit("area_min_targets", s.area_min_targets, 2, 50);
 	visit("area_cast_distance_min", s.area_cast_distance_min, 1, cast_distance_limit);
 	visit("resume_casting_mp_share", s.resume_casting_mp_share, 0.0, 1.0);
 	visit("melee_below_casts", s.melee_below_casts, 0, 20);

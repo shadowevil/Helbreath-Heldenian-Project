@@ -268,6 +268,68 @@ std::optional<spell_choice> weaker_attack_spell(const magic_settings& settings, 
 	return best_attack_spell(settings, data, character, npc, false, best.magic_id);
 }
 
+area_square scan_area(tile_pos aim, int reach, int clearance, const std::vector<tile_pos>& players, const std::vector<area_neighbour>& monsters,
+	double threat_budget)
+{
+	area_square square;
+	const auto near_aim = [&](tile_pos tile, int tiles) { return chebyshev(tile, aim) <= tiles; };
+	if (std::any_of(players.begin(), players.end(), [&](tile_pos tile) { return near_aim(tile, reach + clearance); }))
+	{
+		square.vetoed = true;
+		return square;
+	}
+	double threat = 0.0;
+	for (const area_neighbour& monster : monsters)
+	{
+		const bool veto = monster.contested || !monster.prey;
+		if (veto && near_aim(monster.tile, reach + clearance))
+		{
+			square.vetoed = true;
+			return square;
+		}
+		if (veto || !near_aim(monster.tile, reach)) continue;
+		square.hp_left.push_back(std::max(monster.hp_left, 1));
+		threat += monster.max_damage;
+	}
+	square.vetoed = !square.hp_left.empty() && threat >= threat_budget;
+	return square;
+}
+
+double group_damage(double own, double ring, double target_hp_left, const std::vector<int>& others_hp_left)
+{
+	double total = std::min(own, target_hp_left);
+	for (const int left : others_hp_left) total += std::min(ring, static_cast<double>(left));
+	return total;
+}
+
+std::optional<group_choice> choose_group_spell(const magic_settings& settings, const game_data& data, const bot_character& character,
+	const npc_info& npc, int target_hp_left, const std::function<std::optional<std::vector<int>>(int reach)>& splash_at)
+{
+	if (!settings.area_spells) return std::nullopt;
+	const double hp = std::max(target_hp_left, 1);
+	std::optional<group_choice> best;
+	double best_total = 0.0;
+	for (const auto& [id, spell] : data.magics())
+	{
+		const int reach = area_reach(spell);
+		if (reach <= 0 || role_of(spell) != spell_role::attack || !castable(settings, character, spell) || spell.mana_cost > character.mp) continue;
+		const std::optional<std::vector<int>> others = splash_at(reach);
+		if (!others || others->empty()) continue;
+		const double landing = cast_chance(character, spell) * spell_hit_chance(settings, character, spell, npc);
+		const double own = spell_damage(spell, character.stats.mag) * landing;
+		if (own <= 0.0) continue;
+		const double ring = dice_average(spell.value(7), spell.value(8), spell.value(9)) * (1.0 + std::max(character.stats.mag, 0) / mag_damage_divisor) * landing;
+		const double total = group_damage(own, ring, hp, *others);
+		if (total <= best_total) continue;
+		best_total = total;
+		best = group_choice{{id, spell.mana_cost, own, static_cast<int>(std::ceil(hp / own))}, 1 + static_cast<int>(others->size())};
+	}
+	if (!best) return std::nullopt;
+	const std::optional<spell_choice> single = best_attack_spell(settings, data, character, npc, false, -1);
+	const bool gain = !single || best_total > std::min(single->damage, hp) * settings.area_min_gain;
+	return gain || best->targets >= settings.area_min_targets ? best : std::nullopt;
+}
+
 int cheapest_attack_mana(const magic_settings& settings, const game_data& data, const bot_character& character)
 {
 	int cheapest = 0;
