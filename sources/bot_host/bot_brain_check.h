@@ -67,6 +67,9 @@ void check_shared_config(check_list& checks, const std::filesystem::path& config
 void check_reports(check_list& checks, const std::filesystem::path& config_dir);
 /// <summary>HH-0735's bots.json reports keys: written, read and range-checked (d-167).</summary>
 void check_report_config(check_list& checks, const std::filesystem::path& config_dir);
+/// <summary>HH-0717's staggered batch logins (bot_reports_check.cpp): the schedule of record_batch_login (3 every 5 minutes at 0, s, 2s,
+/// 5:00, ...; off keeps logins_per_minute) and the three population keys written, read and range-checked (d-167).</summary>
+void check_login_batches(check_list& checks, const std::filesystem::path& config_dir);
 
 /// <summary>Loads the game data and checks it, the personalities, the build spends and the character parser on hand-built messages;
 /// one line per check. 0 when every check passed, 1 otherwise.</summary>

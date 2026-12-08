@@ -40,6 +40,9 @@ struct population_settings
 	double phase_minutes = 0.0;
 	double jitter = 0.1;                   // a fraction of the amplitude, drawn afresh once a minute
 	int logins_per_minute = 10;            // also spaces the logins evenly (the staggered start)
+	int login_batch_size = 0;              // 0: off (logins_per_minute rules); else this many logins per batch (0..1000, HH-0717)
+	double login_batch_minutes = 5.0;      // minutes from one batch's first login to the next batch's (0.05..1440)
+	double login_batch_spacing_seconds = 3.0;   // between the logins inside a batch (0..600)
 	int relogin_cooldown_seconds = 60;     // a bot that logged out waits this long before it may log in again
 	int drain_minutes = 15;                // at shutdown, how long the bots get to leave through a building before they log out where they stand
 	int max_catch_up_ticks = 2;            // ticks the host's loop may run late and still catch up; past it the deadline restarts (0..50,

@@ -4,6 +4,7 @@
 
 #include "bot_brain_check.h"
 #include "bot_platform.h"
+#include "bot_population.h"
 #include "bot_reports.h"
 #include "bot_thoughts.h"
 #include "json.hpp"
@@ -400,6 +401,80 @@ void check_report_config(check_list& checks, const std::filesystem::path& config
 		&& written.find("\"max_catch_up_ticks\"") != std::string::npos, "reports config: the balance floors and population.max_catch_up_ticks "
 		"(HH-0721) are written and read");
 	checks.expect(!no_examples && !few_files && !low_ratio && !catch_up_high, "reports config: a value outside its range fails the load");
+}
+
+void check_login_batches(check_list& checks, const std::filesystem::path& config_dir)
+{
+	// A target that always asks for another login: each login happens the moment the schedule allows it
+	const auto simulate = [](const population_settings& settings, int logins, double factor)
+	{
+		std::vector<bot_time> times;
+		login_batch batch;
+		bot_time at = 0;
+		for (int i = 0; i < logins; ++i)
+		{
+			times.push_back(at);
+			at = record_batch_login(settings, batch, at, factor);
+		}
+		return times;
+	};
+	population_settings three;
+	three.login_batch_size = 3;
+	three.login_batch_minutes = 5.0;
+	three.login_batch_spacing_seconds = 3.0;
+	const std::vector<bot_time> expected{0, 3000, 6000, 300000, 303000, 306000, 600000};
+	checks.expect(simulate(three, 7, 1.0) == expected, "login batches: 3 every 5 minutes with 3 s spacing log in at 0, 3, 6 s, 5:00, 5:03, 5:06, 10:00");
+	const auto jittered = simulate(three, 7, 1.5);
+	checks.expect(jittered[1] == 4500 && jittered[3] == 300000 && jittered[4] == 304500, "login batches: the spacing factor stretches the gaps "
+		"inside a batch but not the batch starts");
+
+	population_settings tight = three;
+	tight.login_batch_spacing_seconds = 200.0;
+	const std::vector<bot_time> clipped{0, 200000, 300000, 500000, 600000};
+	checks.expect(simulate(tight, 5, 1.0) == clipped, "login batches: a spacing that overruns the batch period never pushes a login past the next batch");
+
+	login_batch late;
+	record_batch_login(three, late, 0, 1.0);
+	const bot_time after_idle = record_batch_login(three, late, 1000000, 1.0);
+	checks.expect(late.started_ms == 1000000 && late.count == 1 && after_idle == 1003000,
+		"login batches: a login long after the last batch opens a fresh batch at its own time (a refill)");
+
+	population_settings single = three;
+	single.login_batch_size = 1;
+	single.login_batch_minutes = 1.0;
+	checks.expect(simulate(single, 3, 1.0) == std::vector<bot_time>({0, 60000, 120000}), "login batches: a batch of 1 every minute is one login a minute");
+
+	// d-167: the keys are written with their defaults (off), read when tuned and range-checked
+	const std::filesystem::path dir = config_dir / "brain-check-reports" / "login-batches";
+	std::error_code ec;
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::create_directories(dir, ec);
+	const auto created = load_or_create_config(dir);
+	std::string written;
+	{
+		std::ifstream in(dir / "bots.json", std::ios::binary);
+		written.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+	}
+	const auto load = [&dir](std::string_view text)
+	{
+		{
+			std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
+			out << text << '\n';
+		}
+		return load_or_create_config(dir);
+	};
+	const auto tuned = load("{\"population\": {\"login_batch_size\": 3, \"login_batch_minutes\": 1.5, \"login_batch_spacing_seconds\": 7}}");
+	const auto big = load("{\"population\": {\"login_batch_size\": 1001}}");
+	const auto negative = load("{\"population\": {\"login_batch_size\": -1}}");
+	const auto short_period = load("{\"population\": {\"login_batch_minutes\": 0.01}}");
+	const auto slow_spacing = load("{\"population\": {\"login_batch_spacing_seconds\": 601}}");
+	std::filesystem::remove(dir / "bots.json", ec);
+	checks.expect(created && created->population.login_batch_size == 0 && written.find("\"login_batch_size\"") != std::string::npos
+		&& written.find("\"login_batch_minutes\"") != std::string::npos && written.find("\"login_batch_spacing_seconds\"") != std::string::npos,
+		"login batches config: a first run writes the keys, with batches off");
+	checks.expect(tuned && tuned->population.login_batch_size == 3 && tuned->population.login_batch_minutes == 1.5
+		&& tuned->population.login_batch_spacing_seconds == 7.0, "login batches config: every key is read when tuned");
+	checks.expect(!big && !negative && !short_period && !slow_spacing, "login batches config: a value outside its range fails the load");
 }
 
 } // namespace hb::bot_host

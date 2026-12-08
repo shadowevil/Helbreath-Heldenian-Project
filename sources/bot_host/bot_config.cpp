@@ -887,6 +887,9 @@ static ordered_json to_json(const bot_config& config)
 			{"phase_minutes", config.population.phase_minutes},
 			{"jitter", config.population.jitter},
 			{"logins_per_minute", config.population.logins_per_minute},
+			{"login_batch_size", config.population.login_batch_size},
+			{"login_batch_minutes", config.population.login_batch_minutes},
+			{"login_batch_spacing_seconds", config.population.login_batch_spacing_seconds},
 			{"relogin_cooldown_seconds", config.population.relogin_cooldown_seconds},
 			{"drain_minutes", config.population.drain_minutes},
 			{"max_catch_up_ticks", config.population.max_catch_up_ticks},
@@ -995,6 +998,9 @@ static bot_config from_json(const ordered_json& root)
 	read_key(population, "phase_minutes", config.population.phase_minutes);
 	read_key(population, "jitter", config.population.jitter);
 	read_key(population, "logins_per_minute", config.population.logins_per_minute);
+	read_key(population, "login_batch_size", config.population.login_batch_size);
+	read_key(population, "login_batch_minutes", config.population.login_batch_minutes);
+	read_key(population, "login_batch_spacing_seconds", config.population.login_batch_spacing_seconds);
 	read_key(population, "relogin_cooldown_seconds", config.population.relogin_cooldown_seconds);
 	read_key(population, "drain_minutes", config.population.drain_minutes);
 	read_key(population, "max_catch_up_ticks", config.population.max_catch_up_ticks);
@@ -1052,6 +1058,20 @@ static bot_config from_json(const ordered_json& root)
 	if (config.population.max_catch_up_ticks < 0 || config.population.max_catch_up_ticks > 50)
 	{
 		bad += std::format("population.max_catch_up_ticks = {} is outside 0..50", config.population.max_catch_up_ticks);
+	}
+	const population_settings& pop = config.population;
+	if (pop.login_batch_size < 0 || pop.login_batch_size > 1000)
+	{
+		bad += std::format("{}population.login_batch_size = {} is outside 0..1000", bad.empty() ? "" : "; ", pop.login_batch_size);
+	}
+	if (!(pop.login_batch_minutes >= 0.05 && pop.login_batch_minutes <= 1440.0))
+	{
+		bad += std::format("{}population.login_batch_minutes = {} is outside 0.05..1440", bad.empty() ? "" : "; ", pop.login_batch_minutes);
+	}
+	if (!(pop.login_batch_spacing_seconds >= 0.0 && pop.login_batch_spacing_seconds <= 600.0))
+	{
+		bad += std::format("{}population.login_batch_spacing_seconds = {} is outside 0..600", bad.empty() ? "" : "; ",
+			pop.login_batch_spacing_seconds);
 	}
 	for_each_wander_detour_key(config.wander, [&wander, &bad](const char* name, auto& field, auto low, auto high)
 	{

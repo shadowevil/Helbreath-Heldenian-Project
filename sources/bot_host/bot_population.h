@@ -43,6 +43,22 @@ private:
 	double m_jitter = 0.0;
 };
 
+/// <summary>The batch currently open under population.login_batch_size (HH-0717): when its first login happened and how many have.</summary>
+/// <tags>population, logins, batches</tags>
+struct login_batch
+{
+	bot_time started_ms = 0;
+	int count = 0;   // 0: no batch is open
+};
+
+/// <summary>Records a login at login_ms in the batch and returns the earliest time the next login may happen (HH-0717).</summary>
+/// <tags>population, logins, batches, schedule</tags>
+/// <remarks>Pure apart from the batch it updates. A login at or past started_ms + login_batch_minutes (or the first) opens a new batch, so
+/// 3 every 5 minutes with spacing s logs in at 0, s, 2s, 5:00, 5:00+s, ... when the target keeps asking. Inside a batch the next login is
+/// spacing_factor times the spacing away (the caller draws 0.5 to 1.5 so the bots do not arrive like clockwork; 1.0 is exact), never past
+/// the next batch's start; the last login of a batch waits for the next batch's start. Needs login_batch_size above 0.</remarks>
+bot_time record_batch_login(const population_settings& settings, login_batch& batch, bot_time login_ms, double spacing_factor);
+
 /// <summary>One bot account the population can log in: its session while it is online and the task it is on.</summary>
 /// <tags>population, bot, agent</tags>
 struct bot_agent
@@ -82,7 +98,8 @@ struct bot_agent
 /// task and gives the bot a 60 s wander; a third in an hour logs that bot out where it stands, and one more while it logs out closes
 /// its session. The other bots never notice. Every 10 minutes a row per online bot goes to logs/progress_&lt;start&gt;.csv.
 /// It owns the faction pools of shared learning (HH-0699, bot_shared.h) when shared.enabled: loaded here, saved when changed every
-/// shared.save_seconds and once by finish_shared() at the end of the run.</remarks>
+/// shared.save_seconds and once by finish_shared() at the end of the run. With population.login_batch_size above 0 the logins come in
+/// batches instead (record_batch_login), for the ramp and for refills alike, and logins_per_minute is not used.</remarks>
 class bot_population
 {
 public:
@@ -176,6 +193,7 @@ private:
 	invite_board m_invites;                    // party invites by target, shared by every bot (HH-0670)
 	std::mt19937 m_random;
 	std::deque<bot_time> m_login_times;        // logins of the last minute
+	login_batch m_login_batch;                 // the open batch when population.login_batch_size is on (HH-0717)
 	bot_time m_next_login_ms = 0;         // the spacing to the next login, drawn afresh each time
 	bot_time m_next_leave_ms = 0;         // likewise for choosing the next bot to leave
 	bot_time m_started_ms = 0;

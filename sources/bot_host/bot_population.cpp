@@ -143,9 +143,11 @@ bot_population::bot_population(const session_context& context, const std::filesy
 	m_next_leave_ms = m_started_ms;
 
 	const population_settings& wave = context.config.population;
-	hb::logger::log("Population: {} bots (accounts {}..{}), target {}..{} over {} min, jitter {}, {} logins a minute; CSV {}", bots,
-		accounts.start, accounts.start + bots - 1, wave.min, wave.max, wave.period_minutes, wave.jitter, wave.logins_per_minute,
-		csv_file.string());
+	const std::string login_pace = wave.login_batch_size > 0
+		? std::format("{} logins every {} min, {} s apart", wave.login_batch_size, wave.login_batch_minutes, wave.login_batch_spacing_seconds)
+		: std::format("{} logins a minute", wave.logins_per_minute);
+	hb::logger::log("Population: {} bots (accounts {}..{}), target {}..{} over {} min, jitter {}, {}; CSV {}", bots,
+		accounts.start, accounts.start + bots - 1, wave.min, wave.max, wave.period_minutes, wave.jitter, login_pace, csv_file.string());
 	reports().set_locator([this](std::string_view account) { return locate(account); });
 }
 
@@ -636,8 +638,24 @@ void bot_population::schedule(bot_time now, int target, const counts& current)
 	if (!m_draining && current.active() > target && reached(now, m_next_leave_ms)) choose_leaver(now);
 }
 
+bot_time record_batch_login(const population_settings& settings, login_batch& batch, bot_time login_ms, double spacing_factor)
+{
+	const bot_time period_ms = std::max<bot_time>(std::llround(settings.login_batch_minutes * static_cast<double>(minute_ms)), 1);
+	if (batch.count == 0 || login_ms >= batch.started_ms + period_ms)
+	{
+		batch.started_ms = login_ms;
+		batch.count = 0;
+	}
+	++batch.count;
+	const bot_time next_batch_ms = batch.started_ms + period_ms;
+	if (batch.count >= settings.login_batch_size) return next_batch_ms;
+	const bot_time spacing_ms = std::llround(settings.login_batch_spacing_seconds * 1000.0 * spacing_factor);
+	return std::min(login_ms + spacing_ms, next_batch_ms);
+}
+
 bool bot_population::may_log_in(bot_time now)
 {
+	if (m_context.config.population.login_batch_size > 0) return reached(now, m_next_login_ms);
 	const int per_minute = std::max(m_context.config.population.logins_per_minute, 1);
 	while (!m_login_times.empty() && reached(now, m_login_times.front() + minute_ms)) m_login_times.pop_front();
 	return static_cast<int>(m_login_times.size()) < per_minute && reached(now, m_next_login_ms);
@@ -658,9 +676,17 @@ void bot_population::log_in(bot_agent& agent, bot_time now)
 		agent.home_town));
 	agent.session = std::make_unique<bot_session>(m_context, agent.number, agent.brain->build());
 	agent.session->start();
-	m_login_times.push_back(now);
-	const int spacing = static_cast<int>(minute_ms) / std::max(m_context.config.population.logins_per_minute, 1);
-	m_next_login_ms = now + static_cast<bot_time>(std::uniform_int_distribution<int>(spacing / 2, spacing * 3 / 2)(m_random));
+	const population_settings& wave = m_context.config.population;
+	if (wave.login_batch_size > 0)
+	{
+		m_next_login_ms = record_batch_login(wave, m_login_batch, now, std::uniform_real_distribution<double>(0.5, 1.5)(m_random));
+	}
+	else
+	{
+		m_login_times.push_back(now);
+		const int spacing = static_cast<int>(minute_ms) / std::max(wave.logins_per_minute, 1);
+		m_next_login_ms = now + static_cast<bot_time>(std::uniform_int_distribution<int>(spacing / 2, spacing * 3 / 2)(m_random));
+	}
 	++m_logins;
 }
 
