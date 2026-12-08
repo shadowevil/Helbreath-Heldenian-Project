@@ -446,6 +446,8 @@ static void for_each_hunt_key(settings_type& s, visitor&& visit)
 	visit("dawdle_max_ms", s.dawdle_max_ms, 0, 60000);
 	visit("dawdle_slip_mild", s.dawdle_slip_mild, 0.0, 5.0);
 	visit("dawdle_slip_gross", s.dawdle_slip_gross, 0.0, 5.0);
+	visit("unkillable_damage_share", s.unkillable_damage_share, 0.0, 10.0);
+	visit("unkillable_zero_damage_attacks", s.unkillable_zero_damage_attacks, 0, 100);
 }
 
 /// <summary>The escape keys with their ranges (d-167, HH-0693), in one place for writing, reading and checking.</summary>

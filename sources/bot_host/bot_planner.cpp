@@ -215,6 +215,19 @@ bool fight_overrun(bot_time fight_ms, double expected_seconds)
 	return static_cast<double>(fight_ms) > bound_ms;
 }
 
+int unkillable_damage(const npc_info& npc, bot_time fight_ms, double share)
+{
+	const bot_time rolls = std::max<bot_time>(fight_ms, 0) / npc_regen_interval_ms + 1;
+	const int most_heal = std::max(npc.hp_max - npc.hp_min, 0) / 2 + 5;
+	return static_cast<int>(std::ceil(std::max(share, 0.0) * (npc.hp_max + static_cast<double>(rolls) * most_heal)));
+}
+
+bool unkillable_finding(const overrun_fight& fight, int needed, int zero_damage_attacks)
+{
+	const int landed_attacks = fight.landed + fight.swings - fight.casts;   // swings counts the releases too
+	return fight.damage >= needed || (zero_damage_attacks > 0 && fight.damage == 0 && landed_attacks >= zero_damage_attacks);
+}
+
 std::string overrun_fight_text(const overrun_fight& fight)
 {
 	return std::format("; fight since the pick: mode {}, {}, {} swings, {} casts ({} landed, {} fizzled, {} cut off, {} unanswered), {} hits "

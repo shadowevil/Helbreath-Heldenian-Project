@@ -487,6 +487,45 @@ static void check_fight_overrun(check_list& checks)
 	checks.expect(overrun_fight_text(bare).find("mode on, bare-handed, 31 swings") != std::string::npos
 		&& normalize_report_fact(overrun_fight_text(bare)) == normalize_report_fact(overrun_fight_text(bare_later)),
 		"overrun: a bare-handed fight reads so; only numbers differ between two such reports, so they are one finding");
+
+	// HH-0755: an overrun is an unkillable finding only past the damage the monster could outlive (its most HP and the most it heals)
+	npc_info orc;
+	orc.hp_min = 8;
+	orc.hp_max = 20;
+	npc_info scorpion;
+	scorpion.hp_min = 31;
+	scorpion.hp_max = 36;
+	npc_info dummy;
+	dummy.hp_min = 51;
+	dummy.hp_max = 60;
+	checks.expect(unkillable_damage(orc, 30000, 1.0) == 20 + 3 * 11 && unkillable_damage(orc, 14999, 1.0) == 20 + 11
+		&& unkillable_damage(orc, 15000, 1.0) == 20 + 2 * 11 && unkillable_damage(scorpion, 30000, 1.0) == 36 + 3 * 7,
+		"unkillable: the bound is the most HP plus one most heal a 15 s roll, one more for the roll under way");
+	checks.expect(17 < unkillable_damage(orc, 30000, 1.0) && 46 < unkillable_damage(scorpion, 30000, 1.0),
+		"unkillable: bot-000132's orc (17 damage in 30 s) and bot-000170's scorpion (46) were slow fights, not findings");
+	npc_info rabbit;
+	rabbit.hp_min = 8;
+	rabbit.hp_max = 20;
+	checks.expect(31 < unkillable_damage(rabbit, 111000, 1.0), "unkillable: bot-000180's bare-handed rabbit (31 damage in 111 s) was a slow fight");
+	checks.expect(150 >= unkillable_damage(dummy, 50000, 1.0) && 60 < unkillable_damage(dummy, 50000, 1.0),
+		"unkillable: a dummy that took 150 damage in 50 s outlived what it could (60 HP, 4 heals of 9 at most) and is reported");
+	checks.expect(unkillable_damage(orc, 30000, 0.0) == 0 && unkillable_damage(orc, 30000, 2.0) == 2 * (20 + 3 * 11)
+		&& unkillable_damage(orc, -5, 1.0) == 20 + 11, "unkillable: share 0 reports every overrun, the share scales the bound, a clock "
+		"behind the pick counts one roll");
+	// The old check's rabbit (7 landed casts, 0 damage) still reports: a monster that takes no damage is the other unkillable
+	overrun_fight slow_orc;
+	slow_orc.by_spell = true;
+	slow_orc.swings = 7;
+	slow_orc.casts = 7;
+	slow_orc.landed = 5;
+	slow_orc.damage = 17;
+	const int orc_needed = unkillable_damage(orc, 30000, 1.0);
+	checks.expect(unkillable_finding(spell, orc_needed, 5) && !unkillable_finding(spell, orc_needed, 0) && !unkillable_finding(spell, orc_needed, 8),
+		"unkillable: 7 landed casts that did no damage report (5 or more needed); off at 0, or short of the count");
+	checks.expect(!unkillable_finding(slow_orc, orc_needed, 5) && unkillable_finding(slow_orc, 17, 5),
+		"unkillable: bot-000132's orc (5 landed, 17 damage) is no finding, unless that damage met the bound");
+	checks.expect(unkillable_finding(bare, 1000, 5) == false && unkillable_finding(bare_later, 12, 0),
+		"unkillable: bare hands that do some damage are short of the bound; the bound alone decides with the zero rule off");
 }
 
 static void check_give_ups(check_list& checks)
@@ -4049,6 +4088,13 @@ static void check_magic_config(check_list& checks, const std::filesystem::path& 
 		&& sizes_tuned->escape.burst_slip_mild == 0.5 && sizes_tuned->escape.late_use_slip_gross == 5.0 && sizes_tuned->hazard.reach_slip_mild == 2.0 && !sizes_bad,
 		"slip sizes config (HH-0754): the wrong turn, restock, melee linger, back-off, box-in, chaser, dawdle, burst, late use and zone reach sizes "
 		"are read, defaulted to their old literals when missing, and refused out of range or with dawdle_min_ms above dawdle_max_ms");
+	// HH-0755: the unkillable report's damage share is a key (d-167)
+	const auto unkillable_tuned = load("{\"hunt\": {\"unkillable_damage_share\": 0.0, \"unkillable_zero_damage_attacks\": 0}}");
+	const bool unkillable_bad = load("{\"hunt\": {\"unkillable_damage_share\": -0.1}}") || load("{\"hunt\": {\"unkillable_damage_share\": 10.5}}")
+		|| load("{\"hunt\": {\"unkillable_zero_damage_attacks\": -1}}") || load("{\"hunt\": {\"unkillable_zero_damage_attacks\": 101}}");
+	checks.expect(missing && missing->hunt.unkillable_damage_share == 1.0 && missing->hunt.unkillable_zero_damage_attacks == 5 && unkillable_tuned
+		&& unkillable_tuned->hunt.unkillable_damage_share == 0.0 && unkillable_tuned->hunt.unkillable_zero_damage_attacks == 0 && !unkillable_bad,
+		"hunt config (HH-0755): unkillable_damage_share (1, 0..10) and unkillable_zero_damage_attacks (5, 0..100) default, are read, and are refused out of range");
 	const bool hands_ok = hands && !hands->magic.wait_for_mana && hands->magic.melee_linger_seconds == 5 && hands->magic.spot_mana_cover == 0.5
 		&& hands->magic.loadout_check_ms == defaults.loadout_check_ms && !too_eager && !over_cover;
 	checks.expect(hands_ok, "magic config (HH-0687): the hands keys are read, a loadout check under 500 ms or a mana cover past 1 fails the load");

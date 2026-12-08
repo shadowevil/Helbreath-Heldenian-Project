@@ -603,6 +603,10 @@ struct hunt_settings
 	int dawdle_max_ms = 5000;             // (0..60000)
 	double dawdle_slip_mild = 0.5;        // (0..5)
 	double dawdle_slip_gross = 2.0;       // (0..5)
+	// HH-0755: a fight left on fight_overrun is reported as unkillable only when the monster outlived this share of its most HP plus the
+	// most it can heal in the fight (unkillable_damage); short of it the bot fought too slowly, and only a log line says so (0..10; 0 reports all)
+	double unkillable_damage_share = 1.0;
+	int unkillable_zero_damage_attacks = 5; // ... or when this many landed casts and swings did no damage at all (0..100; 0 off)
 };
 
 /// <summary>The escape (HH-0693): how long an NPC's swing at the bot's own tile, from any range, marks it as an attacker. That attacker

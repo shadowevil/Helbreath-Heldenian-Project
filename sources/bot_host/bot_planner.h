@@ -165,6 +165,15 @@ bool fight_overrun(bot_time fight_ms, double expected_seconds);
 constexpr bot_time fight_overrun_floor_ms = 30000;
 constexpr double fight_overrun_factor = 10.0;
 
+/// <summary>The damage a monster must outlive, in fight_ms, before a fight left on fight_overrun is reported as unkillable (HH-0755):
+/// share times its most HP plus the most it can heal in that time (one roll of 1..(hp_max - hp_min) / 2 + 5 each
+/// npc_regen_interval_ms, and one more for the roll under way). Share 0 reports every overrun.</summary>
+/// <tags>planner, combat, give up, report</tags>
+/// <remarks>The 33 overruns of the 2026-12-08 side run all fell short: 6 to 69 damage against 34 to 108 needed. The bot fought too
+/// slowly (casts cut off at a 54% share, 4.0 damage a landed cast), while a one-cast estimate holds for 82-87% of spell kills.</remarks>
+int unkillable_damage(const npc_info& npc, bot_time fight_ms, double share);
+constexpr bot_time npc_regen_interval_ms = 15000;   // fixed: the server's HpUpTime (game.h), an NPC's regeneration roll (entity_manager.cpp)
+
 /// <summary>What the bot did in a fight it left on fight_overrun (HH-0755), for the unkillable report candidate: its combat mode, how it
 /// fought, what it sent and what came back. Counted since the target was last picked (fight_overrun's clock spans every fight with it).</summary>
 /// <tags>planner, combat, give up, report</tags>
@@ -193,6 +202,11 @@ struct overrun_fight
 /// refused". Only numbers vary within one mode and way of fighting, so such reports stay one finding (normalize_report_fact).</summary>
 /// <tags>planner, combat, give up, report</tags>
 std::string overrun_fight_text(const overrun_fight& fight);
+
+/// <summary>Whether a fight left on fight_overrun is an unkillable finding (HH-0755): its damage reached needed (unkillable_damage), or
+/// zero_damage_attacks landed casts and swings (0 off) did no damage at all, as on a monster that takes none. Else the fight was slow.</summary>
+/// <tags>planner, combat, give up, report</tags>
+bool unkillable_finding(const overrun_fight& fight, int needed, int zero_damage_attacks);
 
 /// <summary>Why a hunt left a target; it decides whether the monster hitting the bot may be taken again before its ignore time.</summary>
 /// <tags>planner, combat, give up</tags>

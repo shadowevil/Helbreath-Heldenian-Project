@@ -234,10 +234,24 @@ void hunt_task::give_up_unkillable(task_context& context, bot_time now, const se
 		fight.step_backs = m_precast_step_backs;
 		fight.no_attack_exits = m_no_attack_exits;
 		fight.refused = std::max(motions_refused(context.session.navigation()) - m_refused_at_pick, 0);
-		report_candidate(context.session.account(), "unkillable", std::format("{} ({}) at ({},{}) not dead after {:.0f} s of fighting (expected "
-			"{:.1f} s); left, not taken again for {} min{}", npc_name(context.data, m_target_config), m_target, tile.x, tile.y,
-			fought_ms(now) / 1000.0, m_expected_kill_s, unkillable_ignore_ms / 60000, overrun_fight_text(fight)),
-			"does it heal, or is the kill-time estimate wrong for it");
+		// Only a monster that outlived the damage it could take, or took none from attacks that landed, is a finding; short of that the
+		// fight was slow (HH-0755). Damage and healing both count from the pick
+		const hunt_settings& rules = context.config.hunt;
+		const npc_info* info = context.data.npc(m_target_config);
+		const int needed = info ? unkillable_damage(*info, now - m_target_picked_ms, rules.unkillable_damage_share) : 0;
+		const std::string name = npc_name(context.data, m_target_config);
+		if (unkillable_finding(fight, needed, rules.unkillable_zero_damage_attacks))
+		{
+			report_candidate(context.session.account(), "unkillable", std::format("{} ({}) at ({},{}) not dead after {:.0f} s of fighting (expected "
+				"{:.1f} s); left, not taken again for {} min{}", name, m_target, tile.x, tile.y, fought_ms(now) / 1000.0, m_expected_kill_s,
+				unkillable_ignore_ms / 60000, overrun_fight_text(fight)), "does it heal, or is the kill-time estimate wrong for it");
+		}
+		else
+		{
+			hb::logger::debug<hb::log_channel::brain>("{}: a slow fight, no unkillable report: {} ({}) not dead after {:.0f} s (expected {:.1f} s) "
+				"with {} damage since the pick, short of the {} it could outlive{}", context.session.account(), name, m_target,
+				fought_ms(now) / 1000.0, m_expected_kill_s, fight.damage, needed, overrun_fight_text(fight));
+		}
 	}
 	drop_target(context, now, unkillable_ignore_ms, give_up::overrun, "it does not die");
 	roam(context, now, tile, retreat_distance);
