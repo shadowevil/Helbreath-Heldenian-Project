@@ -492,9 +492,20 @@ struct travel_settings
 	// Death memory by spot (HH-0729, bot_survival.h): what a death counts against besides the spot it was at
 	double death_map_kind_share = 0.5;     // a death by a kind counts this much against every spot on the same map that has that kind about it, roaming
 	                                       // ones too (0..2; 0 off), so helhound deaths on 2ndmiddle weigh on its spots wherever they came
-	double death_map_share = 0.1;          // a death farther than death_reach counts this much against every spot of its map (0..1; 0 off)
+	double death_map_share = 0.1;          // a death farther than death_reach_tiles counts this much against every spot of its map (0..1; 0 off)
 	int death_level_band = 10;             // a death at a level this far under the bot's now counts death_old_level_share (0..200; 0 off)
 	double death_old_level_share = 0.3;    // ... of itself: it died as a weaker bot (0..1)
+	double death_memory_seconds = 10800.0; // a death weighs 1 when it happens and exp(-age / this) after, age in the bot's play seconds (60..864000)
+	int death_reach_tiles = 10;            // tiles round a spot a death counts against it (0..100)
+	double killer_kind_share = 0.5;        // a death by a kind counts this much against every spot and target of that kind (0..2)
+	double min_death_weight = 0.02;        // a death below this weight is forgotten (about 11.7 h of play at the default memory) (0..1)
+	int max_deaths_kept = 40;              // the oldest deaths past this many are forgotten (1..1000)
+	double danger_factor_base = 20.0;      // a danger divides a score by 1 + (this + danger_factor_per_caution x caution) x danger (0..1000)
+	double danger_factor_per_caution = 20.0;   // (0..1000)
+	int door_cost = 1;                     // what a door counts as in a route's cost (0..100)
+	int max_route_failures = 3;            // door failures counted before a trip fails (1..20)
+	int route_retry_ms = 2000;             // after a failed door, before planning again (100..60000)
+	int monster_map_cost = 10;             // and passing through a map with random monsters, besides its door (0..1000)
 	double danger_weight = 1.5;            // a score is multiplied by (1 - dangerous share) to this power (2 kept a level 30-45 warrior in town)
 	double bad_end_weight = 1.0;           // a score is divided by 1 + this x the visits there that ended badly (faded)
 	int bad_end_seconds = 180;             // a death this soon after a visit ended counts against that spot
@@ -706,6 +717,37 @@ struct escape_settings
 	int recall_lock_ms = 10000;           // no scroll is read this long after a hit or a refused scroll; the server's value (1000..60000)
 	int recall_try_max_ms = 3000;         // a hunt's leaving recall that cannot send its scroll gives up after this long (500..30000)
 	int recall_lock_wait_max_ms = 4000;   // a hunt's leaving recall waits out a lock with at most this long left, else it ends without the scroll (0..30000)
+	// The lines a bot's caution sets (d-167, HH-0710): each is base + per_caution x caution (caution 0..1), a share of its maximum HP unless noted
+	double potion_hp_base = 0.40;         // it drinks a health potion under this (0..1)
+	double potion_hp_per_caution = 0.20;  // (0..1)
+	double flee_hp_base = 0.25;           // it runs under this (0..1)
+	double flee_hp_per_caution = 0.10;    // (0..1)
+	double rest_below_hp_base = 0.55;     // out of a fight it rests under this (0..1)
+	double rest_below_hp_per_caution = 0.25;   // (0..1)
+	double rest_until_hp_base = 0.85;     // and rests up to this (0..1)
+	double rest_until_hp_per_caution = 0.10;   // (0..1)
+	double logout_hp_base = 0.60;         // it logs out hurt below this (0..1)
+	double logout_hp_per_caution = 0.20;  // (0..1)
+	double mana_share = 0.30;             // it drinks a mana potion under this share of its maximum mana (0..1)
+	double stamina_share = 0.15;          // and a revitalizing one under this share of its maximum stamina (0..1)
+	int eat_hunger_base = 25;             // it eats at this hunger or less ...
+	int eat_hunger_per_caution = 15;      // ... plus this x caution, rounded (0..100 each)
+	double fight_wound_threat_multiple = 2.5;   // fighting, a potion is wanted when its HP is under this x the damage of the blows at it (0..10)
+	double scratch_potion_share = 0.5;    // a potion is no use for a scratch: it needs the HP missing to be this share of the smallest potion's heal (0..1)
+	// The reaction time before it uses an item (d-076 pacing) and its pause after one
+	int quick_reaction_min_ms = 150;      // a critical need, or a poisoned bot's cure (cure_quick), is answered within min..max (0..5000)
+	int quick_reaction_max_ms = 450;      // (0..5000)
+	int calm_reaction_min_ms = 300;       // any other need, stretched by the pause trait (0..10000)
+	int calm_reaction_max_ms = 1200;      // (0..10000)
+	double pause_scale_min = 0.5;         // the pause trait stretches the calm reaction by a factor held within these (0.1..10)
+	double pause_scale_max = 3.0;         // (0.1..10)
+	int after_use_min_ms = 150;           // after an answer to a use the next waits 100 ms plus min..max (0..5000)
+	int after_use_max_ms = 500;           // (0..5000)
+	int use_answer_timeout_ms = 3000;     // a use with no answer this long is given up (500..30000)
+	int refusal_backoff_min_s = 10;       // a kind the server kept (or did not answer) is not tried again for min..max seconds (0..600)
+	int refusal_backoff_max_s = 30;       // (0..600)
+	int escape_cooldown_ms = 20000;       // no new escape this soon after the last, whatever it is doing now (0..600000)
+	int escape_min_rest_ms = 10000;       // an escape that broke contact rests this long before another may replace it (0..600000)
 };
 
 /// <summary>Level-up points (HH-0665, HH-0733): when a bot spends its points, how long it may sit on them, and how it asks again after the

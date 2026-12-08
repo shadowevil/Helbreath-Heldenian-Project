@@ -115,7 +115,7 @@ void civil_right_task::begin(task_context& context)
 void civil_right_task::update_travel(task_context& context, bot_time now)
 {
 	navigator& nav = context.session.navigation();
-	switch (m_route.update(nav, context.world.world, context.session.level(), now, &context.brain.shared()))
+	switch (m_route.update(nav, context.world.world, context.config.travel, context.session.level(), now, &context.brain.shared()))
 	{
 	case route_walker::result::running: return;
 	case route_walker::result::failed:
@@ -281,7 +281,7 @@ void william_task::update_walk_in(task_context& context, bot_time now)
 void william_task::update_travel(task_context& context, bot_time now)
 {
 	navigator& nav = context.session.navigation();
-	switch (m_route.update(nav, context.world.world, context.session.level(), now, &context.brain.shared()))
+	switch (m_route.update(nav, context.world.world, context.config.travel, context.session.level(), now, &context.brain.shared()))
 	{
 	case route_walker::result::running: return;
 	case route_walker::result::failed:

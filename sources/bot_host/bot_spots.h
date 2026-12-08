@@ -266,7 +266,8 @@ bool died_leaving(const travel_settings& settings, const hunting_spot& spot, std
 
 /// <summary>The doors from a town to a map for a character of this level (enemy maps never entered); nullopt when unreachable.</summary>
 /// <tags>spots, depth</tags>
-std::optional<int> doors_from(const world_data& world, std::string_view town, std::string_view map, int level, std::string_view enemy_town);
+std::optional<int> doors_from(const world_data& world, const travel_settings& travel, std::string_view town, std::string_view map, int level,
+	std::string_view enemy_town);
 
 /// <summary>Why a spot this many doors from the bot's town is too deep for what it carries; empty when it may go. Past deep_free_doors it
 /// needs deep_fight_potions health potions to fight its way back out (a recall is read only once it got away, HH-0669 live run), and with

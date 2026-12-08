@@ -288,7 +288,7 @@ void errand_task::begin_stop(task_context& context)
 	const std::vector<std::string> buildings = current == stop::tower ? std::vector<std::string>{std::string(tower_of(town))} : errand_buildings(town, kind);
 	for (const std::string& building : buildings)
 	{
-		const auto route = find_map_route(context.data.world(), nav.map_name(), building, std::max(character.level, 1));
+		const auto route = find_map_route(context.data.world(), context.config.travel, nav.map_name(), building, std::max(character.level, 1));
 		if (route && (!best_doors || route->size() < *best_doors))
 		{
 			best_doors = route->size();
@@ -332,7 +332,7 @@ void errand_task::update_travel(task_context& context, bot_time now)
 	bot_session& session = context.session;
 	const auto& mode = session.character().combat_mode;
 	if (!mode || *mode) session.set_combat_mode(false);   // nobody walks into a shop with a drawn sword
-	switch (m_route.update(session.navigation(), context.world.world, session.level(), now, &context.brain.shared()))
+	switch (m_route.update(session.navigation(), context.world.world, context.config.travel, session.level(), now, &context.brain.shared()))
 	{
 	case route_walker::result::running: return;
 	case route_walker::result::failed:

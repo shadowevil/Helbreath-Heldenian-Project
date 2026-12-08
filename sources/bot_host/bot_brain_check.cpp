@@ -1498,6 +1498,14 @@ static void check_survival_thresholds(check_list& checks)
 	const survival_thresholds mid = survival_thresholds_for(0.5);
 	const survival_thresholds careful = survival_thresholds_for(1.0);
 	const survival_thresholds over = survival_thresholds_for(2.0);
+	escape_settings tall_lines;
+	tall_lines.logout_hp_base = 0.9;
+	tall_lines.logout_hp_per_caution = 0.5;
+	tall_lines.potion_hp_base = 1.0;
+	tall_lines.potion_hp_per_caution = 1.0;
+	const survival_thresholds tall = survival_thresholds_for(1.0, tall_lines);
+	checks.expect(tall.logout_hp == 1.0 && tall.potion_hp == 1.0 && survival_thresholds_for(0.0, tall_lines).logout_hp == 0.9,
+		"survival: an HP line tuned past 1 is held at 1 (a logout line above it would never finish)");
 	const auto close_to = [](double a, double b) { return std::abs(a - b) < 1e-9; };
 	checks.expect(close_to(bold.potion_hp, 0.4) && close_to(careful.potion_hp, 0.6) && close_to(bold.flee_hp, 0.25) && close_to(careful.flee_hp, 0.35),
 		"survival: a potion at 40-60% HP, flight at 25-35% by caution", std::format("mid: potion {:.2f} flee {:.2f}", mid.potion_hp, mid.flee_hp));
@@ -1650,8 +1658,9 @@ static void check_survival_choices(check_list& checks)
 	survival_guard guard;
 	guard.block(item_use::health, 10000);
 	checks.expect(guard.blocked(9999) == use_bit(item_use::health) && guard.blocked(10000) == 0, "survival: a refusal's block lasts until its time");
-	checks.expect(survival_guard::refusal_backoff_min_s >= 10 && survival_guard::refusal_backoff_max_s <= 30
-		&& survival_guard::refusal_backoff_min_s < survival_guard::refusal_backoff_max_s, "survival: the refusal back-off is 10-30 s");
+	const escape_settings escape_defaults;
+	checks.expect(escape_defaults.refusal_backoff_min_s >= 10 && escape_defaults.refusal_backoff_max_s <= 30
+		&& escape_defaults.refusal_backoff_min_s < escape_defaults.refusal_backoff_max_s, "survival: the refusal back-off is 10-30 s");
 	// The server's recall lock (HH-0732): no scroll within it after a hit, one after it, a refusal pushes the next try past it
 	{
 		const escape_settings lock_keys;
@@ -1681,7 +1690,7 @@ static void check_survival_choices(check_list& checks)
 		checks.expect(!locked.recall_locked(0), "recall lock: a login clears it");
 	}
 	checks.expect(may_escape_again(false, false, std::nullopt, std::nullopt, 0) && !may_escape_again(false, false, std::nullopt, 1000, 5000)
-		&& may_escape_again(false, false, std::nullopt, 1000, 1000 + escape_cooldown_ms), "survival: a new escape waits out the cooldown after the last");
+		&& may_escape_again(false, false, std::nullopt, 1000, 1000 + escape_settings{}.escape_cooldown_ms), "survival: a new escape waits out the cooldown after the last");
 	checks.expect(!may_escape_again(true, false, 100000, 1000, 200000), "survival: a cornered escape (no leg, no recall) is never replaced: it defends");
 	checks.expect(!may_escape_again(true, true, std::nullopt, 1000, 200000) && !may_escape_again(true, true, 195000, 1000, 200000)
 		&& may_escape_again(true, true, 190000, 1000, 200000), "survival: an escape that got away is replaced only after resting 10 s");
@@ -1924,12 +1933,12 @@ static void check_death_memory(check_list& checks, const game_data& data)
 	const death_record death{"default", 100, 100, "npc.giant_ant.name", 2, 0.0, 3, 0};
 	const std::vector<death_record> deaths{death};
 	const double fresh = area_danger(deaths, "default", 95, 95, 10, 10, 0.0);
-	const double later = area_danger(deaths, "default", 95, 95, 10, 10, death_memory_seconds);
+	const double later = area_danger(deaths, "default", 95, 95, 10, 10, travel_settings{}.death_memory_seconds);
 	checks.expect(fresh == 1.0 && std::abs(later - 0.3679) < 0.001, "death memory: a fresh death weighs 1, after 3 h of play 1/e",
 		std::format("{:.4f}, {:.4f}", fresh, later));
 	checks.expect(area_danger(deaths, "arefarm", 95, 95, 10, 10, 0.0) == 0.0 && area_danger(deaths, "default", 150, 150, 10, 10, 0.0) == 0.0,
 		"death memory: another map or a spot far from it is untouched");
-	checks.expect(kind_danger(deaths, 3, 0.0) == killer_kind_share && kind_danger(deaths, 0, 0.0) == 0.0,
+	checks.expect(kind_danger(deaths, 3, 0.0) == travel_settings{}.killer_kind_share && kind_danger(deaths, 0, 0.0) == 0.0,
 		"death memory: its killer's kind counts half against that kind only");
 	checks.expect(std::abs(danger_factor(1.0, 0.0) - 1.0 / 21.0) < 1e-9 && std::abs(danger_factor(1.0, 0.5) - 1.0 / 31.0) < 1e-9
 		&& danger_factor(0.0, 0.5) == 1.0, "death memory: a fresh death divides a spot's score by 21 (caution 0) to 41 (caution 1); none leaves it",
@@ -1941,6 +1950,7 @@ static void check_death_memory(check_list& checks, const game_data& data)
 	kept[1].play_seconds = 50000.0;
 	forget_old_deaths(kept, 50000.0);
 	checks.expect(kept.size() == 1 && kept[0].play_seconds == 50000.0, "death memory: a death about 14 h of play old is forgotten");
+	const std::size_t max_deaths_kept = static_cast<std::size_t>(travel_settings{}.max_deaths_kept);
 	std::vector<death_record> many(max_deaths_kept + 5, death);
 	for (std::size_t i = 0; i < many.size(); ++i) many[i].play_seconds = static_cast<double>(i);
 	forget_old_deaths(many, static_cast<double>(many.size()));
@@ -2185,7 +2195,7 @@ static void check_citizenship(check_list& checks, const game_data& data)
 		{"arefarm", "aresden"}, {"elvfarm", "elvine"}, {"aresden", "aresden"}, {"elvine", "elvine"}, {"bsmith_1f", "aresden"},
 		{"wrhus_2f", "elvine"}, {"gshop_2", "elvine"}, {"cityhall_1", "aresden"}})
 	{
-		if (find_map_route(world, from, cityhall_of(town), citizenship_level)) continue;
+		if (find_map_route(world, travel_settings{}, from, cityhall_of(town), citizenship_level)) continue;
 		routes = false;
 		missing += std::format(" {}->{}", from, cityhall_of(town));
 	}
@@ -3899,7 +3909,7 @@ static void check_shared_ranking(check_list& checks, const game_data& data, cons
 	for (std::size_t i = 0; i < plain.size() && !distant; ++i)
 	{
 		if (!plain[i].eligible || spots[i].map == input.current_map) continue;
-		way = find_map_route(data.world(), input.current_map, spots[i].map, 30, enemy);
+		way = find_map_route(data.world(), travel_settings{}, input.current_map, spots[i].map, 30, enemy);
 		if (way && !way->empty()) distant = i;
 	}
 	if (distant)
@@ -4804,7 +4814,7 @@ static void check_region_doors(check_list& checks, const game_data& data, const 
 	int doors_tried = 0;
 	for (int round = 0; round < 12 && refused_result == route_walker::result::running; ++round)
 	{
-		refused_result = refused_trip.update(refused_nav, world, 100, clock);
+		refused_result = refused_trip.update(refused_nav, world, travel_settings{}, 100, clock);
 		if (refused_result == route_walker::result::running && refused_nav.status() == task_status::running)
 		{
 			++doors_tried;
@@ -4848,10 +4858,10 @@ static void check_region_doors(check_list& checks, const game_data& data, const 
 	place(walker_nav, {180, 39});
 	route_walker walker;
 	walker.start("dglv2", {}, {{212, 469}, {220, 460}});
-	const bool walker_door = walker.update(walker_nav, world, 100, now_ms()) == route_walker::result::running
+	const bool walker_door = walker.update(walker_nav, world, travel_settings{}, 100, now_ms()) == route_walker::result::running
 		&& walker_nav.status() == task_status::running && through(walker_nav);
 	place(walker_nav, {212, 469});
-	const bool walker_arrived = walker.update(walker_nav, world, 100, now_ms()) == route_walker::result::arrived;
+	const bool walker_arrived = walker.update(walker_nav, world, travel_settings{}, 100, now_ms()) == route_walker::result::arrived;
 
 	// Toward the region the fewest-doors way enters first: aresden straight to the dglv3 region, elvine by the closed region
 	const auto starts_map_door = [&](tile_pos from, std::uint32_t toward)
@@ -4860,7 +4870,7 @@ static void check_region_doors(check_list& checks, const game_data& data, const 
 		place(nav, from);
 		route_walker trip;
 		trip.start("dglv3");
-		return trip.update(nav, world, 100, now_ms()) == route_walker::result::running && nav.status() == task_status::running
+		return trip.update(nav, world, travel_settings{}, 100, now_ms()) == route_walker::result::running && nav.status() == task_status::running
 			&& nav.door_landing_region() == toward;
 	};
 	const bool dglv3_from_aresden = starts_map_door({464, 460}, named.dglv3);
@@ -5116,7 +5126,7 @@ static void check_spot_choice(check_list& checks, const game_data& data, const b
 		if (!chosen || spots[ranks[*chosen].index].key() == spot->key()) ++returns;
 	}
 	const std::vector<double> factors = spot_death_factors(spots, there, 0.0, 0.5);
-	const std::vector<double> faded = spot_death_factors(spots, there, death_memory_seconds * 5.0, 0.5);
+	const std::vector<double> faded = spot_death_factors(spots, there, travel_settings{}.death_memory_seconds * 5.0, 0.5);
 	const std::size_t index = ranks[*usual].index;
 	checks.expect(returns == 0, "death memory: after a death there, 40 draws never pick that spot", std::format("{}; factor {:.4f}", spot->key(),
 		factors[index]));
@@ -5582,6 +5592,47 @@ static void check_travel_config(check_list& checks, const std::filesystem::path&
 	checks.expect(missing_ok && tuned_ok && new_ok && !small_cell && !bad_share && !crossed,
 		"travel config: missing keys keep their defaults, tuned keys are read (avoid_maps lowercased, the reach, fight potions and bad-end keys); "
 		"a cell under 20 tiles, a danger share past 1, a reach past 100, a negative bad-end weight or a search minimum above its maximum fail the load");
+
+	// HH-0710 (d-167): the route costs, the death memory, the survival lines and the item reaction times were constants; a bots.json
+	// without them loads the old values, tuned ones are read, a value outside its range or a minimum above its maximum fails the load
+	const travel_settings keyed_travel = missing ? missing->travel : defaults;
+	const escape_settings keyed_escape = missing ? missing->escape : escape_settings{};
+	const bool travel_defaults = keyed_travel.door_cost == 1 && keyed_travel.monster_map_cost == 10 && keyed_travel.death_memory_seconds == 3.0 * 3600.0
+		&& keyed_travel.death_reach_tiles == 10 && keyed_travel.killer_kind_share == 0.5 && keyed_travel.min_death_weight == 0.02
+		&& keyed_travel.max_deaths_kept == 40 && keyed_travel.max_route_failures == 3 && keyed_travel.route_retry_ms == 2000 &&keyed_travel.danger_factor_base == 20.0 && keyed_travel.danger_factor_per_caution == 20.0;
+	const bool escape_defaults = keyed_escape.potion_hp_base == 0.40 && keyed_escape.potion_hp_per_caution == 0.20 && keyed_escape.flee_hp_base == 0.25
+		&& keyed_escape.flee_hp_per_caution == 0.10 && keyed_escape.rest_below_hp_base == 0.55 && keyed_escape.rest_below_hp_per_caution == 0.25
+		&& keyed_escape.rest_until_hp_base == 0.85 && keyed_escape.rest_until_hp_per_caution == 0.10 && keyed_escape.logout_hp_base == 0.60
+		&& keyed_escape.logout_hp_per_caution == 0.20 && keyed_escape.mana_share == 0.30 && keyed_escape.stamina_share == 0.15
+		&& keyed_escape.eat_hunger_base == 25 && keyed_escape.eat_hunger_per_caution == 15 && keyed_escape.fight_wound_threat_multiple == 2.5
+		&& keyed_escape.scratch_potion_share == 0.5 && keyed_escape.quick_reaction_min_ms == 150 && keyed_escape.quick_reaction_max_ms == 450
+		&& keyed_escape.calm_reaction_min_ms == 300 && keyed_escape.calm_reaction_max_ms == 1200 && keyed_escape.pause_scale_min == 0.5
+		&& keyed_escape.pause_scale_max == 3.0 && keyed_escape.after_use_min_ms == 150 && keyed_escape.after_use_max_ms == 500
+		&& keyed_escape.use_answer_timeout_ms == 3000 && keyed_escape.refusal_backoff_min_s == 10 && keyed_escape.refusal_backoff_max_s == 30
+		&& keyed_escape.escape_cooldown_ms == 20000 && keyed_escape.escape_min_rest_ms == 10000;
+	const auto keyed = load("{\"travel\": {\"door_cost\": 2, \"monster_map_cost\": 25, \"death_memory_seconds\": 7200, \"death_reach_tiles\": 6, "
+		"\"killer_kind_share\": 0.25, \"min_death_weight\": 0.05, \"max_deaths_kept\": 12, \"max_route_failures\": 5, \"route_retry_ms\": 500,\"danger_factor_base\": 10, \"danger_factor_per_caution\": 5}, "
+		"\"escape\": {\"potion_hp_base\": 0.3, \"eat_hunger_base\": 30, \"quick_reaction_min_ms\": 100, \"quick_reaction_max_ms\": 200, "
+		"\"escape_cooldown_ms\": 5000, \"refusal_backoff_min_s\": 5}}");
+	const bool keyed_ok = keyed && keyed->travel.door_cost == 2 && keyed->travel.monster_map_cost == 25 && keyed->travel.death_memory_seconds == 7200.0
+		&& keyed->travel.death_reach_tiles == 6 && keyed->travel.killer_kind_share == 0.25 && keyed->travel.min_death_weight == 0.05
+		&& keyed->travel.max_deaths_kept == 12 && keyed->travel.max_route_failures == 5 && keyed->travel.route_retry_ms == 500 &&keyed->travel.danger_factor_base == 10.0 && keyed->travel.danger_factor_per_caution == 5.0
+		&& keyed->escape.potion_hp_base == 0.3 && keyed->escape.eat_hunger_base == 30 && keyed->escape.quick_reaction_max_ms == 200
+		&& keyed->escape.escape_cooldown_ms == 5000 && keyed->escape.refusal_backoff_min_s == 5 && keyed->escape.flee_hp_base == 0.25;
+	const bool keyed_ranges = !load("{\"travel\": {\"door_cost\": -1}}") && !load("{\"travel\": {\"death_memory_seconds\": 10}}")
+		&& !load("{\"travel\": {\"max_deaths_kept\": 0}}") && !load("{\"travel\": {\"max_route_failures\": 0}}")
+		&& !load("{\"escape\": {\"quick_reaction_min_ms\": 9999}}") &&!load("{\"escape\": {\"potion_hp_base\": 1.5}}")
+		&& !load("{\"escape\": {\"quick_reaction_min_ms\": 500}}") && !load("{\"escape\": {\"refusal_backoff_min_s\": 40}}")
+		&& !load("{\"escape\": {\"pause_scale_min\": 4, \"pause_scale_max\": 2}}");
+	const death_weighting plain_weighting;
+	const death_weighting keyed_weighting = death_weighting_for(travel_settings{}, 0);
+	const bool weighting_matches = plain_weighting.memory_seconds == keyed_weighting.memory_seconds && plain_weighting.reach == keyed_weighting.reach
+		&& plain_weighting.kind_share == keyed_weighting.kind_share && plain_weighting.danger_base == keyed_weighting.danger_base
+		&& plain_weighting.danger_per_caution == keyed_weighting.danger_per_caution && plain_weighting.min_weight == keyed_weighting.min_weight
+		&& plain_weighting.max_kept == keyed_weighting.max_kept;
+	checks.expect(travel_defaults && escape_defaults && keyed_ok && keyed_ranges && weighting_matches,
+		"config keys (HH-0710): the route costs, death memory, danger factor, survival lines and reaction times load the old values when missing, tuned ones are read, "
+		"a value outside its range or a minimum above its maximum fails the load, and death_weighting's own defaults are travel_settings'");
 	std::filesystem::remove(dir / "bots.json", ec);
 	std::filesystem::remove(dir, ec);
 }

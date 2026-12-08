@@ -52,10 +52,12 @@ struct survival_thresholds
 	bool drink_to_rest = true;
 	bool cure_quick = true;
 	double resume_margin = 0.05;
+	double fight_wound_threat_multiple = 2.5;   // fighting, a potion is wanted under this x the threat's damage
+	double scratch_potion_share = 0.5;          // and only when the HP missing is this share of the smallest potion's heal
 };
 
 /// <summary>The thresholds of a bot with this caution (0..1, clamped): a cautious bot drinks, runs and rests sooner. The escape settings
-/// give the potion and resume keys.</summary>
+/// give the lines (base + per_caution x caution), the potion and resume keys.</summary>
 survival_thresholds survival_thresholds_for(double caution, const escape_settings& escape = {});
 
 /// <summary>What a bag item is used for.</summary>
@@ -223,15 +225,12 @@ bool should_escape(const survival_view& view, const survival_thresholds& limits,
 /// <tags>survival, items</tags>
 constexpr bool items_as_fighting(bool busy_fighting, bool attacked) { return busy_fighting || attacked; }
 
-constexpr bot_time escape_cooldown_ms = 20000;   // no new escape this soon after the last, whatever it is doing now
-constexpr bot_time escape_min_rest_ms = 10000;   // an escape that broke contact rests this long before another may replace it
-
-/// <summary>Whether a new escape may start now (HH-0666 re-review). Not within escape_cooldown_ms of the last one (last_escape_ms,
+/// <summary>Whether a new escape may start now (HH-0666 re-review). Not within escape.escape_cooldown_ms of the last one (last_escape_ms,
 /// nullopt for none). When the task now is an escape, only once it broke contact (fled a leg or recalled) and has rested
-/// escape_min_rest_ms (resting_since_ms, nullopt while not resting): a cornered bot defends (hit_answer) instead of running again.</summary>
+/// escape.escape_min_rest_ms (resting_since_ms, nullopt while not resting): a cornered bot defends (hit_answer) instead of running again.</summary>
 /// <tags>survival, escape</tags>
 bool may_escape_again(bool task_is_escape, bool broke_contact, std::optional<bot_time> resting_since_ms, std::optional<bot_time> last_escape_ms,
-	bot_time now);
+	bot_time now, const escape_settings& escape = {});
 
 /// <summary>Whether to rest before anything else: HP below rest_below_hp, out of a fight. False at hunger 0, where nothing regenerates
 /// (regen_manager.cpp is_regen_suppressed): resting would not help. False too with health potions held and drink_to_rest (HH-0727): it
@@ -455,57 +454,63 @@ bool runs_again(bool hit_lately, bool defending);
 /// <tags>survival, escape, break-out</tags>
 bool breaks_out(bool hit_lately, bool defending, bool legs_spent, bool no_leg, bool too_hurt);
 
-// Death memory (HH-0666). A death weighs 1 when it happens and exp(-age / death_memory_seconds) after, age in play seconds (the bot's
+// Death memory (HH-0666). A death weighs 1 when it happens and exp(-age / memory_seconds) after, age in play seconds (the bot's
 // own time online, so a death is not forgotten while it is logged out).
-constexpr double death_memory_seconds = 3.0 * 3600.0;
-constexpr int death_reach = 10;                 // tiles round a spot a death counts against it
-constexpr double killer_kind_share = 0.5;       // a death by a kind counts this much against every spot and target of that kind
-constexpr double min_death_weight = 0.02;       // a death below this weight is forgotten (about 11.7 h of play)
-constexpr std::size_t max_deaths_kept = 40;
 
-/// <summary>A death's weight now: 1 when fresh, falling by e every death_memory_seconds of play.</summary>
-double death_weight(const death_record& death, double play_seconds);
-
-/// <summary>How a spot weighs the deaths (HH-0729, travel.death_* keys): the defaults weigh them as before. level_band 0 turns the level
-/// rule off.</summary>
+/// <summary>How a spot weighs the deaths (HH-0729, travel.death_* keys; HH-0710, the rest of the death memory): the defaults are
+/// travel_settings' own, with the level rule and the map shares off (level_band 0 turns the level rule off).</summary>
 struct death_weighting
 {
 	int level = 0;                  // the bot's level now
 	int level_band = 0;             // a death at a level this far under it ...
 	double old_level_share = 1.0;   // ... counts this share
 	double map_kind_share = 0.0;    // a death by a kind counts this against every spot on its map with the kind about it (roaming too)
-	double map_share = 0.0;         // a death beyond death_reach counts this against every spot of its map
+	double map_share = 0.0;         // a death beyond reach counts this against every spot of its map
+	double memory_seconds = 10800.0;   // a death's weight falls by e every this many play seconds (travel.death_memory_seconds)
+	int reach = 10;                 // tiles round a spot a death counts against it (travel.death_reach_tiles)
+	double kind_share = 0.5;        // a death by a kind counts this much against every spot and target of that kind (travel.killer_kind_share)
+	double danger_base = 20.0;      // danger_factor: 1 / (1 + (base + per_caution x caution) x danger) (travel.danger_factor_*)
+	double danger_per_caution = 20.0;
+	double min_weight = 0.02;       // forget_old_deaths drops a death below this weight (about 11.7 h of play at the default memory)
+	int max_kept = 40;              // and the oldest past this many
 };
+
+/// <summary>The weighting travel's keys give a bot of this level (0: the level rule is off, as for a kind's danger).</summary>
+death_weighting death_weighting_for(const travel_settings& travel, int level);
+
+/// <summary>A death's weight now: 1 when fresh, falling by e every memory_seconds of play.</summary>
+double death_weight(const death_record& death, double play_seconds, double memory_seconds);
 
 /// <summary>A death's weight with its level rule: death_weight, times old_level_share when it died level_band or more levels below
 /// rules.level.</summary>
 double leveled_death_weight(const death_record& death, double play_seconds, const death_weighting& rules);
 
-/// <summary>The summed weights of the deaths on map within death_reach of a width x height area at (x, y).</summary>
+/// <summary>The summed weights of the deaths on map within rules.reach of a width x height area at (x, y).</summary>
 double area_danger(const std::vector<death_record>& deaths, std::string_view map, int x, int y, int width, int height, double play_seconds,
 	const death_weighting& rules = {});
 
-/// <summary>The summed weights of the deaths by a monster kind (killer_config), times killer_kind_share.</summary>
+/// <summary>The summed weights of the deaths by a monster kind (killer_config), times rules.kind_share.</summary>
 double kind_danger(const std::vector<death_record>& deaths, int config_id, double play_seconds, const death_weighting& rules = {});
 
 /// <summary>The summed weights of the deaths on a spot's map by any kind about the spot (its mix, roaming included), times
 /// rules.map_kind_share: the helhounds that killed a bot on 2ndmiddle weigh on every spot there they roam to.</summary>
 double map_kind_danger(const std::vector<death_record>& deaths, const hunting_spot& spot, double play_seconds, const death_weighting& rules);
 
-/// <summary>The summed weights of the deaths on a spot's map, less those within death_reach of it (area_danger), times rules.map_share.</summary>
+/// <summary>The summed weights of the deaths on a spot's map, less those within rules.reach of it (area_danger), times rules.map_share.</summary>
 double map_danger(const std::vector<death_record>& deaths, const hunting_spot& spot, double play_seconds, const death_weighting& rules);
 
-/// <summary>The factor a danger puts on a score: 1 / (1 + (20 + 20 x caution) x danger). A fresh death is 21 to 41 times less, so a
-/// spot it just died at loses to any comparable one (rank_spots, bot_spots.h).</summary>
-double danger_factor(double danger, double caution);
+/// <summary>The factor a danger puts on a score: 1 / (1 + (danger_base + danger_per_caution x caution) x danger), 1 / (1 + (20 + 20 x caution)
+/// x danger) by default. A fresh death is 21 to 41 times less, so a spot it just died at loses to any comparable one (rank_spots,
+/// bot_spots.h).</summary>
+double danger_factor(double danger, double caution, const death_weighting& rules = {});
 
 /// <summary>Each spot's factor for rank_spots: the danger of deaths round it (area_danger), by its monster kind or by a kind about it on its
 /// map (the larger of kind_danger and map_kind_danger) and anywhere on its map (map_danger).</summary>
 std::vector<double> spot_death_factors(const std::vector<hunting_spot>& spots, const std::vector<death_record>& deaths, double play_seconds,
 	double caution, const death_weighting& rules = {});
 
-/// <summary>Drops deaths below min_death_weight, then the oldest past max_deaths_kept.</summary>
-void forget_old_deaths(std::vector<death_record>& deaths, double play_seconds);
+/// <summary>Drops deaths below rules.min_weight, then the oldest past rules.max_kept.</summary>
+void forget_old_deaths(std::vector<death_record>& deaths, double play_seconds, const death_weighting& rules = {});
 
 /// <summary>The npc_configs id of a Killed notify's killer key (npc.&lt;unique_name&gt;.name); -1 for a player's name or an unknown key.</summary>
 int killer_config(const game_data& data, std::string_view killer);
@@ -517,7 +522,7 @@ int killer_config(const game_data& data, std::string_view killer);
 /// - Choice: next_item_use on the bot's view each tick; the item by pick_item.
 /// - Pacing as a player: a need waits a reaction time (150-450 ms when HP is under flee_hp, else 300-1200 ms, stretched by the pause
 ///   trait) before the use; one use is out at a time, answered by ItemDepletedEraseItem, set_item_count use_refused or the slot
-///   emptying, else given up after answer_timeout_ms; the next waits 100 ms after the answer as the client does (item_use_ready, d-076)
+///   emptying, else given up after escape.use_answer_timeout_ms; the next waits 100 ms after the answer as the client does (item_use_ready, d-076)
 ///   plus 150-500 ms. A use the server kept (or left unanswered) blocks its kind for refusal_backoff 10-30 s (a refusal repeats while
 ///   its cause lasts), logged at info once a minute.
 /// - The recall scroll is used only on use_recall (the escape task's, the hunt's leaving and boxed-in reads), on the same channel.
@@ -538,10 +543,7 @@ public:
 		int refused = 0;     // uses the server kept the item for
 	};
 
-	static constexpr bot_time answer_timeout_ms = 3000;
 	static constexpr bot_time after_answer_ms = 100;
-	static constexpr int refusal_backoff_min_s = 10;   // a kind the server kept (or did not answer) is not tried again for 10-30 s
-	static constexpr int refusal_backoff_max_s = 30;
 	static constexpr bot_time refusal_log_ms = 60000;  // one refusal line a minute at info, the rest at debug
 
 	/// <summary>The use kinds blocked at now (use_bit mask).</summary>
@@ -590,7 +592,7 @@ private:
 	};
 
 	bool send(bot_session& session, int slot, item_use::type use, bot_time now);
-	void follow(const bot_session& session, std::mt19937& random, bot_time now, bot_time recall_lock_ms);
+	void follow(const bot_session& session, std::mt19937& random, bot_time now, const escape_settings& escape);
 
 	bot_time m_recall_lock_until_ms = 0;
 	int m_last_hp = -1;                       // the HP of the last tick in game, for the hits that restart the recall lock

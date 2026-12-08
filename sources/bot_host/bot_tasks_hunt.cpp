@@ -416,7 +416,7 @@ task_result hunt_task::update_travel(task_context& context, bot_time now)
 			return task_result::running;
 		}
 	}
-	switch (m_route.update(nav, context.world.world, context.session.level(), now, &context.brain.shared()))
+	switch (m_route.update(nav, context.world.world, context.config.travel, context.session.level(), now, &context.brain.shared()))
 	{
 	case route_walker::result::running: return task_result::running;
 	case route_walker::result::failed:
@@ -1288,6 +1288,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		hb::logger::debug<hb::log_channel::brain>("{}: will not fight {} ({}) hitting it from {} tiles: {}{}", session.account(),
 			npc_name(context.data, npc.config_id), npc.id, chebyshev(from, npc.tile), why, risk >= 0.0 ? std::format(", risk {:.2f}", risk) : std::string());
 	};
+	const death_weighting memory = death_weighting_for(context.config.travel, 0);   // a kind's death memory: no level rule
 	for (const seen_entity* npc : nav.view().npcs())
 	{
 		const bool attacker = attacks_me(*npc, from, now, attacker_window_ms);   // one it left for place or HP may still hit it: that one it may answer
@@ -1425,7 +1426,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		const double hurts = record != m_damage_record.end() ? damage_record_factor(record->second.first, record->second.second) : 1.0;
 		// A kind that killed it lately is worth less while the memory lasts (HH-0666)
 		const double remembered = danger_factor(kind_danger(context.brain.knowledge().deaths(), npc->config_id,
-			context.brain.knowledge().play_seconds()), me.caution);
+			context.brain.knowledge().play_seconds(), memory), me.caution, memory);
 		const double value = boxed ? way_out : check.score.value * hurts * remembered * mana_factor * (attacker ? attacker_bonus : 1.0);
 		const bool weighed = !m_defend && !boxed && !hitter && in_pack != pack.end();
 		const pack_neighbours around = weighed ? neighbours_of(pack, *in_pack, pack_rules) : pack_neighbours{};

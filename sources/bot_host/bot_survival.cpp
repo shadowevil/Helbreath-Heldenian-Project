@@ -31,14 +31,17 @@ survival_thresholds survival_thresholds_for(double caution, const escape_setting
 {
 	const double c = std::clamp(caution, 0.0, 1.0);
 	survival_thresholds limits;
-	limits.potion_hp = 0.40 + 0.20 * c;
-	limits.flee_hp = 0.25 + 0.10 * c;
-	limits.rest_below_hp = 0.55 + 0.25 * c;
-	limits.rest_until_hp = 0.85 + 0.10 * c;
-	limits.logout_hp = 0.60 + 0.20 * c;
-	limits.mana = 0.30;
-	limits.stamina = 0.15;
-	limits.eat_hunger = 25 + static_cast<int>(std::lround(15.0 * c));
+	const auto line = [c](double base, double per_caution) { return std::min(base + per_caution * c, 1.0); };
+	limits.potion_hp = line(escape.potion_hp_base, escape.potion_hp_per_caution);
+	limits.flee_hp = line(escape.flee_hp_base, escape.flee_hp_per_caution);
+	limits.rest_below_hp = line(escape.rest_below_hp_base, escape.rest_below_hp_per_caution);
+	limits.rest_until_hp = line(escape.rest_until_hp_base, escape.rest_until_hp_per_caution);
+	limits.logout_hp = line(escape.logout_hp_base, escape.logout_hp_per_caution);
+	limits.mana = escape.mana_share;
+	limits.stamina = escape.stamina_share;
+	limits.eat_hunger = escape.eat_hunger_base + static_cast<int>(std::lround(escape.eat_hunger_per_caution * c));
+	limits.fight_wound_threat_multiple = escape.fight_wound_threat_multiple;
+	limits.scratch_potion_share = escape.scratch_potion_share;
 	limits.drink_potions = escape.drink_potions;
 	limits.drink_flee_share = escape.drink_flee_share;
 	limits.drink_floor_share = escape.drink_floor_share;
@@ -165,8 +168,8 @@ survival_view survival_view_of(const game_data& data, const bot_character& chara
 std::optional<item_use::type> next_item_use(const survival_view& view, const survival_thresholds& limits, std::uint8_t blocked)
 {
 	const auto open = [blocked](item_use::type use) { return (blocked & use_bit(use)) == 0; };
-	const bool wound = view.max_hp - view.hp >= view.smallest_health / 2.0;   // no potion for a scratch
-	const bool fight_wound = view.fighting && view.threat > 0 && view.hp < 2.5 * view.threat && wound;
+	const bool wound = view.max_hp - view.hp >= view.smallest_health * limits.scratch_potion_share;   // no potion for a scratch
+	const bool fight_wound = view.fighting && view.threat > 0 && view.hp < limits.fight_wound_threat_multiple * view.threat && wound;
 	const bool burst_wound = view.burst_damage > 0 && foreseen_hp(view) < view.max_hp * limits.potion_hp && wound;
 	// Hurt out of a fight: a potion, not a rest to regenerate (HH-0727)
 	const bool rest_wound = !view.fighting && limits.drink_to_rest && view.hp < view.max_hp * limits.rest_below_hp && wound;
@@ -280,11 +283,11 @@ burst_read burst_read_of(const bot_session& session, const game_data& data, bot_
 }
 
 bool may_escape_again(bool task_is_escape, bool broke_contact, std::optional<bot_time> resting_since_ms, std::optional<bot_time> last_escape_ms,
-	bot_time now)
+	bot_time now, const escape_settings& escape)
 {
-	if (last_escape_ms && !reached(now, *last_escape_ms + escape_cooldown_ms)) return false;
+	if (last_escape_ms && !reached(now, *last_escape_ms + escape.escape_cooldown_ms)) return false;
 	if (!task_is_escape) return true;
-	return broke_contact && resting_since_ms && reached(now, *resting_since_ms + escape_min_rest_ms);
+	return broke_contact && resting_since_ms && reached(now, *resting_since_ms + escape.escape_min_rest_ms);
 }
 
 bool wants_rest(const survival_view& view, const survival_thresholds& limits)
@@ -456,23 +459,30 @@ bool breaks_out(bool hit_lately, bool defending, bool legs_spent, bool no_leg, b
 	return hit_lately && !defending && (legs_spent || (no_leg && too_hurt));
 }
 
-double death_weight(const death_record& death, double play_seconds)
+death_weighting death_weighting_for(const travel_settings& travel, int level)
+{
+	return {level, travel.death_level_band, travel.death_old_level_share, travel.death_map_kind_share, travel.death_map_share, travel.death_memory_seconds,
+		travel.death_reach_tiles, travel.killer_kind_share, travel.danger_factor_base, travel.danger_factor_per_caution, travel.min_death_weight,
+		travel.max_deaths_kept};
+}
+
+double death_weight(const death_record& death, double play_seconds, double memory_seconds)
 {
 	const double age = std::max(play_seconds - death.play_seconds, 0.0);
-	return std::exp(-age / death_memory_seconds);
+	return std::exp(-age / memory_seconds);
 }
 
 double leveled_death_weight(const death_record& death, double play_seconds, const death_weighting& rules)
 {
-	const double weight = death_weight(death, play_seconds);
+	const double weight = death_weight(death, play_seconds, rules.memory_seconds);
 	const bool weaker_then = rules.level_band > 0 && rules.level > 0 && death.level > 0 && death.level + rules.level_band <= rules.level;
 	return weaker_then ? weight * rules.old_level_share : weight;
 }
 
-/// <summary>Whether a death on the area's map lies within death_reach of the width x height area at (x, y).</summary>
-static bool died_near(const death_record& death, int x, int y, int width, int height)
+/// <summary>Whether a death on the area's map lies within reach tiles of the width x height area at (x, y).</summary>
+static bool died_near(const death_record& death, int x, int y, int width, int height, int reach)
 {
-	return death.x >= x - death_reach && death.y >= y - death_reach && death.x <= x + width - 1 + death_reach && death.y <= y + height - 1 + death_reach;
+	return death.x >= x - reach && death.y >= y - reach && death.x <= x + width - 1 + reach && death.y <= y + height - 1 + reach;
 }
 
 double area_danger(const std::vector<death_record>& deaths, std::string_view map, int x, int y, int width, int height, double play_seconds,
@@ -481,7 +491,7 @@ double area_danger(const std::vector<death_record>& deaths, std::string_view map
 	double danger = 0.0;
 	for (const death_record& death : deaths)
 	{
-		if (death.map == map && died_near(death, x, y, width, height)) danger += leveled_death_weight(death, play_seconds, rules);
+		if (death.map == map && died_near(death, x, y, width, height, rules.reach)) danger += leveled_death_weight(death, play_seconds, rules);
 	}
 	return danger;
 }
@@ -494,7 +504,7 @@ double kind_danger(const std::vector<death_record>& deaths, int config_id, doubl
 	{
 		if (death.killer_config == config_id) danger += leveled_death_weight(death, play_seconds, rules);
 	}
-	return danger * killer_kind_share;
+	return danger * rules.kind_share;
 }
 
 double map_kind_danger(const std::vector<death_record>& deaths, const hunting_spot& spot, double play_seconds, const death_weighting& rules)
@@ -516,14 +526,14 @@ double map_danger(const std::vector<death_record>& deaths, const hunting_spot& s
 	double danger = 0.0;
 	for (const death_record& death : deaths)
 	{
-		if (death.map == spot.map && !died_near(death, spot.x, spot.y, spot.width, spot.height)) danger += leveled_death_weight(death, play_seconds, rules);
+		if (death.map == spot.map && !died_near(death, spot.x, spot.y, spot.width, spot.height, rules.reach)) danger += leveled_death_weight(death, play_seconds, rules);
 	}
 	return danger * rules.map_share;
 }
 
-double danger_factor(double danger, double caution)
+double danger_factor(double danger, double caution, const death_weighting& rules)
 {
-	return 1.0 / (1.0 + (20.0 + 20.0 * std::clamp(caution, 0.0, 1.0)) * std::max(danger, 0.0));
+	return 1.0 / (1.0 + (rules.danger_base + rules.danger_per_caution * std::clamp(caution, 0.0, 1.0)) * std::max(danger, 0.0));
 }
 
 std::vector<double> spot_death_factors(const std::vector<hunting_spot>& spots, const std::vector<death_record>& deaths, double play_seconds,
@@ -536,15 +546,16 @@ std::vector<double> spot_death_factors(const std::vector<hunting_spot>& spots, c
 		const double danger = area_danger(deaths, spot.map, spot.x, spot.y, spot.width, spot.height, play_seconds, rules)
 			+ std::max(kind_danger(deaths, spot.npc_config_id, play_seconds, rules), map_kind_danger(deaths, spot, play_seconds, rules))
 			+ map_danger(deaths, spot, play_seconds, rules);
-		factors.push_back(danger_factor(danger, caution));
+		factors.push_back(danger_factor(danger, caution, rules));
 	}
 	return factors;
 }
 
-void forget_old_deaths(std::vector<death_record>& deaths, double play_seconds)
+void forget_old_deaths(std::vector<death_record>& deaths, double play_seconds, const death_weighting& rules)
 {
-	std::erase_if(deaths, [play_seconds](const death_record& death) { return death_weight(death, play_seconds) < min_death_weight; });
-	if (deaths.size() > max_deaths_kept) deaths.erase(deaths.begin(), deaths.end() - static_cast<std::ptrdiff_t>(max_deaths_kept));
+	std::erase_if(deaths, [play_seconds, &rules](const death_record& death) { return death_weight(death, play_seconds, rules.memory_seconds) < rules.min_weight; });
+	const auto kept = static_cast<std::size_t>(std::max(rules.max_kept, 0));
+	if (deaths.size() > kept) deaths.erase(deaths.begin(), deaths.end() - static_cast<std::ptrdiff_t>(kept));
 }
 
 int killer_config(const game_data& data, std::string_view killer)
@@ -604,7 +615,7 @@ void survival_guard::update(bot_session& session, const game_data& data, const p
 	m_last_hp = hp_now;
 	if (m_pending)
 	{
-		follow(session, random, now, escape.recall_lock_ms);
+		follow(session, random, now, escape);
 		return;
 	}
 	if (!reached(now, m_next_use_ms)) return;
@@ -622,7 +633,10 @@ void survival_guard::update(bot_session& session, const game_data& data, const p
 	// A poisoned bot reaches for its cure at once (HH-0727), a hurt one for its potion as the critical need does
 	const bool critical = foreseen_hp(view) < view.max_hp * limits.flee_hp;
 	const bool hurry = critical || (*wanted == item_use::cure && limits.cure_quick);
-	const auto quick_reaction = [&random] { return static_cast<bot_time>(std::uniform_int_distribution<int>(150, 450)(random)); };
+	const auto quick_reaction = [&random, &escape]
+	{
+		return static_cast<bot_time>(std::uniform_int_distribution<int>(escape.quick_reaction_min_ms, escape.quick_reaction_max_ms)(random));
+	};
 	if (m_wanted == wanted && *wanted == item_use::health && view.burst_damage > 0 && critical && !m_critical)
 	{
 		// A potion wanted calm turned critical by a burst (HH-0702): the quick reaction from now, a slip's lateness kept. Only a burst does
@@ -642,10 +656,10 @@ void survival_guard::update(bot_session& session, const game_data& data, const p
 		// A player sees the need, then reaches for the item: quicker when it is bad
 		m_wanted = wanted;
 		m_critical = critical;
-		const double pause_scale = std::clamp(traits.pause_scale, 0.5, 3.0);
-		const auto calm_reaction = [&random, pause_scale]
+		const double pause_scale = std::clamp(traits.pause_scale, escape.pause_scale_min, escape.pause_scale_max);
+		const auto calm_reaction = [&random, &escape, pause_scale]
 		{
-			return static_cast<bot_time>(std::uniform_int_distribution<int>(300, 1200)(random) * pause_scale);
+			return static_cast<bot_time>(std::uniform_int_distribution<int>(escape.calm_reaction_min_ms, escape.calm_reaction_max_ms)(random) * pause_scale);
 		};
 		m_act_at_ms = now + (hurry ? quick_reaction() : calm_reaction());
 		m_prompt_at_ms = m_act_at_ms;
@@ -721,13 +735,13 @@ bool survival_guard::send(bot_session& session, int slot, item_use::type use, bo
 	return true;
 }
 
-void survival_guard::follow(const bot_session& session, std::mt19937& random, bot_time now, bot_time recall_lock_ms)
+void survival_guard::follow(const bot_session& session, std::mt19937& random, bot_time now, const escape_settings& escape)
 {
 	const bot_character& character = session.character();
 	const pending_use& use = *m_pending;
 	const bool spent = character.items_used > use.used_before || character.bag[static_cast<std::size_t>(use.slot)].item_id != use.item_id;
 	const bool refused = use_was_refused(character.uses_refused, use.refused_before, character.recalls_refused, use.restricted_before);
-	const bool timed_out = reached(now, use.sent_ms + answer_timeout_ms);
+	const bool timed_out = reached(now, use.sent_ms + escape.use_answer_timeout_ms);
 	if (!spent && !refused && !timed_out) return;
 	if (spent)
 	{
@@ -744,8 +758,8 @@ void survival_guard::follow(const bot_session& session, std::mt19937& random, bo
 	{
 		// Kept or unanswered: the same use would be kept again (a max HP it misjudges, say), so that kind waits
 		++m_used.refused;
-		if (refused && use.use == item_use::recall) note_recall_lock(now, recall_lock_ms);   // the server's lock is up: not before it could run out
-		const int backoff_s = std::uniform_int_distribution<int>(refusal_backoff_min_s, refusal_backoff_max_s)(random);
+		if (refused && use.use == item_use::recall) note_recall_lock(now, escape.recall_lock_ms);   // the server's lock is up: not before it could run out
+		const int backoff_s = std::uniform_int_distribution<int>(escape.refusal_backoff_min_s, escape.refusal_backoff_max_s)(random);
 		block(use.use, now + static_cast<bot_time>(backoff_s) * 1000);
 		const auto line = std::format("{}: {} in slot {} {}; no {} for {} s ({} refused this session)", session.account(), item_use_name(use.use),
 			use.slot, refused ? "kept by the server (it would do nothing now)" : "unanswered", item_use_name(use.use), backoff_s, m_used.refused);
@@ -760,7 +774,7 @@ void survival_guard::follow(const bot_session& session, std::mt19937& random, bo
 		}
 	}
 	m_pending.reset();
-	m_next_use_ms = now + after_answer_ms + std::uniform_int_distribution<bot_time>(150, 500)(random);
+	m_next_use_ms = now + after_answer_ms + std::uniform_int_distribution<bot_time>(escape.after_use_min_ms, escape.after_use_max_ms)(random);
 }
 
 } // namespace hb::bot_host

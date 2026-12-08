@@ -581,7 +581,7 @@ bool bot_brain::wants_escape(const bot_session& session, const bot_task& task, b
 	// Not soon after the last escape; an escape now is replaced only once it got away and rested (a cornered one defends instead)
 	const auto* escape = dynamic_cast<const survival_task*>(&task);
 	const bool is_escape = escape && escape->name() == "escape";
-	if (!may_escape_again(is_escape, is_escape && escape->broke_contact(), is_escape ? escape->resting_since() : std::nullopt, m_last_escape_ms, now))
+	if (!may_escape_again(is_escape, is_escape && escape->broke_contact(), is_escape ? escape->resting_since() : std::nullopt, m_last_escape_ms, now, m_config.escape))
 	{
 		return false;
 	}
@@ -766,7 +766,7 @@ std::unique_ptr<bot_task> bot_brain::answer_attack(task_context& context, const 
 		log_decision(context, std::format("pvp answer 1.00 (fights back: {})", why));
 		return std::make_unique<pvp_task>(context, attacker, pvp_task::kind::answer, why);
 	}
-	if (may_escape_again(false, false, std::nullopt, m_last_escape_ms, now))
+	if (may_escape_again(false, false, std::nullopt, m_last_escape_ms, now, m_config.escape))
 	{
 		log_decision(context, std::format("pvp answer: runs ({})", why));
 		if (reading.odds >= 1.0)
@@ -883,7 +883,7 @@ void bot_brain::record_death(const bot_session& session, bot_time now)
 	deaths.push_back({last->map, last->tile.x, last->tile.y, last->killer, last->level, m_knowledge.play_seconds(), config, unix_seconds()});
 	m_shared.death(last->map, last->tile.x, last->tile.y, config, last->level);
 	m_shared.leg_died(lowercase_map_name(last->map), now);
-	forget_old_deaths(deaths, m_knowledge.play_seconds());
+	forget_old_deaths(deaths, m_knowledge.play_seconds(), death_weighting_for(m_config.travel, 0));
 	think(thought_kind::fight, m_knowledge.account(), std::format("died on {} ({},{}) at level {} to {} (npc config {}); {} deaths remembered",
 		last->map, last->tile.x, last->tile.y, last->level, last->killer, config, deaths.size()));
 	if (last->by_player)
@@ -1153,7 +1153,7 @@ heal_way bot_brain::heal_way_now(const bot_session& session, std::string_view ho
 				doors = 0;
 				break;
 			}
-			if (const auto route = find_map_route(m_data.world(), map, shop, std::max(character.level, 1)))
+			if (const auto route = find_map_route(m_data.world(), m_config.travel, map, shop, std::max(character.level, 1)))
 			{
 				const int count = static_cast<int>(route->size());
 				if (!doors || count < *doors)

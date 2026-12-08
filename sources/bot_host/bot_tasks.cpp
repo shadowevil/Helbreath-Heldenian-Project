@@ -216,7 +216,7 @@ task_result wander_task::update_travel(task_context& context, bot_time now)
 {
 	navigator& nav = context.session.navigation();
 	if (m_stop_requested && nav.status() != task_status::running && !nav.busy()) return task_result::finished;
-	switch (m_route.update(nav, context.world.world, context.session.level(), now, &context.brain.shared()))
+	switch (m_route.update(nav, context.world.world, context.config.travel, context.session.level(), now, &context.brain.shared()))
 	{
 	case route_walker::result::running: return task_result::running;
 	case route_walker::result::failed:
@@ -500,7 +500,7 @@ std::optional<std::string> logout_task::nearest_parent_map(task_context& context
 	for (const std::string& candidate : candidates)
 	{
 		if (buildings_on(context, candidate).empty()) continue;
-		const auto route = find_map_route(context.world.world, nav.map_name(), candidate, std::max(context.session.level(), 1));
+		const auto route = find_map_route(context.world.world, context.config.travel, nav.map_name(), candidate, std::max(context.session.level(), 1));
 		if (route && (!best || route->size() < best_doors))
 		{
 			best = candidate;
@@ -512,7 +512,7 @@ std::optional<std::string> logout_task::nearest_parent_map(task_context& context
 
 void logout_task::update_travel(task_context& context, bot_time now)
 {
-	switch (m_route.update(context.session.navigation(), context.world.world, context.session.level(), now,
+	switch (m_route.update(context.session.navigation(), context.world.world, context.config.travel, context.session.level(), now,
 		&context.brain.shared()))
 	{
 	case route_walker::result::running: return;

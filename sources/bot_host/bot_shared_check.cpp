@@ -1004,15 +1004,16 @@ static void check_shared_routes(check_list& checks)
 		return;
 	}
 	const shared_settings settings;
+	const travel_settings travel;
 	const std::array<std::string, 8> maps{"a", "b", "c", "d", "e", "f", "g", "h"};
 	const auto route_of = [&](const std::string& from, const std::string& to, const edge_cost_fn& edges = {})
 	{
-		return find_map_route(*world, from, to, 50, {}, edges);
+		return find_map_route(*world, travel, from, to, 50, {}, edges);
 	};
 	const auto cost_of = [&](const std::string& from, const std::string& to, const edge_cost_fn& edges = {})
 	{
 		const auto route = route_of(from, to, edges);
-		return route && !route->empty() ? map_route_cost(*world, *route, from, edges) : 0;
+		return route && !route->empty() ? map_route_cost(*world, travel, *route, from, edges) : 0;
 	};
 	const auto slow_pool = [&](double seconds, int samples)
 	{
@@ -1072,7 +1073,7 @@ static void check_shared_routes(check_list& checks)
 	for (int i = 0; i < 5; ++i) slow_mobs->add_leg("a", "f", 900.0);
 	const std::vector<std::string> through_mobs{"f", "g"};
 	checks.expect(into_mobs(route_edge{"a", "f", true, 1, 10}) == 11 && shared_edge_costs(*slow_mobs)(route_edge{"a", "f", true, 1, 10}) == 29
-		&& map_route_cost(*world, through_mobs, "a", into_mobs) == map_route_cost(*world, through_mobs, "a") && map_route_cost(*world, through_mobs, "a") == 12
+		&& map_route_cost(*world, travel, through_mobs, "a", into_mobs) == map_route_cost(*world, travel, through_mobs, "a") && map_route_cost(*world, travel, through_mobs, "a") == 12
 		&& route_text(route_of("a", "g", into_mobs)) == "h>g",
 		"shared routes: sixty fast legs into a map with random monsters leave its passing surcharge whole (11 a door, 12 the trip), five slow ones "
 		"blend only the door part (19 + 10)");
@@ -1123,7 +1124,7 @@ static void check_shared_routes(check_list& checks)
 		"shared routes: a bot's own door leg is one sample in the pool, read once by itself and by others (the pool keeps no leg reporters)");
 
 	// The thought: only when the learned costs changed the route, and only for a provider
-	const auto changed = route_change_note(*world, "a", "d", 50, {}, learned, *route_of("a", "d", learned));
+	const auto changed = route_change_note(*world, travel, "a", "d", 50, {}, learned, *route_of("a", "d", learned));
 	shared_pool slow_c("aresden", settings);
 	for (int i = 0; i < 5; ++i) slow_c.add_leg("a", "c", 900.0);
 	const edge_cost_fn off_route = shared_edge_costs(slow_c);
@@ -1134,12 +1135,12 @@ static void check_shared_routes(check_list& checks)
 		both.add_leg("a", "c", 900.0);
 	}
 	const edge_cost_fn both_slow = shared_edge_costs(both);
-	const auto by_hazard = route_change_note(*world, "a", "d", 50, {}, hazard, *route_of("a", "d", hazard));
+	const auto by_hazard = route_change_note(*world, travel, "a", "d", 50, {}, hazard, *route_of("a", "d", hazard));
 	checks.expect(changed && changed->starts_with("shared: route to d via c>d instead of b>d") && changed->find("learned leg times") != std::string::npos
-		&& by_hazard && by_hazard->find("hostile units seen") != std::string::npos && !route_change_note(*world, "a", "d", 50, {}, none, *route_of("a", "d"))
-		&& !route_change_note(*world, "a", "d", 50, {}, off_route, *route_of("a", "d", off_route))
-		&& !route_change_note(*world, "a", "d", 50, {}, both_slow, *route_of("a", "d", both_slow))
-		&& !route_change_note(*world, "d", "e", 50, {}, learned, *route_of("d", "e", learned)),
+		&& by_hazard && by_hazard->find("hostile units seen") != std::string::npos && !route_change_note(*world, travel, "a", "d", 50, {}, none, *route_of("a", "d"))
+		&& !route_change_note(*world, travel, "a", "d", 50, {}, off_route, *route_of("a", "d", off_route))
+		&& !route_change_note(*world, travel, "a", "d", 50, {}, both_slow, *route_of("a", "d", both_slow))
+		&& !route_change_note(*world, travel, "d", "e", 50, {}, learned, *route_of("d", "e", learned)),
 		"shared routes: the \"shared: route\" thought is said only when the learned costs changed the route: not with no provider, a slow door off "
 		"the route, every way slow, or a trip they do not touch", changed.value_or("none"));
 }

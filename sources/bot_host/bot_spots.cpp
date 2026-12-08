@@ -491,10 +491,11 @@ bool died_leaving(const travel_settings& settings, const hunting_spot& spot, std
 	return death_map == spot.map && seconds_since_close >= 0 && seconds_since_close <= settings.bad_end_seconds;
 }
 
-std::optional<int> doors_from(const world_data& world, std::string_view town, std::string_view map, int level, std::string_view enemy_town)
+std::optional<int> doors_from(const world_data& world, const travel_settings& travel, std::string_view town, std::string_view map, int level,
+	std::string_view enemy_town)
 {
 	if (town.empty()) return std::nullopt;
-	const auto route = find_map_route(world, town, map, level, enemy_town);
+	const auto route = find_map_route(world, travel, town, map, level, enemy_town);
 	return route ? std::optional<int>(static_cast<int>(route->size())) : std::nullopt;
 }
 
@@ -604,8 +605,8 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 		const auto known = reach.find(map);
 		if (known != reach.end()) return known->second;
 		map_reach entry;
-		const auto route = find_map_route(world, input.current_map, map, level, enemy, edges);
-		if (route) entry.cost = route->empty() ? 0 : map_route_cost(world, *route, input.current_map, edges);
+		const auto route = find_map_route(world, settings, input.current_map, map, level, enemy, edges);
+		if (route) entry.cost = route->empty() ? 0 : map_route_cost(world, settings, *route, input.current_map, edges);
 		if (route && input.maps)
 		{
 			if (route->empty())
@@ -629,7 +630,7 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 			if (entry.grid) entry.regions = regions_reached(world, *entry.grid, entry.arrivals);
 		}
 		// Doors from its town; with no route from there, the doors from where it stands (never 0 for an unknown depth)
-		entry.depth = doors_from(world, input.home_town, map, level, enemy).value_or(route ? static_cast<int>(route->size()) : 0);
+		entry.depth = doors_from(world, settings, input.home_town, map, level, enemy).value_or(route ? static_cast<int>(route->size()) : 0);
 		entry.zones = danger_zones(data, {map}, level, input.me.max_hp);
 		return reach.emplace(map, std::move(entry)).first->second;
 	};
@@ -637,8 +638,7 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 	std::vector<double> death_factors;
 	if (input.deaths)
 	{
-		const death_weighting rules{level, settings.death_level_band, settings.death_old_level_share, settings.death_map_kind_share,
-			settings.death_map_share};
+		const death_weighting rules = death_weighting_for(settings, level);
 		death_factors = spot_death_factors(spots, *input.deaths, input.play_seconds, caution, rules);
 	}
 
@@ -898,10 +898,10 @@ std::optional<william_trip> william_route(const travel_settings& settings, const
 	const world_data& world = data.world();
 	const std::string_view enemy = enemy_town_of(location);
 	const edge_cost_fn edges = pool ? shared_edge_costs(*pool) : edge_cost_fn{};
-	const auto direct = find_map_route(world, from, to, level, enemy, edges);
-	const auto to_hall = find_map_route(world, from, hall, level, enemy, edges);
+	const auto direct = find_map_route(world, settings, from, to, level, enemy, edges);
+	const auto to_hall = find_map_route(world, settings, from, hall, level, enemy, edges);
 	if (!to_hall) return std::nullopt;
-	const int hall_cost = to_hall->empty() ? 0 : map_route_cost(world, *to_hall, from, edges);
+	const int hall_cost = to_hall->empty() ? 0 : map_route_cost(world, settings, *to_hall, from, edges);
 	std::optional<william_trip> best;
 	for (const paid_teleport& row : data.paid_teleports())
 	{
@@ -909,13 +909,13 @@ std::optional<william_trip> william_route(const travel_settings& settings, const
 		if (row.side != town && row.side != "both" && row.side != "all") continue;
 		if (level < row.min_level || level >= row.max_level || !map_admits_level(world, row.dest_map, level)) continue;
 		if (gold < static_cast<std::uint64_t>(std::max(row.cost, 0)) + static_cast<std::uint64_t>(std::max(settings.william_gold_reserve, 0))) continue;
-		const auto onward = find_map_route(world, row.dest_map, to, level, enemy, edges);
+		const auto onward = find_map_route(world, settings, row.dest_map, to, level, enemy, edges);
 		if (!onward) continue;
 		// The teleport is a leg of its own in the pool: from "william:<hall>" to the landing map, timed from the purchase
 		const std::string teleport_from = "william:" + lowercase_map_name(hall);
 		const int teleport = edges ? std::max(edges(route_edge{teleport_from, row.dest_map, false, settings.william_door_cost, 0}), 0) : settings.william_door_cost;
-		const int via = hall_cost + teleport + (onward->empty() ? 0 : map_route_cost(world, *onward, row.dest_map, edges));
-		const int saving = direct ? (direct->empty() ? 0 : map_route_cost(world, *direct, from, edges)) - via : settings.william_min_saving;
+		const int via = hall_cost + teleport + (onward->empty() ? 0 : map_route_cost(world, settings, *onward, row.dest_map, edges));
+		const int saving = direct ? (direct->empty() ? 0 : map_route_cost(world, settings, *direct, from, edges)) - via : settings.william_min_saving;
 		if (saving < settings.william_min_saving || (best && saving <= best->saving)) continue;
 		best = william_trip{row.id, hall, row.dest_map, row.cost, saving, {row.dest_x, row.dest_y}};
 	}

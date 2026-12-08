@@ -370,6 +370,17 @@ static void for_each_travel_key(settings_type& s, visitor&& visit)
 	visit("death_map_share", s.death_map_share, 0.0, 1.0);
 	visit("death_level_band", s.death_level_band, 0, 200);
 	visit("death_old_level_share", s.death_old_level_share, 0.0, 1.0);
+	visit("death_memory_seconds", s.death_memory_seconds, 60.0, 864000.0);
+	visit("death_reach_tiles", s.death_reach_tiles, 0, 100);
+	visit("killer_kind_share", s.killer_kind_share, 0.0, 2.0);
+	visit("min_death_weight", s.min_death_weight, 0.0, 1.0);
+	visit("max_deaths_kept", s.max_deaths_kept, 1, 1000);
+	visit("danger_factor_base", s.danger_factor_base, 0.0, 1000.0);
+	visit("danger_factor_per_caution", s.danger_factor_per_caution, 0.0, 1000.0);
+	visit("door_cost", s.door_cost, 0, 100);
+	visit("monster_map_cost", s.monster_map_cost, 0, 1000);
+	visit("max_route_failures", s.max_route_failures, 1, 20);
+	visit("route_retry_ms", s.route_retry_ms, 100, 60000);
 	visit("danger_weight", s.danger_weight, 0.0, 20.0);
 	visit("bad_end_weight", s.bad_end_weight, 0.0, 20.0);
 	visit("bad_end_seconds", s.bad_end_seconds, 0, 3600);
@@ -511,6 +522,35 @@ static void for_each_escape_key(settings_type& s, visitor&& visit)
 	visit("recall_lock_ms", s.recall_lock_ms, 1000, 60000);
 	visit("recall_try_max_ms", s.recall_try_max_ms, 500, 30000);
 	visit("recall_lock_wait_max_ms", s.recall_lock_wait_max_ms, 0, 30000);
+	visit("potion_hp_base", s.potion_hp_base, 0.0, 1.0);
+	visit("potion_hp_per_caution", s.potion_hp_per_caution, 0.0, 1.0);
+	visit("flee_hp_base", s.flee_hp_base, 0.0, 1.0);
+	visit("flee_hp_per_caution", s.flee_hp_per_caution, 0.0, 1.0);
+	visit("rest_below_hp_base", s.rest_below_hp_base, 0.0, 1.0);
+	visit("rest_below_hp_per_caution", s.rest_below_hp_per_caution, 0.0, 1.0);
+	visit("rest_until_hp_base", s.rest_until_hp_base, 0.0, 1.0);
+	visit("rest_until_hp_per_caution", s.rest_until_hp_per_caution, 0.0, 1.0);
+	visit("logout_hp_base", s.logout_hp_base, 0.0, 1.0);
+	visit("logout_hp_per_caution", s.logout_hp_per_caution, 0.0, 1.0);
+	visit("mana_share", s.mana_share, 0.0, 1.0);
+	visit("stamina_share", s.stamina_share, 0.0, 1.0);
+	visit("eat_hunger_base", s.eat_hunger_base, 0, 100);
+	visit("eat_hunger_per_caution", s.eat_hunger_per_caution, 0, 100);
+	visit("fight_wound_threat_multiple", s.fight_wound_threat_multiple, 0.0, 10.0);
+	visit("scratch_potion_share", s.scratch_potion_share, 0.0, 1.0);
+	visit("quick_reaction_min_ms", s.quick_reaction_min_ms, 0, 5000);
+	visit("quick_reaction_max_ms", s.quick_reaction_max_ms, 0, 5000);
+	visit("calm_reaction_min_ms", s.calm_reaction_min_ms, 0, 10000);
+	visit("calm_reaction_max_ms", s.calm_reaction_max_ms, 0, 10000);
+	visit("pause_scale_min", s.pause_scale_min, 0.1, 10.0);
+	visit("pause_scale_max", s.pause_scale_max, 0.1, 10.0);
+	visit("after_use_min_ms", s.after_use_min_ms, 0, 5000);
+	visit("after_use_max_ms", s.after_use_max_ms, 0, 5000);
+	visit("use_answer_timeout_ms", s.use_answer_timeout_ms, 500, 30000);
+	visit("refusal_backoff_min_s", s.refusal_backoff_min_s, 0, 600);
+	visit("refusal_backoff_max_s", s.refusal_backoff_max_s, 0, 600);
+	visit("escape_cooldown_ms", s.escape_cooldown_ms, 0, 600000);
+	visit("escape_min_rest_ms", s.escape_min_rest_ms, 0, 600000);
 }
 
 /// <summary>The idle keys with their ranges (d-167, HH-0728), in one place for writing, reading and checking.</summary>
@@ -1329,6 +1369,14 @@ static bot_config from_json(const ordered_json& root)
 		config.hunt.flee_walk_max_tiles = config.pack.disengage_tiles;
 	}
 	read_section("escape", config.escape, [](auto& s, auto&& visit) { for_each_escape_key(s, visit); });
+	{
+		const escape_settings& es = config.escape;
+		if (es.quick_reaction_min_ms > es.quick_reaction_max_ms || es.calm_reaction_min_ms > es.calm_reaction_max_ms || es.pause_scale_min > es.pause_scale_max
+			|| es.after_use_min_ms > es.after_use_max_ms || es.refusal_backoff_min_s > es.refusal_backoff_max_s)
+		{
+			bad += std::format("{}an escape *_min is above its max (reaction, pause_scale, after_use, refusal_backoff)", bad.empty() ? "" : "; ");
+		}
+	}
 	read_section("idle", config.idle, [](auto& s, auto&& visit) { for_each_idle_key(s, visit); });
 	read_section("stats", config.stats, [](auto& s, auto&& visit) { for_each_stats_key(s, visit); });
 	{

@@ -52,7 +52,7 @@ namespace hb::bot_host
 ///   with the least HP left (bot_pack break_out_scores) and runs once a side opens (more free than when it began, or its target died or
 ///   left); it recalls instead once the recall lock runs out. A leg that walked no step is no contact broken.
 /// - Cornered (no flight leg, waiting out the recall lock): a monster hitting it is answered (hit_answer) rather than stood under; a
-///   new escape replaces this one only after may_escape_again (it broke contact and rested; never within escape_cooldown_ms).
+///   new escape replaces this one only after may_escape_again (it broke contact and rested; never within escape.escape_cooldown_ms).
 /// - No waiting to regenerate (HH-0728, d-193): a rest (not a logout's) ends after escape.rest_max_seconds ("rest cap"); the brain then starts
 ///   no rest for escape.rest_pause_seconds (note_rest_capped), so the planner restocks or hunts on. A rest of idle.log_seconds or more logs
 ///   one "idle rest" line (note_idle). With no potion, a shop whose first door is within escape.rest_shop_tiles is a trip, not a rest.
