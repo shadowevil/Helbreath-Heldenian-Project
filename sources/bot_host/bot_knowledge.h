@@ -156,6 +156,7 @@ struct personality
 	double pause_scale = 1.0;
 	double intelligence = 1.0;   // HH-0688: drawn after every older trait, so adding it dealt none of them anew; 1 makes no deliberate mistake
 	double aggression = 0.5;     // HH-0672: drawn after intelligence, for the same reason; how readily it picks a fight with a player
+	bool road_stamina_potions = false;   // HH-0718 (d-190): drawn last; drinks a revitalizing potion on a long road when its SP runs low
 
 	static personality from_seed(int account_number, const brain_settings& settings);
 	bool operator==(const personality&) const = default;

@@ -71,6 +71,8 @@ void bot_brain::on_login()
 	m_stat_capped = false;
 	m_civil_trip_after_ms = 0;
 	m_survival.reset();
+	m_stamina_caster = {};
+	m_stamina_retry_ms = 0;
 	m_seen_deaths = -1;
 	m_logout_rest_done = false;
 	m_starving_warned = false;
@@ -455,8 +457,67 @@ void bot_brain::update_survival(bot_session& session, bool fighting, bot_time no
 	const bool pressed = items_as_fighting(fighting, !fighting && under_attack(session, m_data, now, memory_ms));
 	const int threat = threat_round(session, m_data, now, memory_ms);
 	update_burst(session, threat, now);
+	// A road drinker on a long walk, out of a fight, takes a revitalizing potion when its SP runs low (HH-0718)
+	const navigator& nav = session.navigation();
+	const bot_character& character = session.character();
+	const bool road_potion = !pressed && road_potion_due(m_config.travel, m_knowledge.traits().road_stamina_potions, nav.can_hold_steps(),
+		static_cast<int>(nav.steps_left()), character.sp, character.max_sp, count_for(m_data, character, item_use::stamina));
 	m_survival.update(session, m_data, m_knowledge.traits(), m_config.escape, m_knowledge.build() == build_kind::mage, pressed, threat, m_burst_damage, m_burst_round,
-		m_random, now, mind());
+		m_random, now, mind(), road_potion);
+	update_stamina_cast(session, pressed, threat, now);
+}
+
+void bot_brain::update_stamina_cast(bot_session& session, bool pressed, int threat, bot_time now)
+{
+	if (m_knowledge.build() != build_kind::mage) return;
+	if (session.dead())
+	{
+		m_stamina_caster = {};   // a death ends the cast
+		session.navigation().hold_steps(false);
+		return;
+	}
+	navigator& nav = session.navigation();
+	const magic_settings& magic = m_config.magic;
+	const bool threatened = pressed || threat > 0 || m_burst_damage > 0
+		|| pressing_hazard(m_hazards, nav.position(), m_config.hazard.closing_buffer_tiles) != nullptr;
+	if (m_stamina_caster.active())
+	{
+		// The claim on the walk is lost (the task ended or a new one began, or it can no longer stand still): the cast ends without
+		// touching the navigator's precast, which may be a task caster's now
+		if (m_stamina_caster.holding() && (!nav.steps_held() || !nav.can_hold_steps()))
+		{
+			const magic_info* lost = m_data.magic(m_stamina_caster.magic_id());
+			m_stamina_caster.forget();
+			nav.hold_steps(false);
+			m_stamina_retry_ms = now + static_cast<bot_time>(magic.stamina_retry_seconds) * 1000;
+			hb::logger::log<hb::log_channel::brain>("{}: stamina cast of {} dropped: its walk ended", m_knowledge.account(), lost ? lost->name : "?");
+			return;
+		}
+		// A threat before the release gives the cast up: the walk goes on (or the bot answers the hit); the precast dropped is its own
+		const cast_outcome outcome = threatened && m_stamina_caster.holding() ? m_stamina_caster.abandon(session)
+			: m_stamina_caster.update(session, magic, m_random, now);
+		if (!m_stamina_caster.holding()) nav.hold_steps(false);   // released, ended or given up: the walk goes on
+		if (outcome == cast_outcome::none || outcome == cast_outcome::released) return;
+		const magic_info* spell = m_data.magic(m_stamina_caster.magic_id());
+		hb::logger::log<hb::log_channel::brain>("{}: stamina cast of {} {}", m_knowledge.account(), spell ? spell->name : "?", cast_outcome_name(outcome));
+		const int wait_seconds = outcome == cast_outcome::refused || outcome == cast_outcome::unpaid ? magic.cast_backoff_seconds
+			: outcome == cast_outcome::abandoned || outcome == cast_outcome::interrupted ? magic.stamina_retry_seconds : 0;
+		if (wait_seconds > 0) m_stamina_retry_ms = now + static_cast<bot_time>(wait_seconds) * 1000;
+		return;
+	}
+	const bot_character& character = session.character();
+	if (threatened || !reached(now, m_stamina_retry_ms) || !nav.can_hold_steps() || !hands_free_for_casting(m_data, character)) return;
+	const std::optional<int> spell_id = stamina_to_cast(magic, m_data, character, threatened);
+	if (!spell_id) return;
+	nav.hold_steps(true);
+	if (!m_stamina_caster.begin(session, m_data, *spell_id, nav.position(), nav.view().own_id(), now))
+	{
+		nav.hold_steps(false);
+		return;
+	}
+	const magic_info* spell = m_data.magic(*spell_id);
+	hb::logger::log<hb::log_channel::brain>("{}: stamina cast: {} on itself on its way at sp {}/{} mp {}/{}", m_knowledge.account(), spell ? spell->name : "?",
+		character.sp, character.max_sp, character.mp, character.max_mp);
 }
 
 void bot_brain::update_burst(const bot_session& session, int threat, bot_time now)
@@ -973,7 +1034,7 @@ errand_call bot_brain::assess_errand(const bot_session& session, std::string_vie
 	const errand_settings& settings = m_config.errands;
 	const bot_character& character = session.character();
 	const personality& traits = m_knowledge.traits();
-	const supply_targets targets = errand_targets(settings, m_data, character, m_knowledge.build(), traits.caution);
+	const supply_targets targets = errand_targets(settings, m_data, character, m_knowledge.build(), traits.caution, traits.road_stamina_potions);
 	const std::vector<int> refused = session.refused_equips();
 	const bool caster = is_caster(m_data, character, m_knowledge.build());
 	errand_state state = errand_state_of(settings, m_data, character, targets, refused, false, caster);
@@ -1477,7 +1538,8 @@ std::optional<int> bot_brain::spell_to_learn(const bot_session& session, std::st
 	// What the errand would buy first comes off the gold, as the tower stop reckons it (errand_task::act_tower)
 	const errand_settings& settings = m_config.errands;
 	const std::int64_t gold = static_cast<std::int64_t>(character.gold() + bank_gold(character));
-	const supply_targets targets = errand_targets(settings, m_data, character, m_knowledge.build(), m_knowledge.traits().caution);
+	const supply_targets targets = errand_targets(settings, m_data, character, m_knowledge.build(), m_knowledge.traits().caution,
+		m_knowledge.traits().road_stamina_potions);
 	const int free_slots = static_cast<int>(character.bag.size()) - character.bag_used();
 	const std::int64_t supplies = supply_estimate(m_data, character, targets, {gold, free_slots, settings.free_slots_after_buying, settings.supply_keep_gold});
 	if (!can_afford_spell(m_config.magic, *spell, gold - supplies)) return std::nullopt;

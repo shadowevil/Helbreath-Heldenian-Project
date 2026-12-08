@@ -94,7 +94,7 @@ void bot_social::reset()
 
 supply_targets bot_social::targets_of(const bot_config& config, const personality& traits, int level)
 {
-	return supply_targets_for(config.errands, traits.build, traits.caution, level);
+	return supply_targets_for(config.errands, traits.build, traits.caution, level, traits.road_stamina_potions);
 }
 
 social_tick bot_social::tick_of(bot_session& session, const bot_config& config, const game_data& data, const chat_book& book,

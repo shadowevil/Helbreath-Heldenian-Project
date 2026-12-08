@@ -107,6 +107,7 @@ struct survival_view
 	bool poisoned = false;
 	bool mage = false;
 	bool fighting = false;
+	bool road_potion = false;  // a road drinker's walk is long and its SP low (road_potion_due, HH-0718): next_item_use takes a revitalizing potion
 	int threat = 0;            // the summed best hits of the monsters next to it and of any NPC hitting it (threat_round)
 	int burst_damage = 0;      // the damage a burst is expected to deal over the look-ahead (burst_damage, HH-0702); 0 with no burst
 	int burst_round = 0;       // one round of it (burst_round_damage): use_due's lethal test
@@ -171,11 +172,17 @@ burst_read burst_read_of(const bot_session& session, const game_data& data, bot_
 ///   least half the smallest potion's average effect missing (no potion for a scratch); or, in a burst (HH-0702), foreseen_hp below
 ///   potion_hp with the same half potion missing.
 /// - cure: poisoned (a tick every 8 s, regen_manager.cpp) and holding a revitalizing potion.
-/// - stamina: in a fight with SP below its share (no swing at 0 SP).
+/// - stamina: in a fight with SP below its share (no swing at 0 SP); or on a long walk (view.road_potion, HH-0718).
 /// - mana: a mage below its share (B6 casts; warriors never drink it).
 /// - food: hunger known and at eat_hunger or less, not in a fight.
 /// </remarks>
 std::optional<item_use::type> next_item_use(const survival_view& view, const survival_thresholds& limits, std::uint8_t blocked = 0);
+
+/// <summary>Whether a bot drinks a revitalizing potion on the road (HH-0718, d-190: some players use stamina potions): it has the
+/// road_stamina_potions trait, walks (not a flight) with more than road_potion_min_tiles steps left, and its SP is below
+/// road_potion_sp_share of its maximum, and it holds more than road_potion_keep revitalizing potions (the rest stay for the poison cure).</summary>
+/// <tags>survival, stamina, road, personality</tags>
+bool road_potion_due(const travel_settings& settings, bool trait, bool walking, int steps_left, int sp, int max_sp, int stamina_items);
 
 /// <summary>The bit of a use kind in next_item_use's blocked mask.</summary>
 constexpr std::uint8_t use_bit(item_use::type use) { return static_cast<std::uint8_t>(1u << use); }
@@ -551,7 +558,7 @@ public:
 	/// the brain's burst read (HH-0702, 0 for none): a burst that foresees HP under the flee line takes the quick reaction, one round of it
 	/// that could kill counts as lethal, and a potion only the burst called for is a thought.</summary>
 	void update(bot_session& session, const game_data& data, const personality& traits, const escape_settings& escape, bool mage, bool fighting,
-		int threat, int burst_damage, int burst_round, std::mt19937& random, bot_time now, const wits& mind = {});
+		int threat, int burst_damage, int burst_round, std::mt19937& random, bot_time now, const wits& mind = {}, bool road_potion = false);
 	/// <summary>Reads a recall scroll now when one is held, no use is out and the server's recall lock is not believed up; true when the
 	/// request went out.</summary>
 	bool use_recall(bot_session& session, const game_data& data, bot_time now);

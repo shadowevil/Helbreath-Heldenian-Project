@@ -66,7 +66,8 @@ struct gait_profile
 	std::string describe() const;
 };
 
-/// <summary>Chooses each step's gait for one bot: run, unless the bot is out of stamina, invisible, sneaking, tired (below its stop
+/// <summary>Chooses each step's gait for one bot (the default ranges, HH-0718 d-190: it runs until its SP is gone, with no tired pause and
+/// no walked last steps; the keys below stay tunable): run, unless the bot is out of stamina, invisible, sneaking, tired (below its stop
 /// share, until it is back over its resume share), on the end of a walked stroll, or on the last steps of an arrival or approach. A
 /// flight runs on any stamina, the reserve included, invisible or not.</summary>
 /// <tags>movement, running, stamina, hysteresis</tags>

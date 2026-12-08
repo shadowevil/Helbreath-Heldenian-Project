@@ -106,15 +106,16 @@ struct supply_targets
 };
 
 /// <summary>The supplies a bot of this build and caution carries: base + per_caution x caution of each kind, rounded; mana for a
-/// mage only; recall scrolls from recall_min_caution or, however bold, from recall_min_level.</summary>
+/// mage only; recall scrolls from recall_min_caution or, however bold, from recall_min_level. A bot that drinks on the road
+/// (road_potions, HH-0718) carries road_potion_extra more revitalizing potions.</summary>
 /// <tags>errands, supplies</tags>
-supply_targets supply_targets_for(const errand_settings& settings, build_kind build, double caution, int level);
+supply_targets supply_targets_for(const errand_settings& settings, build_kind build, double caution, int level, bool road_potions = false);
 
 /// <summary>The supplies an errand buys towards now: supply_targets_for plus the food that brings a known hunger up to
 /// food_hunger_target (the bot eats it while it shops), by the average effect of the general shop's cheapest food.</summary>
 /// <tags>errands, supplies, hunger</tags>
 supply_targets errand_targets(const errand_settings& settings, const game_data& data, const bot_character& character, build_kind build,
-	double caution);
+	double caution, bool road_potions = false);
 
 /// <summary>One purchase: quantity of an item at its unit price; use is the supply kind it fills (none for a weapon or armour).</summary>
 struct purchase

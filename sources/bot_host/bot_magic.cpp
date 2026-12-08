@@ -52,6 +52,8 @@ spell_role::type role_of(const magic_info& spell)
 	case magic_type::DamageArea:
 	case magic_type::DamageAreaNoSpot: return spell_role::attack;
 	case magic_type::HpUpSpot:         return spell_role::heal;
+	case magic_type::SpUpSpot:
+	case magic_type::SpUpArea:         return spell_role::stamina;
 	case magic_type::Protect:          return is_defense_shield(spell.value(4)) ? spell_role::shield : spell_role::none;
 	case magic_type::Teleport:         return spell.id == spell_id::recall ? spell_role::recall : spell_role::none;
 	default:                           return spell_role::none;
@@ -327,6 +329,23 @@ std::optional<int> heal_to_cast(const magic_settings& settings, const game_data&
 	return heal;
 }
 
+bool wants_stamina_cast(const magic_settings& settings, int sp, int max_sp, int mp, int max_mp, int stamina_mana, bool threatened)
+{
+	if (threatened || stamina_mana <= 0 || max_sp <= 0 || sp >= max_sp * settings.stamina_cast_sp_share) return false;
+	return mp - stamina_mana >= max_mp * settings.stamina_cast_mana_floor;
+}
+
+std::optional<int> stamina_to_cast(const magic_settings& settings, const game_data& data, const bot_character& character, bool threatened)
+{
+	std::optional<int> found;
+	for (const auto& [id, spell] : data.magics())
+	{
+		if (role_of(spell) != spell_role::stamina || !castable(settings, character, spell)) continue;
+		if (wants_stamina_cast(settings, character.sp, character.max_sp, character.mp, character.max_mp, spell.mana_cost, threatened)) found = id;   // the highest id: the great one before the plain
+	}
+	return found;
+}
+
 std::optional<int> shield_to_cast(const magic_settings& settings, const game_data& data, const bot_character& character, double roll)
 {
 	const std::optional<int> shield = known_spell(settings, data, character, spell_role::shield);
@@ -543,7 +562,10 @@ cast_outcome spell_caster::update(bot_session& session, const magic_settings& se
 
 cast_outcome spell_caster::drop_precast(bot_session& session, cast_outcome outcome)
 {
-	session.navigation().take_precast();
+	// Only a precast of this caster's spell (or one still pending from it): another caster's is never dropped
+	navigator& nav = session.navigation();
+	const auto& ready = nav.precast_ready();
+	if (ready ? ready->magic_id == m_magic_id : m_phase == phase::precasting) nav.take_precast();
 	return finish(outcome);
 }
 

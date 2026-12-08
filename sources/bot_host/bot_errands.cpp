@@ -130,13 +130,13 @@ int supply_targets::of(item_use::type use) const
 	return 0;
 }
 
-supply_targets supply_targets_for(const errand_settings& settings, build_kind build, double caution, int level)
+supply_targets supply_targets_for(const errand_settings& settings, build_kind build, double caution, int level, bool road_potions)
 {
 	const double c = std::clamp(caution, 0.0, 1.0);
 	supply_targets targets;
 	targets.health = whole(settings.health_base + settings.health_per_caution * c);
 	targets.mana = build == build_kind::mage ? whole(settings.mana_base + settings.mana_per_caution * c) : 0;
-	targets.revitalizing = whole(settings.revitalizing_base + settings.revitalizing_per_caution * c);
+	targets.revitalizing = whole(settings.revitalizing_base + settings.revitalizing_per_caution * c) + (road_potions ? settings.road_potion_extra : 0);
 	targets.food = whole(settings.food_base + settings.food_per_caution * c);
 	targets.recall = c >= settings.recall_min_caution || level >= settings.recall_min_level ? settings.recall_count : 0;
 	return targets;
@@ -162,9 +162,9 @@ int cheapest_price(const game_data& data, const bot_character& character, item_u
 }
 
 supply_targets errand_targets(const errand_settings& settings, const game_data& data, const bot_character& character, build_kind build,
-	double caution)
+	double caution, bool road_potions)
 {
-	supply_targets targets = supply_targets_for(settings, build, caution, character.level);
+	supply_targets targets = supply_targets_for(settings, build, caution, character.level, road_potions);
 	const int deficit = character.hunger < 0 ? 0 : settings.food_hunger_target - character.hunger;
 	const item_info* food = deficit > 0 ? cheapest_supply(data, character, item_use::food) : nullptr;
 	const double effect = food ? average_effect(*food) : 0.0;

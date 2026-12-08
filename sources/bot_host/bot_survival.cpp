@@ -173,13 +173,20 @@ std::optional<item_use::type> next_item_use(const survival_view& view, const sur
 	const bool low_hp = view.hp < view.max_hp * limits.potion_hp || fight_wound || burst_wound || rest_wound;
 	if (open(item_use::health) && view.health_items > 0 && view.hp < view.max_hp && low_hp) return item_use::health;
 	if (open(item_use::cure) && view.poisoned && view.stamina_items > 0) return item_use::cure;
-	if (open(item_use::stamina) && view.fighting && view.stamina_items > 0 && view.max_sp > 0 && view.sp < view.max_sp * limits.stamina)
+	if (open(item_use::stamina) && view.stamina_items > 0 && view.max_sp > 0
+		&& ((view.fighting && view.sp < view.max_sp * limits.stamina) || (view.road_potion && !view.fighting)))
 	{
 		return item_use::stamina;
 	}
 	if (open(item_use::mana) && view.mage && view.mana_items > 0 && view.max_mp > 0 && view.mp < view.max_mp * limits.mana) return item_use::mana;
 	if (open(item_use::food) && !view.fighting && view.food_items > 0 && view.hunger >= 0 && view.hunger <= limits.eat_hunger) return item_use::food;
 	return std::nullopt;
+}
+
+bool road_potion_due(const travel_settings& settings, bool trait, bool walking, int steps_left, int sp, int max_sp, int stamina_items)
+{
+	return trait && walking && max_sp > 0 && steps_left > settings.road_potion_min_tiles && sp < max_sp * settings.road_potion_sp_share
+		&& stamina_items > settings.road_potion_keep;
 }
 
 int potion_hold_hp(const survival_thresholds& limits, int max_hp, const wits& mind)
@@ -580,7 +587,7 @@ std::uint8_t survival_guard::blocked(bot_time now) const
 }
 
 void survival_guard::update(bot_session& session, const game_data& data, const personality& traits, const escape_settings& escape, bool mage,
-	bool fighting, int threat, int burst_damage, int burst_round, std::mt19937& random, bot_time now, const wits& mind)
+	bool fighting, int threat, int burst_damage, int burst_round, std::mt19937& random, bot_time now, const wits& mind, bool road_potion)
 {
 	if (session.dead() || session.current_state() != bot_session::state::in_game)
 	{
@@ -603,7 +610,8 @@ void survival_guard::update(bot_session& session, const game_data& data, const p
 	if (!reached(now, m_next_use_ms)) return;
 
 	const bot_character& character = session.character();
-	const survival_view view = survival_view_of(data, character, mage, fighting, threat, burst_damage, burst_round);
+	survival_view view = survival_view_of(data, character, mage, fighting, threat, burst_damage, burst_round);
+	view.road_potion = road_potion;
 	const survival_thresholds limits = survival_thresholds_for(traits.caution, escape);
 	const auto wanted = next_item_use(view, limits, blocked(now));
 	if (!wanted)
@@ -674,6 +682,10 @@ void survival_guard::update(bot_session& session, const game_data& data, const p
 		hb::logger::log<hb::log_channel::brain>("{}: uses {} ({}, slot {}) at hp {}/{} mp {}/{} sp {}/{} hunger {}{}; {} of that kind left after it",
 			session.account(), item_use_name(*wanted), info ? info->name : "?", slot, view.hp, view.max_hp, view.mp, view.max_mp, view.sp, view.max_sp,
 			view.hunger, view.poisoned ? ", poisoned" : "", count_for(data, character, *wanted) - 1);
+		if (*wanted == item_use::stamina && view.road_potion)
+		{
+			hb::logger::log<hb::log_channel::brain>("{}: road potion: drinks a revitalizing potion on its way at sp {}/{}", session.account(), view.sp, view.max_sp);
+		}
 		if (*wanted == item_use::health && view.burst_damage > 0)
 		{
 			// A potion only the burst called for (HH-0702), for tuning live

@@ -303,6 +303,11 @@ private:
 	/// <summary>The burst read for this tick (HH-0702): m_burst, and m_burst_damage and m_burst_round scaled by the share a slip sees. The
 	/// slip is rolled once per episode, which ends after escape.burst_window_ms unarmed.</summary>
 	void update_burst(const bot_session& session, int threat, bot_time now);
+	/// <summary>A mage on a walk casts its stamina spell on itself (HH-0718, d-190), from update_survival: when stamina_to_cast says so (SP
+	/// below magic.stamina_cast_sp_share, the mana floor kept) and nothing threatens it (no hit taken, no monster next to it, no burst, no
+	/// hostile zone pressing it), the running walk or door's walk is held still (navigator::hold_steps) for the cast and goes on after the
+	/// release. A cast the server refuses or leaves unpaid backs off magic.cast_backoff_seconds. Each cast is one log line.</summary>
+	void update_stamina_cast(bot_session& session, bool pressed, int threat, bot_time now);
 	/// <summary>What a task wants before the next goal (HH-0666): a rest when hurt, or the logout's rest when hurt or poisoned; nullptr
 	/// otherwise.</summary>
 	std::unique_ptr<bot_task> make_survival(task_context& context, bool leaving);
@@ -400,6 +405,8 @@ private:
 	int m_unpaid_in_row = 0;
 	std::deque<bool> m_recent_casts;              // the last answered casts, true for one a hit cut off (HH-0739)
 	bot_time m_cast_backoff_until_ms = 0;
+	spell_caster m_stamina_caster;                // the stamina spell on itself (HH-0718): its own caster, never a task's
+	bot_time m_stamina_retry_ms = 0;              // no stamina cast before this (after a refused or unpaid one)
 	std::optional<bot_time> m_study_refused_ms;
 
 	// Travel (HH-0669); the spot and the last good spot are kept across the run's sessions (not in the brain file), the William

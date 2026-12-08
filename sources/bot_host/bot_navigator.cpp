@@ -251,11 +251,33 @@ bool navigator::motion_ready(bot_time now) const
 	return m_grid && !busy() && reached(now, m_next_step_ms);
 }
 
+std::size_t navigator::steps_left() const
+{
+	if (m_status != task_status::running || m_path_next >= m_path.size()) return 0;
+	if (m_kind == task_kind::door && m_door_phase != door_phase::walking) return 0;
+	return m_path.size() - m_path_next;
+}
+
+bool navigator::can_hold_steps() const
+{
+	if (m_status != task_status::running || !m_grid) return false;
+	const travel_pace pace = m_gait.pace();
+	if (pace == travel_pace::flee || pace == travel_pace::sneak) return false;
+	return m_kind == task_kind::walk || (m_kind == task_kind::door && m_door_phase == door_phase::walking);
+}
+
+bool navigator::hold_steps(bool hold)
+{
+	m_steps_held = hold && can_hold_steps();
+	return m_steps_held;
+}
+
 motion_result navigator::prepare_motion(bot_time now)
 {
 	if (!m_grid) return motion_result::no_map;
 	if (busy()) return motion_result::busy;
 	if (!reached(now, m_next_step_ms)) return motion_result::not_ready;
+	if (m_steps_held) return motion_result::sent;   // the owner holds the task still for this motion
 	if (m_status == task_status::running && m_kind == task_kind::walk) cancel();
 	return m_status == task_status::running ? motion_result::busy : motion_result::sent;   // a door task is never cut short
 }
@@ -382,6 +404,7 @@ bool navigator::start_task(task_kind kind, travel_pace pace)
 	}
 	m_kind = kind;
 	++m_task_serial;
+	m_steps_held = false;
 	m_failed_by_hazard = false;
 	m_fail_without_first_step = false;
 	m_gait.start_task(pace);
@@ -412,6 +435,7 @@ void navigator::finish(task_status status, const std::string& why)
 {
 	if (m_status != task_status::running) return;
 	m_status = status;
+	m_steps_held = false;
 	m_failure = why;
 	const double seconds = static_cast<double>(now_ms() - m_task_started_ms) / 1000.0;
 	const std::string outcome = status == task_status::done ? "done" : std::format("failed ({})", why);
@@ -499,7 +523,7 @@ void navigator::update(bot_time now)
 
 void navigator::step(bot_time now)
 {
-	if (m_pending || !m_grid || !reached(now, m_next_step_ms) || !reached(now, m_retry_at_ms)) return;
+	if (m_pending || m_steps_held || !m_grid || !reached(now, m_next_step_ms) || !reached(now, m_retry_at_ms)) return;
 
 	if (std::find(m_goals.begin(), m_goals.end(), m_pos) != m_goals.end())
 	{

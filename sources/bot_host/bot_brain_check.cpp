@@ -2549,7 +2549,9 @@ static void check_gait(check_list& checks)
 		"gait: the last steps into a door or up to a target are walked, a stroll's end by its chance; an unknown maximum runs while SP lasts");
 
 	// The habits: inside the ranges, the same every run, a cautious bot keeping more back
-	const movement_settings defaults;
+	movement_settings defaults;
+	defaults.run_stop_sp_share = {0.10, 0.25};   // a keep-back range: the defaults keep none (HH-0718, below)
+	defaults.run_resume_sp_share = {0.35, 0.60};
 	const gait_profile bold = gait_profile::from_seed(7, 1, 0.0, defaults);
 	const gait_profile careful = gait_profile::from_seed(7, 1, 1.0, defaults);
 	const gait_profile again = gait_profile::from_seed(7, 1, 1.0, defaults);
@@ -2561,6 +2563,20 @@ static void check_gait(check_list& checks)
 	checks.expect(inside(bold, defaults) && inside(careful, defaults) && careful.stop_sp_share > bold.stop_sp_share
 		&& careful.stop_sp_share == again.stop_sp_share && careful.resume_sp_share == again.resume_sp_share,
 		"gait: habits fall in the bots.json ranges, repeat for an account, and caution keeps more SP back", careful.describe());
+
+	// HH-0718 (d-190): the defaults run until the SP is gone, with no tired pause and no walked last steps
+	const movement_settings plain;
+	const gait_profile runner_habits = gait_profile::from_seed(7, 1, 1.0, plain);
+	gait_chooser plain_chooser(plain, runner_habits, 1);
+	plain_chooser.start_task(travel_pace::travel);
+	const bool last_sp = plain_chooser.choose({.sp = 1, .max_sp = 100}, 10) == gait::run && plain_chooser.choose({.sp = 0, .max_sp = 100}, 10) == gait::walk
+		&& plain_chooser.choose({.sp = 1, .max_sp = 100}, 10) == gait::run && !plain_chooser.tired();
+	plain_chooser.start_task(travel_pace::arrive);
+	const bool arrive_runs = plain_chooser.choose(rested, 1) == gait::run;
+	plain_chooser.start_task(travel_pace::approach);
+	const bool approach_runs = plain_chooser.choose(rested, 1) == gait::run;
+	checks.expect(plain.run_stop_sp_share.max == 0.0 && runner_habits.stop_sp_share == 0.0 && last_sp && arrive_runs && approach_runs,
+		"gait: by default a bot runs down to its last SP, walks only at 0 SP and runs again at 1, and runs to the door and the target (HH-0718)", runner_habits.describe());
 }
 
 static void check_failed_goals(check_list& checks)
@@ -2613,7 +2629,7 @@ static void check_movement_config(check_list& checks, const std::filesystem::pat
 		return load_or_create_config(dir);
 	};
 	const auto old = load("{\"movement\": {\"step_interval_ms\": 600, \"task_timeout_seconds\": 200}}");
-	const auto tuned = load("{\"movement\": {\"run_step_interval_ms\": 330, \"run_stop_sp_share\": [0.05, 0.1], \"arrive_walk_steps\": [1, 3]}}");
+	const auto tuned = load("{\"movement\": {\"run_step_interval_ms\": 330, \"run_stop_sp_share\": [0.05, 0.1], \"run_resume_sp_share\": [0.3, 0.5], \"arrive_walk_steps\": [1, 3]}}");
 	const auto crossed = load("{\"movement\": {\"run_stop_sp_share\": [0.2, 0.5], \"run_resume_sp_share\": [0.4, 0.6]}}");
 	const auto out_of_range = load("{\"movement\": {\"retry_plan_expansions\": 10, \"approach_walk_tiles\": [0, 9], \"run_stop_caution_weight\": 2.0}}");
 	const auto backwards = load("{\"movement\": {\"stroll_walk_chance\": [0.6, 0.2]}}");
@@ -2643,6 +2659,121 @@ static bot_character mage(int level, int intel, const std::vector<int>& known, s
 	character.mp = 100;
 	for (const int id : known) character.magic_mastery[static_cast<std::size_t>(id)] = 1;
 	return character;
+}
+
+/// <summary>HH-0718 (d-190): the stamina spell cast, the road potion, the extra supplies, the trait's share and the new keys.</summary>
+static void check_stamina_habits(check_list& checks, const game_data& data, const std::filesystem::path& config_dir)
+{
+	// A mage that knows Staminar Recovery (23) and Great Staminar Recovery (28) casts on itself below the SP share, calm, with the MP floor kept
+	magic_settings rules;
+	rules.min_cast_chance = 0.0;   // the cast chance is the formulas' check; this is the decision
+	rules.stamina_cast_sp_share = 0.2;
+	rules.stamina_cast_mana_floor = 0.3;
+	const magic_info* staminar = data.magic(23);
+	const magic_info* great = data.magic(28);
+	checks.expect(staminar && great && role_of(*staminar) == spell_role::stamina && role_of(*great) == spell_role::stamina,
+		"stamina spells: Staminar Recovery and Great Staminar Recovery have the stamina role");
+	if (!staminar || !great) return;
+	bot_character caster = mage(40, 60, {23});
+	caster.max_sp = 100;
+	caster.sp = 15;
+	const bool casts = stamina_to_cast(rules, data, caster, false) == 23;
+	const bool calm_only = !stamina_to_cast(rules, data, caster, true);
+	caster.sp = 20;
+	const bool above_share = !stamina_to_cast(rules, data, caster, false);
+	caster.sp = 15;
+	caster.mp = staminar->mana_cost + 29;   // would leave 29 of 100: under the floor
+	const bool floor_kept = !stamina_to_cast(rules, data, caster, false);
+	caster.mp = staminar->mana_cost + 30;
+	const bool floor_met = stamina_to_cast(rules, data, caster, false) == 23;
+	const bot_character unlearned = mage(40, 60, {0});
+	const bool unknown_none = !stamina_to_cast(rules, data, unlearned, false);
+	bot_character both = mage(40, 60, {23, 28});
+	both.max_sp = 100;
+	both.sp = 5;
+	const bool great_first = stamina_to_cast(rules, data, both, false) == 28;
+	both.mp = great->mana_cost + 29;   // the great one would leave 29 of 100, under the floor; the plain one leaves more
+	const bool plain_when_poor = both.mp - great->mana_cost < 30 && stamina_to_cast(rules, data, both, false) == 23;
+	checks.expect(casts && calm_only && above_share && floor_kept && floor_met && unknown_none && great_first && plain_when_poor,
+		"stamina cast: a mage that knows it casts on itself below the SP share when nothing threatens it and the MP floor is kept, the great spell first",
+		std::format("casts {} calm {} share {} floor {} met {} unknown {} great {} poor {}", casts, calm_only, above_share, floor_kept, floor_met, unknown_none,
+			great_first, plain_when_poor));
+
+	// The road potion: only a road drinker, on a walk with more than the tiles left, with SP under the share
+	const travel_settings road;
+	const bool drinks = road_potion_due(road, true, true, road.road_potion_min_tiles + 1, 9, 100, 3);
+	const bool not_low = !road_potion_due(road, true, true, road.road_potion_min_tiles + 1, 10, 100, 3);
+	const bool short_trip = !road_potion_due(road, true, true, road.road_potion_min_tiles, 9, 100, 3);
+	const bool no_trait = !road_potion_due(road, false, true, 500, 0, 100, 3);
+	const bool standing = !road_potion_due(road, true, false, 500, 0, 100, 3) && !road_potion_due(road, true, true, 500, 0, 0, 3);
+	const bool keeps_cure = !road_potion_due(road, true, true, 500, 0, 100, road.road_potion_keep)
+		&& road_potion_due(road, true, true, 500, 0, 100, road.road_potion_keep + 1);   // the last road_potion_keep stay for the cure
+	survival_view view;
+	view.max_hp = 100;
+	view.hp = 100;
+	view.max_sp = 100;
+	view.sp = 5;
+	view.hunger = 80;
+	view.stamina_items = 2;
+	const survival_thresholds limits = survival_thresholds_for(0.5);
+	const bool idle_keeps = !next_item_use(view, limits);   // a bot without the habit never drinks on the road
+	view.road_potion = true;
+	const bool takes = next_item_use(view, limits) == item_use::stamina;
+	view.stamina_items = 0;
+	const bool none_held = !next_item_use(view, limits);
+	checks.expect(drinks && not_low && short_trip && no_trait && standing && keeps_cure && idle_keeps && takes && none_held,
+		"road potion: a road drinker with SP under the share on a walk of more than the tiles takes a revitalizing potion, keeping road_potion_keep for the cure; nobody else does",
+		std::format("drinks {} low {} short {} trait {} standing {} keep {} idle {} takes {} held {}", drinks, not_low, short_trip, no_trait, standing, keeps_cure,
+			idle_keeps, takes, none_held));
+
+	// The trait is a share of bots; the road drinker carries extra revitalizing potions
+	brain_settings dealt;
+	int drinkers = 0;
+	for (int account = 1; account <= 400; ++account) drinkers += personality::from_seed(account, dealt).road_stamina_potions ? 1 : 0;
+	dealt.personality.road_stamina_potions = 0.0;
+	const bool none = !personality::from_seed(3, dealt).road_stamina_potions && !personality::from_seed(4, dealt).road_stamina_potions;
+	dealt.personality.road_stamina_potions = 1.0;
+	const bool all = personality::from_seed(3, dealt).road_stamina_potions && personality::from_seed(4, dealt).road_stamina_potions;
+	const errand_settings errands;
+	const supply_targets plain_targets = supply_targets_for(errands, build_kind::warrior, 0.5, 1);
+	const supply_targets road_targets = supply_targets_for(errands, build_kind::warrior, 0.5, 1, true);
+	checks.expect(drinkers > 80 && drinkers < 160 && none && all && road_targets.revitalizing == plain_targets.revitalizing + errands.road_potion_extra
+		&& road_targets.health == plain_targets.health && road_targets.recall == plain_targets.recall,
+		"road potion trait: the share of bots that drink (default 0.3), and they carry road_potion_extra more revitalizing potions, nothing else changed",
+		std::format("{} of 400 drink, extra {}", drinkers, road_targets.revitalizing - plain_targets.revitalizing));
+
+	// The keys: defaults, tuned, and out of range
+	const std::filesystem::path dir = config_dir / "brain-check-config";
+	std::error_code ec;
+	std::filesystem::create_directories(dir, ec);
+	const auto load = [&dir](std::string_view text)
+	{
+		{
+			std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
+			out << text << '\n';
+		}
+		return load_or_create_config(dir);
+	};
+	const auto fresh = load("{}");
+	const auto tuned = load("{\"magic\": {\"stamina_cast_sp_share\": 0.4, \"stamina_cast_mana_floor\": 0.5, \"stamina_retry_seconds\": 9}, \"travel\": {\"road_potion_sp_share\": 0.2, "
+		"\"road_potion_min_tiles\": 60, \"road_potion_keep\": 4}, \"errands\": {\"road_potion_extra\": 5}, \"brain\": {\"personality\": {\"road_stamina_potions\": 0.7}}}");
+	const auto bad_share = load("{\"magic\": {\"stamina_cast_sp_share\": 1.5}}");
+	const auto bad_tiles = load("{\"travel\": {\"road_potion_min_tiles\": 2000}}");
+	const auto bad_extra = load("{\"errands\": {\"road_potion_extra\": 21}}");
+	const auto bad_trait = load("{\"brain\": {\"personality\": {\"road_stamina_potions\": 1.5}}}");
+	const bool defaults_ok = fresh && fresh->magic.stamina_cast_sp_share == 0.2 && fresh->magic.stamina_cast_mana_floor == 0.3
+		&& fresh->travel.road_potion_sp_share == 0.1 && fresh->travel.road_potion_min_tiles == 30 && fresh->errands.road_potion_extra == 3
+		&& fresh->brain.personality.road_stamina_potions == 0.3 && fresh->movement.run_stop_sp_share.max == 0.0
+		&& fresh->movement.arrive_walk_steps.max == 0 && fresh->movement.approach_walk_tiles.max == 0
+		&& fresh->travel.road_potion_keep == 2 && fresh->magic.stamina_retry_seconds == 2
+		&& fresh->magic.learn_order == std::vector<int>{0, 1, 12, 10, 23, 20, 13, 21, 28, 30, 43, 60, 74, 81, 91};
+	const bool tuned_ok = tuned && tuned->magic.stamina_cast_sp_share == 0.4 && tuned->magic.stamina_cast_mana_floor == 0.5
+		&& tuned->travel.road_potion_sp_share == 0.2 && tuned->travel.road_potion_min_tiles == 60 && tuned->errands.road_potion_extra == 5
+		&& tuned->brain.personality.road_stamina_potions == 0.7 && tuned->travel.road_potion_keep == 4 && tuned->magic.stamina_retry_seconds == 9;
+	checks.expect(defaults_ok && tuned_ok && !bad_share && !bad_tiles && !bad_extra && !bad_trait,
+		"stamina config (HH-0718): defaults, tuned keys read; a share past 1, a trip past 1000 tiles, an extra past 20 or a trait share past 1 fail the load");
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::remove(dir, ec);
 }
 
 static void check_magic_formulas(check_list& checks, const game_data& data, const magic_settings& settings)
@@ -5238,6 +5369,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_detours(checks, *data, config);
 		check_churn(checks);
 		check_hitters(checks, *data, config);
+		check_stamina_habits(checks, *data, config_dir);
 	}
 	check_social_config(checks, config_dir);
 	check_magic_config(checks, config_dir);

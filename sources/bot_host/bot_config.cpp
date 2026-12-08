@@ -134,6 +134,7 @@ static void for_each_errand_key(settings_type& s, visitor&& visit)
 	visit("mana_per_caution", s.mana_per_caution, 0.0, 40.0);
 	visit("revitalizing_base", s.revitalizing_base, 0, 40);
 	visit("revitalizing_per_caution", s.revitalizing_per_caution, 0.0, 40.0);
+	visit("road_potion_extra", s.road_potion_extra, 0, 20);
 	visit("restock_health_below", s.restock_health_below, 0, 40);
 	visit("restock_cure_below", s.restock_cure_below, 0, 40);
 	visit("heal_shop_max_doors", s.heal_shop_max_doors, 0, 20);
@@ -241,6 +242,9 @@ static void for_each_magic_key(settings_type& s, visitor&& visit)
 	visit("hands_answer_ms", s.hands_answer_ms, 300, 10000);
 	visit("heal_below_hp_share", s.heal_below_hp_share, 0.0, 1.0);
 	visit("heal_mp_reserve_casts", s.heal_mp_reserve_casts, 0, 20);
+	visit("stamina_cast_sp_share", s.stamina_cast_sp_share, 0.0, 1.0);
+	visit("stamina_cast_mana_floor", s.stamina_cast_mana_floor, 0.0, 1.0);
+	visit("stamina_retry_seconds", s.stamina_retry_seconds, 0, 600);
 	visit("protect_chance", s.protect_chance, 0.0, 1.0);
 	visit("protect_mp_reserve_casts", s.protect_mp_reserve_casts, 0, 20);
 	visit("recall_spell", s.recall_spell, false, true);
@@ -273,6 +277,9 @@ static void for_each_travel_key(settings_type& s, visitor&& visit)
 	visit("max_danger_share", s.max_danger_share, 0.0, 1.0);
 	visit("danger_caution_base", s.danger_caution_base, 1.0, 3.0);
 	visit("no_potion_danger_factor", s.no_potion_danger_factor, 0.0, 1.0);
+	visit("road_potion_sp_share", s.road_potion_sp_share, 0.0, 1.0);
+	visit("road_potion_min_tiles", s.road_potion_min_tiles, 0, 1000);
+	visit("road_potion_keep", s.road_potion_keep, 0, 20);
 	visit("spot_max_hit_share", s.spot_max_hit_share, 0.0, 1.0);
 	visit("spot_max_kill_risk", s.spot_max_kill_risk, 0.0, 1.0);
 	visit("spot_gate_min_level", s.spot_gate_min_level, 1, 200);
@@ -734,6 +741,7 @@ static ordered_json to_json(const bot_config& config)
 	}
 	ordered_json personality = ordered_json::object();
 	for_each_trait(config.brain.personality, [&personality](const char* name, const trait_range& range) { personality[name] = range_json(range); });
+	personality["road_stamina_potions"] = config.brain.personality.road_stamina_potions;
 	ordered_json intelligence = ordered_json::object();
 	for_each_intelligence_key(config.brain.intelligence, [&intelligence](const char* name, const auto& field, auto, auto) { intelligence[name] = field; });
 	ordered_json wander = {
@@ -1009,6 +1017,12 @@ static bot_config from_json(const ordered_json& root)
 		{
 			read_range(*personality, "brain.personality", name, range);
 		});
+		read_key(*personality, "road_stamina_potions", config.brain.personality.road_stamina_potions);
+	}
+	const double road_share = config.brain.personality.road_stamina_potions;
+	if (road_share < 0.0 || road_share > 1.0)
+	{
+		bad += std::format("{}brain.personality.road_stamina_potions = {} is outside 0..1", bad.empty() ? "" : "; ", road_share);
 	}
 	// Intelligence is a share: 1 plays perfectly, 0 like a new player (HH-0688)
 	const trait_range& wit = config.brain.personality.intelligence;

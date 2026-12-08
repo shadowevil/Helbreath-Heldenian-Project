@@ -130,6 +130,8 @@ struct personality_ranges
 	                                        // 0..1. The default deals no perfect bot and no hopeless one: at 0.9 a mistake is rare (about 1
 	                                        // decision in 300 with the default curve), at 0.3 about 1 in 6
 	trait_range aggression{0.05, 0.95};     // HH-0672 (d-168): how readily it picks a fight with a player (bot_pvp.h); within 0..1
+	double road_stamina_potions = 0.3;      // HH-0718 (d-190): the share of bots that drink a revitalizing potion on a long road when their SP
+	                                        // runs low (travel.road_potion_*) and carry a few extra (errands.road_potion_extra); within 0..1
 };
 
 /// <summary>The one curve every deliberate mistake follows (HH-0688, d-182: a single intelligence slider, never one per aspect): the
@@ -218,6 +220,7 @@ struct errand_settings
 	double mana_per_caution = 4.0;
 	int revitalizing_base = 2;             // the poison cure (HH-0727: sized for scorpions and such, which poison)
 	double revitalizing_per_caution = 2.0;
+	int road_potion_extra = 3;             // a bot with the road_stamina_potions trait carries this many more (HH-0718, d-190)
 	int food_base = 2;
 	double food_per_caution = 2.0;
 	int restock_health_below = 2;          // fewer health potions than this: out of supplies, an errand restocks (1: only at none; HH-0727)
@@ -273,7 +276,7 @@ struct errand_settings
 struct magic_settings
 {
 	// Learning (bot_magic.h next_spell_to_learn)
-	std::vector<int> learn_order{0, 1, 12, 10, 20, 13, 21, 30, 43, 60, 74, 81, 91};   // magic_configs ids, the first learnable unknown one next
+	std::vector<int> learn_order{0, 1, 12, 10, 23, 20, 13, 21, 28, 30, 43, 60, 74, 81, 91};   // magic_configs ids, the first learnable unknown one next
 	double min_cast_chance = 0.4;          // a spell is learned and cast only when the server's cast chance for it reaches this share
 	int learn_gold_reserve = 100;          // gold kept after paying the tower
 	double score_learn_spell = 0.6;        // the errand score of a spell to learn (never urgent)
@@ -321,6 +324,9 @@ struct magic_settings
 	// Heal, shield and recall
 	double heal_below_hp_share = 0.6;      // out of a fight (a rest, a pause between fights), a heal spell below this share of its HP
 	int heal_mp_reserve_casts = 2;         // MP left after a heal for this many casts of its cheapest attack spell
+	double stamina_cast_sp_share = 0.2;    // a mage that knows Staminar Recovery casts it on itself below this share of its max SP (HH-0718, d-190)
+	double stamina_cast_mana_floor = 0.3;  // ... when nothing threatens it and the cast leaves at least this share of its max MP for fighting
+	int stamina_retry_seconds = 2;         // after a stamina cast given up or cut off, none sooner (0..600); a refused or unpaid one waits cast_backoff_seconds
 	double protect_chance = 0.6;           // the chance it casts its defence shield before a fight (a citizen only: the server takes a
 	                                       // traveller's mana and puts up no shield)
 	int protect_mp_reserve_casts = 3;
@@ -364,6 +370,10 @@ struct travel_settings
 	double danger_caution_base = 1.5;      // ... are too strong for it: a bold bot (caution 0) takes 1.5 x the share, a careful one 0.5 x
 	double no_potion_danger_factor = 0.3;  // with no health potion the danger-share limit is this share of itself, and a slip does not widen
 	                                       // it: a bot without potions refuses spots with strong monsters (HH-0737)
+	// The road (HH-0718, d-190): a bot with the road_stamina_potions trait drinks a revitalizing potion on a long walk
+	double road_potion_sp_share = 0.1;     // when its SP is below this share of its max (0..1)
+	int road_potion_min_tiles = 30;        // and the walk or door leg it is on has more than this many steps left (0..1000)
+	int road_potion_keep = 2;              // and it holds more than this many revitalizing potions: those stay for the poison cure (0..20)
 	// The prey gate (HH-0729): a monster the bot takes no new prey of, at the spot ranking and on arrival alike (score_target)
 	double spot_max_hit_share = 0.3;       // its best hit is over this share of the bot's max HP (0..1; 0 off). Giant scorpion 15, helhound 35,
 	                                       // troll 40: over 175 HP that is 0.09, 0.2, 0.23
@@ -867,14 +877,15 @@ struct movement_settings
 	int step_interval_ms = 560;          // between walk steps; raised to the honest minimum (532, frozen 661) when lower
 	int run_step_interval_ms = 312;      // between run steps (the run's slide); raised to the honest minimum (296, frozen 364) when lower
 	int task_timeout_seconds = 300;      // one walk or door task
-	trait_range run_stop_sp_share{0.10, 0.25};     // running stops below this share of its max SP, the reserve a flight may use
+	trait_range run_stop_sp_share{0.0, 0.0};       // running stops below this share of its max SP, the reserve a flight may use (HH-0718, d-190:
+	                                               // the average player runs until the SP is gone, so none by default)
 	double run_stop_caution_weight = 0.5;          // how much of where a bot's stop share falls in its range is its caution (0 all
 	                                               // chance, 1 all caution: a cautious bot keeps more back)
-	trait_range run_resume_sp_share{0.35, 0.60};   // and starts again from this share (above every stop share)
+	trait_range run_resume_sp_share{0.01, 0.02};   // and starts again from this share (above every stop share); at 0 SP it walks anyway
 	trait_range stroll_walk_chance{0.2, 0.6};      // the chance a stroll (idling about town, looking round a room) ends in a walk
 	int stroll_walk_max_tiles = 8;                 // a walked stroll walks only its last this-many steps (a longer leg runs first)
-	count_range arrive_walk_steps{0, 2};           // the last steps into a door or up to a shop counter that are walked
-	count_range approach_walk_tiles{1, 2};         // the last steps up to a target that are walked (a short shuffle walks all the way)
+	count_range arrive_walk_steps{0, 0};           // the last steps into a door or up to a shop counter that are walked (a player does not slow down)
+	count_range approach_walk_tiles{0, 0};         // the last steps up to a target that are walked (a short shuffle walks all the way)
 	// Unreachable goals (HH-0675)
 	int failed_goal_memory_seconds = 120;   // a goal no path reached is refused this long; callers pick another
 	int plan_expansions = 60000;            // the first search of a walk (a whole 300x300 map's walkable area, near enough)

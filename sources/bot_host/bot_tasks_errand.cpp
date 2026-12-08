@@ -170,7 +170,7 @@ task_result errand_task::end_of_stops(task_context& context)
 supply_targets errand_task::targets(const task_context& context) const
 {
 	return errand_targets(context.config.errands, context.data, context.session.character(), context.brain.build(),
-		context.brain.knowledge().traits().caution);
+		context.brain.knowledge().traits().caution, context.brain.knowledge().traits().road_stamina_potions);
 }
 
 void errand_task::update_approach(task_context& context, bot_time now)

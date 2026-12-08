@@ -247,6 +247,15 @@ public:
 	void fail_without_first_step() { m_fail_without_first_step = true; }
 	/// <summary>Whether a step or teleport is still waiting on the server.</summary>
 	bool busy() const;
+	/// <summary>The steps still to take on the path of the running walk, or of a door's walk to its doorway; 0 with no such task (HH-0718:
+	/// how long a road is).</summary>
+	std::size_t steps_left() const;
+	/// <summary>Whether the running task is a walk (not a door's last phases) that may stand still for a cast: a flight and a sneak never.</summary>
+	bool can_hold_steps() const;
+	/// <summary>Holds (or frees) the running task's steps (HH-0718): a precast then goes out without cancelling the walk, and the walk goes on
+	/// when freed. The task's timeout runs on. False, nothing held, when can_hold_steps is false; ended by any finished task.</summary>
+	bool hold_steps(bool hold);
+	bool steps_held() const { return m_steps_held; }
 	/// <summary>When the bot last moved or teleported (bot clock), 0 before that.</summary>
 	bot_time last_action_ms() const { return m_last_action_ms; }
 
@@ -351,6 +360,7 @@ private:
 	bool m_path_shuns_hazards = false;    // m_path was clear of m_hazards when planned: a unit stepping onto it calls for a new plan
 	bool m_failed_by_hazard = false;      // failed_by_hazard(); cleared with each task
 	bool m_fail_without_first_step = false;   // fail_without_first_step(); cleared with each task
+	bool m_steps_held = false;            // hold_steps(); cleared when the task ends or a new one starts
 	std::uint32_t m_task_serial = 0;
 	bot_time m_task_started_ms = 0;
 	bot_time m_phase_since_ms = 0;

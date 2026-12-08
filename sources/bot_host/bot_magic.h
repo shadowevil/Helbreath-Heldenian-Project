@@ -63,6 +63,7 @@ namespace spell_role
 		none,      // not cast by bots
 		attack,    // DamageSpot (1), DamageArea (3), DamageAreaNoSpot (21)
 		heal,      // HpUpSpot (2)
+		stamina,   // SpUpSpot (6), SpUpArea (7): Staminar Recovery (23) and Great Staminar Recovery (28), cast on itself on the road (HH-0718)
 		shield,    // Protect (11) of kind 3 or 4: the defence shield (kinds 1, 2 and 5 guard against arrows and magic)
 		recall,    // the recall spell
 	};
@@ -207,6 +208,16 @@ bool wants_shield(const magic_settings& settings, bool traveller, int protection
 /// <summary>The heal spell to cast on itself now (known_spell heal and wants_heal_spell at hp); nullopt for none.</summary>
 std::optional<int> heal_to_cast(const magic_settings& settings, const game_data& data, const bot_character& character, int hp);
 
+/// <summary>Whether to cast a stamina spell on itself (HH-0718, d-190: a mage with stamina recovery runs on and fills up with the spell):
+/// not threatened, SP below stamina_cast_sp_share of its maximum, and the cast leaves at least stamina_cast_mana_floor of the maximum MP
+/// for fighting.</summary>
+/// <tags>magic, stamina, mana</tags>
+bool wants_stamina_cast(const magic_settings& settings, int sp, int max_sp, int mp, int max_mp, int stamina_mana, bool threatened);
+
+/// <summary>The stamina spell to cast on itself now: the strongest it knows (known to castable) that wants_stamina_cast allows; nullopt
+/// for none.</summary>
+std::optional<int> stamina_to_cast(const magic_settings& settings, const game_data& data, const bot_character& character, bool threatened);
+
 /// <summary>The defence shield to cast on itself before a fight (known_spell shield and wants_shield with the roll); nullopt for none.</summary>
 std::optional<int> shield_to_cast(const magic_settings& settings, const game_data& data, const bot_character& character, double roll);
 
@@ -336,6 +347,9 @@ public:
 	/// <summary>Gives the cast up before its release (the target died or went): the precast is used; abandoned when one was out. A cast
 	/// already released runs on to its answer (update).</summary>
 	cast_outcome abandon(bot_session& session);
+	/// <summary>Ends the cast without touching the navigator's precast (HH-0718): for an owner that lost its claim on the navigator, whose
+	/// precast may now be another caster's. A release already sent is left to run to its answer.</summary>
+	void forget() { if (holding()) m_phase = phase::idle; }
 	/// <summary>Whether a cast is out: the bot must not move nor swing (holding) until it ends.</summary>
 	bool active() const { return m_phase != phase::idle; }
 	/// <summary>Whether the bot must stand still: a precast is out or open.</summary>

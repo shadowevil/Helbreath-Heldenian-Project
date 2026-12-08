@@ -147,15 +147,16 @@ personality personality::from_seed(int account_number, const brain_settings& set
 	traits.session_minutes = draw(state, ranges.session_minutes);
 	traits.pause_scale = draw(state, ranges.pause_scale);
 	traits.intelligence = draw(state, ranges.intelligence);   // after the older traits: each keeps the value it had
-	traits.aggression = draw(state, ranges.aggression);       // HH-0672, last for the same reason
+	traits.aggression = draw(state, ranges.aggression);       // HH-0672, after the older traits for the same reason
+	traits.road_stamina_potions = next_unit(state) < ranges.road_stamina_potions;   // HH-0718, last: the share of bots that drink on the road
 	return traits;
 }
 
 std::string personality::describe() const
 {
 	return std::format("{} caution {:.2f} sociability {:.2f} chattiness {:.2f} greed {:.2f} curiosity {:.2f} session {:.0f} min pauses x{:.2f} "
-		"intelligence {:.2f} aggression {:.2f}", build_name(build), caution, sociability, chattiness, greed, curiosity, session_minutes, pause_scale,
-		intelligence, aggression);
+		"intelligence {:.2f} aggression {:.2f} road potions {}", build_name(build), caution, sociability, chattiness, greed, curiosity, session_minutes,
+		pause_scale, intelligence, aggression, road_stamina_potions ? "yes" : "no");
 }
 
 bot_knowledge::bot_knowledge(std::string account, int account_number, const brain_settings& settings)
@@ -418,6 +419,7 @@ bool bot_knowledge::save(const std::filesystem::path& dir) const
 			{"pause_scale", m_traits.pause_scale},
 			{"intelligence", m_traits.intelligence},
 			{"aggression", m_traits.aggression},
+			{"road_stamina_potions", m_traits.road_stamina_potions},
 		}},
 		{"sessions", m_sessions},
 		{"play_seconds", m_play_seconds},
