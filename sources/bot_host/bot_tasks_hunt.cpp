@@ -1272,6 +1272,8 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		}
 	}
 	const wits wit = context.brain.mind();
+	const std::vector<tile_pos> view_player_tiles = by_spell ? nav.view().player_tiles() : std::vector<tile_pos>{};
+	const double area_threat_budget = pack_rules.disengage_min_threat_share * std::max(character.max_hp, 1);   // as the fight reads it
 	int lost_skipped = 0;
 	// A defence, a wrap-up and a hit answered on the way take only what hits it, next to it or from range (HH-0701, HH-0703)
 	const bool hitters_only = scans_hitters_only(wrapping, m_defend, m_travel_answer);
@@ -1355,7 +1357,14 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		const monster_stats* learned = context.brain.knowledge().monster(npc->config_id);
 		monster_stats cast_record;
 		double mana_factor = 1.0;
-		const auto by_cast = by_spell ? spell_fighter(magic, context.data, character, *info, me, cast_cycle, potion_mp, magic.area_spells) : std::nullopt;
+		// Priced by the spell the fight will cast here: an area spell that its square, or standing inside its reach, rules out is not counted (HH-0766)
+		const bool area_ok = by_spell && magic.area_spells && area_castable_at(magic, context.data, character, *info, distance,
+			[&](int reach)
+			{
+				return scan_area(npc->tile, reach, magic.area_clearance_tiles, view_player_tiles,
+					area_neighbours(context, pack, npc->id, now), area_threat_budget);
+			});
+		const auto by_cast = by_spell ? spell_fighter(magic, context.data, character, *info, me, cast_cycle, potion_mp, area_ok) : std::nullopt;
 		if (by_cast)
 		{
 			mine = by_cast->me;

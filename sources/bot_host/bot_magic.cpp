@@ -477,6 +477,17 @@ area_stance::type area_stance_at(int distance, int reach, int area_distance)
 	return distance <= reach ? area_stance::inside : area_stance::spared;
 }
 
+bool area_castable_at(const magic_settings& settings, const game_data& data, const bot_character& character, const npc_info& npc, int distance,
+	const std::function<area_square(int reach)>& square_at)
+{
+	const auto choice = choose_attack_spell(settings, data, character, npc, true);
+	const magic_info* spell = choice ? data.magic(choice->magic_id) : nullptr;
+	const int reach = spell ? area_reach(*spell) : 0;
+	if (reach <= 0) return true;
+	if (square_at(reach).vetoed) return false;
+	return area_stance_at(distance, reach, area_cast_distance(settings, reach)) != area_stance::inside;
+}
+
 std::optional<tile_pos> area_offset_tile(tile_pos target, int reach, int clearance, tile_pos self, const std::vector<tile_pos>& others)
 {
 	std::optional<tile_pos> best;

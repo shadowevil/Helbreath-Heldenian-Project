@@ -309,6 +309,14 @@ enum type
 /// <summary>The stance of a caster distance tiles from the target of an area spell of this reach and area distance.</summary>
 area_stance::type area_stance_at(int distance, int reach, int area_distance);
 
+/// <summary>Whether the fight will cast the area spell it would choose at this monster, from distance tiles (HH-0766): the estimate of a hunt pick
+/// calls it so it prices the spell the fight casts. True when the spell choice with area spells allowed is no area spell (nothing to veto); false
+/// when that spell's square (square_at(reach), the fight's scan_area) is vetoed or the caster stands inside its reach (area_stance::inside: the
+/// fight steps back within a budget, else casts the single-target spell, and a monster closing in spends the budget).</summary>
+/// <tags>magic, area, spell choice, estimate</tags>
+bool area_castable_at(const magic_settings& settings, const game_data& data, const bot_character& character, const npc_info& npc, int distance,
+	const std::function<area_square(int reach)>& square_at);
+
 /// <summary>Whether no tile in others lies within reach + clearance of aim (the half of area_clear that leaves the caster out).</summary>
 bool area_others_clear(tile_pos aim, int reach, int clearance, const std::vector<tile_pos>& others);
 

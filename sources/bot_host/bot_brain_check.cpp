@@ -3318,6 +3318,24 @@ static void check_magic_choices(check_list& checks, const game_data& data, const
 		// The cap: a monster with less HP left than the ring deals adds only its HP; the target's own HP caps the spot damage too
 		checks.expect(group_damage(20.0, 8.0, 60.0, {60, 60}) == 36.0 && group_damage(20.0, 8.0, 60.0, {3, 60}) == 31.0 && group_damage(20.0, 8.0, 5.0, {1}) == 6.0,
 			"magic area group: each monster is scored at most its HP left, the target too");
+		// HH-0766: the pick's estimate takes the spell the fight casts: the area spell only when its square holds and the caster is outside its reach
+		const auto best_area = choose_attack_spell(settings, data, group_caster, grunt, true);
+		const magic_info* best_area_spell = best_area ? data.magic(best_area->magic_id) : nullptr;
+		const int best_reach = best_area_spell ? area_reach(*best_area_spell) : 0;
+		const auto open_square = [](int) { return area_square{}; };
+		const auto crowded_square = [](int) { area_square square; square.vetoed = true; return square; };
+		const int far_enough = area_cast_distance(settings, std::max(best_reach, 1));
+		checks.expect(best_reach > 0 && area_castable_at(settings, data, group_caster, grunt, far_enough, open_square)
+			&& area_castable_at(settings, data, group_caster, grunt, best_reach + 1 < far_enough ? best_reach + 1 : far_enough, open_square)
+			&& !area_castable_at(settings, data, group_caster, grunt, best_reach, open_square)
+			&& !area_castable_at(settings, data, group_caster, grunt, 1, open_square)
+			&& !area_castable_at(settings, data, group_caster, grunt, far_enough, crowded_square),
+			"magic area pick (HH-0766): the estimate casts the area spell from far enough or spared, but the single-target spell when the target is inside its reach "
+			"or its square is vetoed by a crowd");
+		magic_settings no_area_pick = settings;
+		no_area_pick.area_spells = false;
+		checks.expect(area_castable_at(no_area_pick, data, group_caster, grunt, 1, crowded_square),
+			"magic area pick (HH-0766): with area spells off the choice is no area spell, so there is nothing to veto");
 	}
 	// HH-0748 step 2: the area cast distance and the offset aim
 	magic_settings area_rules = settings;
