@@ -1,7 +1,7 @@
 {
   "id": "HH-0748",
   "summary": "Bots: mages cast their strongest spells and pull packs in pits for area casts (d-195)",
-  "status": "user_review",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,13 +11,13 @@
   ],
   "author": "pm",
   "created": "2026-12-08T01:49:03Z",
-  "updated": "2026-12-08T02:08:26Z",
+  "updated": "2026-12-08T02:10:17Z",
   "links": {
     "commits": [],
     "files": [],
     "tickets": []
   },
-  "body": "The user, 2026-12-07 (d-195): \"A mage has 54 intelligence but is still using Magic Missile - we should be using higher spells and higher risk. The tactic for mages is to enter a pit and round up mobs, then AoE cast on the lot\".\n\nMeasured in the side bot host log since 18:13 (counts of \"casts X at\" lines, derived): magic_missile about 23,000, fire_ball about 5,200, energy_bolt about 2,900. Magic Missile dominates even for mages with high intelligence.\n\nWhere (located, HEAD 441ee397): `magic.learn_order` `sources/bot_host/bot_config.h:279` ({0, 1, 12, 10, 20, 13, 21, 30, 43, 60, 74, 81, 91}); `magic.area_spells` and `area_clearance_tiles` `bot_config.h:308-309`; spell choice in `bot_magic.cpp` and the casters in `bot_tasks_hunt.cpp`. Not known yet: why a 54-int mage casts Magic Missile (spells not learned for gold or level, the choice preferring cheap mana per kill, or area casts refused by the clearance rule).\n\nGoals:\n1. A mage learns and casts the strongest spells its intelligence, magic and level allow (2.20 spell data as baseline), choosing by damage per second against the target rather than mana thrift.\n2. Mage pit tactic: at a dense spawn, a mage gathers several monsters (lets them close or tags them) and casts area spells on the group; the risk it accepts rises with its HP and potions.\n3. Every constant in bots.json (d-167); bot-support check: a live run shows high-int mages casting higher circles and area casts hitting several monsters.\n\n**Done when:** in a side-server run, mages with 50+ intelligence cast mostly their top known circles, area casts land on 3+ monsters at a time, and Magic Missile is a small share for them.\n\nSource: user in chat 2026-12-07; side bot host log `.claude/scratch/pm/side/bothost.log`.\n\n**User, 2026-12-07 (same thread):** \"It is also using defense shield senselessly. We might want to think a bit harder on the mage gameplay\". Measured: about 2,300 \"casts defense_shield on itself\" lines since 18:13 (derived from the side log). Goal 4: buffs (Defense Shield and others) are cast only when they serve the fight. The whole mage play is designed first (researcher, design plan under `.claude/design/plans/`), then built.\n\n**Design, 2026-12-07 20:12:** `.claude/design/plans/hh-0748-mage-play.md` (+ findings, design, build-steps). Main cause: Magic Missile is the only single-target spell the mages know; 58% of high-int mages' Magic Missile casts came from the area-spell self-hit guard at 2 tiles or less (bot_magic.cpp:378). Defense Shield: a 60% roll per new target with no threat test (2,751 casts, ~52,000 MP). Waiting on the user: start the build, dummies, spells 81/91, pit risk limits.\n",
+  "body": "The user, 2026-12-07 (d-195): \"A mage has 54 intelligence but is still using Magic Missile - we should be using higher spells and higher risk. The tactic for mages is to enter a pit and round up mobs, then AoE cast on the lot\".\n\nMeasured in the side bot host log since 18:13 (counts of \"casts X at\" lines, derived): magic_missile about 23,000, fire_ball about 5,200, energy_bolt about 2,900. Magic Missile dominates even for mages with high intelligence.\n\nWhere (located, HEAD 441ee397): `magic.learn_order` `sources/bot_host/bot_config.h:279` ({0, 1, 12, 10, 20, 13, 21, 30, 43, 60, 74, 81, 91}); `magic.area_spells` and `area_clearance_tiles` `bot_config.h:308-309`; spell choice in `bot_magic.cpp` and the casters in `bot_tasks_hunt.cpp`. Not known yet: why a 54-int mage casts Magic Missile (spells not learned for gold or level, the choice preferring cheap mana per kill, or area casts refused by the clearance rule).\n\nGoals:\n1. A mage learns and casts the strongest spells its intelligence, magic and level allow (2.20 spell data as baseline), choosing by damage per second against the target rather than mana thrift.\n2. Mage pit tactic: at a dense spawn, a mage gathers several monsters (lets them close or tags them) and casts area spells on the group; the risk it accepts rises with its HP and potions.\n3. Every constant in bots.json (d-167); bot-support check: a live run shows high-int mages casting higher circles and area casts hitting several monsters.\n\n**Done when:** in a side-server run, mages with 50+ intelligence cast mostly their top known circles, area casts land on 3+ monsters at a time, and Magic Missile is a small share for them.\n\nSource: user in chat 2026-12-07; side bot host log `.claude/scratch/pm/side/bothost.log`.\n\n**User, 2026-12-07 (same thread):** \"It is also using defense shield senselessly. We might want to think a bit harder on the mage gameplay\". Measured: about 2,300 \"casts defense_shield on itself\" lines since 18:13 (derived from the side log). Goal 4: buffs (Defense Shield and others) are cast only when they serve the fight. The whole mage play is designed first (researcher, design plan under `.claude/design/plans/`), then built.\n\n**Design, 2026-12-07 20:12:** `.claude/design/plans/hh-0748-mage-play.md` (+ findings, design, build-steps). Main cause: Magic Missile is the only single-target spell the mages know; 58% of high-int mages' Magic Missile casts came from the area-spell self-hit guard at 2 tiles or less (bot_magic.cpp:378). Defense Shield: a 60% roll per new target with no threat test (2,751 casts, ~52,000 MP). Waiting on the user: start the build, dummies, spells 81/91, pit risk limits.\n\n**User answers, 2026-12-07 20:15 (d-197):** whole plan in order; dummies for low levels only; keep spells 81 and 91; riskier pit limits (enter 60% HP with 2 potions, bail at 30%).\n",
   "goals": [
     {
       "id": "G1",
@@ -34,9 +34,9 @@
         {
           "id": "S2",
           "title": "User reviews the design",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-08T02:10:17Z",
+          "done": "2026-12-08T02:10:17Z"
         },
         {
           "id": "S3",

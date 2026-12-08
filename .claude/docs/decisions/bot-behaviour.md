@@ -116,3 +116,10 @@
 - Quote: "A mage has 54 intelligence but is still using Magic Missile - we should be using higher spells and higher risk. The tactic for mages is to enter a pit and round up mobs, then AoE cast on the lot"; "It is also using defense shield senselessly. We might want to think a bit harder on the mage gameplay".
 - Decided: a mage uses the strongest spells its intelligence and magic allow, not its first spell, and takes more risk to do so. The mage tactic is to enter a pit, gather a group of monsters, then cast area spells on the whole group. Buffs such as Defense Shield are cast only when they serve the fight, not by habit. Mage play is designed as a whole before it is built.
 - Recorded in: HH-0748.
+
+## d-197 Mage play build choices
+
+- Date: 2026-12-07.
+- Answers (to the HH-0748 design questions): build "Whole plan in order"; training dummies "Low levels only"; Meteor Strike (81) and Blizzard (91) "Keep them"; pit risk "Riskier" (enter at 60% HP with 2 potions, bail at 30%).
+- Decided: all eight HH-0748 build steps are built in order. Bots train on barracks dummies only at low levels; once a bot can hunt real monsters, dummies rank below them. Spells 81 and 91 stay in the mage learn order. Mage pit defaults: enter at 60% HP or more with 2 or more potions, bail out at 30% HP (bots.json keys).
+- Recorded in: HH-0748.
