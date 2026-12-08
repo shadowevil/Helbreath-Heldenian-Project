@@ -93,3 +93,10 @@
 - Quotes: "We should run a side server with 200 bots running and only pulling it down for larger updates", then "Just so we can have a consistent test".
 - Decided: a side server, separate from `game/server`, runs 200 bots continuously as the standing bot test. It is taken down only for larger updates. The coordinator still runs every server (d-051), but two may now run at once: `game/server` and the side server.
 - Recorded in: HH-0714.
+
+## d-196 Bug and exploit reports are confirmed on the main server
+
+- Date: 2026-12-07.
+- Quote: "We should also confirm bugs and exploit ticket reports, discard any tickets we have already disproved, and convert any tickets into real tickets if found to be a real issue. This means recreating it in the main server".
+- Decided: a bug or exploit report (a bot report file or a ticket built on one) is not worked as real until it is recreated on the main server (`game/server`) with a test client. A report that recreates becomes a real ticket with the recreation steps and evidence; a report that does not, or a ticket whose claim is already disproved, is closed `wont_do` with the reason.
+- Recorded in: HH-0749.

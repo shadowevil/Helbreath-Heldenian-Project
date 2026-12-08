@@ -1,0 +1,58 @@
+{
+  "id": "HH-0749",
+  "summary": "Confirm bot bug and exploit reports on the main server; close disproved tickets (d-196)",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-08T02:00:20Z",
+  "updated": "2026-12-08T02:00:30Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The user, 2026-12-07 (d-196): \"We should also confirm bugs and exploit ticket reports, discard any tickets we have already disproved, and convert any tickets into real tickets if found to be a real issue. This means recreating it in the main server\".\n\nReports to confirm (side bot server report files, `game/bot_server/bots/reports/`, as of 19:58, measured):\n\n| Report | Count | Bots | Ticket today |\n|---|---|---|---|\n| unkillable: attack_dummy, dummy, rabbit, giant_ant, orc, snake, slime, cat, giant_scorpion, zombie (10 files) | 268 | ~150 | HH-0736 (bot side: leave and hold) |\n| game_bug casts_unpaid: releases unanswered on a no-attack tile | 5 | 4 | HH-0745 (user_review) |\n| bot_bug refused use_refused: an item use the server keeps (d-131) | 9 | 9 | none |\n| balance exp/gold outliers (9 files) | - | - | HH-0746 |\n\nPlus active tickets whose bodies already carry a disproval note: HH-0369, HH-0375, HH-0602, HH-0604, HH-0608, HH-0609, HH-0673, HH-0674, HH-0738 (to triage: disproved -> wont_do, else keep).\n\nGoals: each report recreated (or not) on the main server with a test client and recorded; recreated ones get a real ticket with steps and evidence; disproved tickets closed wont_do with the reason.\n\n**Done when:** every report kind above and every listed ticket carries a dated confirmed or disproved line, with the resulting tickets filed or closed.\n\nSource: user in chat 2026-12-07; side bot server report files.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Bot reports recreated on the main server and tickets triaged",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Tester recreates unkillable, no-attack-tile spell and use_refused on game/server",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Researcher triages tickets with disproval notes",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "PM files real tickets and closes disproved ones",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Standing step added to the digest review",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}
