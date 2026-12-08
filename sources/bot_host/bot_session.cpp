@@ -273,15 +273,17 @@ void bot_session::request_logout()
 	}
 }
 
-bool bot_session::take_logout_hurt()
+bool bot_session::logout_hurt_pending(bot_time now, bot_time window_ms)
 {
-	return std::exchange(m_logout_hurt, false);
+	if (m_logout_hurt && now - m_logout_hurt_ms > window_ms) m_logout_hurt = false;
+	return m_logout_hurt;
 }
 
 void bot_session::resume_after_hurt()
 {
 	if (m_state != state::logging_out) return;
 	hb::logger::log<hb::log_channel::sessions>("{}: logout put off: its task answers the hit first", m_account);
+	m_logout_hurt = false;
 	enter_state(state::in_game);
 }
 
@@ -1195,6 +1197,7 @@ void bot_session::set_hp(int hp, bool baseline)
 		{
 			hb::logger::log<hb::log_channel::sessions>("{}: hurt ({} -> {} hp) while logging out; the wait starts again", m_account, m_stats.hp, hp);
 			m_logout_hurt = true;
+			m_logout_hurt_ms = *m_last_hp_drop_ms;
 		}
 	}
 	m_stats.hp = hp;

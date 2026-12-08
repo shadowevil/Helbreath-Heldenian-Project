@@ -351,10 +351,13 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 		on_session_end(agent, now);
 		return;
 	}
-	// Hit by a monster during its own logout's wait: the logout task answers it (fights back or walks away) and asks again. Not for
-	// a forced or fault logout, which ask again every tick or must not run the task; poison or a far shot only restarts the wait
-	if (session.current_state() == bot_session::state::logging_out && session.take_logout_hurt() && agent.logout_assigned && agent.task &&
-		agent.task->answers_hit(session, now) && !m_forced && !agent.fault_logout)
+	// Hit during its own logout's wait: the logout task answers it (fights back or walks away) and asks again. Not for a forced or
+	// fault logout, which ask again every tick or must not run the task. The hurt mark is kept for escape.attacker_memory_ms and
+	// re-checked each tick, so an attacker's entry that lands after the HP notify still counts (HH-0694); poison, which no NPC
+	// stamps, only restarts the wait
+	if (session.current_state() == bot_session::state::logging_out &&
+		session.logout_hurt_pending(now, m_context.config.escape.attacker_memory_ms) && agent.logout_assigned && agent.task &&
+		!m_forced && !agent.fault_logout && agent.task->answers_hit(session, now))
 	{
 		session.resume_after_hurt();
 	}

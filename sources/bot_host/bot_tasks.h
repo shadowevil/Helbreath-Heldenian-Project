@@ -97,6 +97,10 @@ bool standable(const map_grid& grid, const navigator& nav, tile_pos from, tile_p
 /// NPCs in view).</summary>
 bool monster_attacks_me(const bot_session& session, bot_time now, bot_time memory_ms);
 
+/// <summary>Whether any NPC in view hit the bot at self within memory_ms (HH-0694): one next to it that swung at its tile, or one from any
+/// range whose attack entry named its tile (hit_me_lately), a shot from afar included.</summary>
+bool npc_hits_me(const world_view& view, tile_pos self, bot_time now, bot_time memory_ms);
+
 /// <summary>Answers a monster that hits a bot on a walking task (HH-0665: wander_task, civil_right_task; modelled on logout_task's HH-0664
 /// answer, which keeps its own and shares only monster_attacks_me): when HP fell since the
 /// last check and something attacks it (under_attack: a monster next to it, or any NPC that hit it from range within
@@ -199,8 +203,8 @@ private:
 /// route. A building whose door fails (no path, refused, timeout) is struck off and the next tried; after max_building_failures, or
 /// past task_timeout_seconds, the bot logs out where it stands and the line is a report candidate. A bot already inside a listed
 /// building stays there. A death (or a death during the wait, which cancels the logout) starts again from the respawn map without
-/// counting as a building failure. A hit on the way or during the wait (the population hands it back, answers_hit) by a monster is answered
-/// first (HH-0664): a defence (hunt_task::defend) fights back at the attacker when it can beat it, else walks away from it, then the
+/// counting as a building failure. A hit on the way or during the wait (the population hands it back, answers_hit) by an NPC, next to
+/// it or from range (HH-0694), is answered first (HH-0664): a defence (hunt_task::defend) fights back at the attacker when it can beat it, else walks away from it, then the
 /// task starts again from where the bot is; at most max_hit_answers times a visit, so it never stands still under attack for long.
 /// It never starts the logout's wait inside a hostile unit's zone (HH-0695, step_out_first). The task never finishes by itself: the session ends.</remarks>
 class logout_task : public bot_task
@@ -211,10 +215,12 @@ public:
 	std::string_view name() const override { return "logout"; }
 	std::string_view phase_name() const override;
 	task_result update(task_context& context, bot_time now) override;
-	/// <summary>A monster next to it hits it, and it has answers left this visit (poison or a shot from afar spends none).</summary>
+	/// <summary>Any NPC hit it within escape.attacker_memory_ms, next to it or from range (HH-0694), and it has answers left this visit
+	/// (poison spends none).</summary>
 	bool answers_hit(const bot_session& session, bot_time now) const override
 	{
-		return m_hit_answers < max_hit_answers && monster_attacks_me(session, now, m_attacker_memory_ms);
+		const navigator& nav = session.navigation();
+		return m_hit_answers < max_hit_answers && npc_hits_me(nav.view(), nav.position(), now, m_attacker_memory_ms);
 	}
 	/// <summary>A hostile unit's zone presses it during the wait, and it has answers left this visit (step_out_first spends one).</summary>
 	bool leaves_hazard(const bot_session& session) const override;

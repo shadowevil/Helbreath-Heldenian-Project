@@ -695,6 +695,20 @@ static void check_escape_threat(check_list& checks, const game_data& data)
 	checks.expect(shot_from_range && shot_from_range->hit_me_ms && swung_elsewhere && swung_elsewhere->swung_ms && !swung_elsewhere->hit_me_ms,
 		"escape threat: an attack entry from 3 tiles at its own tile stamps the NPC as hitting it; a swing at another tile does not");
 
+	// HH-0694: npc_hits_me is the test logout_task::answers_hit applies (with its max_hit_answers cap, not driven here: the task needs a
+	// live session), within the memory only
+	if (shot_from_range && shot_from_range->hit_me_ms)
+	{
+		const bot_time stamp = *shot_from_range->hit_me_ms;
+		checks.expect(npc_hits_me(view, self, stamp + 1000, memory) && !npc_hits_me(view, self, stamp + memory + 1, memory),
+			"logout hit (npc_hits_me): a hit from 3 tiles counts within the memory; an old one does not");
+		world_view quiet;
+		quiet.reset(own_id, self);
+		const auto idle = frame({entry(hb::net::entity_op::stop, shooter_id, {150, 127}, 0, 0)});
+		quiet.apply_entity_updates(idle.data(), idle.size());
+		checks.expect(!npc_hits_me(quiet, self, stamp + 1000, memory), "logout hit (npc_hits_me): an NPC in view that never hit it is no hit");
+	}
+
 	seen_entity shooter;
 	shooter.tile = {150, 127};
 	shooter.hit_me_ms = 10000;

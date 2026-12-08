@@ -100,6 +100,13 @@ bool monster_attacks_me(const bot_session& session, bot_time now, bot_time memor
 		[&](const seen_entity* npc) { return hunt_task::attacks_me(*npc, nav.position(), now, memory_ms); });
 }
 
+bool npc_hits_me(const world_view& view, tile_pos self, bot_time now, bot_time memory_ms)
+{
+	const auto npcs = view.npcs();
+	return std::any_of(npcs.begin(), npcs.end(),
+		[&](const seen_entity* npc) { return hunt_task::attacks_me(*npc, self, now, memory_ms) || hit_me_lately(*npc, now, memory_ms); });
+}
+
 void hit_answer::reset(const bot_session& session)
 {
 	m_defence.reset();
@@ -413,8 +420,8 @@ task_result logout_task::update(task_context& context, bot_time now)
 		begin(context, now);
 		return task_result::running;
 	}
-	// Hit on the way, or during the wait (the population handed it back), by a monster next to it: answer it rather than stand
-	// there taking hits (poison or a shot from afar spends no answer)
+	// Hit on the way, or during the wait (the population handed it back), by an NPC next to it or shooting from range
+	// (HH-0694): answer it rather than stand there taking hits (poison spends no answer)
 	if (hit_since_check(context) && answers_hit(session, now))
 	{
 		answer_hit(context);

@@ -81,8 +81,9 @@ public:
 	/// untouched for the idle time (counted again from any HP drop), then closes; before that it just stops. A death while waiting
 	/// cancels the logout: the session is in_game again, and whoever asked must ask again.</summary>
 	void request_logout();
-	/// <summary>Whether it was hurt during the logout wait since the last call (the mark is cleared).</summary>
-	bool take_logout_hurt();
+	/// <summary>Whether it was hurt during the logout wait within window_ms of now and the mark is still standing (HH-0694): it stays
+	/// until resume_after_hurt or the window lapses, so an attacker's entry arriving a tick after the HP notify is still seen.</summary>
+	bool logout_hurt_pending(bot_time now, bot_time window_ms);
 	/// <summary>Cancels the logout wait for a hit its task answers: in_game again; the task asks for the logout again later.</summary>
 	void resume_after_hurt();
 
@@ -345,7 +346,8 @@ private:
 	bool m_have_hp = false;
 	std::optional<bot_time> m_last_hp_drop_ms;
 	damage_ring m_hp_drops;
-	bool m_logout_hurt = false;   // hurt during the logout wait, not yet taken
+	bool m_logout_hurt = false;   // hurt during the logout wait, not yet answered or lapsed
+	bot_time m_logout_hurt_ms = 0;   // when
 	bool m_no_weapon_noted = false;
 	/// <summary>An equip waiting for its first wear: the slot, its durability then, and the landed hits since.</summary>
 	struct equip_watch
