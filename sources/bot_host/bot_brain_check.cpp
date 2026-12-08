@@ -3951,6 +3951,28 @@ static void check_spot_learning(check_list& checks)
 	const double bonus_old = exploration_bonus(travel, 1.0, 10, 9);
 	checks.expect(bonus_new > bonus_old && exploration_bonus(travel, 0.0, 10, 0) == 0.0,
 		"travel curiosity: an unvisited spot gets the larger bonus; a bot without curiosity none", std::format("{:.3f} vs {:.3f}", bonus_new, bonus_old));
+	// HH-0730: a death after a close that counted the flight share charges the rest of a bad end
+	std::vector<spot_stats> graded;
+	learn_visit(travel, graded, spot, 600.0, 100.0, 5, 0, 0, travel.bad_end_flight_share, 0);
+	checks.expect(charge_death(graded, spot, travel.bad_end_flight_share) && std::abs(graded[0].bad_ends - 1.0) < 1e-9 && std::abs(graded[0].deaths - 1.0) < 1e-9,
+		"bad end: a death after a close that counted the flight share charges the rest (1 - counted), so the spot totals one bad end",
+		graded.empty() ? std::string("none") : std::format("{:.2f} bad ends", graded[0].bad_ends));
+	// HH-0730: arriving at 40% HP and fleeing with no further loss is not costly; losing half the max HP from arrival is
+	checks.expect(hp_lost_since(40, 40, 100) == 0.0 && hp_lost_since(40, 55, 100) == 0.0
+		&& bad_end_amount(travel, false, true, hp_lost_since(40, 40, 100), 1) == 0.0
+		&& bad_end_amount(travel, false, true, hp_lost_since(90, 40, 100), 1) == travel.bad_end_flight_share,
+		"bad end: HP lost is measured from arrival (a hurt arrival with a flight and no loss is not bad; 50 of 100 lost is)");
+	// HH-0730: a visit ends badly by a death, a costly flight or several break-offs, not by any flight
+	checks.expect(bad_end_amount(travel, false, true, 0.1, 1) == 0.0 && bad_end_amount(travel, false, true, 0.0, 0) == 0.0,
+		"bad end: one cheap flight (10% of max HP lost, one break-off) is no bad end");
+	checks.expect(bad_end_amount(travel, false, true, 0.6, 1) == travel.bad_end_flight_share && travel.bad_end_flight_share > 0.0
+		&& travel.bad_end_flight_share < 1.0 && bad_end_amount(travel, false, false, 0.9, 1) == 0.0,
+		"bad end: a flight that cost half the max HP counts the flight share; HP lost with no flight or ring is no bad end");
+	checks.expect(bad_end_amount(travel, true, false, 0.0, 0) == 1.0 && bad_end_amount(travel, true, true, 0.9, 5) == 1.0,
+		"bad end: a death counts whole, once, however many flights went with it");
+	checks.expect(bad_end_amount(travel, false, false, 0.0, travel.bad_end_pack_breaks) == travel.bad_end_flight_share
+		&& bad_end_amount(travel, false, true, 0.0, travel.bad_end_pack_breaks - 1) == 0.0,
+		"bad end: bad_end_pack_breaks break-offs in one visit count the flight share, one fewer none");
 }
 
 static void check_travel_config(check_list& checks, const std::filesystem::path& config_dir)
@@ -3975,6 +3997,11 @@ static void check_travel_config(check_list& checks, const std::filesystem::path&
 	const auto new_keys = load("{\"travel\": {\"spot_reach_tiles\": 20, \"deep_fight_potions\": 6, \"bad_end_weight\": 2.5, \"bad_end_seconds\": 60}}");
 	const auto bad_reach = load("{\"travel\": {\"spot_reach_tiles\": 101}}");
 	const auto bad_weight = load("{\"travel\": {\"bad_end_weight\": -1}}");
+	const auto bad_end_keys = load("{\"travel\": {\"bad_end_hp_share\": 0.7, \"bad_end_pack_breaks\": 5, \"bad_end_flight_share\": 0.25}}");
+	const bool bad_end_ok = bad_end_keys && bad_end_keys->travel.bad_end_hp_share == 0.7 && bad_end_keys->travel.bad_end_pack_breaks == 5
+		&& bad_end_keys->travel.bad_end_flight_share == 0.25 && !load("{\"travel\": {\"bad_end_pack_breaks\": 0}}")
+		&& !load("{\"travel\": {\"bad_end_hp_share\": 1.5}}") && !load("{\"travel\": {\"bad_end_flight_share\": -0.1}}");
+	checks.expect(bad_end_ok, "travel config: the bad-end keys (hp share, pack breaks, flight share) are read and range-checked (HH-0730)");
 	const travel_settings defaults;
 	const bool new_ok = new_keys && new_keys->travel.spot_reach_tiles == 20 && new_keys->travel.deep_fight_potions == 6
 		&& new_keys->travel.bad_end_weight == 2.5 && new_keys->travel.bad_end_seconds == 60 && !bad_reach && !bad_weight;
@@ -4600,8 +4627,8 @@ static void check_box_in(check_list& checks)
 	learn_visit(travel, record, spot, 1044.0, 15988.0, 162, 0, 0, false, 0);
 	hunting_spot elsewhere = spot;
 	elsewhere.map = "elvbrk21";
-	const bool charged = charge_bad_end(record, spot) && std::abs(record[0].bad_ends - 1.0) < 1e-9 && record[0].deaths == 0.0
-		&& record[0].visits == 1 && !charge_bad_end(record, elsewhere);
+	const bool charged = charge_bad_end(record, spot, 1.0) && std::abs(record[0].bad_ends - 1.0) < 1e-9 && record[0].deaths == 0.0
+		&& record[0].visits == 1 && !charge_bad_end(record, elsewhere, 1.0);
 	checks.expect(charged, "box-in: a ring after a good visit charges its spot one bad end (no death, no visit); a spot never visited is not "
 		"charged", record.empty() ? std::string("none") : std::format("{:.0f} bad ends, {:.0f} deaths", record[0].bad_ends, record[0].deaths));
 }

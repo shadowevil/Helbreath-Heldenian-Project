@@ -284,6 +284,9 @@ static void for_each_travel_key(settings_type& s, visitor&& visit)
 	visit("danger_weight", s.danger_weight, 0.0, 20.0);
 	visit("bad_end_weight", s.bad_end_weight, 0.0, 20.0);
 	visit("bad_end_seconds", s.bad_end_seconds, 0, 3600);
+	visit("bad_end_hp_share", s.bad_end_hp_share, 0.0, 1.0);
+	visit("bad_end_pack_breaks", s.bad_end_pack_breaks, 1, 100);
+	visit("bad_end_flight_share", s.bad_end_flight_share, 0.0, 1.0);
 	visit("level_band_margin", s.level_band_margin, 0, 20);
 	visit("unreachable_seconds", s.unreachable_seconds, 0, 86400);
 	visit("deep_free_doors", s.deep_free_doors, 0, 20);

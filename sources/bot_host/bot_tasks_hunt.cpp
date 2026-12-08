@@ -111,6 +111,7 @@ task_result hunt_task::update(task_context& context, bot_time now)
 		m_death_exp = context.data.total_exp(session.character().level, session.character().exp);   // before the death's exp loss lands
 	}
 	if (session.current_state() != bot_session::state::in_game || session.dead()) return task_result::running;
+	if (m_visit_since_ms) m_visit_min_hp = std::min(m_visit_min_hp, session.hp());
 	if (m_phase == phase::starting)
 	{
 		m_started_ms = now;
@@ -376,6 +377,8 @@ bool hunt_task::begin_visit(task_context& context, bot_time now)
 	m_visit_potions = count_for(context.data, character, item_use::health);
 	m_visit_found_prey = false;
 	m_visit_boxed = false;
+	m_visit_arrival_hp = m_visit_min_hp = session.hp();
+	m_visit_breaks = 0;
 	m_arrived = false;
 	m_recentre = false;
 	m_crowd_sum = 0.0;
@@ -400,9 +403,14 @@ void hunt_task::close_visit(task_context& context, bot_time now, visit_end end)
 	note_visit_rates(context.session.account(), character.level, m_spot.map, seconds / 60.0, exp,   // the spot's map: a fled bot is elsewhere
 		gold_now > m_visit_gold ? static_cast<double>(gold_now - m_visit_gold) : 0.0);
 	if (m_crowd_samples > 0) context.brain.note_spot_crowd(m_spot, m_crowd_sum / m_crowd_samples);
-	// A ring closed (or nearly) round it there: a bad end however well it paid (HH-0697: 55k exp/h and a death in the next visit)
+	// A death is a whole bad end. A flight or a ring closed (or nearly) round it counts only when it cost HP, and break-offs only in
+	// numbers (HH-0730: any flight counted, and 92% of visits ended badly); a ring still ends the "went well" run (HH-0697)
+	const int max_hp = character.max_hp;
+	const int lowest_hp = std::min(m_visit_min_hp, context.session.hp());
+	const double hp_lost_share = hp_lost_since(m_visit_arrival_hp, lowest_hp, max_hp);
+	const double bad_end = bad_end_amount(context.config.travel, died, end == visit_end::fled || m_visit_boxed, hp_lost_share, m_visit_breaks);
 	context.brain.note_spot_visit(m_spot, seconds, exp, m_kill_count - m_visit_kills, died ? 1 : 0, potions,
-		m_visit_found_prey && end == visit_end::normal && !m_visit_boxed, died || end == visit_end::fled || m_visit_boxed);
+		m_visit_found_prey && end == visit_end::normal && !m_visit_boxed, bad_end);
 }
 
 void hunt_task::abandon(task_context& context, bot_time now, bool losing_fight)
@@ -974,6 +982,7 @@ void hunt_task::note_flight(const task_context& context, bot_time now)
 	const bot_time window_ms = static_cast<bot_time>(rules.disengage_window_seconds) * 1000;
 	std::erase_if(m_disengages, [now, window_ms](bot_time at) { return now - at > window_ms; });
 	m_disengages.push_back(now);
+	if (m_visit_since_ms) ++m_visit_breaks;
 	// It leaves once the walk away is done (a wrap-up now would cancel it inside the danger)
 	if (!m_leaving && static_cast<int>(m_disengages.size()) >= rules.disengage_leave_count) m_leave_after_flight = true;
 }

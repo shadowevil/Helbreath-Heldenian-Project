@@ -540,7 +540,10 @@ private:
 	bool m_pack_read = false;
 	bot_time m_pack_ms = 0;
 	tile_pos m_pack_self;
-	bool m_visit_boxed = false;                        // a ring closed (or nearly) round it in the open visit: a bad end
+	bool m_visit_boxed = false;                        // a ring closed (or nearly) round it in the open visit: a bad end when it cost HP (HH-0730)
+	int m_visit_arrival_hp = 0;                         // its HP when the visit opened: a hurt arrival is no loss
+	int m_visit_min_hp = 0;                           // the least HP it had in the open visit (travel.bad_end_hp_share)
+	int m_visit_breaks = 0;                            // packs it broke off from in the open visit (travel.bad_end_pack_breaks)
 
 	// Hostile units (HH-0695)
 	bool m_hazard_walk = false;                        // walking out of a hostile unit's zone (check_hazard)

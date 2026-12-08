@@ -810,7 +810,7 @@ void bot_brain::record_death(const bot_session& session, bot_time now)
 	// Dead on the way out of a spot (an escape dropped the visit, then the walk away killed it): the spot pays for it
 	if (!m_visit_open && m_last_visit
 		&& died_leaving(m_config.travel, m_last_visit->spot, last->map, unix_seconds() - m_last_visit->closed_unix)
-		&& charge_death(m_knowledge.spots(), m_last_visit->spot, m_last_visit->bad))
+		&& charge_death(m_knowledge.spots(), m_last_visit->spot, m_last_visit->counted))
 	{
 		think(thought_kind::spot, m_knowledge.account(), std::format("the death is charged to spot {}, left {} s before", m_last_visit->spot.key(),
 			unix_seconds() - m_last_visit->closed_unix));
@@ -1143,7 +1143,7 @@ bool bot_brain::can_recall(const bot_session& session) const
 }
 
 void bot_brain::note_spot_visit(const hunting_spot& spot, double seconds, double exp, int kills, int deaths, int potions, bool went_well,
-	bool bad_end)
+	double bad_end)
 {
 	learn_visit(m_config.travel, m_knowledge.spots(), spot, seconds, exp, kills, deaths, potions, bad_end, unix_seconds());
 	m_visit_open = false;
@@ -1163,7 +1163,7 @@ void bot_brain::note_spot_visit(const hunting_spot& spot, double seconds, double
 	}
 	think(thought_kind::spot, m_knowledge.account(), std::format("spot {} visit: {:.1f} min, {:.0f} exp ({:.0f}/h), {} kills, {} deaths, {} potions{}; "
 		"measured there {:.0f}/h over {:.2f} h in {} visits, {:.1f} bad ends", key, seconds / 60.0, exp, seconds > 0.0 ? exp / seconds * 3600.0 : 0.0,
-		kills, deaths, potions, bad_end ? ", ended badly" : "", measured, hours, visits, learned ? learned->bad_ends : 0.0));
+		kills, deaths, potions, bad_end > 0.0 ? std::format(", ended badly ({:.1f})", bad_end) : std::string(), measured, hours, visits, learned ? learned->bad_ends : 0.0));
 	m_knowledge.save(m_knowledge_dir);
 }
 
@@ -1176,15 +1176,17 @@ void bot_brain::note_box_in(std::string_view map, tile_pos tile)
 {
 	// Ringed in a defence by the spot it just left (HH-0697: three errand defences at elvbrk22 after a visit closed well): that spot pays
 	// one bad end, once; only within bad_end_seconds of the close and spot_reach_tiles of the spot, as a death on the way out
-	if (m_visit_open || !m_last_visit || m_last_visit->bad) return;
+	if (m_visit_open || !m_last_visit) return;
+	const double amount = m_config.travel.bad_end_flight_share - m_last_visit->counted;
+	if (amount <= 0.0) return;
 	const hunting_spot& spot = m_last_visit->spot;
 	if (!died_leaving(m_config.travel, spot, map, unix_seconds() - m_last_visit->closed_unix)
 		|| tiles_from_spot(spot, tile) > m_config.travel.spot_reach_tiles)
 	{
 		return;
 	}
-	if (!charge_bad_end(m_knowledge.spots(), spot)) return;
-	m_last_visit->bad = true;
+	if (!charge_bad_end(m_knowledge.spots(), spot, amount)) return;
+	m_last_visit->counted += amount;
 	if (m_last_good_spot == m_last_visit->spot.key()) m_last_good_spot.clear();
 	think(thought_kind::spot, m_knowledge.account(), std::format("a ring closed round it on {}: spot {} counts a bad end", map,
 		m_last_visit->spot.key()));

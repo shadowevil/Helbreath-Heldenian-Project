@@ -383,7 +383,7 @@ double exploration_bonus(const travel_settings& settings, double curiosity, int 
 }
 
 void learn_visit(const travel_settings& settings, std::vector<spot_stats>& learned, const hunting_spot& spot, double seconds, double exp,
-	int kills, int deaths, int potions, bool bad_end, std::int64_t unix_now)
+	int kills, int deaths, int potions, double bad_end, std::int64_t unix_now)
 {
 	auto found = std::find_if(learned.begin(), learned.end(), record_of(spot));
 	if (found == learned.end())
@@ -401,7 +401,7 @@ void learn_visit(const travel_settings& settings, std::vector<spot_stats>& learn
 	entry.kills += std::max(kills, 0);
 	entry.deaths += std::max(deaths, 0);
 	entry.potions_used += std::max(potions, 0);
-	entry.bad_ends += bad_end ? 1.0 : 0.0;
+	entry.bad_ends += std::clamp(bad_end, 0.0, 1.0);
 	++entry.visits;
 	entry.last_unix = unix_now;
 	// Older time fades: what it earned at level 30 says little at level 60
@@ -419,12 +419,24 @@ void learn_visit(const travel_settings& settings, std::vector<spot_stats>& learn
 	}
 }
 
-bool charge_death(std::vector<spot_stats>& learned, const hunting_spot& spot, bool visit_ended_badly)
+double bad_end_amount(const travel_settings& settings, bool died, bool flight_or_box, double max_hp_lost_share, int pack_breaks)
+{
+	if (died) return 1.0;
+	const bool costly = flight_or_box && max_hp_lost_share >= settings.bad_end_hp_share;
+	return (costly || pack_breaks >= settings.bad_end_pack_breaks) ? settings.bad_end_flight_share : 0.0;
+}
+
+double hp_lost_since(int arrival_hp, int lowest_hp, int max_hp)
+{
+	return max_hp > 0 ? static_cast<double>(std::max(arrival_hp - lowest_hp, 0)) / max_hp : 0.0;
+}
+
+bool charge_death(std::vector<spot_stats>& learned, const hunting_spot& spot, double already_counted)
 {
 	const auto found = std::find_if(learned.begin(), learned.end(), record_of(spot));
 	if (found == learned.end()) return false;
 	found->deaths += 1.0;
-	if (!visit_ended_badly) found->bad_ends += 1.0;   // a visit closed badly counted its bad end already
+	found->bad_ends += std::max(1.0 - already_counted, 0.0);   // the closed visit counted part of it already
 	return true;
 }
 
@@ -435,11 +447,11 @@ int tiles_from_spot(const hunting_spot& spot, tile_pos tile)
 	return std::max(dx, dy);
 }
 
-bool charge_bad_end(std::vector<spot_stats>& learned, const hunting_spot& spot)
+bool charge_bad_end(std::vector<spot_stats>& learned, const hunting_spot& spot, double amount)
 {
 	const auto found = std::find_if(learned.begin(), learned.end(), record_of(spot));
 	if (found == learned.end()) return false;
-	found->bad_ends += 1.0;
+	found->bad_ends += amount;
 	return true;
 }
 

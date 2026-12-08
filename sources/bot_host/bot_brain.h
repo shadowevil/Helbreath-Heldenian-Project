@@ -236,8 +236,8 @@ public:
 
 	/// <summary>A hunt's time at its spot ended (HH-0669): the visit is folded into the brain file's record of the spot (bot_spots.h
 	/// learn_visit) and the file saved. went_well: it found prey and lived (the next choice favours the spot, last_spot_bonus); bad_end:
-	/// it died or fled there (bad_end_weight).</summary>
-	void note_spot_visit(const hunting_spot& spot, double seconds, double exp, int kills, int deaths, int potions, bool went_well, bool bad_end);
+	/// it died (1) or fled at a cost (travel.bad_end_flight_share) there (bad_end_amount, bad_end_weight).</summary>
+	void note_spot_visit(const hunting_spot& spot, double seconds, double exp, int kills, int deaths, int potions, bool went_well, double bad_end);
 	/// <summary>The players it saw about the spot over a visit, averaged (HH-0740): the next spot choice divides the spot's score by
 	/// crowd_factor while the memory lasts. Kept for the run only, not in the brain file.</summary>
 	void note_spot_crowd(const hunting_spot& spot, double players);
@@ -413,7 +413,7 @@ private:
 	{
 		hunting_spot spot;
 		std::int64_t closed_unix = 0;
-		bool bad = false;   // it counted a bad end already (it fled)
+		double counted = 0.0;   // the bad end the close counted already (0..1)
 	};
 	std::optional<closed_visit> m_last_visit;     // reset at each login
 	bool m_visit_open = false;                    // a hunt holds an open visit (note_visit_open .. note_spot_visit); reset at each login

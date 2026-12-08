@@ -195,26 +195,38 @@ double blended_exp_per_hour(const travel_settings& settings, double prior, const
 double exploration_bonus(const travel_settings& settings, double curiosity, int total_visits, int visits);
 
 /// <summary>One visit's measurements folded into the bot's record of a spot: time, exp (never below 0: a death's loss is the death's),
-/// kills, deaths, potions, and whether it ended badly (a death, a flight, a drop); past learn_window_seconds the old part fades so the
-/// record follows the bot as it grows.</summary>
+/// kills, deaths, potions, and how badly it ended (bad_end: 0 well, up to 1 for a death; bad_end_amount); past learn_window_seconds the
+/// old part fades so the record follows the bot as it grows.</summary>
 /// <tags>spots, learning</tags>
 void learn_visit(const travel_settings& settings, std::vector<spot_stats>& learned, const hunting_spot& spot, double seconds, double exp,
-	int kills, int deaths, int potions, bool bad_end, std::int64_t unix_now);
+	int kills, int deaths, int potions, double bad_end, std::int64_t unix_now);
+
+/// <summary>How much of a bad end a closed visit counts (HH-0730; 92% of visits used to count one, so every spot was penalised alike).
+/// A death counts 1. Without one: a flight or a ring closing round it (flight_or_box) that cost max_hp_lost_share of its max HP or more
+/// (travel.bad_end_hp_share), or bad_end_pack_breaks break-offs in the visit, counts travel.bad_end_flight_share. Anything else, 0.
+/// The death itself is also weighed by the spot's death memory (deaths, death_factor); that is a separate term of the score, as before.</summary>
+/// <tags>spots, learning, bad end</tags>
+double bad_end_amount(const travel_settings& settings, bool died, bool flight_or_box, double max_hp_lost_share, int pack_breaks);
+
+/// <summary>The share of max HP a visit lost: from its HP on arrival down to the lowest it had (0 when it never fell below arrival, so
+/// a bot that arrived hurt and was not hit loses nothing).</summary>
+/// <tags>spots, learning, bad end</tags>
+double hp_lost_since(int arrival_hp, int lowest_hp, int max_hp);
 
 /// <summary>A death soon after a visit ended (within bad_end_seconds, on the way out) charged to that spot's record: one death and one
-/// bad end more, nothing else (HH-0669 live run: an escape dropped the visit, then the bot died crossing the map). False when the bot
+/// bad end more less what the closed visit counted (already_counted), nothing else (HH-0669 live run: an escape dropped the visit, then the bot died crossing the map). False when the bot
 /// has no record of the spot.</summary>
 /// <tags>spots, learning, death</tags>
-bool charge_death(std::vector<spot_stats>& learned, const hunting_spot& spot, bool visit_ended_badly);
+bool charge_death(std::vector<spot_stats>& learned, const hunting_spot& spot, double already_counted);
 
 /// <summary>The steps from a tile to a spot's rectangle (diagonals one step); 0 inside it.</summary>
 /// <tags>spots, distance</tags>
 int tiles_from_spot(const hunting_spot& spot, tile_pos tile);
 
-/// <summary>A box-in after a visit closed well (HH-0697: a defence ringed on the spot's map) charged to that spot's record: one bad end
+/// <summary>A box-in after a visit closed (HH-0697: a defence ringed on the spot's map) charged to that spot's record: amount of a bad end
 /// more, nothing else. False when the bot has no record of the spot.</summary>
 /// <tags>spots, learning, box-in</tags>
-bool charge_bad_end(std::vector<spot_stats>& learned, const hunting_spot& spot);
+bool charge_bad_end(std::vector<spot_stats>& learned, const hunting_spot& spot, double amount);
 
 /// <summary>Whether a death is the last visited spot's to pay for (charge_death): on the spot's own map, at most bad_end_seconds after
 /// the visit closed. A death on another map is the trip's, not the spot it came from.</summary>

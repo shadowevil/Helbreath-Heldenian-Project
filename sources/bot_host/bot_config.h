@@ -384,6 +384,9 @@ struct travel_settings
 	double danger_weight = 1.5;            // a score is multiplied by (1 - dangerous share) to this power (2 kept a level 30-45 warrior in town)
 	double bad_end_weight = 1.0;           // a score is divided by 1 + this x the visits there that ended badly (faded)
 	int bad_end_seconds = 180;             // a death this soon after a visit ended counts against that spot
+	double bad_end_hp_share = 0.5;         // a flight or ring is a bad end only past this share of max HP lost since arrival (0..1)
+	int bad_end_pack_breaks = 3;           // ... or this many pack break-offs in one visit (1..100)
+	double bad_end_flight_share = 0.5;     // a costly flight or those break-offs count this much of a bad end (0..1)
 	int level_band_margin = 1;             // leave a map this many levels before its upper limit (the server recalls past it)
 	int unreachable_seconds = 900;         // a spot whose tiles cannot be walked to from where the bot arrives counts this long with no exp
 	// Deep maps: how far from its town a bot goes with what it carries, and when it turns back
