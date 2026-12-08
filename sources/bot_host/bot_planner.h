@@ -305,6 +305,33 @@ void restart_fight_clock(bool boxed, const ignored_map& ignored, fought_map& fou
 	if (boxed && ignored.contains(id)) fought.erase(id);
 }
 
+/// <summary>Whether a walk out of a closing ring holds the scan and the hit answer off (HH-0736): while that walk runs and its hold
+/// (pack.ring_walk_hold_ms from its start) is not out, unless no side is free, where the break-out pick runs. Live, a pick 20 ms after the
+/// walk-out started cancelled it with 0 steps, and the box-in rule left the same ant again 240 ms later: 147 times in a minute. Released
+/// (ring_walk_released) it ends early: a walk that goes nowhere does not stand the bot unanswered under its ring.</summary>
+/// <tags>planner, hunt, pack</tags>
+bool ring_walk_holds(std::optional<bot_time> hold_until_ms, bool walking, bool boxed, bool released, bot_time now);
+
+/// <summary>Whether a walk-out's hold is released early (HH-0736 review): no step confirmed stall_ms after its start (the walk is stuck),
+/// or the bot at its retreat line (should_retreat), where it defends itself rather than walk on under the hits.</summary>
+/// <tags>planner, hunt, pack</tags>
+constexpr bool ring_walk_released(bot_time walked_ms, int steps_confirmed, bot_time stall_ms, bool at_retreat_line)
+{
+	return at_retreat_line || (steps_confirmed == 0 && walked_ms >= stall_ms);
+}
+
+/// <summary>Whether the box-in may leave its target for a walk-out: not when the last walk-out went nowhere (no step confirmed), or each
+/// stall would release the hold, the scan would take the ant back, and the box-in would leave it again (HH-0736 review). It fights where it
+/// stands and walks again once the target is gone.</summary>
+/// <tags>planner, hunt, pack</tags>
+constexpr bool ring_leave_allowed(bool has_target, bool last_walk_out_stalled) { return !(has_target && last_walk_out_stalled); }
+
+/// <summary>Whether the stop leaves the target (fight and step-back alike): past the stop's grace, a side free, and the target not
+/// hitting the bot. A hitter is fought to the end (HH-0701); the step-back once left it regardless, so the scan picked it back and the
+/// fight stepped back again (HH-0736 live: 9 such leaves of one ant in a minute).</summary>
+/// <tags>planner, hunt</tags>
+constexpr bool ending_leaves_target(bool grace_over, bool free_side, bool hits_bot) { return grace_over && free_side && !hits_bot; }
+
 /// <summary>Whether a rise in the target's damage entries may be the bot's own landed hit, which should wear its weapon (an equip's
 /// confirmation, bot_session::note_landed_hit): it swung since the last rise, and nobody else (a player's signs, damage beyond its own
 /// swings) hit the target in the courtesy window.</summary>

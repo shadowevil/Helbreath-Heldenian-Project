@@ -315,6 +315,11 @@ std::optional<std::pair<std::size_t, bool>> pick_with_holds(const std::vector<do
 	return std::nullopt;
 }
 
+bool ring_walk_holds(std::optional<bot_time> hold_until_ms, bool walking, bool boxed, bool released, bot_time now)
+{
+	return walking && !boxed && !released && hold_until_ms && !reached(now, *hold_until_ms);
+}
+
 std::vector<double> break_out_without_left(std::vector<double> scores, const std::vector<bool>& left)
 {
 	bool fresh_open = false;

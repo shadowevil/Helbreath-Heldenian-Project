@@ -458,6 +458,8 @@ static void for_each_pack_key(settings_type& s, visitor&& visit)
 	visit("leave_cooldown_ms", s.leave_cooldown_ms, 1000, 600000);
 	visit("leave_cooldown_pack_ms", s.leave_cooldown_pack_ms, 1000, 600000);
 	visit("boxed_recall_seconds", s.boxed_recall_seconds, 0, 600);
+	visit("ring_walk_hold_ms", s.ring_walk_hold_ms, 0, 30000);
+	visit("ring_walk_stall_ms", s.ring_walk_stall_ms, 100, 10000);
 }
 
 /// <summary>The hunt keys with their ranges (d-167, HH-0670), in one place for writing, reading and checking.</summary>
@@ -487,7 +489,7 @@ static void for_each_hunt_key(settings_type& s, visitor&& visit)
 	visit("travel_hit_grace_ms", s.travel_hit_grace_ms, 0, 3000);
 	visit("leash_tiles", s.leash_tiles, 0, 200);
 	visit("leash_recentre_losses", s.leash_recentre_losses, 1, 20);
-	visit("contest_tiles", s.contest_tiles, 0, 6);
+	visit("contest_tiles", s.contest_tiles, 0, 12);
 	visit("crowd_players", s.crowd_players, 1, 50);
 	visit("crowd_radius_tiles", s.crowd_radius_tiles, 1, 20);
 	visit("dawdle_min_ms", s.dawdle_min_ms, 0, 60000);

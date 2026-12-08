@@ -447,6 +447,124 @@ static void check_leave_hold(check_list& checks)
 		"leave hold: the cooldown after a pack leave is longer, and the boxed recall is on by default");
 }
 
+/// <summary>The churn found live at 200 bots (2026-12-08, HH-0740 and HH-0736), driven at planner level: the hunt task has no driver here,
+/// so the scan's reading of a leave entry and the box-in's tick order are modelled on the planner functions they call.</summary>
+static void check_live_churn(check_list& checks)
+{
+	// HH-0740: 95% of 0-swing "a player has it" leaves were races another bot won, its pick 5 tiles off at the median and the bot's own 8 tiles off
+	const hunt_settings hunt;
+	const std::vector<player_spot> rival{{30, {105, 100}}};
+	checks.expect(contested_by_player(rival, {100, 100}, {92, 100}, 40, hunt.contest_tiles) && !contested_by_player(rival, {100, 100}, {92, 100}, 40, 2),
+		"live churn: a monster another bot stands 5 tiles from, the bot 8, is not picked at the default contest radius (the old 2 picked it and "
+		"left it at 0 swings when the other bot came next to it)");
+	checks.expect(player_engaged({.player_adjacent = true}, 0) && !contested_by_player(rival, {100, 100}, {103, 100}, 40, hunt.contest_tiles),
+		"live churn: a monster a player stands next to is not picked, as the leave reads it; one the bot is nearer to than any player is its own");
+
+	// A leave entry as the scan reads it: gone once until_ms is reached, else held as leave_entry_hold says (drop_target sets until_ms to the
+	// longer of the leave's ignore time, 15 s at the shortest, and its cooldown)
+	const pack_settings pack;
+	const auto pickable = [](bot_time now, bot_time until_ms, bot_time cooldown_until_ms, give_up::type kind, bool hits_bot)
+	{
+		return reached(now, until_ms) || leave_entry_hold(false, hits_bot && attacker_overrides(kind), !reached(now, cooldown_until_ms)) != leave_hold::hard;
+	};
+	constexpr bot_time shortest_ignore_ms = 15000;
+	constexpr bot_time tick_ms = 20;
+	bool held_through = true;
+	bool free_after = true;
+	for (const give_up::type kind : {give_up::lost, give_up::retreat, give_up::ending, give_up::courtesy, give_up::dry_swings, give_up::too_fast,
+		give_up::overrun, give_up::pack, give_up::no_cast_tile, give_up::outpaced})
+	{
+		const bot_time cooldown_ms = kind == give_up::pack ? pack.leave_cooldown_pack_ms : pack.leave_cooldown_ms;
+		const bot_time until_ms = std::max(shortest_ignore_ms, cooldown_ms);
+		for (bot_time t = 0; t < until_ms; t += tick_ms) held_through = held_through && !pickable(t, until_ms, cooldown_ms, kind, false);
+		free_after = free_after && pickable(until_ms, until_ms, cooldown_ms, kind, false);
+	}
+	checks.expect(held_through && free_after, "live churn: a monster left for any reason, the ring (a pack leave) included, is not picked again "
+		"while its entry lasts unless it hits the bot, and is pickable once the entry ends");
+
+	// A ring-left monster that hits the bot: its entry gives way (attacker_overrides), so the walk-out's hold is what keeps it from a re-pick
+	const bot_time hold_ms = pack.ring_walk_hold_ms;
+	bool walk_holds = true;
+	for (bot_time t = 0; t < hold_ms; t += tick_ms) walk_holds = walk_holds && ring_walk_holds(hold_ms, true, false, false, t);
+	checks.expect(walk_holds && !ring_walk_holds(hold_ms, true, false, false, hold_ms) && !ring_walk_holds(hold_ms, false, false, false, tick_ms)
+		&& !ring_walk_holds(hold_ms, true, true, false, tick_ms) && !ring_walk_holds(std::nullopt, true, false, false, tick_ms)
+		&& !ring_walk_holds(hold_ms, true, false, true, tick_ms) && pickable(tick_ms, hold_ms, pack.leave_cooldown_pack_ms, give_up::pack, true),
+		"live churn: a ring-left monster that hits the bot is not picked while the walk-out runs within ring_walk_hold_ms; the hold ends with "
+		"the walk, the time or a release, gives way with no side free (the break-out pick), and none is set without a walk-out");
+	// A walk-out that goes nowhere does not hold off self-defence for ring_walk_hold_ms (HH-0736 review)
+	const bot_time stall_ms = pack.ring_walk_stall_ms;
+	checks.expect(!ring_walk_released(stall_ms - tick_ms, 0, stall_ms, false) && ring_walk_released(stall_ms, 0, stall_ms, false)
+		&& !ring_walk_released(hold_ms - tick_ms, 1, stall_ms, false) && ring_walk_released(0, 0, stall_ms, true) && stall_ms < hold_ms,
+		"live churn: the walk-out's hold is released when no step is confirmed ring_walk_stall_ms after its start, or at once at the retreat "
+		"line; a walk-out that steps keeps it");
+	checks.expect(ring_leave_allowed(true, false) && ring_leave_allowed(false, true) && !ring_leave_allowed(true, true),
+		"live churn: after a walk-out that went nowhere the box-in does not leave the target again (it fights where it stands); with no target it "
+		"walks again");
+
+	// HH-0736 (bot-000112, giant_ant 14146: 147 leaves in a minute): a ring that stays round the bot (2 sides free, ants next to it); each tick
+	// the box-in runs before the scan (hunt_task::update). It leaves its target and starts a walk-out every leg_retry_ms while it stands
+	// (at_ground); the scan takes the ant back unless the walk-out holds it, and a pick stops the walk-out
+	// A stalled walk-out confirms no step; one that walks confirms its first about 0.5 s in (live: 4 steps in 2.2 s). The result: the leaves in
+	// the minute, and the longest stretch with no target while the ring stood (self-defence held off)
+	struct ring_minute
+	{
+		int leaves = 0;
+		bot_time longest_unanswered_ms = 0;
+	};
+	const auto ring_in_a_minute = [&](std::optional<bot_time> hold, bot_time walk_ms, bool steps)
+	{
+		constexpr bot_time leg_retry_ms = 250;
+		constexpr bot_time first_step_ms = 500;
+		bool target = true;
+		bool walk_running = false;
+		bool walk_current = false;   // the walk-out is still the navigator's last task
+		bool stalled = false;
+		bot_time walk_started_ms = 0;
+		std::optional<bot_time> hold_until_ms;
+		bot_time box_retry_ms = 0;
+		bot_time unanswered_since_ms = 0;
+		ring_minute result;
+		for (bot_time t = 0; t < 60000; t += tick_ms)
+		{
+			if (walk_running && t - walk_started_ms >= walk_ms) walk_running = false;
+			const int confirmed = steps && t - walk_started_ms >= first_step_ms ? 1 : 0;
+			const bool at_ground = target || !walk_running;
+			if (at_ground && walk_current) stalled = ring_walk_released(t - walk_started_ms, confirmed, stall_ms, false);
+			if (at_ground && reached(t, box_retry_ms) && ring_leave_allowed(target, stalled))
+			{
+				box_retry_ms = t + leg_retry_ms;
+				result.leaves += target ? 1 : 0;
+				if (target) unanswered_since_ms = t;
+				target = false;
+				walk_running = walk_current = true;
+				stalled = false;
+				walk_started_ms = t;
+				hold_until_ms = hold ? std::optional<bot_time>(t + *hold) : std::nullopt;
+			}
+			const bool released = ring_walk_released(t - walk_started_ms, confirmed, stall_ms, false);
+			if (!target && !ring_walk_holds(hold_until_ms, walk_running, false, released, t))
+			{
+				target = true;   // the ring-left ant, the one candidate (a soft hold); the fight takes over from the walk
+				walk_running = false;
+				result.longest_unanswered_ms = std::max(result.longest_unanswered_ms, t - unanswered_since_ms);
+			}
+		}
+		return result;
+	};
+	const ring_minute before = ring_in_a_minute(std::nullopt, 4300, true);
+	const ring_minute walked = ring_in_a_minute(hold_ms, 4300, true);
+	const ring_minute stalled = ring_in_a_minute(hold_ms, 120000, false);
+	checks.expect(before.leaves >= 100 && walked.leaves == 1 && stalled.leaves == 1 && stalled.longest_unanswered_ms <= stall_ms + tick_ms,
+		"live churn: a standing ring no longer flip-flops between a walk-out and a re-pick: one leave while the walk-out walks, and one when it "
+		"stalls, which answers the ant again within ring_walk_stall_ms and then fights where it stands", std::format("leaves a minute: {} without "
+		"the hold (the live loop), {} with it at a 4.3 s walk-out (the live median), {} stalled with {} ms unanswered at most", before.leaves,
+		walked.leaves, stalled.leaves, stalled.longest_unanswered_ms));
+
+	// The stop: the fight and the step-back read it alike, so a hitter is not left by the one and taken back for the other
+	checks.expect(ending_leaves_target(true, true, false) && !ending_leaves_target(true, true, true) && !ending_leaves_target(true, false, false)
+		&& !ending_leaves_target(false, true, false), "live churn: past the stop's grace a target is left only with a side free and not hitting the bot");
+}
+
 static void check_fight_overrun(check_list& checks)
 {
 	// The HH-0664 live run: slime 11436, 2.2 s expected, 2540 swings over 33 min; rabbit 12600, 4.0 s expected, killed in 14.1 s
@@ -6490,10 +6608,10 @@ static void check_churn(check_list& checks)
 	checks.expect(contested_by_player(players, {101, 101}, {110, 105}, 20, hunt.contest_tiles)
 		&& contested_by_player(players, {102, 102}, {110, 105}, 20, hunt.contest_tiles)
 		&& !contested_by_player(players, {102, 102}, {103, 103}, 20, hunt.contest_tiles)
-		&& !contested_by_player(players, {106, 100}, {110, 105}, 20, hunt.contest_tiles)
+		&& !contested_by_player(players, {100 + hunt.contest_tiles + 1, 100}, {100 + hunt.contest_tiles + 9, 105}, 20, hunt.contest_tiles)
 		&& !contested_by_player(players, {101, 101}, {110, 105}, 20, 0) && !contested_by_player({}, {101, 101}, {110, 105}, 20, hunt.contest_tiles),
 		"churn: a monster a player stands within contest_tiles of and nearer to than the bot is passed over; one the bot is nearer to, one the "
-		"player is far from, a radius of 0 and no players are not");
+		"player is nearer to but beyond contest_tiles from, a radius of 0 and no players are not");
 	// At the same distance exactly one of two bots yields: the one with the higher object id
 	const std::vector<player_spot> low_id{{7, {100, 100}}};
 	const std::vector<player_spot> high_id{{20, {104, 100}}};
@@ -7255,19 +7373,19 @@ static void check_hunt_config(check_list& checks, const std::filesystem::path& c
 		"\"crowd_radius_tiles\": 8}, \"travel\": {\"crowd_spot_players\": 10, \"crowd_penalty\": 1.0, \"crowd_memory_minutes\": 30}}");
 	const auto bad_leash = load("{\"hunt\": {\"leash_tiles\": 201}}");
 	const auto bad_losses = load("{\"hunt\": {\"leash_recentre_losses\": 0}}");
-	const auto bad_contest = load("{\"hunt\": {\"contest_tiles\": 7}}");
+	const auto bad_contest = load("{\"hunt\": {\"contest_tiles\": 13}}");
 	const auto bad_crowd_players = load("{\"hunt\": {\"crowd_players\": 0}}");
 	const auto bad_penalty = load("{\"travel\": {\"crowd_penalty\": 3.5}}");
 	const auto bad_memory = load("{\"travel\": {\"crowd_memory_minutes\": 0}}");
-	const bool churn_defaults = missing && missing->hunt.leash_tiles == 12 && missing->hunt.leash_recentre_losses == 2 && missing->hunt.contest_tiles == 2
+	const bool churn_defaults = missing && missing->hunt.leash_tiles == 12 && missing->hunt.leash_recentre_losses == 2 && missing->hunt.contest_tiles == 6
 		&& missing->hunt.crowd_players == 4 && missing->hunt.crowd_radius_tiles == 6 && missing->travel.crowd_spot_players == 6
 		&& missing->travel.crowd_penalty == 0.6 && missing->travel.crowd_memory_minutes == 20;
 	checks.expect(churn_defaults && churn_tuned && churn_tuned->hunt.leash_tiles == 20 && churn_tuned->hunt.leash_recentre_losses == 3
 		&& churn_tuned->hunt.contest_tiles == 0 && churn_tuned->hunt.crowd_players == 6 && churn_tuned->hunt.crowd_radius_tiles == 8
 		&& churn_tuned->travel.crowd_spot_players == 10 && churn_tuned->travel.crowd_penalty == 1.0 && churn_tuned->travel.crowd_memory_minutes == 30
 		&& !bad_leash && !bad_losses && !bad_contest && !bad_crowd_players && !bad_penalty && !bad_memory, "hunt config (HH-0740): missing leash, "
-		"contest and crowd keys load 12 tiles, 2 losses, 2 tiles, 4 players in 6 tiles, 6 players, a 0.6 penalty for 20 min; tuned ones are read; "
-		"a leash of 201, 0 losses, a contest of 7, 0 crowd players, a penalty of 3.5 or a memory of 0 fail the load");
+		"contest and crowd keys load 12 tiles, 2 losses, 6 tiles, 4 players in 6 tiles, 6 players, a 0.6 penalty for 20 min; tuned ones are read; "
+		"a leash of 201, 0 losses, a contest of 13, 0 crowd players, a penalty of 3.5 or a memory of 0 fail the load");
 	// HH-0729: the prey gate and death keys
 	const auto gate_tuned = load("{\"travel\": {\"spot_max_hit_share\": 0.4, \"spot_max_kill_risk\": 0.2, \"spot_gate_min_level\": 20, "
 		"\"spot_strong_kind_share\": 0.2, \"death_map_kind_share\": 1.0, \"death_map_share\": 0.2, \"death_level_band\": 5, \"death_old_level_share\": 0.5}}");
@@ -7331,6 +7449,14 @@ static void check_pack_config(check_list& checks, const std::filesystem::path& c
 		&& leave_tuned->pack.leave_cooldown_pack_ms == 9000 && leave_tuned->pack.boxed_recall_seconds == 0 && !bad_cooldown && !bad_recall,
 		"pack config: the leave cooldowns and the boxed recall keep their defaults (20000, 45000, 30) when missing, are read when set, and "
 		"a cooldown under 1000 ms or a recall wait past 600 s fails the load");
+	const auto ring_off = load("{\"pack\": {\"ring_walk_hold_ms\": 0}}");
+	const auto bad_ring_hold = load("{\"pack\": {\"ring_walk_hold_ms\": 30001}}");
+	const auto stall_tuned = load("{\"pack\": {\"ring_walk_stall_ms\": 600}}");
+	const auto bad_stall = load("{\"pack\": {\"ring_walk_stall_ms\": 99}}");
+	checks.expect(missing && missing->pack.ring_walk_hold_ms == 8000 && missing->pack.ring_walk_stall_ms == 1000 && ring_off
+		&& ring_off->pack.ring_walk_hold_ms == 0 && stall_tuned && stall_tuned->pack.ring_walk_stall_ms == 600 && !bad_ring_hold && !bad_stall,
+		"pack config (HH-0736): ring_walk_hold_ms and ring_walk_stall_ms load 8000 and 1000 when missing, are read when set (a hold of 0 is "
+		"off), and a hold of 30001 or a stall of 99 fails the load");
 	const bool missing_ok = missing && missing->pack.max_adjacent_base == defaults.max_adjacent_base
 		&& missing->pack.disengage_base == defaults.disengage_base && missing->pack.hold_ms == defaults.hold_ms
 		&& missing->pack.box_in_free_sides == 2 && missing->pack.box_in_min_adjacent == 3;
@@ -7428,6 +7554,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 	check_retreat(checks);
 	check_fight_overrun(checks);
 	check_leave_hold(checks);
+	check_live_churn(checks);
 	check_give_ups(checks);
 	check_walk_away(checks);
 	check_pack(checks);

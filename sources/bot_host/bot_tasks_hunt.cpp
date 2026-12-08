@@ -337,6 +337,8 @@ void hunt_task::forget_area(task_context& context)
 	m_leave_after_flight = false;   // a death or a door ended the flight: no fled visit for it
 	m_flight_pending = false;
 	m_hazard_walk = false;
+	m_ring_walk_since_ms.reset();   // a walk-out that stalled here says nothing about the next ring
+	m_ring_walk_stalled = false;
 }
 
 bot_time hunt_task::fought_ms(bot_time now) const
@@ -933,8 +935,9 @@ bool hunt_task::should_retreat_now(const task_context& context, const seen_entit
 
 void hunt_task::on_hit_idle(task_context& context, bot_time now)
 {
-	// Hit while not fighting: fight back when it can, else walk on, away from whatever hits it
-	if (scan(context, now)) return;
+	// Hit while not fighting: fight back when it can, else walk on, away from whatever hits it. A walk out of a ring walks on: a new walk
+	// away on each hit would start it over (HH-0736)
+	if (walking_out_of_ring(context, now, context.session.navigation().free_sides(now) == 0) || scan(context, now)) return;
 	const bot_session& session = context.session;
 	const navigator& nav = session.navigation();
 	const hunt_settings& rules = context.config.hunt;
@@ -1182,6 +1185,11 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	if (!reached(now, m_too_fast_rest_until_ms)) return false;   // the server's swing budget refills first
 	// Boxed in (HH-0697): the attacker next to it with the least HP left is the way out, however hurt it is and whatever it is worth
 	const bool boxed = nav.free_sides(now) == 0;
+	if (walking_out_of_ring(context, now, boxed))
+	{
+		m_prey_seen_ms = now;   // a walk out of a ring is no want of prey, and no pick cuts it short (HH-0736)
+		return false;
+	}
 	if (too_hurt(context) && !boxed)
 	{
 		m_prey_seen_ms = now;   // resting is not a want of prey
@@ -1767,7 +1775,7 @@ void hunt_task::update_fight(task_context& context, bot_time now)
 	m_target_tile = target->tile;
 	// Boxed in, the stop waits: leaving the target mid-ring stands it among the pack (HH-0697: each defence left one at 75 s). A target
 	// hitting it is fought to the end, never turned from with the chaser behind it (HH-0701; a losing fight is the retreat's and escape's)
-	if (grace_over(now) && nav.free_sides(now) > 0 && !hits_me(context, *target, now))
+	if (ending_leaves_target(grace_over(now), nav.free_sides(now) > 0, hits_me(context, *target, now)))
 	{
 		drop_target(context, now, ignore_lost_ms, give_up::ending, std::format("the hunt is ending ({} s past the stop)", stop_grace_ms / 1000));
 		return;
@@ -1909,7 +1917,8 @@ void hunt_task::update_back_off(task_context& context, bot_time now)
 		return;
 	}
 	m_target_tile = target->tile;
-	if (grace_over(now))
+	// As the fight reads the stop (HH-0736): leaving a hitter here, the scan took it back and the fight stepped back again
+	if (ending_leaves_target(grace_over(now), nav.free_sides(now) > 0, hits_me(context, *target, now)))
 	{
 		drop_target(context, now, ignore_lost_ms, give_up::ending, std::format("the hunt is ending ({} s past the stop)", stop_grace_ms / 1000));
 		return;
@@ -2141,6 +2150,15 @@ bool hunt_task::check_box_in(task_context& context, bot_time now)
 		m_box_since_ms.reset();
 		m_box_closed = false;
 		m_box_counted = false;
+		m_ring_walk_stalled = false;
+	}
+	// While the walk-out is the navigator's task, whether it went nowhere: kept once another task replaces it (the fight's)
+	if (m_ring_walk_since_ms && nav.task_serial() == m_ring_walk_serial)
+	{
+		// A walk-out that already ended with no step went nowhere, however soon it ended
+		const bool ended_empty = nav.status() != task_status::running && nav.task_stats().steps_confirmed == 0;
+		m_ring_walk_stalled = ended_empty
+			|| ring_walk_released(now - *m_ring_walk_since_ms, nav.task_stats().steps_confirmed, rules.ring_walk_stall_ms, false);
 	}
 	if (boxed) m_box_closed = true;
 	if (!boxed && !risk) return false;
@@ -2161,12 +2179,17 @@ bool hunt_task::check_box_in(task_context& context, bot_time now)
 	}
 	// Ringed: no walk can start; the scan takes the attacker with the least HP left, whose death opens a side
 	if (boxed || nav.busy() || m_caster.holding() || !reached(now, m_box_retry_ms) || !reached(now, *m_box_since_ms + m_box_wait_ms)) return false;
+	// The last walk-out went nowhere (its hold released on the stall): it fights where it stands, and walks again once its target is gone
+	if (!ring_leave_allowed(m_target != 0, m_ring_walk_stalled)) return false;
 	m_box_retry_ms = now + context.config.escape.leg_retry_ms;
 	if (m_target != 0) drop_target(context, now, ignore_gave_up_ms, give_up::pack, "a ring is closing round it");
 	else if (nav.status() == task_status::running) nav.cancel();
 	roam(context, now, threat->centre, rules.disengage_tiles);
 	if (m_phase != phase::roam) return false;   // no tile to walk to: tried again leg_retry_ms later
 	m_wary_until_ms = now + rules.disengage_cooldown_ms;
+	m_ring_walk_since_ms = now;
+	m_ring_walk_serial = nav.task_serial();
+	m_ring_walk_stalled = false;
 	const tile_pos at = nav.position();
 	think(thought_kind::fight, session.account(), std::format("pack: walks out of a closing ring at ({},{}): {} of 8 sides free, {} attackers next "
 		"to it, {} closing", at.x, at.y, free, threat->adjacent, threat->closing));
@@ -2178,6 +2201,19 @@ bool hunt_task::check_box_in(task_context& context, bot_time now)
 		m_box_counted = true;
 	}
 	return true;
+}
+
+bool hunt_task::walking_out_of_ring(const task_context& context, bot_time now, bool boxed) const
+{
+	const navigator& nav = context.session.navigation();
+	const bool walking = m_ring_walk_since_ms && nav.status() == task_status::running && nav.task_serial() == m_ring_walk_serial;
+	if (!walking) return false;
+	const pack_settings& rules = context.config.pack;
+	const bot_session& session = context.session;
+	const bool at_retreat_line = should_retreat(session.hp(), session.character().max_hp, context.brain.knowledge().traits().caution,
+		threat_round(session, context.data, now, context.config.escape.attacker_memory_ms));
+	const bool released = ring_walk_released(now - *m_ring_walk_since_ms, nav.task_stats().steps_confirmed, rules.ring_walk_stall_ms, at_retreat_line);
+	return ring_walk_holds(*m_ring_walk_since_ms + rules.ring_walk_hold_ms, walking, boxed, released, now);
 }
 
 bool hunt_task::check_boxed_recall(task_context& context, bot_time now)

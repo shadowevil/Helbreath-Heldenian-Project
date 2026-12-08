@@ -425,6 +425,9 @@ private:
 	bool check_boxed_recall(task_context& context, bot_time now);
 	/// <summary>Whether a box-in episode is open (a ring closing or closed round it, not yet quiet): a defence is held open meanwhile.</summary>
 	bool ringed() const { return m_box_since_ms.has_value() || m_box_closed; }
+	/// <summary>Whether a walk out of a closing ring is under way and holds the scan and the hit answer off (ring_walk_holds, HH-0736):
+	/// not boxed in, the walk stepping (ring_walk_released), and the bot above its retreat line.</summary>
+	bool walking_out_of_ring(const task_context& context, bot_time now, bool boxed) const;
 	/// <summary>An episode's first box-in: the thought, and the bad end it costs the spot (the open visit, else bot_brain::note_box_in).</summary>
 	void note_box_in(task_context& context, int free, const threat_count& threat);
 	/// <summary>The pack summary line, every summary_seconds or when forced (the hunt's end); counts restart after it.</summary>
@@ -655,6 +658,9 @@ private:
 	bool m_box_closed = false;                         // the episode reached no free side: any side that opens is walked through
 	bool m_box_repicked = false;                       // boxed in, the fight's target was checked against break_out_target once
 	bool m_box_counted = false;                        // the episode's first walk out was counted (box_in_flight_counts)
+	std::optional<bot_time> m_ring_walk_since_ms;      // a walk out of a ring holds the scan off from then (ring_walk_holds) ...
+	std::uint32_t m_ring_walk_serial = 0;              // ... while this navigator task, the walk-out, runs
+	bool m_ring_walk_stalled = false;                  // the last walk-out confirmed no step in ring_walk_stall_ms: no leave for another
 	std::vector<pack_npc> m_pack;                      // pack_of's tick: the pack, and the tick and tile it was read at
 	bool m_pack_read = false;
 	bot_time m_pack_ms = 0;

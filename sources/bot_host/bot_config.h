@@ -606,6 +606,12 @@ struct pack_settings
 	int leave_cooldown_ms = 20000;           // after any leave (1000..600000)
 	int leave_cooldown_pack_ms = 45000;      // after a pack leave: a ring closing, a pack aggroed (1000..600000)
 	int boxed_recall_seconds = 30;           // boxed in (no free side) this long, it reads a recall scroll; 0: never (0..600)
+	// HH-0736 (live, 200 bots: one leave 147 times a minute): a walk out of a closing ring takes no target, and a hit does not turn it,
+	// until the walk ends or this long has passed (finished walk-outs took 4.3 s at the median, 8.8 s at most). With no side free the
+	// break-out pick still runs
+	int ring_walk_hold_ms = 8000;            // (0..30000; 0: off)
+	int ring_walk_stall_ms = 1000;           // ... but a walk-out with no step confirmed this long after its start, or the bot at its retreat
+	                                         // line, ends the hold: it defends itself where it stands (100..10000; a step took about 0.5 s live)
 };
 
 /// <summary>The hunt between fights (HH-0670): a player puts the weapon away while walking or waiting at a spot, and draws it to fight.
@@ -650,7 +656,8 @@ struct hunt_settings
 	int leash_tiles = 12;                 // once at the spot, prey farther than this from its rectangle is not taken, nor followed (0..200; 0 off)
 	int leash_recentre_losses = 2;        // targets lost out of sight with no swing within lost_loop_window_ms that send it back to the spot's centre
 	                                      // (1..20)
-	int contest_tiles = 2;                // prey with another player this near it, and no farther from it than the bot, is passed over (0..6; 0 off)
+	int contest_tiles = 6;                // prey with another player this near it, and no farther from it than the bot, is passed over (0..12; 0 off)
+	                                      // (6, live at 200 bots: 95% of courtesy leaves were races another bot won, its pick 5 tiles off at the median)
 	int crowd_players = 4;                // a roam tile with this many other players or more within crowd_radius_tiles is passed over (1..50)
 	int crowd_radius_tiles = 6;           // (1..20); the same radius counts the players about the spot for travel.crowd_spot_players
 	// HH-0754, the dawdle after a kill (d-167): a slip stands dawdle_min_ms..dawdle_max_ms at its pause_scale, times dawdle_slip_mild (a
