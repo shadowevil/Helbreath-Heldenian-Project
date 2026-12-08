@@ -839,6 +839,10 @@ static void for_each_exploit_key(settings_type& s, visitor&& visit)
 	visit("relog_timeout_seconds", s.relog_timeout_seconds, 60, 86400);
 	visit("journal_max_mb", s.journal_max_mb, 1, 1024);
 	visit("journal_keep", s.journal_keep, 1, 100);
+	visit("settle_ms", s.settle_ms, 100, 60000);
+	visit("purchase_item_id", s.purchase_item_id, 1, 30000);
+	visit("unstocked_item_id", s.unstocked_item_id, 1, 30000);
+	visit("shop_keeper_config", s.shop_keeper_config, 1, 30000);
 }
 
 /// <summary>The shared-learning keys with their ranges (d-167, HH-0699), in one place for writing, reading and checking. dir, a path, is
@@ -1481,6 +1485,16 @@ static bot_config from_json(const ordered_json& root)
 	if (config.exploit.probe_max_ms < config.exploit.reply_timeout_ms)
 	{
 		bad += std::format("{}exploit.probe_max_ms is under reply_timeout_ms", bad.empty() ? "" : "; ");
+	}
+	if (config.exploit.settle_ms >= config.exploit.reply_timeout_ms)
+	{
+		// A probe that waited settle_ms after a send would be ended by the silence clock first
+		bad += std::format("{}exploit.settle_ms is not under reply_timeout_ms", bad.empty() ? "" : "; ");
+	}
+	if ((config.exploit.settle_ms + 100) * 10 >= config.exploit.probe_max_ms)
+	{
+		// items.amount_sell sends up to 10 messages, each followed by settle_ms and a tick or two: it must finish inside probe_max_ms
+		bad += std::format("{}exploit.settle_ms times 10 is not under probe_max_ms", bad.empty() ? "" : "; ");
 	}
 	if (config.exploit.enabled)
 	{

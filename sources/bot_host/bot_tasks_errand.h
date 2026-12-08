@@ -45,6 +45,7 @@ public:
 	std::string_view phase_name() const override;
 	task_result update(task_context& context, bot_time now) override;
 	bool busy_fighting() const override { return m_hits.active(); }
+	bool awaiting_reply() const override { return m_phase == phase::waiting; }
 
 private:
 	enum class stop : std::uint8_t

@@ -165,6 +165,7 @@
     <ClCompile Include="bot_platform.cpp" />
     <ClCompile Include="bot_exploit.cpp" />
     <ClCompile Include="bot_exploit_check.cpp" />
+    <ClCompile Include="bot_exploit_probes.cpp" />
     <ClCompile Include="bot_reports.cpp" />
     <ClCompile Include="bot_reports_check.cpp" />
     <ClCompile Include="bot_tasks_pvp.cpp" />

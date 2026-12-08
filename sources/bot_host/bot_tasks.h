@@ -66,6 +66,9 @@ public:
 	virtual bool leaves_hazard(const bot_session& /*session*/) const { return false; }
 	/// <summary>Whether the bot is in a fight now (closing in, swinging, looting): a player spends no stat points then (HH-0665).</summary>
 	virtual bool busy_fighting() const { return false; }
+	/// <summary>Whether the task has a request out whose answer it waits for (an errand's sale, purchase or withdrawal): no exploit probe
+	/// starts then, so the answer cannot land in a probe's read-back window (HH-0761).</summary>
+	virtual bool awaiting_reply() const { return false; }
 	/// <summary>The task is dropped before it ended (an escape takes over, a fault, the session ended): it books what it has open
 	/// (HH-0669: a hunt's visit; losing_fight, an escape took over, is a bad end). Never sends anything.</summary>
 	virtual void abandon(task_context& /*context*/, bot_time /*now*/, bool /*losing_fight*/) {}

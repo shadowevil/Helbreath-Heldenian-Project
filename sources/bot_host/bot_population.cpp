@@ -400,7 +400,11 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 	// A probe starts only outside a fight; one in flight is driven to its verdict either way
 	if (agent.probes)
 	{
-		if (!fighting || agent.probes->in_flight()) run_probes(agent, session, now);
+		// One starts only while the bot stands still (no walk under way), so its tile holds for the read-back (HH-0761)
+		// nor while its task waits on an answer (an errand's sale already on the wire would land in the probe's window)
+		const bool walking = session.navigation().status() == task_status::running;
+		const bool awaiting = agent.task && agent.task->awaiting_reply();
+		if (agent.probes->in_flight() || (!fighting && !walking && !awaiting)) run_probes(agent, session, now);
 		else agent.probes->settle(now);
 		// A persistent proof is confirmed by a relog: the finder leaves the proper way, and is back first as it is held online
 		if (agent.probes->wants_relog() && !agent.leaving)
@@ -443,6 +447,7 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 		agent.task = agent.brain->escape_task(context);
 		agent.logout_assigned = false;
 		note_decision(agent);
+		if (agent.probes && m_probe_board) agent.probes->interrupt(session.account(), *m_probe_board, "an escape took over the task", now);
 	}
 	else if (auto pvp = agent.brain->pvp_step(context, *agent.task, agent.leaving, m_invites, now))
 	{
@@ -454,6 +459,7 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 		agent.task = std::move(pvp);
 		agent.logout_assigned = false;
 		note_decision(agent);
+		if (agent.probes && m_probe_board) agent.probes->interrupt(session.account(), *m_probe_board, "a player's fight took over the task", now);
 	}
 	else if (agent.brain->hazard_step_aside(session, *agent.task, now))
 	{
@@ -464,6 +470,7 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 		drop_task(agent, now, false);
 		agent.task = hunt_task::defend(context);
 		note_decision(agent);
+		if (agent.probes && m_probe_board) agent.probes->interrupt(session.account(), *m_probe_board, "a hostile zone took over the task", now);
 	}
 	else if (agent.leaving && !agent.logout_assigned)
 	{
@@ -478,6 +485,10 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 	maybe_inject_fault(agent, now);
 #endif
 
+	// While a finder's probe is in flight its task holds (no errand sale or purchase, no withdrawal, no walk of its own lands in the probe's
+	// read-back window, HH-0761). The escape, pvp and hazard switches above still run, and a hit ends the probe (inconclusive); a probe lasts
+	// at most exploit.probe_max_ms
+	if (agent.probes && agent.probes->in_flight()) return;
 	const task_result result = agent.task->update(context, now);
 	if (result == task_result::running) return;
 	if (result == task_result::failed)
@@ -797,7 +808,7 @@ void bot_population::assign_finder(bot_agent& agent, finder_role role)
 {
 	agent.finder = role;
 	agent.brain->set_stays_traveller(role == finder_role::traveller);
-	agent.probes = role == finder_role::none ? nullptr : std::make_unique<probe_runner>(m_context.config.exploit, make_live_probes());
+	agent.probes = role == finder_role::none ? nullptr : std::make_unique<probe_runner>(m_context.config.exploit, make_live_probes(m_context.config.exploit));
 	attach_probes(agent);
 }
 

@@ -3363,7 +3363,7 @@ static void check_magic_learning(check_list& checks, const game_data& data, cons
 	checks.expect(first == 0 && stuck == -1 && heal == 1 && warrior == -1, "magic learning: the first of learn_order its INT and cast chance allow; none for a warrior",
 		std::format("first {}, at INT 18 knowing missile {}, at INT 20 {}, warrior {}", first, stuck, heal, warrior));
 	// The shield only for a citizen: the server takes a traveller's mana and puts up no shield
-	const std::vector<int> known{0, 1, 12, 10, 20};
+	const std::vector<int> known{0, 1, 12, 10, 23, 20};
 	const int citizen = next(mage(40, 26, known), build_kind::mage);
 	const int traveller = next(mage(40, 26, known, "NONE"), build_kind::mage);
 	// A circle far above its level falls under min_cast_chance: fire ball (circle 3) at level 1 is not learned

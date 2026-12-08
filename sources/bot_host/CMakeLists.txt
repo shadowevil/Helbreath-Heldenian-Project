@@ -52,6 +52,7 @@ set(BOT_HOST_SOURCES
     bot_population.cpp
     bot_exploit.cpp
     bot_exploit_check.cpp
+    bot_exploit_probes.cpp
     bot_reports.cpp
     bot_reports_check.cpp
     bot_routes.cpp

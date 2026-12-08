@@ -1188,6 +1188,12 @@ struct exploit_settings
 	int journal_keep = 5;                 // journal files (files, not runs: a rotated .1 counts) kept at start, this run's included;
 	                                      // older ones are deleted (1..100)
 	std::vector<std::string> disabled_probes;   // probe ids that never run
+	// The P1a probes (HH-0761)
+	int settle_ms = 1000;                 // after each probe send, how long the server's answers have to arrive before the bag, gold and
+	                                      // place are read back (100..60000; under reply_timeout_ms)
+	int purchase_item_id = 91;            // what the amount probes ask the shop for: an item the shop keeper stocks (health potion)
+	int unstocked_item_id = 1;            // what shop.unstocked_buy asks the shop keeper for: an item only the blacksmith stocks (dagger)
+	int shop_keeper_config = 56;          // the shop keeper's npc config (shop 1: potions, food, scrolls)
 };
 
 /// <summary>The whole of bots.json.</summary>
