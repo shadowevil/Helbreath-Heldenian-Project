@@ -302,6 +302,18 @@ int repair_target(const game_data& data, const bot_character& character, double 
 	return -1;
 }
 
+bool past_urgent_wear(const game_data& data, const item_slot& slot, const errand_settings& settings)
+{
+	const item_info* info = slot.empty() ? nullptr : data.item(slot.item_id);
+	if (!info || info->durability <= 0) return false;
+	return broken(*info, slot) || static_cast<double>(slot.durability) < settings.repair_urgent_share * info->durability;
+}
+
+bool can_afford_repair(std::int64_t gold, int price, std::int64_t supplies, bool keeps_supplies)
+{
+	return price >= 0 && gold - (keeps_supplies ? supplies : 0) >= price;
+}
+
 int spare_repair_target(const game_data& data, const bot_character& character, const std::vector<int>& skip)
 {
 	const int main = broken_main_weapon(data, character);
@@ -697,8 +709,9 @@ errand_call errand_due(const errand_settings& settings, const errand_state& stat
 	consider(state.out_of_supplies && state.supply_price > 0 && state.gold >= state.supply_price, settings.score_out_of_supplies, false,
 		"out of supplies");
 	consider(state.no_potions && state.health_price > 0 && state.gold >= state.health_price, settings.score_no_potions, true, "no health potions");
-	consider(!state.weapon_broken && state.weapon_wear < settings.weapon_worn_share && state.fix_price >= 0 && state.gold >= state.fix_price,
-		settings.score_weapon_worn, false, "weapon worn");
+	const bool near_breaking = state.weapon_wear < settings.repair_urgent_share;
+	consider(!state.weapon_broken && state.weapon_wear < settings.repair_below_share
+		&& can_afford_repair(state.gold, state.fix_price, state.supplies, !near_breaking), settings.score_weapon_worn, near_breaking, "weapon worn");
 	consider(state.upgrade, settings.score_upgrade, false, "weapon upgrade affordable");
 	consider(state.free_slots <= settings.bag_nearly_full_free_slots && state.sellable >= settings.min_sellable_nearly_full,
 		settings.score_nearly_full, false, "bag nearly full");
@@ -741,6 +754,9 @@ errand_state errand_state_of(const errand_settings& settings, const game_data& d
 	state.no_potions = targets.health > 0 && count_for(data, character, item_use::health) == 0;
 	state.starving = no_food && character.hunger >= 0 && character.hunger <= settings.starving_hunger;
 	state.gold = static_cast<std::int64_t>(character.gold() + bank_gold(character));
+	// The slots as the plan counts them (sold, or banked while the bank has room), so the check and the plan judge alike
+	state.supplies = supply_estimate(data, character, targets, {state.gold, state.free_slots + state.sellable, settings.free_slots_after_buying,
+		settings.supply_keep_gold});
 	// The cheapest of what it is out of at the general shop: the least a supply run costs
 	const auto price_of = [&](item_use::type use)
 	{

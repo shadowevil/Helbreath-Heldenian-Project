@@ -213,7 +213,7 @@ void errand_task::plan(task_context& context)
 	m_supply_estimate = supply_estimate(context.data, character, wanted,
 		{carried + banked, free_slots + emptiable, settings.free_slots_after_buying, settings.supply_keep_gold});
 
-	const int repair_slot = repair_target(context.data, character, settings.repair_below_share);
+	const int repair_slot = repair_target(context.data, character, settings.repair_opportunistic_share);
 	std::int64_t repair_cost = 0;
 	if (repair_slot >= 0)
 	{
@@ -322,6 +322,7 @@ void errand_task::next_stop(task_context& context)
 	m_repairs_tried.clear();
 	m_repair_slot = -1;
 	m_repair_spare = false;
+	m_repair_keeps_supplies = false;
 	m_rewield_slot = -1;
 	if (!stops_over()) begin_stop(context);
 }
@@ -500,9 +501,10 @@ void errand_task::update_waiting(task_context& context, bot_time now)
 		break;
 	case request::repair_quote:
 	{
-		// A spare is repaired only from the gold past the supplies; the weapon it fights with from all it carries
-		const std::int64_t funds = static_cast<std::int64_t>(c.gold()) - (m_repair_spare ? m_supply_estimate : 0);
-		if (c.repair_quotes > m_base.repair_quotes && c.repair_quote_slot == m_repair_slot && c.repair_quote_price <= funds
+		// A spare, or a weapon not yet near breaking, is repaired only from the gold past the supplies; a broken or nearly broken one
+		// from all it carries
+		if (c.repair_quotes > m_base.repair_quotes && c.repair_quote_slot == m_repair_slot
+			&& can_afford_repair(static_cast<std::int64_t>(c.gold()), c.repair_quote_price, m_supply_estimate, m_repair_keeps_supplies)
 			&& context.session.repair_confirm(m_repair_slot))
 		{
 			hb::logger::log<hb::log_channel::brain>("{}: errand: repairs {}slot {} for {} gold", account, m_repair_spare ? "a spare in " : "",
@@ -658,7 +660,7 @@ int errand_task::next_repair(task_context& context) const
 	const auto tried = [this](int slot) { return std::find(m_repairs_tried.begin(), m_repairs_tried.end(), slot) != m_repairs_tried.end(); };
 	if (!m_offer)
 	{
-		const int main = repair_target(context.data, character, context.config.errands.repair_below_share);
+		const int main = repair_target(context.data, character, context.config.errands.repair_opportunistic_share);
 		if (main >= 0 && !tried(main)) return main;
 	}
 	return spare_repair_target(context.data, character, m_repairs_tried);
@@ -743,7 +745,8 @@ errand_task::step errand_task::act_blacksmith(task_context& context, bot_time no
 		{
 			m_repairs_tried.push_back(slot);
 			m_repair_slot = slot;
-			m_repair_spare = m_offer || slot != repair_target(context.data, character, settings.repair_below_share);
+			m_repair_spare = m_offer || slot != repair_target(context.data, character, settings.repair_opportunistic_share);
+			m_repair_keeps_supplies = m_repair_spare || !past_urgent_wear(context.data, character.bag[static_cast<std::size_t>(slot)], settings);
 			if (session.repair_quote(slot, npc->id))
 			{
 				sent(context, request::repair_quote, now);

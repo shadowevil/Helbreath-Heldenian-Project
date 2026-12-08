@@ -114,7 +114,9 @@ static void for_each_errand_key(settings_type& s, visitor&& visit)
 	visit("bag_nearly_full_free_slots", s.bag_nearly_full_free_slots, 0, 50);
 	visit("min_sellable_full", s.min_sellable_full, 1, 50);
 	visit("min_sellable_nearly_full", s.min_sellable_nearly_full, 1, 50);
-	visit("weapon_worn_share", s.weapon_worn_share, 0.0, 1.0);
+	visit("repair_below_share", s.repair_below_share, 0.0, 1.0);
+	visit("repair_urgent_share", s.repair_urgent_share, 0.0, 1.0);
+	visit("repair_opportunistic_share", s.repair_opportunistic_share, 0.0, 1.0);
 	visit("score_bag_full", s.score_bag_full, 0.0, 1.0);
 	visit("score_weapon_broken", s.score_weapon_broken, 0.0, 1.0);
 	visit("score_out_of_supplies", s.score_out_of_supplies, 0.0, 1.0);
@@ -151,7 +153,6 @@ static void for_each_errand_key(settings_type& s, visitor&& visit)
 	visit("pocket_gold_per_level", s.pocket_gold_per_level, 0, 100000);
 	visit("deposit_min_base", s.deposit_min_base, 0, 1000000);
 	visit("deposit_min_thrift", s.deposit_min_thrift, 0, 1000000);
-	visit("repair_below_share", s.repair_below_share, 0.0, 1.0);
 	visit("max_sell_batches", s.max_sell_batches, 1, 10);
 	visit("max_bank_items", s.max_bank_items, 0, 50);
 	visit("browse_min_ms", s.browse_min_ms, 0, 60000);
@@ -1017,8 +1018,8 @@ static bot_config from_json(const ordered_json& root)
 	if (e.action_min_ms > e.action_max_ms) bad += std::format("{}errands.action_min_ms is above action_max_ms", bad.empty() ? "" : "; ");
 	if (e.walk_in_min_tiles > e.walk_in_max_tiles) bad += std::format("{}errands.walk_in_min_tiles is above walk_in_max_tiles", bad.empty() ? "" : "; ");
 	if (e.approach_min_tiles > e.approach_max_tiles) bad += std::format("{}errands.approach_min_tiles is above approach_max_tiles", bad.empty() ? "" : "; ");
-	// A weapon worn enough to send it to town must also be worn enough for the blacksmith to repair
-	if (e.weapon_worn_share > e.repair_below_share) bad += std::format("{}errands.weapon_worn_share is above repair_below_share", bad.empty() ? "" : "; ");
+	if (e.repair_urgent_share > e.repair_below_share) bad += std::format("{}errands.repair_urgent_share is above repair_below_share", bad.empty() ? "" : "; ");
+	if (e.repair_opportunistic_share < e.repair_below_share) bad += std::format("{}errands.repair_opportunistic_share is below repair_below_share", bad.empty() ? "" : "; ");
 	// The loot keys (HH-0734): errands.loot
 	const auto loot_found = errands.find("loot");
 	const ordered_json loot = loot_found != errands.end() ? *loot_found : ordered_json::object();

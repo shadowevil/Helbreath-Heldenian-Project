@@ -195,6 +195,7 @@ private:
 	std::vector<int> m_repairs_tried;   // slots quoted at this stop
 	int m_repair_slot = -1;             // the slot quoted now
 	bool m_repair_spare = false;        // a spare: paid only from the gold past the supplies
+	bool m_repair_keeps_supplies = false;   // the quoted weapon is paid only from the gold past the supplies (a spare, or not yet near breaking)
 	int m_rewield_slot = -1;            // a repaired weapon to wield when it beats the wielded one
 	int m_rewield_id = 0;               // and the item it held when repaired
 	bool m_armour_done = false;

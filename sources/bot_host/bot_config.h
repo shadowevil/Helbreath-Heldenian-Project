@@ -197,7 +197,9 @@ struct errand_settings
 	int bag_nearly_full_free_slots = 10;   // nearly full (not urgent)
 	int min_sellable_full = 3;             // a full bag sends it to town only when this many slots can be sold or banked
 	int min_sellable_nearly_full = 5;
-	double weapon_worn_share = 0.1;        // the worn weapon's durability below this share: repair (not urgent)
+	double repair_below_share = 0.3;       // the wielded weapon's durability below this share: a blacksmith visit to repair it (HH-0731)
+	double repair_opportunistic_share = 0.5;   // at the blacksmith anyway, a weapon below this share is repaired too; at least repair_below_share
+	double repair_urgent_share = 0.1;      // below this share the repair is urgent (the weapon is about to break); at most repair_below_share
 	double score_bag_full = 1.0;
 	double score_weapon_broken = 0.95;
 	double score_out_of_supplies = 0.7;
@@ -238,7 +240,6 @@ struct errand_settings
 	int pocket_gold_per_level = 20;
 	int deposit_min_base = 100;            // a surplus past the pocket is banked from base + thrift x (1 - greed)
 	int deposit_min_thrift = 400;
-	double repair_below_share = 0.5;       // at the blacksmith, a worn weapon below this share is repaired
 	int max_sell_batches = 4;              // sell lists at one stop (12 items each)
 	int max_bank_items = 5;                // items deposited on one errand (gold aside)
 	// Pacing

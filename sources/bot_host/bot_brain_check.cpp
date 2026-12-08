@@ -2254,10 +2254,31 @@ static void check_errand_trigger(check_list& checks, const game_data& data, cons
 	state.gold = 50;
 	state.no_potions = false;
 	state.health_price = 0;
-	state.weapon_wear = settings.weapon_worn_share / 2;
+	state.weapon_wear = (settings.repair_below_share + settings.repair_urgent_share) / 2;
 	checks.expect(errand_due(settings, state).reason == "out of supplies", "errand trigger: the strongest reason wins");
 	state.out_of_supplies = false;
-	checks.expect(errand_due(settings, state).reason == "weapon worn", "errand trigger: a worn weapon");
+	const errand_call worn = errand_due(settings, state);
+	checks.expect(worn.reason == "weapon worn" && !worn.urgent, "errand trigger: a weapon below the repair share is a repair visit, not urgent (HH-0731)");
+	state.weapon_wear = settings.repair_below_share;
+	checks.expect(errand_due(settings, state).score == 0.0, "errand trigger: a weapon at the repair share is not yet due (HH-0731)");
+	state.weapon_wear = settings.repair_urgent_share / 2;
+	const errand_call nearly = errand_due(settings, state);
+	checks.expect(nearly.reason == "weapon worn" && nearly.urgent, "errand trigger: a weapon below the urgent share is urgent (HH-0731)");
+	state.fix_price = 80;
+	checks.expect(errand_due(settings, state).score == 0.0, "errand trigger: a worn weapon it cannot pay to repair is no errand (HH-0731)");
+	// 100 gold, a repair of 80 and supplies of 60: the counter would decline a merely worn weapon, so the trigger plans no trip; a nearly broken one is paid from all
+	state.gold = 100;
+	state.fix_price = 80;
+	state.supplies = 60;
+	state.weapon_wear = (settings.repair_below_share + settings.repair_urgent_share) / 2;
+	const errand_call declined = errand_due(settings, state);
+	state.weapon_wear = settings.repair_urgent_share / 2;
+	const errand_call paid = errand_due(settings, state);
+	state.supplies = 10;
+	state.weapon_wear = (settings.repair_below_share + settings.repair_urgent_share) / 2;
+	checks.expect(declined.score == 0.0 && paid.urgent && paid.reason == "weapon worn" && errand_due(settings, state).reason == "weapon worn"
+		&& can_afford_repair(100, 80, 60, false) && !can_afford_repair(100, 80, 60, true) && can_afford_repair(140, 80, 60, true),
+		"errand trigger: a worn weapon is no trip when its repair would eat the supplies' gold, the one affordability rule the counter shares (HH-0731)");
 	state = {};
 	state.free_slots = 30;
 	state.out_of_supplies = true;
@@ -2300,6 +2321,18 @@ static void check_errand_trigger(check_list& checks, const game_data& data, cons
 		&& errand_due(settings, seen).urgent, "errand trigger: a broken starter dagger sends it to town",
 		std::format("fix {} gold, supplies from {}", seen.fix_price, seen.supply_price));
 	checks.expect(repair_target(data, character, settings.repair_below_share) == 1, "errand repair: the broken weapon is the one to repair");
+	{
+		item_slot dagger = character.bag[1];
+		const item_info* info = data.item(dagger.item_id);
+		const int whole = info ? info->durability : 1;
+		const int edge = static_cast<int>(whole * settings.repair_urgent_share);
+		dagger.durability = std::clamp(edge + 1, 1, whole);
+		const bool above = past_urgent_wear(data, dagger, settings);
+		dagger.durability = std::clamp(edge - 1, 1, whole);
+		const bool below = past_urgent_wear(data, dagger, settings);
+		checks.expect(past_urgent_wear(data, character.bag[1], settings) && below && !above,
+			"errand repair: a broken or nearly broken weapon spends all the gold, a merely worn one only what is past the supplies (HH-0731)");
+	}
 	// A bold bot well stocked in all but a recall scroll is out of supplies for it alone (HH-0737); with the scroll it is not
 	supply_targets recall_only{};
 	recall_only.recall = 1;
@@ -2402,11 +2435,23 @@ static void check_errand_config(check_list& checks, const std::filesystem::path&
 	const auto good = load_or_create_config(dir);
 	{
 		std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
-		out << "{\"errands\": {\"weapon_worn_share\": 0.6, \"repair_below_share\": 0.5}}\n";
+		out << "{\"errands\": {\"repair_urgent_share\": 0.6, \"repair_below_share\": 0.5}}\n";
 	}
 	const auto crossed = load_or_create_config(dir);
+	{
+		std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
+		out << "{\"errands\": {\"repair_below_share\": 0.4, \"repair_opportunistic_share\": 0.3}}\n";
+	}
+	const auto backwards = load_or_create_config(dir);
+	{
+		std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
+		out << "{\"errands\": {\"repair_below_share\": 0.2, \"repair_opportunistic_share\": 0.6, \"repair_urgent_share\": 0.05}}\n";
+	}
+	const auto repair_keys = load_or_create_config(dir);
 	// The good file predates the hunger keys: a bots.json without them loads with their defaults (an existing file is never rewritten)
 	const errand_settings defaults;
+	checks.expect(!backwards && repair_keys && repair_keys->errands.repair_opportunistic_share == 0.6 && repair_keys->errands.repair_below_share == 0.2,
+		"errand config: an opportunistic repair share below the trip share fails the load; the repair keys are read (HH-0731)");
 	checks.expect(!bad && !crossed && good && good->errands.upgrade_margin == 1.5 && good->errands.health_base == 6
 		&& good->errands.min_score == defaults.min_score && good->errands.supply_keep_gold == defaults.supply_keep_gold
 		&& good->errands.starving_hunger == defaults.starving_hunger,

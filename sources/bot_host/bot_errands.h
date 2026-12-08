@@ -265,6 +265,7 @@ struct errand_state
 	bool starving = false;          // no food and hunger at starving_hunger or lower
 	bool food_run_failed = false;   // the last errand ended with it starving and no food bought: starving is not urgent again
 	std::int64_t gold = 0;          // carried and banked
+	std::int64_t supplies = 0;      // what the planned supplies cost (supply_estimate): the gold a worn weapon's repair leaves alone
 	int supply_price = 0;           // the cheapest of what it is out of (a health potion or food): the least a supply run costs
 	int food_price = 0;             // the cheapest food
 	bool upgrade = false;           // an affordable weapon upgrade in the blacksmith's world.db stock
@@ -328,6 +329,16 @@ struct errand_totals
 /// <summary>The bag slot of the weapon an errand would repair: the best broken weapon when nothing is wielded, else the wielded one
 /// below share of its durability; -1 for none.</summary>
 int repair_target(const game_data& data, const bot_character& character, double share);
+
+/// <summary>True when a weapon in the bag is broken or below errands.repair_urgent_share of its durability: its repair may spend all the
+/// gold carried, not only what is left past the supplies (HH-0731).</summary>
+/// <tags>errands, repair</tags>
+bool past_urgent_wear(const game_data& data, const item_slot& slot, const errand_settings& settings);
+
+/// <summary>Whether a repair of this price is affordable: from all the gold, or when keeps_supplies from the gold past the supplies' cost.
+/// The one rule for the errand trigger and the blacksmith counter, so a visit the trigger plans is one the counter will pay for (HH-0731).</summary>
+/// <tags>errands, repair</tags>
+bool can_afford_repair(std::int64_t gold, int price, std::int64_t supplies, bool keeps_supplies);
 
 /// <summary>A broken spare weapon worth repairing: unequipped, not repair_target's, one it can wield with its skill known and a better
 /// weapon_rate than the wielded one's; the best of them, slots in skip aside. -1 for none. A broken item cannot be sold, so a worse
