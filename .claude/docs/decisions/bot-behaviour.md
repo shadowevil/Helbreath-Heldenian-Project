@@ -18,6 +18,7 @@
 - d-192 Poison does not send a bot away: it cures with a potion, keeps HP up with health potions and gets back into the fight. Before changing how bots react to poison or use potions.
 - d-193 Bots keep moving like real players: idling is fine but bounded; running away to heal is fine, running away to wait for regen is not unless far from any shop. Before changing bot rests, waits or idling.
 - d-198 Exploit bots are 40 of the 400, across Aresden, Traveler and Elvine; every way to break the game (updates d-174's counts). Before building or sizing exploit bots.
+- d-199 Exploit bots: 16 Aresden, 16 Elvine, 8 Traveler, all 40 always online; frame probes on the bot server; enemy-kill farming is an exploit. Before building exploit probes.
 
 ## d-159 Bots behave like real players
 
@@ -131,3 +132,10 @@
 - Quote: "Lets try 400 - but we should first code in exploit finders." Then "Of the 400, 40 of them should be exploit finders between Aresden, Traveler and Elvine. Try every way to break the game".
 - Decided: before the bot server goes from 200 to 400 bots, the d-174 exploit bots are built. At 400 bots, 40 are exploit bots, split across Aresden, Traveler and Elvine (d-174 said 10 Aresden and 10 Elvine). Their scope is every way to break the game. The rest of d-174 stands: regular bots with probing on top, play and probe, balance exploits too, off by default and opted in through bots.json. Counts and the split are bots.json keys (d-167).
 - Recorded in: HH-0757, HH-0677.
+
+## d-199 Exploit-finder build choices
+
+- Date: 2026-12-08.
+- Answers (to the HH-0757 plan questions): split "16/16/8 (Recommended)" (16 Aresden, 16 Elvine, 8 Traveler); "40 always online (Recommended)"; frame-level probes "Yes, bot server only (Recommended)"; enemy-kill farming between colluding bots "Exploit (Recommended)".
+- Decided: the 40 exploit bots are 16 Aresden, 16 Elvine and 8 Traveler, and all 40 stay online (they hold 40 of the 400 slots). Malformed-frame probes may run on the bot server; a crash they cause is itself a finding. Colluding opposite-side bots farming enemy kills is filed as an exploit. Counts and split are bots.json keys (d-167).
+- Recorded in: HH-0757.
