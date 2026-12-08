@@ -413,7 +413,7 @@ static void start_listening()
 	});
 
 	const auto& bots = G_pGame->m_loaded_server_config.values.bots;
-	hb::server::bot_admission::start(bots.enabled, bots.port);
+	hb::server::bot_admission::start(bots.enabled, bots.port, bots.allow_probes);
 
 	G_pIOPool->start();
 }

@@ -81,7 +81,8 @@ task_result civil_right_task::update(task_context& context, bot_time now)
 		m_seen_deaths = session.deaths();
 		m_phase = phase::starting;
 	}
-	if (!wants_citizenship(session.level(), session.character().location)) return task_result::finished;   // joined meanwhile
+	// Joined meanwhile, or made a Traveller exploit finder meanwhile (HH-0757)
+	if (!wants_citizenship(session.level(), session.character().location) || context.brain.stays_traveller()) return task_result::finished;
 
 	switch (m_phase)
 	{

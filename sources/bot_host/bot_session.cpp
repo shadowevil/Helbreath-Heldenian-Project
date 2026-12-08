@@ -2,6 +2,7 @@
 
 #include "bot_session.h"
 #include "bot_clock.h"
+#include "bot_exploit.h"
 #include "bot_game_data.h"
 #include "bot_handshake.h"
 #include "bot_log_channels.h"
@@ -13,6 +14,7 @@
 #include "entity/character_look.h"
 #include "item/item_enums.h"
 #include "log.h"
+#include "net_constants.h"
 #include "net_messages.h"
 #include "packet/shared_packets.h"
 #include "version.h"
@@ -1036,6 +1038,7 @@ void bot_session::on_game_packet(const char* data, std::size_t size)
 	if (!header) return;
 
 	m_parser.apply(data, size);   // the character model first, then what the session itself does with the message
+	if (m_probe_tap) m_probe_tap(std::span<const char>(data, size));
 	switch (header->msg_id)
 	{
 	case net::MsgId::ResponseInitPlayer:  on_init_player(header->msg_type); return;
@@ -1258,6 +1261,18 @@ void bot_session::send_game(const void* data, std::size_t size)
 	if (!m_game) return;
 	const int result = m_game->send(static_cast<const char*>(data), size, random_key());
 	if (result < 0) fail(std::format("game send failed: {}", result));
+}
+
+bool bot_session::probes_allowed() const
+{
+	return m_state == state::in_game && probe_send_allowed(m_context.config.exploit.enabled, m_probe_role, server_allows_probes());
+}
+
+bool bot_session::send_probe(std::span<const char> message)
+{
+	if (!probes_allowed() || message.empty() || message.size() > static_cast<std::size_t>(hb::shared::limits::MsgBufferSize)) return false;
+	send_game(message.data(), message.size());
+	return true;
 }
 
 void bot_session::fail(const std::string& why, bool transient)

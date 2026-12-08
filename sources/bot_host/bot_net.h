@@ -58,6 +58,7 @@ struct net_event
 	int code = 0;                            // closed: socket::Event or close_code
 	int os_error = 0;                        // closed: the OS error value, 0 when there is none
 	std::string reason;                      // closed: a handshake failure's reason, empty otherwise
+	bool probes_allowed = false;             // connected: the server's challenge allowed exploit probes (HH-0757)
 	hb::shared::net::NetworkPacket packet;   // packet: the decrypted payload
 };
 
@@ -86,6 +87,8 @@ public:
 
 	bool is_open() const { return m_open; }
 	bool is_connected() const { return m_connected; }
+	/// <summary>Whether the server admitted this connection with bots.allow_probes on (HH-0757); false once it closes or is replaced.</summary>
+	bool probes_allowed() const { return m_connected && m_probes_allowed; }
 	std::uint32_t generation() const { return m_generation; }
 
 	/// <summary>Frames, encrypts (key != 0) and queues one message; held until the handshake admits the connection.</summary>
@@ -105,6 +108,7 @@ private:
 	std::shared_ptr<net_link_queue> m_queue;   // shared with the network thread
 	bool m_open = false;
 	bool m_connected = false;
+	bool m_probes_allowed = false;   // the current connection's, set by its connected event
 	std::uint32_t m_generation = 0;
 };
 

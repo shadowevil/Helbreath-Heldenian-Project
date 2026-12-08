@@ -6,6 +6,7 @@
 #include "log.h"
 #include "json.hpp"
 #include "net/bot_handshake.h"
+#include <algorithm>
 #include <cstdint>
 #include <format>
 #include <fstream>
@@ -709,6 +710,25 @@ static void for_each_perf_key(settings_type& s, visitor&& visit)
 	visit("window_samples", s.window_samples, 100, 100000);
 }
 
+/// <summary>The exploit finder keys with their ranges (d-167, HH-0757), in one place for writing, reading and checking. disabled_probes, a
+/// list, is read on its own.</summary>
+/// <tags>bots.json, exploit finders</tags>
+template <typename settings_type, typename visitor>
+static void for_each_exploit_key(settings_type& s, visitor&& visit)
+{
+	visit("enabled", s.enabled, false, true);
+	visit("count_aresden", s.count_aresden, 0, 1000);
+	visit("count_elvine", s.count_elvine, 0, 1000);
+	visit("count_traveller", s.count_traveller, 0, 1000);
+	visit("keep_online", s.keep_online, false, true);
+	visit("reply_timeout_ms", s.reply_timeout_ms, 100, 60000);
+	visit("probe_interval_seconds", s.probe_interval_seconds, 5, 3600);
+	visit("probes_per_minute", s.probes_per_minute, 1, 600);
+	visit("max_kicks_per_hour", s.max_kicks_per_hour, 0, 100);
+	visit("kick_backoff_seconds", s.kick_backoff_seconds, 10, 3600);
+	visit("stop_after_proof", s.stop_after_proof, false, true);
+}
+
 /// <summary>The shared-learning keys with their ranges (d-167, HH-0699), in one place for writing, reading and checking. dir, a path, is
 /// read on its own.</summary>
 /// <tags>bots.json, shared learning</tags>
@@ -878,6 +898,9 @@ static ordered_json to_json(const bot_config& config)
 	ordered_json shared = ordered_json::object();
 	shared["dir"] = config.shared.dir;
 	for_each_shared_key(config.shared, [&shared](const char* name, const auto& field, auto, auto) { shared[name] = field; });
+	ordered_json exploit = ordered_json::object();
+	for_each_exploit_key(config.exploit, [&exploit](const char* name, const auto& field, auto, auto) { exploit[name] = field; });
+	exploit["disabled_probes"] = config.exploit.disabled_probes;
 
 	return {
 		{"server", {
@@ -956,6 +979,7 @@ static ordered_json to_json(const bot_config& config)
 		{"thoughts", thoughts},
 		{"perf", perf},
 		{"shared", shared},
+		{"exploit", exploit},
 		{"safety", {
 			{"note", "the server decides: its bot socket opens only when bots.enabled is true in server.local.json (d-153)"},
 		}},
@@ -1320,6 +1344,32 @@ static bot_config from_json(const ordered_json& root)
 	if (config.shared.lock_stale_seconds < 2 * config.shared.save_seconds)
 	{
 		bad += std::format("{}shared.lock_stale_seconds is under twice save_seconds", bad.empty() ? "" : "; ");
+	}
+	const ordered_json exploit = read_section("exploit", config.exploit, [](auto& s, auto&& visit) { for_each_exploit_key(s, visit); });
+	read_key(exploit, "disabled_probes", config.exploit.disabled_probes);
+	if (config.exploit.enabled)
+	{
+		// The finders come from the population's own accounts (bot_population: min(population.max, pool_size) from accounts.start)
+		const exploit_settings& e = config.exploit;
+		const int bots = std::clamp(config.population.max, 1, std::max(config.accounts.pool_size, 1));
+		const int first = config.accounts.start;
+		const int odd = (bots + (first % 2 == 1 ? 1 : 0)) / 2;
+		const int even = bots - odd;
+		if (e.count_aresden > odd)
+		{
+			bad += std::format("{}exploit.count_aresden {} is above the {} odd-numbered accounts the population has", bad.empty() ? "" : "; ",
+				e.count_aresden, odd);
+		}
+		if (e.count_elvine > even)
+		{
+			bad += std::format("{}exploit.count_elvine {} is above the {} even-numbered accounts the population has", bad.empty() ? "" : "; ",
+				e.count_elvine, even);
+		}
+		if (e.count_aresden + e.count_elvine + e.count_traveller > bots)
+		{
+			bad += std::format("{}exploit counts ({} in all) are above the population's {} accounts", bad.empty() ? "" : "; ",
+				e.count_aresden + e.count_elvine + e.count_traveller, bots);
+		}
 	}
 	if (!bad.empty()) throw std::out_of_range(bad);
 	return config;

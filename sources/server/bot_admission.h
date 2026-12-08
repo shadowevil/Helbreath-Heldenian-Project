@@ -14,8 +14,8 @@ namespace hb::server::bot_admission
 	inline constexpr std::string_view listen_ip = "127.0.0.1";
 
 	/// <summary>Opens the bot port on 127.0.0.1:port when enabled, first writing bots/bot_secret.key when it is missing.</summary>
-	/// <remarks>Does nothing when not enabled. Refuses (logged) to open with an unreadable or malformed secret file, which it never overwrites. Needs the IO pool; call before it starts.</remarks>
-	void start(bool enabled, int port);
+	/// <remarks>Does nothing when not enabled. Refuses (logged) to open with an unreadable or malformed secret file, which it never overwrites. Needs the IO pool; call before it starts. allow_probes (bots.allow_probes, HH-0757) goes into every challenge's flags.</remarks>
+	void start(bool enabled, int port, bool allow_probes);
 
 	/// <summary>Takes the accepted peers, advances their handshakes and hands each admitted one to the login or game accept path with the bot flag.</summary>
 	void poll(CGame& game);
@@ -25,4 +25,8 @@ namespace hb::server::bot_admission
 
 	/// <summary>The bot port, or 0 while it is closed.</summary>
 	[[nodiscard]] std::uint16_t listen_port();
+
+	/// <summary>Whether the open bot port tells the bot host that probes are allowed (HH-0757); false while it is closed.</summary>
+	/// <remarks>The value the challenges carry, fixed at start: the reloadable config may differ from what bot hosts were told.</remarks>
+	[[nodiscard]] bool probes_allowed();
 }

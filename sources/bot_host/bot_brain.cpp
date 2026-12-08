@@ -996,7 +996,7 @@ std::unique_ptr<bot_task> bot_brain::next_task(task_context& context, bool leavi
 std::unique_ptr<bot_task> bot_brain::make_civil_right(task_context& context, std::string& note)
 {
 	const bot_character& character = context.session.character();
-	if (!wants_citizenship(character.level, character.location) || cityhall_of(context.home_town).empty()) return nullptr;
+	if (m_stays_traveller || !wants_citizenship(character.level, character.location) || cityhall_of(context.home_town).empty()) return nullptr;
 	const std::int64_t wait_s = m_knowledge.citizenship().retry_after_unix - unix_seconds();
 	if (wait_s > 0)
 	{

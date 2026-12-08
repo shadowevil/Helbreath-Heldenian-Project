@@ -13,9 +13,11 @@
 #include "bot_world_view.h"
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <random>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -98,6 +100,18 @@ public:
 
 	/// <summary>The character as the server last told it (bot_character.h).</summary>
 	const bot_character& character() const { return m_stats; }
+
+	/// <summary>Marks this session's bot as an exploit finder (HH-0757); set by the population at login.</summary>
+	void set_probe_role(bool finder) { m_probe_role = finder; }
+	/// <summary>Whether the game server admitted this session's connection with bots.allow_probes on (the bot handshake, HH-0757).</summary>
+	bool server_allows_probes() const { return m_game && m_game->probes_allowed(); }
+	/// <summary>The probe gate (probe_send_allowed): exploit.enabled, a finder, in the game, and the server allowed probes.</summary>
+	bool probes_allowed() const;
+	/// <summary>Sends one message as it is, for an exploit probe; false and nothing sent when probes_allowed() is false or the message is
+	/// empty or too long. The only raw send outside the session's own requests.</summary>
+	bool send_probe(std::span<const char> message);
+	/// <summary>Every game message the server sends goes to tap as well, after the session has read it (the probe runner's replies).</summary>
+	void set_probe_tap(std::function<void(std::span<const char>)> tap) { m_probe_tap = std::move(tap); }
 	/// <summary>The character's hit points as the server last told them (init data, character contents, steps, HP notifies).</summary>
 	int hp() const { return m_stats.hp; }
 	/// <summary>The character's level from PlayerCharacterContents and level-ups; 0 before it came.</summary>
@@ -299,6 +313,8 @@ private:
 
 	std::unique_ptr<net_link> m_login;
 	std::unique_ptr<net_link> m_game;
+	bool m_probe_role = false;                                  // an exploit finder (HH-0757)
+	std::function<void(std::span<const char>)> m_probe_tap;     // the probe runner's copy of each game message
 
 	state m_state = state::idle;
 	bot_time m_state_since_ms = 0;

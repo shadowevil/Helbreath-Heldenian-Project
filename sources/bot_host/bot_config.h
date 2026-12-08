@@ -1026,6 +1026,30 @@ struct report_settings
 	double balance_min_gold_per_hour = 2000.0;   // gold/h below this is never judged (0..10000000)
 };
 
+/// <summary>The exploit finders (HH-0757; d-174, d-198, d-199, bot_exploit.h): regular bots with a probe role on top, chosen
+/// deterministically from the population's accounts. Each ranged key has its range; a value outside it fails the load (d-167).</summary>
+/// <tags>bots.json, exploit finders, probes</tags>
+/// <remarks>No probe runs unless enabled is set here and the server's bot handshake says bots.allow_probes. With keep_online the finders
+/// log in first, never leave for the wave and are not counted by it: the wave's target less the finders holding a session is the regular
+/// bots' target (an offline finder's slot goes to a regular bot meanwhile), so the total stays within population.max. When enabled, the counts must fit the population's accounts (Aresden finders are odd-numbered,
+/// Elvine finders even-numbered, Travellers any).</remarks>
+struct exploit_settings
+{
+	bool enabled = false;                 // the whole layer; off on every environment (d-174)
+	int count_aresden = 16;               // finders per side (d-199) (0..1000 each)
+	int count_elvine = 16;
+	int count_traveller = 8;
+	bool keep_online = true;              // all finders always online, outside the wave (d-199)
+	int reply_timeout_ms = 3000;          // a probe the server leaves unanswered this long is refused by silence (100..60000)
+	int probe_interval_seconds = 30;      // the least time between two probes of one finder (5..3600)
+	int probes_per_minute = 20;           // probes started over all finders (1..600)
+	int max_kicks_per_hour = 3;           // per finder; past it the finder only plays until the hour has passed (0..100; 0 behaves as 1:
+	                                      // the first kick stops it for the hour, as a kick cannot be refused in advance)
+	int kick_backoff_seconds = 120;       // a finder kicked during a probe starts no probe for this long (10..3600)
+	bool stop_after_proof = true;         // a proven probe stops for the run, for every finder
+	std::vector<std::string> disabled_probes;   // probe ids that never run
+};
+
 /// <summary>The whole of bots.json.</summary>
 /// <tags>bots.json, config</tags>
 struct bot_config
@@ -1057,6 +1081,7 @@ struct bot_config
 	thought_settings thoughts;
 	perf_settings perf;
 	shared_settings shared;
+	exploit_settings exploit;
 };
 
 /// <summary>Reads bots.json from the config folder, writing it with defaults first when it does not exist.</summary>

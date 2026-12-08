@@ -162,6 +162,8 @@
     <ClCompile Include="bot_pvp.cpp" />
     <ClCompile Include="bot_pvp_check.cpp" />
     <ClCompile Include="bot_platform.cpp" />
+    <ClCompile Include="bot_exploit.cpp" />
+    <ClCompile Include="bot_exploit_check.cpp" />
     <ClCompile Include="bot_reports.cpp" />
     <ClCompile Include="bot_reports_check.cpp" />
     <ClCompile Include="bot_tasks_pvp.cpp" />
@@ -229,6 +231,7 @@
     <ClInclude Include="bot_survival.h" />
     <ClInclude Include="bot_pvp.h" />
     <ClInclude Include="bot_platform.h" />
+    <ClInclude Include="bot_exploit.h" />
     <ClInclude Include="bot_reports.h" />
     <ClInclude Include="bot_tasks_pvp.h" />
     <ClInclude Include="bot_planner.h" />

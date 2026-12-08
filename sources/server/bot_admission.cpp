@@ -69,6 +69,7 @@ namespace hb::server::bot_admission
 		std::vector<pending_peer> pending;
 		secret_key secret{};
 		std::uint16_t port = 0;
+		std::uint8_t challenge_flags = 0; // bot::challenge_flag bits every challenge carries (HH-0757)
 		std::random_device random;
 		hb::server::refusal_log_limiter refusal_log;
 	};
@@ -305,6 +306,7 @@ namespace hb::server::bot_admission
 		bot::PacketBotChallenge challenge{};
 		challenge.header.msg_id = bot::challenge_msg_id;
 		std::copy_n(entry.challenge.begin(), entry.challenge.size(), challenge.challenge);
+		challenge.flags = gate.challenge_flags;
 		entry.challenge_frame = hb::shared::net::encode_frame(reinterpret_cast<const char*>(&challenge), sizeof(challenge), 0);
 		entry.deadline = std::chrono::steady_clock::now() + handshake_timeout;
 		gate.pending.push_back(std::move(entry));
@@ -331,7 +333,7 @@ namespace hb::server::bot_admission
 
 		hb::shared::util::sha256_digest mac{};
 		std::copy_n(hello.mac, mac.size(), mac.begin());
-		if (!hb::shared::util::digests_equal(mac, bot::bot_hello_mac(gate.secret, peer.challenge, role)))
+		if (!hb::shared::util::digests_equal(mac, bot::bot_hello_mac(gate.secret, peer.challenge, role, gate.challenge_flags)))
 			return "wrong secret";
 		peer.role = role;
 		return {};
@@ -397,12 +399,13 @@ namespace hb::server::bot_admission
 		}
 	}
 
-	void start(bool enabled, int port)
+	void start(bool enabled, int port, bool allow_probes)
 	{
 		if (!enabled)
 			return;
 
 		auto gate = std::make_unique<gate_state>();
+		gate->challenge_flags = allow_probes ? bot::challenge_flag::allow_probes : 0;
 		const std::optional<secret_key> secret = load_or_create_secret(gate->random);
 		if (!secret)
 		{
@@ -425,6 +428,8 @@ namespace hb::server::bot_admission
 		gate->port = static_cast<std::uint16_t>(port);
 		s_gate = std::move(gate);
 		hb::logger::log("Bot port open on {}:{}", listen_ip, port);
+		if (allow_probes)
+			hb::logger::warn<hb::log_channel::security>("Bot port: bots.allow_probes is on; the bot host's exploit finders may probe this server");
 	}
 
 	void poll(CGame& game)
@@ -466,5 +471,10 @@ namespace hb::server::bot_admission
 	std::uint16_t listen_port()
 	{
 		return s_gate ? s_gate->port : 0;
+	}
+
+	bool probes_allowed()
+	{
+		return s_gate && (s_gate->challenge_flags & bot::challenge_flag::allow_probes) != 0;
 	}
 }

@@ -36,11 +36,12 @@ struct handshake_step
 	outcome result = outcome::failed;
 	std::vector<char> reply;   // a payload to frame and send, empty for none
 	std::string error;
+	bool probes_allowed = false;   // done: the server's challenge carried challenge_flag::allow_probes (HH-0757)
 };
 
 /// <summary>The bot side of one connection's handshake: the server sends PacketBotChallenge, the bot answers with PacketBotHello.</summary>
 /// <tags>handshake, challenge, hmac, network thread</tags>
-/// <remarks>Runs on the network thread between connect and the first application frame; it does no I/O itself. It fails closed: anything but one well-formed challenge ends the connection. The server sends no confirmation: after the hello the connection carries its role's normal protocol (HH-0651).</remarks>
+/// <remarks>Runs on the network thread between connect and the first application frame; it does no I/O itself. It fails closed: anything but one well-formed challenge ends the connection, a flag this version does not know included. The server sends no confirmation: after the hello the connection carries its role's normal protocol (HH-0651). The hello's MAC covers the challenge's flags, so the server admits the connection only when the bot host read the flags it sent (HH-0757).</remarks>
 class bot_handshake_client
 {
 public:

@@ -75,6 +75,14 @@ void check_login_batches(check_list& checks, const std::filesystem::path& config
 /// range fails the load (d-167).</summary>
 void check_backoff_config(check_list& checks, const std::filesystem::path& config_dir);
 
+/// <summary>HH-0757 phase 0's checks (bot_exploit_check.cpp): the handshake's probe flag (bound into the MAC, unknown flags and the old size
+/// fail closed), the probe gate, the finders' deterministic pick and its fall-through, and the runner with the no-op probe (gate, interval,
+/// silence, kicks, the board's rate, disabled probes, one deduped exploit:test report in a scratch folder under config_dir, stop after proof).</summary>
+void check_exploit(check_list& checks, const std::filesystem::path& config_dir);
+/// <summary>HH-0757's bots.json exploit keys: written with defaults, read when tuned, range-checked, counts checked against the population
+/// when the layer is on (d-167).</summary>
+void check_exploit_config(check_list& checks, const std::filesystem::path& config_dir);
+
 /// <summary>Loads the game data and checks it, the personalities, the build spends and the character parser on hand-built messages;
 /// one line per check. 0 when every check passed, 1 otherwise.</summary>
 /// <tags>brain, self test, brain check</tags>

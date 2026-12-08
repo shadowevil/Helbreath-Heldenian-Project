@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdlib>
 #include "game.h"
+#include "bot_admission.h"
 #include "client.h"
 #include "npc.h"
 #include "refusal_log.h"
@@ -19,6 +20,15 @@ using namespace hb::server::config;
 
 namespace hb::server::packet_guard
 {
+
+/// <summary>Adds a security line when a bot connection sends what only a probe sends (a short or unknown message) to a server whose bot
+/// port did not allow probes (HH-0757): the bot host should have refused to run the probe. Called inside the refusal's capped log branch.</summary>
+static void warn_unallowed_probe(const CClient& client, std::string_view kind)
+{
+	if (!client.m_is_bot_channel || hb::server::bot_admission::probes_allowed()) return;
+	hb::logger::warn<log_channel::security>("{} message from a bot connection without bots.allow_probes (a probe would look like this): IP={} player={}",
+		kind, client.m_ip_address, hb::server::escape_log_text(client.m_char_name));
+}
 
 bool within_view(const CClient& client, short x, short y)
 {
@@ -46,6 +56,7 @@ void refuse_short_packet(CGame& game, int client_h, const char* data, std::size_
 	{
 		hb::logger::warn<log_channel::security>("Packet refused (short): IP={} player={} msg_id=0x{:X} type=0x{:X} size={} expected={}",
 			client.m_ip_address, client.m_char_name, msg_id, msg_type, msg_size, expected);
+		warn_unallowed_probe(client, "Short");
 	}
 
 	if (client.m_action_state.record_violation(GameClock::GetTimeMS()))
@@ -87,6 +98,7 @@ void log_unknown_message(CGame& game, int client_h, std::uint32_t msg_id)
 	{
 		hb::logger::warn<log_channel::security>("Unknown message: 0x{:X} IP={} player={}", msg_id, client.m_ip_address,
 			hb::server::escape_log_text(client.m_char_name));
+		warn_unallowed_probe(client, "Unknown");
 	}
 }
 

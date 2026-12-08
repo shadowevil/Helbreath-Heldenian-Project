@@ -215,6 +215,8 @@ namespace hb::server::config
 				"Opens the bot host's port on 127.0.0.1 (and writes bots/bot_secret.key when missing)."),
 			integer_key("bots.port", 9909, 1, 65535, {}, restart,
 				"Port the bot host connects to, on 127.0.0.1 only; differs from the login and game ports."),
+			boolean_key("bots.allow_probes", false, restart,
+				"Lets the bot host's exploit finders probe this server (HH-0757): told to the bot host in the bot handshake, which runs no probe without it. Turn it on only on a server whose world may be broken."),
 
 			integer_key("perf.report_seconds", 60, 0, 86400, "s", live,
 				"Seconds between the performance log lines (tick, pass and split times, late ticks); 0 turns them off."),
@@ -435,6 +437,7 @@ namespace hb::server::config
 
 		cfg.bots.enabled = at("bots.enabled").get<bool>();
 		cfg.bots.port = number("bots.port");
+		cfg.bots.allow_probes = at("bots.allow_probes").get<bool>();
 
 		cfg.perf.report_seconds = number("perf.report_seconds");
 		cfg.perf.window_ticks = number("perf.window_ticks");

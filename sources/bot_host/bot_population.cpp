@@ -40,6 +40,20 @@ static std::string home_town_of(int number)
 	return number % 2 == 1 ? "aresden" : "elvine";
 }
 
+/// <summary>Tells the agent's session whether it is an exploit finder and points its message tap at the finder's runner, or clears both
+/// (HH-0757).</summary>
+static void attach_probes(bot_agent& agent)
+{
+	if (!agent.session) return;
+	agent.session->set_probe_role(agent.probes != nullptr);
+	if (!agent.probes)
+	{
+		agent.session->set_probe_tap({});
+		return;
+	}
+	agent.session->set_probe_tap([runner = agent.probes.get()](std::span<const char> message) { runner->observe(message); });
+}
+
 population_wave::population_wave(const population_settings& settings, std::mt19937 random)
 	: m_settings(settings)
 	, m_random(std::move(random))
@@ -117,6 +131,21 @@ bot_population::bot_population(const session_context& context, const std::filesy
 			context.knowledge_dir);
 		m_agents.push_back(std::move(agent));
 	}
+	const exploit_settings& exploit = context.config.exploit;
+	if (exploit.enabled)
+	{
+		m_probe_board.emplace(exploit);
+		m_finders = pick_finders(exploit, accounts.start, bots, context.config.brain.seed);
+		const auto assign = [this](const std::vector<int>& numbers, finder_role role)
+		{
+			for (const int number : numbers) assign_finder(agent_of(number), role);
+		};
+		assign(m_finders.aresden, finder_role::aresden);
+		assign(m_finders.elvine, finder_role::elvine);
+		assign(m_finders.traveller, finder_role::traveller);
+		hb::logger::log<hb::log_channel::sessions>("Exploit finders (HH-0757): {}; {}; probes start only where the server allows them", finder_split(),
+			exploit.keep_online ? "held online outside the wave" : "online with the wave");
+	}
 
 	const std::int64_t started_unix = unix_seconds();
 	const std::filesystem::path csv_file = log_dir / std::format("population_{}.csv", started_unix);
@@ -192,7 +221,17 @@ void bot_population::update()
 	const counts current = count();
 	const int target = m_draining ? 0 : m_wave->target(now - m_started_ms);
 	m_last_target = target;
-	schedule(now, target, current);
+	// Finders held online are outside the wave: the regular bots fill what is left of its target once the finders that are online (or
+	// logging in) are taken off; one backing off or retrying its login leaves its slot to a regular bot meanwhile (HH-0757, d-199)
+	if (m_probe_board)
+	{
+		const counts regular = count(true);
+		schedule(now, regular_target(target, current.online() - regular.online()), regular);
+	}
+	else
+	{
+		schedule(now, target, current);
+	}
 	if (reached(now, m_next_csv_ms))
 	{
 		write_csv_row(now, target, current);
@@ -353,6 +392,9 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 		hb::logger::log<hb::log_channel::sessions>("{}: a citizen of {}; home town {} -> {}", session.account(), side, agent.home_town, side);
 		agent.home_town = side;
 	}
+	if (agent.finder != finder_role::none && !agent.finder_checked && agent.brain->character_known()) check_finder(agent, session);
+	// A probe starts only outside a fight; one in flight is driven to its verdict either way
+	if (agent.probes && (!fighting || agent.probes->in_flight())) run_probes(agent, session, now);
 	if (agent.leave_at_ms && reached(now, *agent.leave_at_ms))
 	{
 		agent.leave_at_ms.reset();
@@ -472,6 +514,12 @@ void bot_population::on_session_end(bot_agent& agent, bot_time now)
 {
 	const bot_session& session = *agent.session;
 	m_deaths += session.deaths();
+	if (agent.probes && m_probe_board)
+	{
+		// A lost connection with a probe in flight is a kick; a logout's end leaves it inconclusive
+		if (session.current_state() == bot_session::state::failed) agent.probes->on_disconnect(session.account(), *m_probe_board, now);
+		else agent.probes->abandon(session.account(), *m_probe_board);
+	}
 	drop_task(agent, now);   // before the brain's logout save, so an open visit is in the file
 	try
 	{
@@ -585,12 +633,12 @@ void bot_population::clear_session(bot_agent& agent) noexcept
 	agent.task_failures = 0;
 }
 
-bot_population::counts bot_population::count() const
+bot_population::counts bot_population::count(bool held_out) const
 {
 	counts result;
 	for (const auto& agent : m_agents)
 	{
-		if (!agent->session || agent->session->finished()) continue;
+		if (!agent->session || agent->session->finished() || (held_out && held_online(*agent))) continue;
 		const auto state = agent->session->current_state();
 		if (state == bot_session::state::in_game || state == bot_session::state::logging_out)
 		{
@@ -607,14 +655,22 @@ bot_population::counts bot_population::count() const
 
 void bot_population::schedule(bot_time now, int target, const counts& current)
 {
-	if (!m_draining && current.active() < target && may_log_in(now))
+	// The agent out of the game the longest that may log in now; held_only: among the finders held online
+	const auto earliest = [this, now](bool held_only)
 	{
-		bot_agent* next = nullptr;
+		bot_agent* found = nullptr;
 		for (auto& agent : m_agents)
 		{
-			if (agent->session || !reached(now, agent->available_at_ms)) continue;
-			if (!next || agent->available_at_ms < next->available_at_ms) next = agent.get();
+			if ((held_only && !held_online(*agent)) || agent->session || !reached(now, agent->available_at_ms)) continue;
+			if (!found || agent->available_at_ms < found->available_at_ms) found = agent.get();
 		}
+		return found;
+	};
+	// A finder held online logs in first, whatever the target (HH-0757, d-199: always online); still at the login pace
+	bot_agent* const held = earliest(true);
+	if (!m_draining && (held || current.active() < target) && may_log_in(now))
+	{
+		bot_agent* const next = held ? held : earliest(false);
 		if (next)
 		{
 			try
@@ -672,6 +728,10 @@ void bot_population::log_in(bot_agent& agent, bot_time now)
 	keep_thought(thought_kind::plan, account, std::format("logs in (session {}, home town {})", agent.brain->knowledge().sessions(),
 		agent.home_town));
 	agent.session = std::make_unique<bot_session>(m_context, agent.number, agent.brain->build());
+	agent.finder_checked = false;
+	// A probe left in flight by a session that ended without on_session_end (the fault paths) does not carry into this one
+	if (agent.probes && m_probe_board) agent.probes->abandon(account, *m_probe_board);
+	attach_probes(agent);
 	agent.session->start();
 	const population_settings& wave = m_context.config.population;
 	if (wave.login_batch_size > 0)
@@ -692,7 +752,10 @@ void bot_population::choose_leaver(bot_time now)
 	std::vector<bot_agent*> candidates;
 	for (auto& agent : m_agents)
 	{
-		if (agent->session && !agent->leaving && agent->session->current_state() == bot_session::state::in_game) candidates.push_back(agent.get());
+		if (agent->session && !agent->leaving && !held_online(*agent) && agent->session->current_state() == bot_session::state::in_game)
+		{
+			candidates.push_back(agent.get());
+		}
 	}
 	if (candidates.empty()) return;
 	const std::size_t pool = std::min<std::size_t>(candidates.size(), leaver_pool);
@@ -703,6 +766,76 @@ void bot_population::choose_leaver(bot_time now)
 	chosen->leaving = true;
 	hb::logger::log<hb::log_channel::sessions>("{}: chosen to leave (target {}); finishing its {} task first", chosen->session->account(),
 		m_last_target, chosen->task ? chosen->task->name() : "next");
+}
+
+bot_agent& bot_population::agent_of(int number)
+{
+	return *m_agents[static_cast<std::size_t>(number - m_context.config.accounts.start)];
+}
+
+bool bot_population::held_online(const bot_agent& agent) const
+{
+	return agent.finder != finder_role::none && m_context.config.exploit.keep_online;
+}
+
+void bot_population::assign_finder(bot_agent& agent, finder_role role)
+{
+	agent.finder = role;
+	agent.brain->set_stays_traveller(role == finder_role::traveller);
+	agent.probes = role == finder_role::none ? nullptr : std::make_unique<probe_runner>(m_context.config.exploit, make_live_probes());
+	attach_probes(agent);
+}
+
+void bot_population::check_finder(bot_agent& agent, const bot_session& session)
+{
+	agent.finder_checked = true;
+	const std::string side = session.character().side();
+	if (finder_role_fits(agent.finder, side)) return;
+
+	const finder_role role = agent.finder;
+	if (agent.probes && m_probe_board) agent.probes->abandon(session.account(), *m_probe_board);
+	assign_finder(agent, finder_role::none);
+	agent.finder_rejected = true;
+	const int next = next_finder(m_finders.order, role, [this](int number)
+	{
+		const bot_agent& candidate = agent_of(number);
+		return candidate.finder == finder_role::none && !candidate.finder_rejected;
+	});
+	if (next != 0) assign_finder(agent_of(next), role);
+	hb::logger::log<hb::log_channel::sessions>("{}: a {} character cannot be a {} finder; {}; finders now {}", session.account(), side,
+		finder_role_name(role), next != 0 ? std::format("{} takes the role", bot_account_name(m_context.config.accounts, next)) : "no account is left "
+		"to take the role", finder_split());
+}
+
+void bot_population::run_probes(bot_agent& agent, bot_session& session, bot_time now)
+{
+	if (!m_probe_board) return;
+	if (!session.server_allows_probes())
+	{
+		if (!m_probe_gate_logged)
+		{
+			m_probe_gate_logged = true;
+			hb::logger::error<hb::log_channel::sessions>("Exploit finders: the server's bot handshake did not allow probes (bots.allow_probes is "
+				"off there); no probe runs and the finders play as regular bots (first seen on {})", session.account());
+		}
+		return;
+	}
+	session_probe_link link(session);
+	agent.probes->update(link, *m_probe_board, now);
+}
+
+std::string bot_population::finder_split() const
+{
+	int aresden = 0;
+	int elvine = 0;
+	int traveller = 0;
+	for (const auto& agent : m_agents)
+	{
+		aresden += agent->finder == finder_role::aresden ? 1 : 0;
+		elvine += agent->finder == finder_role::elvine ? 1 : 0;
+		traveller += agent->finder == finder_role::traveller ? 1 : 0;
+	}
+	return std::format("{} aresden, {} elvine, {} traveller", aresden, elvine, traveller);
 }
 
 void bot_population::drain(const std::string& why)

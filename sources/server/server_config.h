@@ -216,6 +216,7 @@ namespace hb::server::config
 		{
 			bool enabled = false;
 			int port = 0;
+			bool allow_probes = false; // HH-0757: exploit probes may run here; sent in the bot handshake
 		} bots;
 
 		/// <summary>The performance log lines (HH-0716, server_perf.h).</summary>

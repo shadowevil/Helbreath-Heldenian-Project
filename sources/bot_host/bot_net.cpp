@@ -191,14 +191,15 @@ private:
 		read_header();
 	}
 
-	/// <summary>The connection may carry normal traffic: queues connected and sends what waited.</summary>
-	void admit()
+	/// <summary>The connection may carry normal traffic: queues connected (with the server's probe flag) and sends what waited.</summary>
+	void admit(bool probes_allowed = false)
 	{
 		m_admitted = true;
 		m_timer.cancel();
 		net_event event;
 		event.type = net_event::kind::connected;
 		event.generation = m_generation;
+		event.probes_allowed = probes_allowed;
 		m_queue->push_event(std::move(event));
 		if (m_in_flight.empty()) write_next();
 	}
@@ -218,7 +219,7 @@ private:
 			m_handshake_writes.push_back(hb::shared::net::encode_frame(step.reply.data(), step.reply.size(), key));
 			if (m_in_flight.empty()) write_next();
 		}
-		if (step.result == handshake_step::outcome::done) admit();
+		if (step.result == handshake_step::outcome::done) admit(step.probes_allowed);
 	}
 
 	void read_header()
@@ -418,6 +419,7 @@ void net_link::open(const std::string& addr, int port, std::unique_ptr<bot_hands
 	discard_queued();
 	m_open = true;
 	m_connected = false;
+	m_probes_allowed = false;
 	++m_generation;
 	m_service.post_open(m_id, m_queue, m_generation, addr, port, std::move(handshake));
 }
@@ -477,7 +479,11 @@ bool net_link::pop(net_event& out)
 	}
 	if (resume) m_service.post_resume(std::move(resume));
 
-	if (found && out.type == net_event::kind::connected) m_connected = true;
+	if (found && out.type == net_event::kind::connected)
+	{
+		m_connected = true;
+		m_probes_allowed = out.probes_allowed;
+	}
 	if (found && out.type == net_event::kind::closed)
 	{
 		// The network thread has closed the socket already; this only frees its slot

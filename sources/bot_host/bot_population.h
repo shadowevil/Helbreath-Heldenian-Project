@@ -5,6 +5,7 @@
 
 #include "bot_brain.h"
 #include "bot_config.h"
+#include "bot_exploit.h"
 #include "bot_reports.h"
 #include "bot_session.h"
 #include "bot_shared.h"
@@ -84,6 +85,10 @@ struct bot_agent
 	int task_failures = 0;                     // failed tasks in a row, this session
 	std::optional<std::chrono::steady_clock::time_point> last_update_at;     // this session's previous in-game update (HH-0716 update gap)
 	std::optional<std::chrono::steady_clock::time_point> last_decision_at;   // this session's previous decision (HH-0716 decision gap)
+	finder_role finder = finder_role::none;    // an exploit finder's role (HH-0757); none for a regular bot
+	bool finder_rejected = false;              // its character did not fit a role it held: never a finder again this run
+	bool finder_checked = false;               // this session's character was checked against its role
+	std::unique_ptr<probe_runner> probes;      // a finder's probes, for the run
 };
 
 /// <summary>Runs every bot of the population on the main thread, one update() per tick.</summary>
@@ -175,8 +180,23 @@ private:
 	void on_session_end(bot_agent& agent, bot_time now);
 	/// <summary>Counts the failure, sets the back-off, and sends the bot home after max_task_failures in a row.</summary>
 	void on_task_failed(bot_agent& agent, bot_time now);
-	counts count() const;
+	/// <summary>The online bots; held_out skips the finders the wave does not count (exploit.keep_online).</summary>
+	counts count(bool held_out = false) const;
 	void schedule(bot_time now, int target, const counts& now_counts);
+	/// <summary>The agent of account number (one of the population's: accounts.start onward).</summary>
+	bot_agent& agent_of(int number);
+	/// <summary>Whether the agent is a finder held online outside the wave (exploit.enabled and keep_online, HH-0757).</summary>
+	bool held_online(const bot_agent& agent) const;
+	/// <summary>Gives the agent a finder role (and its runner), or takes it away with none.</summary>
+	void assign_finder(bot_agent& agent, finder_role role);
+	/// <summary>Once per session, when the character is known: a finder whose side does not fit its role loses it for the run and the next
+	/// account in the pick's order takes it (finder_role_fits, next_finder); the new split is logged.</summary>
+	void check_finder(bot_agent& agent, const bot_session& session);
+	/// <summary>A finder's probe tick (HH-0757): nothing unless the session's gate is open; an error line once per run when the server did not
+	/// allow probes.</summary>
+	void run_probes(bot_agent& agent, bot_session& session, bot_time now);
+	/// <summary>The finders by role, for the log.</summary>
+	std::string finder_split() const;
 	bool may_log_in(bot_time now);
 	void log_in(bot_agent& agent, bot_time now);
 	void choose_leaver(bot_time now);
@@ -190,6 +210,9 @@ private:
 	std::optional<population_wave> m_wave;     // set in the constructor, once its engine is seeded
 	std::unique_ptr<shared_store> m_shared;    // before the agents, so it outlives the brains that will point at it (HH-0699)
 	std::vector<std::unique_ptr<bot_agent>> m_agents;
+	finder_pick m_finders;                     // the exploit finders' pick (HH-0757); empty when exploit.enabled is off
+	std::optional<probe_board> m_probe_board;  // shared by every finder's runner; set when exploit.enabled is on
+	bool m_probe_gate_logged = false;          // the run's one "the server did not allow probes" line was written
 	invite_board m_invites;                    // party invites by target, shared by every bot (HH-0670)
 	std::mt19937 m_random;
 	std::deque<bot_time> m_login_times;        // logins of the last minute

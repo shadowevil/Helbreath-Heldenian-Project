@@ -85,6 +85,12 @@ public:
 	void update(const bot_session& session, bot_time now);
 	/// <summary>When the session ended (logged out or failed): logs the character and writes the brain file.</summary>
 	void on_logout(const bot_session& session, bot_time now);
+	/// <summary>Whether this session's character is known yet (its first update after the init data).</summary>
+	bool character_known() const { return m_character_known; }
+
+	/// <summary>A Traveller exploit finder (HH-0757) stays a traveller: it never asks a city hall for citizenship.</summary>
+	void set_stays_traveller(bool stays) { m_stays_traveller = stays; }
+	bool stays_traveller() const { return m_stays_traveller; }
 
 	/// <summary>The next task, logged as a decision: a rest first when hurt (before a logout also when poisoned, once a leave), then logout
 	/// when leaving, else a hunt (or now and then a wander).</summary>
@@ -347,6 +353,7 @@ private:
 	std::filesystem::path m_knowledge_dir;
 	bot_knowledge m_knowledge;
 	bool m_character_known = false;
+	bool m_stays_traveller = false;   // a Traveller exploit finder (HH-0757)
 	std::optional<bot_time> m_play_mark_ms;     // play time is added to the knowledge up to here
 	bot_time m_next_save_ms = 0;
 	std::optional<std::uint64_t> m_start_exp;

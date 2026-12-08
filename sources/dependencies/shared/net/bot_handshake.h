@@ -17,6 +17,9 @@
 namespace hb::shared::net::bot
 {
 	/// <summary>The version of this handshake and of the bot channel's rules; the server refuses any other.</summary>
+	/// <remarks>HH-0757 changed the challenge (its flags byte, bound into the hello's MAC) and needs this moved to 2; the bump waits for the
+	/// user's decision. Builds of either side from before HH-0757 still fail closed against later ones: the challenge's size and the MAC
+	/// differ.</remarks>
 	inline constexpr std::uint16_t bot_protocol_version = 1;
 
 	/// <summary>Bytes of the server's random challenge.</summary>
@@ -66,18 +69,31 @@ namespace hb::shared::net::bot
 		return name.starts_with(account_prefix);
 	}
 
+	/// <summary>The challenge's flags byte: what the server lets the bot host do on this connection (HH-0757).</summary>
+	namespace challenge_flag
+	{
+		enum : std::uint8_t
+		{
+			allow_probes = 0x01, // the server's bots.allow_probes: exploit probes may run against it
+		};
+	}
+
+	/// <summary>Every flag this version defines; a challenge with any other bit set is refused.</summary>
+	inline constexpr std::uint8_t known_challenge_flags = challenge_flag::allow_probes;
+
 	HB_PACK_BEGIN
-	/// <summary>The server's first frame on the bot port: a fresh random challenge (msg_type 0).</summary>
+	/// <summary>The server's first frame on the bot port: a fresh random challenge and the server's flags (msg_type 0).</summary>
 	struct HB_PACKED PacketBotChallenge
 	{
 		hb::net::PacketHeader header; // msg_id challenge_msg_id
 		std::uint8_t challenge[challenge_bytes];
+		std::uint8_t flags; // challenge_flag bits; covered by the hello's MAC
 	};
 	HB_PACK_END
-	static_assert(sizeof(PacketBotChallenge) == 22);
+	static_assert(sizeof(PacketBotChallenge) == 23);
 
 	HB_PACK_BEGIN
-	/// <summary>The peer's first frame on the bot port (msg_type 0); mac is bot_hello_mac of the challenge and role.</summary>
+	/// <summary>The peer's first frame on the bot port (msg_type 0); mac is bot_hello_mac of the challenge, role and flags.</summary>
 	struct HB_PACKED PacketBotHello
 	{
 		hb::net::PacketHeader header; // msg_id hello_msg_id
@@ -88,14 +104,17 @@ namespace hb::shared::net::bot
 	HB_PACK_END
 	static_assert(sizeof(PacketBotHello) == 41);
 
-	/// <summary>HMAC-SHA256 keyed by the secret over the 17 bytes challenge || role.</summary>
+	/// <summary>HMAC-SHA256 keyed by the secret over the 18 bytes challenge || role || flags.</summary>
 	/// <tags>bot host, handshake, hmac</tags>
+	/// <remarks>The flags are the challenge's as the bot host read them, so a server that checks the hello knows the bot host saw its
+	/// flags unchanged (HH-0757).</remarks>
 	[[nodiscard]] inline hb::shared::util::sha256_digest bot_hello_mac(std::span<const std::uint8_t> secret,
-		std::span<const std::uint8_t, challenge_bytes> challenge, std::uint8_t role_byte)
+		std::span<const std::uint8_t, challenge_bytes> challenge, std::uint8_t role_byte, std::uint8_t flags)
 	{
-		std::array<std::uint8_t, challenge_bytes + 1> message{};
+		std::array<std::uint8_t, challenge_bytes + 2> message{};
 		std::copy(challenge.begin(), challenge.end(), message.begin());
-		message.back() = role_byte;
+		message[challenge_bytes] = role_byte;
+		message[challenge_bytes + 1] = flags;
 		return hb::shared::util::hmac_sha256(secret, message);
 	}
 }
