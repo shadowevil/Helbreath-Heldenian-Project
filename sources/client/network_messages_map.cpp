@@ -443,9 +443,11 @@ namespace NetworkMessageHandlers {
 		game->get_dialog_box_manager().get_dialog_box(DialogBoxId::WarningBattleArea)->m_x = 150;
 		game->get_dialog_box_manager().get_dialog_box(DialogBoxId::WarningBattleArea)->m_y = 130;
 
-		if ((game->m_cur_location.starts_with("middleland"))
-			|| (game->m_cur_location.starts_with("dglv2"))
-			|| (game->m_cur_location.starts_with("middled1n")))
+		// A spectating GM cannot be attacked, so the warning would only cover the stream (HH-0775)
+		if (!hb::client::spectate::is_active()
+			&& ((game->m_cur_location.starts_with("middleland"))
+				|| (game->m_cur_location.starts_with("dglv2"))
+				|| (game->m_cur_location.starts_with("middled1n"))))
 			game->get_dialog_box_manager().enable_dialog_box(DialogBoxId::WarningBattleArea, 0, 0, 0);
 
 		game->m_is_server_changing = false;

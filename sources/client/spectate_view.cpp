@@ -266,6 +266,7 @@ namespace hb::client::spectate
 		stop_controls(game);
 		forget_watched_state(game);
 		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::OnlineList);
+		game->get_dialog_box_manager().disable_dialog_box(DialogBoxId::WarningBattleArea);
 		keep_bar(game);
 		event_list_manager::get().add_event(hb::client::tr("notice.spectate.watching", {{"name", state.player.name}}), 10);
 	}
