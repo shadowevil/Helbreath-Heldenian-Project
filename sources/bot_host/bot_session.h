@@ -255,6 +255,8 @@ public:
 	/// <summary>The server's base stat value (ServerConfigUpdate at login); 10, the server's default, before it came.</summary>
 	int base_stat() const { return m_have_stat_rules ? m_base_stat : default_base_stat; }
 	static constexpr int default_base_stat = 10;
+	/// <summary>The server's creation stat points (ServerConfigUpdate at login); nullopt before it came.</summary>
+	std::optional<int> creation_points() const { return m_have_stat_rules ? std::optional<int>(m_creation_points) : std::nullopt; }
 
 private:
 	enum class login_request : std::uint8_t

@@ -385,7 +385,9 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 	agent.brain->update(session, now);
 	perf().note_brain_update(std::chrono::steady_clock::now() - brain_start);
 	const bool fighting = agent.task && agent.task->busy_fighting();
-	agent.brain->update_stats(session, fighting, now);
+	// No stat request goes out while a probe is in flight (HH-0777): its answer would land in a stats probe's read-back, and the probe's
+	// SettingFailed would read as the brain's own refusal
+	if (stat_spending_allowed(agent.probes && agent.probes->in_flight())) agent.brain->update_stats(session, fighting, now);
 	agent.brain->update_survival(session, fighting, now);
 	agent.brain->update_loadout(session, fighting, now);
 	agent.brain->update_hazards(session, now);
@@ -400,12 +402,18 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 	// A probe starts only outside a fight; one in flight is driven to its verdict either way
 	if (agent.probes)
 	{
-		// One starts only while the bot stands still (no walk under way), so its tile holds for the read-back (HH-0761)
-		// nor while its task waits on an answer (an errand's sale already on the wire would land in the probe's window)
+		// One starts only while the bot stands still (no walk under way), so its tile holds for the read-back (HH-0761), nor while its task
+		// waits on an answer (an errand's sale already on the wire would land in the probe's window) or a stat request is out (HH-0777)
 		const bool walking = session.navigation().status() == task_status::running;
 		const bool awaiting = agent.task && agent.task->awaiting_reply();
-		if (agent.probes->in_flight() || (!fighting && !walking && !awaiting)) run_probes(agent, session, now);
-		else agent.probes->settle(now);
+		if (agent.probes->in_flight() || probe_may_start(fighting, walking, awaiting, agent.brain->stat_request_out()))
+		{
+			run_probes(agent, session, now);
+		}
+		else
+		{
+			agent.probes->settle(now);
+		}
 		// A persistent proof is confirmed by a relog: the finder leaves the proper way, and is back first as it is held online
 		if (agent.probes->wants_relog() && !agent.leaving)
 		{

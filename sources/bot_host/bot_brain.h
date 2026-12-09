@@ -92,6 +92,8 @@ public:
 	/// <summary>A Traveller exploit finder (HH-0757) stays a traveller: it never asks a city hall for citizenship.</summary>
 	void set_stays_traveller(bool stays) { m_stays_traveller = stays; }
 	bool stays_traveller() const { return m_stays_traveller; }
+	/// <summary>Whether a LevelUpSettings it sent still waits for its answer (an exploit probe starts none meanwhile, HH-0777).</summary>
+	bool stat_request_out() const { return m_stat_request.has_value(); }
 
 	/// <summary>The next task, logged as a decision: a rest first when hurt (before a logout also when poisoned, once a leave), then logout
 	/// when leaving, else a hunt (or now and then a wander).</summary>

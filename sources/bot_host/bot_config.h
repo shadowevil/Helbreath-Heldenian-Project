@@ -1238,6 +1238,14 @@ struct exploit_settings
 	int purchase_item_id = 91;            // what the amount probes ask the shop for: an item the shop keeper stocks (health potion)
 	int unstocked_item_id = 1;            // what shop.unstocked_buy asks the shop keeper for: an item only the blacksmith stocks (dagger)
 	int shop_keeper_config = 56;          // the shop keeper's npc config (shop 1: potions, food, scrolls)
+	// The P1c probes (HH-0777)
+	int packet_probes_per_minute = 6;     // tampered-message probes (packet.*) started over all finders (0..120; 0: none run)
+	int oob_requests_per_run = 2;         // item requests packet.index_oob tries in one run, four indices each (1..2: at most 8 sends);
+	                                      // the next run takes the next requests
+	int dye_first_id = 360;               // packet.dest_item needs a dye in the bag: item ids dye_first_id..dye_last_id (1..30000;
+	int dye_last_id = 375;                // first at most last; 360..375 the plain dyes)
+	int levelup_stat_gain = 3;            // stat points per level (the server's character.levelup_stat_gain, never sent to clients): a
+	                                      // majestic reduction is a multiple of it (1..100). The base stat comes from ServerConfigUpdate
 };
 
 /// <summary>The whole of bots.json.</summary>

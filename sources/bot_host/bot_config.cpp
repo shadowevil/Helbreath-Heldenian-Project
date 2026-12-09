@@ -866,6 +866,11 @@ static void for_each_exploit_key(settings_type& s, visitor&& visit)
 	visit("purchase_item_id", s.purchase_item_id, 1, 30000);
 	visit("unstocked_item_id", s.unstocked_item_id, 1, 30000);
 	visit("shop_keeper_config", s.shop_keeper_config, 1, 30000);
+	visit("packet_probes_per_minute", s.packet_probes_per_minute, 0, 120);
+	visit("oob_requests_per_run", s.oob_requests_per_run, 1, 2);
+	visit("dye_first_id", s.dye_first_id, 1, 30000);
+	visit("dye_last_id", s.dye_last_id, 1, 30000);
+	visit("levelup_stat_gain", s.levelup_stat_gain, 1, 100);
 }
 
 /// <summary>The shared-learning keys with their ranges (d-167, HH-0699), in one place for writing, reading and checking. dir, a path, is
@@ -1519,6 +1524,10 @@ static bot_config from_json(const ordered_json& root)
 	{
 		// items.amount_sell sends up to 10 messages, each followed by settle_ms and a tick or two: it must finish inside probe_max_ms
 		bad += std::format("{}exploit.settle_ms times 10 is not under probe_max_ms", bad.empty() ? "" : "; ");
+	}
+	if (config.exploit.dye_first_id > config.exploit.dye_last_id)
+	{
+		bad += std::format("{}exploit.dye_first_id is above dye_last_id", bad.empty() ? "" : "; ");
 	}
 	if (config.exploit.enabled)
 	{
