@@ -689,6 +689,17 @@ bool map_admits_level(const world_data& world, std::string_view map, int level, 
 /// <tags>planner, danger</tags>
 bool is_dangerous(const npc_info& npc, int level, int max_hp);
 
+/// <summary>What made a danger_zone (HH-0773 route dangers): a spawn area, where a kind killed the bot, where a monster was seen.</summary>
+namespace zone_kind
+{
+	enum type
+	{
+		spawn,
+		death,
+		sighting,
+	};
+}
+
 /// <summary>An area to keep out of: a spawn area of a monster too strong for the bot, grown by danger_margin tiles.</summary>
 /// <tags>planner, danger</tags>
 struct danger_zone
@@ -699,6 +710,7 @@ struct danger_zone
 	int x1 = 0;   // inclusive
 	int y1 = 0;
 	int npc_config_id = 0;
+	zone_kind::type kind = zone_kind::spawn;
 	bool contains(std::string_view on_map, tile_pos tile) const { return on_map == map && tile.x >= x0 && tile.y >= y0 && tile.x <= x1 && tile.y <= y1; }
 	/// <summary>Whether a width x height rectangle at (x, y) on a map overlaps the zone.</summary>
 	bool overlaps(std::string_view on_map, int x, int y, int width, int height) const

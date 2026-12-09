@@ -107,6 +107,7 @@ struct route_shun_rules
 	double max_stretch = 1.8;         // a way round longer than the shortest way x this ...
 	int slack_tiles = 20;             // ... plus this many tiles is not taken
 	bot_time fail_memory_ms = 60000;  // a goal with no way round is walked plain this long, the areas unchanged, without searching again
+	bool drop_tiers = true;           // with no way round them all, round them without the sightings, then the spawn areas alone
 };
 
 /// <summary>What plan_round made of a path (HH-0773).</summary>
@@ -115,6 +116,8 @@ struct route_round
 	bool crossed = false;                          // the path enters a zone that holds neither start nor a goal
 	std::optional<std::vector<tile_pos>> steps;    // the way round those zones; nullopt: none within the rules (walk plain)
 	std::vector<danger_zone> zones;                // the zones it rounds (zones_to_round)
+	int tier = 0;                                  // plan_round_tiers: 0 every zone, 1 sightings dropped, 2 spawn areas alone
+	int searches = 0;                              // the searches round them it ran
 };
 
 /// <summary>The longest way round a walk takes when its shortest way is plain_steps long (x max_stretch + slack_tiles), and the search cap
@@ -135,6 +138,25 @@ std::vector<danger_zone> zones_to_round(const std::vector<danger_zone>& zones, s
 /// <tags>navigation, danger, route</tags>
 route_round plan_round(path_finder& finder, const map_grid& grid, std::string_view map, tile_pos start, std::span<const tile_pos> goals,
 	const tile_filter& blocked, const std::vector<danger_zone>& zones, const std::vector<tile_pos>& plain, const route_shun_rules& rules);
+
+/// <summary>HH-0773 (live 04:53-05:18: sightings and death squares walled walks in, and they crossed 2ndmiddle's middle plain): plan_round
+/// round every zone; with no way round them within the rules and drop_tiers, round them again without the sightings (zone_kind::sighting),
+/// then the spawn areas alone (deaths dropped too), each tier only when it drops a zone. first_tier starts there (a tier a walk to the same
+/// goal found lately). The first tier that rounds decides; crossed with no steps when none rounds (a tier whose zones plain no longer
+/// enters included: walk plain).</summary>
+/// <tags>navigation, danger, route</tags>
+route_round plan_round_tiers(path_finder& finder, const map_grid& grid, std::string_view map, tile_pos start, std::span<const tile_pos> goals,
+	const tile_filter& blocked, const std::vector<danger_zone>& zones, const std::vector<tile_pos>& plain, const route_shun_rules& rules,
+	bool drop_tiers, int first_tier = 0);
+
+/// <summary>The tier a walk starts plan_round_tiers at from the tier a walk to the same goal rounded at lately: never past 1, so the deaths
+/// are tried again once the sightings that walled them in are gone (at most one search more than the tier remembered).</summary>
+/// <tags>navigation, danger, route</tags>
+int start_tier_for(int remembered);
+
+/// <summary>Whether plan_round_tiers drops zone at tier: a sighting from tier 1, a death from tier 2; a spawn area never.</summary>
+/// <tags>navigation, danger, route</tags>
+bool dropped_in_tier(const danger_zone& zone, int tier);
 
 class spot_catalogue;
 
@@ -450,14 +472,16 @@ private:
 	std::vector<danger_zone> m_round_zones;   // the zones this task rounds, worked out for m_round_version ...
 	std::optional<std::uint32_t> m_round_version;   // ... (nullopt: not yet this task)
 	bool m_path_rounded = false;          // m_path goes round m_round_zones: a replan searches round them alone while they stand
+	int m_round_tier = 0;                 // the plan_round_tiers tier this task's zones came from: the kinds it dropped stay dropped
 	struct round_failure
 	{
 		std::string map;
 		tile_pos goal;
 		std::uint32_t version = 0;
 		bot_time until_ms = 0;
+		int tier = -1;   // -1 no way round (walk plain); else the plan_round_tiers tier that rounded
 	};
-	std::vector<round_failure> m_round_failures;   // goals with no way round, walked plain without a search till until_ms
+	std::vector<round_failure> m_round_failures;   // goals with no way round (walked plain) or a tier that rounded, till until_ms
 	std::size_t m_round_searches = 0;
 	bool m_failed_by_hazard = false;      // failed_by_hazard(); cleared with each task
 	bool m_fail_without_first_step = false;   // fail_without_first_step(); cleared with each task

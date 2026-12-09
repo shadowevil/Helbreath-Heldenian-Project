@@ -6310,6 +6310,124 @@ static void check_route_dangers(check_list& checks, const game_data& data, const
 		std::format("band crossed {} steps {}, inside crossed {}, tight crossed {} steps {}", blocked_round.crossed, blocked_round.steps.has_value(),
 			inside.crossed, too_long.crossed, too_long.steps.has_value()));
 
+	// Live replays (04:53 bot-000332, 05:18 bot-000006): their walks found no way round; static zones alone, and what stops them
+	{
+		struct live_walk
+		{
+			std::string_view map;
+			int level = 0;
+			int max_hp = 0;
+			bool mage = false;
+			tile_pos from;
+			tile_pos to;
+		};
+		std::string replay;
+		for (const live_walk& walk : {live_walk{"2ndmiddle", 25, 166, false, {137, 104}, {133, 205}}, live_walk{"elvined1", 42, 175, true, {40, 66}, {38, 134}}})
+		{
+			const map_grid* walk_grid = maps.get(std::string(walk.map));
+			if (!walk_grid) continue;
+			travel_input walker = sweep_input(data, config, "aresden", walk.level, walk.mage);
+			walker.me.max_hp = walker.me.hp = walk.max_hp;
+			const auto walker_refuses = [&](int config_id)
+			{
+				const npc_info* npc = data.npc(config_id);
+				return npc && refuses_fight(*npc, nullptr, walker.me);
+			};
+			const std::vector<danger_zone> zones = route_danger_zones(travel, data, walk.map, walk.level, walker_refuses, nullptr, 0.0, {});
+			const std::vector<tile_pos> walk_goals{walk.to};
+			const auto walk_plain = finder.find(*walk_grid, walk.from, walk_goals, none);
+			if (!walk_plain) continue;
+			route_shun_rules open_rules = rules;
+			open_rules.expansions = 400000;
+			open_rules.max_stretch = 10.0;
+			const route_round live = plan_round(finder, *walk_grid, walk.map, walk.from, walk_goals, none, zones, *walk_plain, rules);
+			const route_round open = plan_round(finder, *walk_grid, walk.map, walk.from, walk_goals, none, zones, *walk_plain, open_rules);
+			std::string kinds;
+			for (const danger_zone& zone : zones) kinds += std::format(" {}@{},{}-{},{}", zone.npc_config_id, zone.x0, zone.y0, zone.x1, zone.y1);
+			replay += std::format(" {} L{} {} HP: {} zones [{}], plain {} steps, crossed {}, round {}, unbounded round {};", walk.map, walk.level,
+				walk.max_hp, zones.size(), kinds, walk_plain->size(), live.crossed, live.steps ? std::format("{} steps", live.steps->size()) : "none",
+				open.steps ? std::format("{} steps", open.steps->size()) : "none");
+		}
+		hb::logger::log("brain-check NOTE route dangers (HH-0773): live replays, static zones only:{}", replay);
+	}
+
+	// The tiers (live: bot-000332's walk (137,104) to (133,205) went plain with "no way round"; its static zones alone round in 129 steps): a
+	// ring of sightings round the start, then a ring of deaths, walls it in; the walk drops them in turn and still rounds the middle
+	{
+		const tile_pos from{137, 104};
+		const tile_pos to{133, 205};
+		travel_input walker = sweep_input(data, config, "aresden", 25, false);
+		walker.me.max_hp = walker.me.hp = 166;
+		const auto walker_refuses = [&](int config_id)
+		{
+			const npc_info* npc = data.npc(config_id);
+			return npc && refuses_fight(*npc, nullptr, walker.me);
+		};
+		std::vector<tile_pos> ring;
+		for (int dy = -1; dy <= 1; ++dy)
+		{
+			for (int dx = -1; dx <= 1; ++dx)
+			{
+				if (dx != 0 || dy != 0) ring.push_back({from.x + dx * 13, from.y + dy * 13});
+			}
+		}
+		std::vector<death_record> ring_deaths;
+		for (const tile_pos tile : ring) ring_deaths.push_back({"2ndmiddle", tile.x, tile.y, "npc.helhound.name", 25, 100.0, 14, 0});
+		const std::vector<danger_zone> statics = route_danger_zones(travel, data, "2ndmiddle", 25, walker_refuses, nullptr, 0.0, {});
+		const std::vector<danger_zone> seen = route_danger_zones(travel, data, "2ndmiddle", 25, walker_refuses, nullptr, 0.0, ring);
+		const std::vector<danger_zone> died = route_danger_zones(travel, data, "2ndmiddle", 25, walker_refuses, &ring_deaths, 200.0, {});
+		const std::vector<tile_pos> to_goal{to};
+		const auto walk_plain = finder.find(*grid, from, to_goal, none);
+		if (walk_plain)
+		{
+			const route_round by_sight = plan_round_tiers(finder, *grid, "2ndmiddle", from, to_goal, none, seen, *walk_plain, rules, true);
+			const route_round by_death = plan_round_tiers(finder, *grid, "2ndmiddle", from, to_goal, none, died, *walk_plain, rules, true);
+			const route_round no_tiers = plan_round_tiers(finder, *grid, "2ndmiddle", from, to_goal, none, seen, *walk_plain, rules, false);
+			// Slime is npc id 0 (review): its deaths are deaths by their kind field, dropped at tier 2 like any other, never as sightings
+			std::vector<death_record> slime_deaths = ring_deaths;
+			for (death_record& death : slime_deaths) death.killer_config = 0;
+			const std::vector<danger_zone> slimed = route_danger_zones(travel, data, "2ndmiddle", 25, walker_refuses, &slime_deaths, 200.0, {});
+			const route_round by_slime = plan_round_tiers(finder, *grid, "2ndmiddle", from, to_goal, none, slimed, *walk_plain, rules, true);
+			// A tier remembered from a walk before starts there: one search, not the failing full one first
+			const route_round remembered = plan_round_tiers(finder, *grid, "2ndmiddle", from, to_goal, none, seen, *walk_plain, rules, true, 1);
+			// A remembered tier 2 (deaths dropped) with the sightings gone: the walk starts at tier 1 and rounds a death on its way again
+			const tile_pos death_on_way = (*walk_plain)[walk_plain->size() / 2];
+			const std::vector<death_record> one_death{{"2ndmiddle", death_on_way.x, death_on_way.y, "npc.helhound.name", 25, 100.0, 14, 0}};
+			const std::vector<danger_zone> later = route_danger_zones(travel, data, "2ndmiddle", 25, walker_refuses, &one_death, 200.0, {});
+			const route_round after_tier_two = plan_round_tiers(finder, *grid, "2ndmiddle", from, to_goal, none, later, *walk_plain, rules, true,
+				start_tier_for(2));
+			const bool deaths_back = start_tier_for(2) == 1 && start_tier_for(1) == 1 && after_tier_two.tier == 1 && after_tier_two.steps
+				&& on(later, *after_tier_two.steps) == 0;
+			checks.expect(deaths_back, "route dangers (HH-0773 review): a walk remembered at tier 2 starts at tier 1, so once the sightings are "
+				"gone it rounds a death on its way again (one search), never skipping the deaths for good",
+				std::format("start {} for 2; tier {} {} steps, {} in the zones, {} searches", start_tier_for(2), after_tier_two.tier,
+					after_tier_two.steps ? after_tier_two.steps->size() : 0, after_tier_two.steps ? on(later, *after_tier_two.steps) : -1,
+					after_tier_two.searches));
+			const auto kinds_are = [](const std::vector<danger_zone>& zones, std::size_t first, zone_kind::type kind)
+			{
+				return zones.size() > first && std::all_of(zones.begin() + static_cast<std::ptrdiff_t>(first), zones.end(),
+					[kind](const danger_zone& zone) { return zone.kind == kind; });
+			};
+			const bool kinds_right = std::all_of(statics.begin(), statics.end(), [](const danger_zone& zone) { return zone.kind == zone_kind::spawn; })
+				&& kinds_are(seen, statics.size(), zone_kind::sighting) && kinds_are(died, statics.size(), zone_kind::death)
+				&& kinds_are(slimed, statics.size(), zone_kind::death) && slimed.back().npc_config_id == 0;
+			const bool tiers_work = by_sight.tier == 1 && by_sight.steps && on(statics, *by_sight.steps) == 0 && by_death.tier == 2 && by_death.steps
+				&& on(statics, *by_death.steps) == 0 && no_tiers.crossed && !no_tiers.steps && by_slime.tier == 2 && by_slime.steps
+				&& remembered.tier == 1 && remembered.steps && remembered.searches == 1 && kinds_right;
+			checks.expect(tiers_work, "route dangers (HH-0773 live): bot-000332's walk across 2ndmiddle, walled in by a ring of sightings, then "
+				"by a ring of deaths (slime's, npc id 0, too), drops them in turn by their kind and still goes round the middle's spawn areas; a "
+				"remembered tier takes one search; route_shun_drop_tiers off walks it plain",
+				std::format("plain {} steps; sightings: tier {} {} steps, {} searches; deaths: tier {} {} steps; slime: tier {}; remembered: tier {} "
+					"{} searches; no tiers: crossed {} steps {}; kinds {}", walk_plain->size(), by_sight.tier, by_sight.steps ? by_sight.steps->size() : 0,
+					by_sight.searches, by_death.tier, by_death.steps ? by_death.steps->size() : 0, by_slime.tier, remembered.tier, remembered.searches,
+					no_tiers.crossed, no_tiers.steps.has_value(), kinds_right));
+		}
+		else
+		{
+			checks.expect(false, "route dangers (HH-0773 live): a plain path from (137,104) to (133,205) on 2ndmiddle");
+		}
+	}
+
 	// Cost (review): 400 walks from the door to that goal, each a new task planned once, with the band (no way round) set: the failure is
 	// remembered for the goal and the same areas, so they cost about what 400 plain walks cost. A way round is planned again round the
 	// same zones (one search), never plain then round
@@ -8734,7 +8852,8 @@ static void check_hunt_config(check_list& checks, const std::filesystem::path& c
 		&& missing->travel.route_shun_death_tiles == 10 && missing->travel.route_shun_killer_min_danger == 0.25 && missing->travel.route_shun_sight_tiles == 9
 		&& missing->travel.route_shun_sight_seconds == 90 && missing->travel.route_shun_expansions == 20000 && missing->travel.route_shun_max_stretch == 1.8
 		&& missing->travel.route_shun_slack_tiles == 20 && missing->travel.route_shun_refresh_ms == 1000
-		&& missing->travel.route_shun_area_factor == 1.0 && missing->travel.route_shun_fail_seconds == 60;
+		&& missing->travel.route_shun_area_factor == 1.0 && missing->travel.route_shun_fail_seconds == 60 && missing->travel.route_shun_drop_tiers
+		&& load("{\"travel\": {\"route_shun_drop_tiers\": false}}") && !load("{\"travel\": {\"route_shun_drop_tiers\": false}}")->travel.route_shun_drop_tiers;
 	const bool route_read = route_tuned && !route_tuned->travel.route_shun && route_tuned->travel.route_shun_spawn_margin == 6
 		&& route_tuned->travel.route_shun_death_tiles == 12 && route_tuned->travel.route_shun_killer_min_danger == 0.5
 		&& route_tuned->travel.route_shun_sight_tiles == 0 && route_tuned->travel.route_shun_sight_seconds == 30

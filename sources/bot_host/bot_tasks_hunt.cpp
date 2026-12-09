@@ -781,7 +781,7 @@ void hunt_task::refresh_route_dangers(task_context& context, bot_time now)
 	nav.set_route_dangers(route_danger_zones(rules, context.data, map, character.level, refused, &knowledge.deaths(), knowledge.play_seconds(), seen_tiles),
 		route_shun_rules{.expansions = static_cast<std::size_t>(rules.route_shun_expansions), .area_factor = rules.route_shun_area_factor,
 			.max_stretch = rules.route_shun_max_stretch, .slack_tiles = rules.route_shun_slack_tiles,
-			.fail_memory_ms = static_cast<bot_time>(rules.route_shun_fail_seconds) * 1000});
+			.fail_memory_ms = static_cast<bot_time>(rules.route_shun_fail_seconds) * 1000, .drop_tiers = rules.route_shun_drop_tiers});
 }
 
 void hunt_task::roam(task_context& context, bot_time now, std::optional<tile_pos> away_from, int min_from, const std::vector<tile_pos>& shun,

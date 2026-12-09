@@ -160,6 +160,41 @@ route_round plan_round(path_finder& finder, const map_grid& grid, std::string_vi
 	return result;
 }
 
+int start_tier_for(int remembered)
+{
+	return std::clamp(remembered, 0, 1);
+}
+
+bool dropped_in_tier(const danger_zone& zone, int tier)
+{
+	return (tier >= 1 && zone.kind == zone_kind::sighting) || (tier >= 2 && zone.kind == zone_kind::death);
+}
+
+route_round plan_round_tiers(path_finder& finder, const map_grid& grid, std::string_view map, tile_pos start, std::span<const tile_pos> goals,
+	const tile_filter& blocked, const std::vector<danger_zone>& zones, const std::vector<tile_pos>& plain, const route_shun_rules& rules,
+	bool drop_tiers, int first_tier)
+{
+	first_tier = drop_tiers ? std::clamp(first_tier, 0, 2) : 0;
+	std::vector<danger_zone> kept = zones;
+	std::erase_if(kept, [first_tier](const danger_zone& zone) { return dropped_in_tier(zone, first_tier); });
+	route_round round = plan_round(finder, grid, map, start, goals, blocked, kept, plain, rules);
+	round.tier = first_tier;
+	int searches = round.crossed ? 1 : 0;
+	for (int tier = first_tier + 1; drop_tiers && tier <= 2 && round.crossed && !round.steps; ++tier)
+	{
+		const std::size_t before = kept.size();
+		std::erase_if(kept, [tier](const danger_zone& zone) { return dropped_in_tier(zone, tier); });
+		if (kept.size() == before) continue;   // nothing of that kind to drop
+		round = plan_round(finder, grid, map, start, goals, blocked, kept, plain, rules);
+		round.tier = tier;
+		if (round.crossed) ++searches;
+	}
+	// No tier rounds (or the last left plain clear only by dropping what walled it in): a failure, remembered by the caller as one
+	if (!round.steps && searches > 0) round.crossed = true;
+	round.searches = searches;
+	return round;
+}
+
 double round_longest(std::size_t plain_steps, const route_shun_rules& rules)
 {
 	return static_cast<double>(plain_steps) * rules.max_stretch + rules.slack_tiles;
@@ -171,8 +206,8 @@ std::size_t round_cap(double longest, const route_shun_rules& rules)
 }
 
 /// <summary>A fingerprint of a set of zones (FNV-1a over their maps and corners): the same areas set again, after a door that cleared them,
-/// keep the version a failure was remembered under. lasting_only leaves out the zones of no kind (npc_config_id 0: a hunt's sightings,
-/// which move every second), so a remembered failure outlasts them.</summary>
+/// keep the version a failure was remembered under. lasting_only leaves out the sightings (which move every second), so a remembered
+/// failure or tier outlasts them.</summary>
 static std::uint32_t zones_version(const std::vector<danger_zone>& zones, bool lasting_only)
 {
 	std::uint32_t hash = 2166136261u;
@@ -186,9 +221,9 @@ static std::uint32_t zones_version(const std::vector<danger_zone>& zones, bool l
 	};
 	for (const danger_zone& zone : zones)
 	{
-		if (lasting_only && zone.npc_config_id == 0) continue;
+		if (lasting_only && zone.kind == zone_kind::sighting) continue;
 		for (const char letter : zone.map) mix(static_cast<unsigned char>(letter));
-		for (const int value : {zone.x0, zone.y0, zone.x1, zone.y1, zone.npc_config_id}) mix(static_cast<std::uint32_t>(value));
+		for (const int value : {zone.x0, zone.y0, zone.x1, zone.y1, zone.npc_config_id, static_cast<int>(zone.kind)}) mix(static_cast<std::uint32_t>(value));
 	}
 	return hash;
 }
@@ -206,7 +241,10 @@ bool navigator::enters_round_zone(tile_pos next)
 	if (m_round_failed || m_route_dangers.empty()) return false;
 	if (m_round_version != m_route_version)
 	{
-		m_round_zones = zones_to_round(m_route_dangers, m_map_name, m_pos, m_goals);
+		// The kinds of zone the walk dropped to find its way round stay dropped (plan_round_tiers): a moved sighting does not wall it in again
+		std::vector<danger_zone> kept = m_route_dangers;
+		std::erase_if(kept, [this](const danger_zone& zone) { return dropped_in_tier(zone, m_round_tier); });
+		m_round_zones = zones_to_round(kept, m_map_name, m_pos, m_goals);
 		m_round_version = m_route_version;
 		m_path_rounded = false;   // planned round other zones
 	}
@@ -219,19 +257,33 @@ void navigator::round_route_dangers(std::optional<std::vector<tile_pos>>& steps,
 	if (!steps || steps->empty() || m_route_dangers.empty() || m_round_failed) return;
 	std::erase_if(m_round_failures, [now](const round_failure& failure) { return reached(now, failure.until_ms); });
 	const tile_pos goal = m_goals.front();
-	const bool failed_lately = std::any_of(m_round_failures.begin(), m_round_failures.end(), [&](const round_failure& failure)
+	// What a walk to this goal round these lasting areas found lately: no way round (walk plain), or the tier that rounded (start there)
+	const auto remembered = std::find_if(m_round_failures.begin(), m_round_failures.end(), [&](const round_failure& failure)
 	{
 		return failure.map == m_map_name && failure.goal == goal && failure.version == m_failure_version;
 	});
-	if (failed_lately)
+	if (remembered != m_round_failures.end() && remembered->tier < 0)
 	{
 		m_round_failed = true;
 		return;
 	}
-	route_round round = plan_round(m_world.finder, *m_grid, m_map_name, m_pos, m_goals, blocked, m_route_dangers, *steps, m_route_rules);
-	if (round.crossed) ++m_round_searches;
+	const int first_tier = remembered != m_round_failures.end() ? start_tier_for(remembered->tier) : 0;
+	route_round round = plan_round_tiers(m_world.finder, *m_grid, m_map_name, m_pos, m_goals, blocked, m_route_dangers, *steps, m_route_rules,
+		m_route_rules.drop_tiers, first_tier);
+	if (round.steps && round.tier > 0)
+	{
+		if (remembered == m_round_failures.end()) m_round_failures.push_back({m_map_name, goal, m_failure_version, now + m_route_rules.fail_memory_ms, round.tier});
+		else remembered->tier = round.tier;   // the deaths rounded again once the sightings that walled them in were gone
+	}
+	m_round_searches += static_cast<std::size_t>(round.searches);
+	if (round.tier > 0 && round.steps)
+	{
+		hb::logger::debug<hb::log_channel::sessions>("{}: rounds the route dangers from ({},{}) to ({},{}) without {}", m_owner, m_pos.x, m_pos.y,
+			goal.x, goal.y, round.tier == 1 ? "the sightings" : "the sightings and deaths");
+	}
 	m_round_zones = std::move(round.zones);
 	m_round_version = m_route_version;
+	m_round_tier = round.tier;
 	if (round.steps)
 	{
 		m_round_plain_steps = steps->size();
@@ -242,7 +294,8 @@ void navigator::round_route_dangers(std::optional<std::vector<tile_pos>>& steps,
 	else if (round.crossed)
 	{
 		m_round_failed = true;
-		m_round_failures.push_back({m_map_name, goal, m_failure_version, now + m_route_rules.fail_memory_ms});
+		if (remembered != m_round_failures.end()) m_round_failures.erase(remembered);   // the tier it remembered rounds no more
+		m_round_failures.push_back({m_map_name, goal, m_failure_version, now + m_route_rules.fail_memory_ms, -1});
 		hb::logger::debug<hb::log_channel::sessions>("{}: no way round the route dangers from ({},{}) to ({},{}) within the rules; the shortest way",
 			m_owner, m_pos.x, m_pos.y, goal.x, goal.y);
 	}
@@ -544,6 +597,7 @@ bool navigator::start_task(task_kind kind, travel_pace pace)
 	m_round_failed = false;
 	m_round_zones.clear();
 	m_round_version.reset();
+	m_round_tier = 0;
 	m_path_rounded = false;
 	m_quiet_unreachable = false;
 	m_quiet_failure = false;

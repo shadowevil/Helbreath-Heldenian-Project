@@ -430,6 +430,7 @@ static void for_each_travel_key(settings_type& s, visitor&& visit)
 	visit("route_shun_expansions", s.route_shun_expansions, 1000, 200000);
 	visit("route_shun_area_factor", s.route_shun_area_factor, 0.1, 10.0);
 	visit("route_shun_fail_seconds", s.route_shun_fail_seconds, 0, 3600);
+	visit("route_shun_drop_tiers", s.route_shun_drop_tiers, false, true);
 	visit("route_shun_max_stretch", s.route_shun_max_stretch, 1.0, 5.0);
 	visit("route_shun_slack_tiles", s.route_shun_slack_tiles, 0, 200);
 	visit("route_shun_refresh_ms", s.route_shun_refresh_ms, 100, 10000);

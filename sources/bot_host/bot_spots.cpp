@@ -373,12 +373,16 @@ std::vector<danger_zone> route_danger_zones(const travel_settings& settings, con
 	std::vector<danger_zone> zones;
 	if (!settings.route_shun) return zones;
 	const std::string on_map(map);
-	const auto around = [&](tile_pos tile, int tiles, int kind) { zones.push_back({on_map, tile.x - tiles, tile.y - tiles, tile.x + tiles, tile.y + tiles, kind}); };
+	const auto around = [&](tile_pos tile, int tiles, int npc, zone_kind::type kind)
+	{
+		zones.push_back({on_map, tile.x - tiles, tile.y - tiles, tile.x + tiles, tile.y + tiles, npc, kind});
+	};
 	const int margin = settings.route_shun_spawn_margin;
 	for (const spot_generator& spot : data.spot_generators())
 	{
 		if (spot.map != map || !refused(spot.npc_config_id)) continue;
-		zones.push_back({on_map, spot.x - margin, spot.y - margin, spot.x + spot.width - 1 + margin, spot.y + spot.height - 1 + margin, spot.npc_config_id});
+		zones.push_back({on_map, spot.x - margin, spot.y - margin, spot.x + spot.width - 1 + margin, spot.y + spot.height - 1 + margin, spot.npc_config_id,
+			zone_kind::spawn});
 	}
 	if (deaths && settings.route_shun_killer_min_danger > 0.0)
 	{
@@ -388,13 +392,13 @@ std::vector<danger_zone> route_danger_zones(const travel_settings& settings, con
 			if (death.map != map || death.killer_config < 0) continue;
 			if (kind_danger(*deaths, death.killer_config, play_seconds, rules) >= settings.route_shun_killer_min_danger)
 			{
-				around({death.x, death.y}, settings.route_shun_death_tiles, death.killer_config);
+				around({death.x, death.y}, settings.route_shun_death_tiles, death.killer_config, zone_kind::death);
 			}
 		}
 	}
 	if (settings.route_shun_sight_tiles > 0)
 	{
-		for (const tile_pos& seen : sightings) around(seen, settings.route_shun_sight_tiles, 0);
+		for (const tile_pos& seen : sightings) around(seen, settings.route_shun_sight_tiles, 0, zone_kind::sighting);
 	}
 	return zones;
 }

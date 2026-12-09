@@ -584,6 +584,8 @@ struct travel_settings
 	int route_shun_expansions = 20000;     // the search round them is cut off past this many tiles: the shortest way is walked instead ...
 	double route_shun_area_factor = 1.0;   // ... or past this x the longest way round it would take, squared (a short walk gives up soon)
 	int route_shun_fail_seconds = 60;      // a goal with no way round is walked the shortest way this long without a search, the areas unchanged
+	bool route_shun_drop_tiers = true;     // no way round them all: round them without the sightings, then the spawn areas alone (live 04:53-
+	                                       // 05:18: sightings and death squares walled in 7 of 12 helhound victims' walks, which then went plain)
 	double route_shun_max_stretch = 1.8;   // and when the way round is longer than this x the shortest way ...
 	int route_shun_slack_tiles = 20;       // ... plus this many tiles (a short walk takes a wider loop)
 	int route_shun_refresh_ms = 1000;      // a hunt gives its navigator the areas afresh this often

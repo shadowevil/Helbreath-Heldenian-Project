@@ -220,7 +220,8 @@ double map_out_hit_share(const travel_settings& settings, const game_data& data,
 /// <summary>The areas of map a walk goes round (HH-0773, navigator::set_route_dangers): each spawn area of a kind refused answers true for
 /// (refuses_fight, by its spells for a mage) widened by route_shun_spawn_margin; route_shun_death_tiles round each death on map by a kind
 /// its deaths weigh route_shun_killer_min_danger against (kind_danger); route_shun_sight_tiles round each sighting (a refused monster
-/// seen lately). Each zone's npc_config_id is its kind (0 for a sighting). Empty when travel.route_shun is off.</summary>
+/// seen lately). Each zone's kind tells them apart (plan_round_tiers drops sightings, then deaths); npc_config_id is the spawn area's or
+/// the killer's kind, 0 for a sighting. Empty when travel.route_shun is off.</summary>
 /// <tags>spots, danger, route</tags>
 std::vector<danger_zone> route_danger_zones(const travel_settings& settings, const game_data& data, std::string_view map, int level,
 	const std::function<bool(int config_id)>& refused, const std::vector<death_record>* deaths, double play_seconds,
