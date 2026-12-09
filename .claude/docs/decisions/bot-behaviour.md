@@ -191,3 +191,10 @@
 - Quote: "Yes door peeks are natural - so allowed".
 - Decided: bots may peek through a door (step through, look, step back) as part of exploring the present (d-205).
 - Recorded in: HH-0792 (IQ 6 step 6g).
+
+## d-209 Bots level first; PvP starts above level 80
+
+- Date: 2026-12-09.
+- Quote: "But also, PVP should only really happen when above level 80, closer to max level. Their main focus is to level up".
+- Decided: a bot's main focus is levelling. Below level 80 it starts no PvP fights and is not drawn toward remembered players (d-207); from 80 its readiness to start fights and its hunt pull grow towards max level (180). Answering an attack (self-defence) and running stay at every level. The gate and the ramp are bots.json keys (d-167). Narrows d-168.
+- Recorded in: HH-0794.
