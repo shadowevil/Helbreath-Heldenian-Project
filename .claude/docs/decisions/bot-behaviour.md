@@ -198,3 +198,10 @@
 - Quote: "But also, PVP should only really happen when above level 80, closer to max level. Their main focus is to level up".
 - Decided: a bot's main focus is levelling. Below level 80 it starts no PvP fights and is not drawn toward remembered players (d-207); from 80 its readiness to start fights and its hunt pull grow towards max level (180). Answering an attack (self-defence) and running stay at every level. The gate and the ramp are bots.json keys (d-167). Narrows d-168.
 - Recorded in: HH-0794.
+
+## d-210 Little shared monster knowledge; bots track drops
+
+- Date: 2026-12-09.
+- Quote: "Knowledge share isn't as big because most cases the players only hear general stuff not npc related. So largely not a thing"; "What I would also say is NPC's should also keep track of what drops at what mob/spot - ratio's which is something that we would love to see metric wise for drop rates".
+- Decided: pooled monster knowledge between bots (IQ 4) is mostly unrealistic, because players rarely hear monster-specific news; it shrinks to general talk at most and drops down the order. Instead each bot keeps a record of what dropped from which monster kind and at which spot (kills and drops, so ratios), and the host reports drop rates per monster and spot as a metric for balance work.
+- Recorded in: HH-0790, HH-0797.
