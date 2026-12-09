@@ -727,6 +727,7 @@ void navigator::send_teleport(bot_time now)
 
 void navigator::on_teleport_approved()
 {
+	m_teleport_approved_ms = now_ms();   // the server holds it a while whether or not this task claims it
 	if (!m_teleport_in_flight || m_door_phase != door_phase::awaiting_auth) return;
 	m_door_phase = door_phase::approved;
 	m_phase_since_ms = now_ms();

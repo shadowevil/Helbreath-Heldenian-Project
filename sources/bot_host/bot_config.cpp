@@ -881,6 +881,8 @@ static void for_each_exploit_key(settings_type& s, visitor&& visit)
 	visit("speed_wrong_spell_id", s.speed_wrong_spell_id, 0, 99);
 	visit("speed_cast_min_mp", s.speed_cast_min_mp, 0, 10000);
 	visit("teleport_step_tiles", s.teleport_step_tiles, 2, 30);
+	visit("speed_swing_floor_ms", s.speed_swing_floor_ms, 100, 2000);
+	visit("teleport_quiet_ms", s.teleport_quiet_ms, 4000, 60000);
 }
 
 /// <summary>The shared-learning keys with their ranges (d-167, HH-0699), in one place for writing, reading and checking. dir, a path, is

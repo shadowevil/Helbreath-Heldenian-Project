@@ -1256,6 +1256,9 @@ struct exploit_settings
 	int speed_wrong_spell_id = 0;         // the other spell speed.cast_no_precast precasts first (magic missile) (0..99)
 	int speed_cast_min_mp = 30;           // the release probes start only with this much mana, so a refusal is not a lack of it (0..10000)
 	int teleport_step_tiles = 5;          // move.teleport_step names an origin this many tiles from the server's position (2..30)
+	int speed_swing_floor_ms = 496;       // the cheapest swing the server's attack allowance is sized for (action_state.h) (100..2000)
+	int teleport_quiet_ms = 4500;         // teleport.no_auth starts only this long after the bot's last TeleportApproved, past the
+	                                      // server's 4000 ms approval window (teleport_approval_window_ms) (4000..60000)
 };
 
 /// <summary>The whole of bots.json.</summary>
