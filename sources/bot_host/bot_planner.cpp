@@ -442,6 +442,22 @@ bool on_the_way(bool on_spot_map, int tiles_from_spot, int detour_tiles)
 	return on_spot_map && tiles_from_spot > detour_tiles;
 }
 
+bool refuses_fight(const npc_info& npc, const monster_stats* learned, fighter me)
+{
+	if (!is_prey(npc)) return false;
+	if (is_dangerous(npc, me.level, me.max_hp)) return true;
+	me.max_hit_share = me.max_kill_risk = me.min_damage_over_regen = 0.0;
+	return !score_target(npc, learned, me, 1).eligible;
+}
+
+bool near_shunned(tile_pos tile, const std::vector<shun_mark>& marks, int tiles, std::uint16_t self_id)
+{
+	return std::any_of(marks.begin(), marks.end(), [&](const shun_mark& mark)
+	{
+		return mark.id != self_id && std::max(std::abs(mark.tile.x - tile.x), std::abs(mark.tile.y - tile.y)) < tiles;
+	});
+}
+
 bool prey_waits(int held_back, int lost_skipped)
 {
 	return held_back > 0 || lost_skipped > 0;

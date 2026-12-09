@@ -485,6 +485,24 @@ bool worth_detour(double value, double spot_value, double floor_share);
 /// <tags>planner, target score, detour</tags>
 bool on_the_way(bool on_spot_map, int tiles_from_spot, int detour_tiles);
 
+/// <summary>Whether the bot would not fight a monster that attacked it (HH-0773): a kind too strong for it (is_dangerous), one hit that
+/// could kill it, or too risky, judged as a hitter is (no prey gate, no regen rule). No prey (a boss, a town NPC) is not counted.</summary>
+/// <tags>planner, target score, detour</tags>
+bool refuses_fight(const npc_info& npc, const monster_stats* learned, fighter me);
+
+/// <summary>A monster in view the bot would not fight (refuses_fight): its object id and tile, for the detour shun (HH-0773).</summary>
+/// <tags>planner, target score, detour</tags>
+struct shun_mark
+{
+	std::uint16_t id = 0;
+	tile_pos tile;
+};
+
+/// <summary>Whether tile lies closer than tiles (diagonals one step) to a shunned monster other than self_id (HH-0773): a monster never
+/// shuns itself. A reach of 0 or less is off.</summary>
+/// <tags>planner, target score, detour</tags>
+bool near_shunned(tile_pos tile, const std::vector<shun_mark>& marks, int tiles, std::uint16_t self_id);
+
 /// <summary>Whether a scan that found no target still saw prey it waits on (HH-0700 review): prey it is too hurt for, or prey near a
 /// lost place. Such a scan is no want of prey, so the no-prey timeout does not end the hunt for it.</summary>
 /// <tags>planner, target score, lost targets</tags>

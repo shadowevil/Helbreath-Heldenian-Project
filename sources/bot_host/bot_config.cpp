@@ -418,6 +418,7 @@ static void for_each_travel_key(settings_type& s, visitor&& visit)
 	visit("bad_end_flight_share", s.bad_end_flight_share, 0.0, 1.0);
 	visit("level_band_margin", s.level_band_margin, 0, 20);
 	visit("unreachable_seconds", s.unreachable_seconds, 0, 86400);
+	visit("route_flee_books_map", s.route_flee_books_map, false, true);
 	visit("deep_free_doors", s.deep_free_doors, 0, 20);
 	visit("deep_fight_potions", s.deep_fight_potions, 0, 50);
 	visit("deep_potions_per_door", s.deep_potions_per_door, 0, 50);
@@ -488,6 +489,7 @@ static void for_each_hunt_key(settings_type& s, visitor&& visit)
 	visit("sheathe_share", s.sheathe_share, 0.0, 1.0);
 	visit("detour_from_spot_tiles", s.detour_from_spot_tiles, 0, 500);
 	visit("detour_value_floor", s.detour_value_floor, 0.0, 1.0);
+	visit("detour_shun_tiles", s.detour_shun_tiles, 0, 30);
 	visit("view_edge_tiles", s.view_edge_tiles, 0, 5);
 	visit("lost_place_tiles", s.lost_place_tiles, 0, 20);
 	visit("lost_place_cooldown_ms", s.lost_place_cooldown_ms, 0, 600000);

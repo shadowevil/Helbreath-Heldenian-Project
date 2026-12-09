@@ -1363,6 +1363,32 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	// Walking to the spot is no want of prey; standing short of it (no walk, another map) is (HH-0700 review)
 	if (detour && m_phase == phase::roam && nav.status() == task_status::running) m_prey_seen_ms = now;
 	const npc_info* spot_prey = detour ? context.data.npc(m_spot.npc_config_id) : nullptr;
+	// Where a monster it would not fight stands (HH-0773: zombies fought in 2ndmiddle's helhound belt on the way): no detour prey near one
+	std::vector<shun_mark> detour_shun;
+	if (detour && hunt_rules.detour_shun_tiles > 0)
+	{
+		for (const seen_entity* npc : nav.view().npcs())
+		{
+			const npc_info* info = npc->config_id >= 0 ? context.data.npc(npc->config_id) : nullptr;
+			if (!info) continue;
+			// Judged by the fight it would have: a caster by its best spell for it, the weapon record set aside (as the candidates below)
+			fighter judged = me;
+			const monster_stats* learned = context.brain.knowledge().monster(npc->config_id);
+			monster_stats cast_record;
+			if (const auto by_cast = by_spell ? spell_fighter(magic, context.data, character, *info, me, cast_cycle, potion_mp, false) : std::nullopt)
+			{
+				judged = by_cast->me;
+				if (learned)
+				{
+					cast_record = *learned;
+					cast_record.swings_to_kill = 0.0;
+					learned = &cast_record;
+				}
+			}
+			if (refuses_fight(*info, learned, judged)) detour_shun.push_back({npc->id, npc->tile});
+		}
+	}
+	const bool shunned_here = near_shunned(from, detour_shun, hunt_rules.detour_shun_tiles, own_id);
 	// The spot's prey fought as the candidates are: by its best spell for a caster, its weapon record set aside
 	fighter spot_mine = me;
 	const monster_stats* spot_learned = spot_prey ? context.brain.knowledge().monster(m_spot.npc_config_id) : nullptr;
@@ -1520,6 +1546,16 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		if (weighs_place && near_lost_place(m_lost_places, npc->tile, hunt_rules.lost_place_tiles, now))
 		{
 			++lost_skipped;   // prey it waits on, not a want of prey (a lost slime in its own spot's pen must not end the hunt)
+			continue;
+		}
+		if (detour && !hitter && (shunned_here || near_shunned(npc->tile, detour_shun, hunt_rules.detour_shun_tiles, npc->id)))
+		{
+			if (reached(now, m_next_reject_log_ms))
+			{
+				m_next_reject_log_ms = now + pack_reject_log_ms;
+				hb::logger::debug<hb::log_channel::brain>("{}: passes over {} ({}) on the way: a monster it would not fight is closer than {} tiles to {}",
+					session.account(), npc_name(context.data, npc->config_id), npc->id, hunt_rules.detour_shun_tiles, shunned_here ? "it" : "that prey");
+			}
 			continue;
 		}
 		if (detour && !hitter && spot_prey)

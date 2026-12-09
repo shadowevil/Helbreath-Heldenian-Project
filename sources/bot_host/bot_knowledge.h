@@ -259,6 +259,7 @@ public:
 	void note_character(const std::string& name, int level, std::uint32_t exp, const std::string& map);
 
 	std::vector<spot_stats>& spots() { return m_spots; }
+	const std::vector<spot_stats>& spots() const { return m_spots; }
 	std::vector<monster_stats>& monsters() { return m_monsters; }
 	/// <summary>What it learned of a monster type; nullptr when it never killed one.</summary>
 	const monster_stats* monster(int config_id) const;

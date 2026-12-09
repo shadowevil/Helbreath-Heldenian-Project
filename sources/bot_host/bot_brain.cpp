@@ -619,7 +619,7 @@ std::unique_ptr<bot_task> bot_brain::escape_task(task_context& context)
 	if (by_hitter)
 	{
 		m_unbeatable = {};   // the run answers this episode: hits after it start a new count
-		if (m_escape_route_spot) book_route_flee(*m_escape_route_spot);
+		if (m_escape_route_spot) book_route_flee(*m_escape_route_spot, context.world.spots.spots());
 	}
 	m_escape_route_spot.reset();
 	const std::string burst = view.burst_damage > 0 ? std::format(" less a burst of {} foreseen = {}", view.burst_damage, foreseen_hp(view)) : std::string();
@@ -660,13 +660,24 @@ void bot_brain::ask_escape(bot_time now, std::string why, std::optional<hunting_
 	m_escape_route_spot = std::move(route_spot);
 }
 
-void bot_brain::book_route_flee(const hunting_spot& spot)
+void bot_brain::book_route_flee(const hunting_spot& spot, const std::vector<hunting_spot>& catalogue)
 {
 	const double seconds = m_config.travel.unreachable_seconds;
-	learn_visit(m_config.travel, m_knowledge.spots(), spot, seconds, 0.0, 0, 0, 0, true, unix_seconds());
+	const std::int64_t now_unix = unix_seconds();
+	learn_visit(m_config.travel, m_knowledge.spots(), spot, seconds, 0.0, 0, 0, 0, true, now_unix);
+	int booked = 1;
+	if (m_config.travel.route_flee_books_map)
+	{
+		for (const hunting_spot& other : catalogue)
+		{
+			if (other.map != spot.map || other.key() == spot.key()) continue;
+			learn_visit(m_config.travel, m_knowledge.spots(), other, seconds, 0.0, 0, 0, 0, true, now_unix);
+			++booked;
+		}
+	}
 	m_shared.flight(spot.key());
-	think(thought_kind::spot, m_knowledge.account(), std::format("driven off the way to {}; booked as a fled visit of {:.0f} s with nothing",
-		spot.key(), seconds));
+	think(thought_kind::spot, m_knowledge.account(), std::format("driven off the way to {}; booked as a fled visit of {:.0f} s with nothing{}",
+		spot.key(), seconds, booked > 1 ? std::format(" on all {} spots of {}", booked, spot.map) : std::string()));
 	m_knowledge.save(m_knowledge_dir);
 }
 

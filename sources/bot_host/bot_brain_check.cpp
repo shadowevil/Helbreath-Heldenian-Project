@@ -5252,6 +5252,27 @@ static void check_caster_loadout(check_list& checks, const game_data& data, cons
 		std::format("{} on {}: {:.0f}/h by spell, {:.0f}/h by fists; one cast of MP: cover {:.2f}, {:.0f}/h", caster.level, prey->name, by_spell, by_weapon,
 			shallow_fight ? shallow_fight->cover : 0.0, short_prior));
 
+	// HH-0773 review: the detour shun judges a caster by its spells (as the scan's candidates), so a monster its fists would refuse but its
+	// spells take is no shun for it; and a monster never shuns itself
+	bot_character full_caster = caster;
+	full_caster.mp = full_caster.max_mp;
+	const npc_info* spells_take = nullptr;
+	for (const auto& [id, npc] : data.npcs())
+	{
+		if (!is_prey(npc) || !refuses_fight(npc, nullptr, fists)) continue;
+		const auto cast_fight = spell_fighter(magic, data, full_caster, npc, fists, cycle, 0, false);
+		if (cast_fight && !refuses_fight(npc, nullptr, cast_fight->me))
+		{
+			spells_take = &npc;
+			break;
+		}
+	}
+	const std::vector<shun_mark> marks{{7, {100, 100}}};
+	checks.expect(spells_take != nullptr && near_shunned({100, 100}, marks, 9, 0) && !near_shunned({100, 100}, marks, 9, 7)
+		&& near_shunned({108, 100}, marks, 9, 0) && !near_shunned({109, 100}, marks, 9, 0) && !near_shunned({100, 100}, marks, 0, 0),
+		"detour shun: a level 25 mage's spells take a monster its fists would refuse, so the shun judged by its spells passes it over; a monster "
+		"never shuns itself; the reach is strict (8 steps in, 9 out) and 0 is off", spells_take ? spells_take->name : std::string("none found"));
+
 	// Intelligence (HH-0688): 1.0 draws nothing and buys the best wand, keeps no weapon; 0.0 at a peak of 1 always takes the worse wand
 	intelligence_settings certain = config.brain.intelligence;
 	certain.peak_mistake_chance = 1.0;
@@ -7451,6 +7472,48 @@ static void check_detours(check_list& checks, const game_data& data, const bot_c
 		&& !on_the_way(false, 120, rules.detour_from_spot_tiles), "detour: prey is on the way only on the spot's map past detour_from_spot_tiles; "
 		"off the spot's map or at the spot it is not");
 	// Review item 2: prey skipped near a lost place (its own spot's pen) is waited on, not a want of prey; prey passed over for packs is
+	// HH-0773 (live, 01:48-02:08, 400 bots: 18 of 28 deaths were bots that took zombies on the way through 2ndmiddle's helhound belt, 60-170
+	// tiles short of their spot): no detour prey near a monster it would not fight. Level 45-46 warriors there had 250-288 HP
+	const npc_info* zombie = data.npc(8);
+	const npc_info* hound = data.npc(14);
+	const npc_info* cyclops = data.npc(18);
+	if (!zombie || !hound || !cyclops)
+	{
+		checks.expect(false, "detour shun: zombie (8), helhound (14) and cyclops (18) are in world.db");
+	}
+	else
+	{
+		bool shun_ok = true;
+		std::string shun_detail;
+		for (const int max_hp : {250, 288})
+		{
+			for (const double caution : {0.0, 0.5, 1.0})
+			{
+				fighter warrior{45, max_hp, max_hp, 12.0, 1000, caution};
+				warrior.max_hit_share = 0.3;   // the live prey gate
+				warrior.gate_min_level = 10;
+				const bool hound_refused = refuses_fight(*hound, nullptr, warrior);
+				const bool cyclops_refused = refuses_fight(*cyclops, nullptr, warrior);
+				// A gate so tight it refuses the zombie as new prey (16 > 0.05 x HP): refuses_fight judges as for a hitter, without the gate
+				fighter gated = warrior;
+				gated.max_hit_share = 0.05;
+				const bool zombie_taken = !refuses_fight(*zombie, nullptr, gated) && !score_target(*zombie, nullptr, gated, 1).eligible;
+				shun_ok = shun_ok && hound_refused && cyclops_refused && zombie_taken;
+				if (!(hound_refused && cyclops_refused && zombie_taken))
+				{
+					shun_detail += std::format("{} HP caution {:.1f}: helhound {} cyclops {} zombie {}; ", max_hp, caution, hound_refused, cyclops_refused,
+						zombie_taken);
+				}
+			}
+		}
+		checks.expect(shun_ok, "detour shun: a level 45 warrior (250-288 HP) would not fight a helhound or a cyclops that attacked it, and would "
+			"fight a zombie that attacked it even when a tight prey gate refuses it as new prey",shun_detail.empty() ? std::string("as expected") : shun_detail);
+		// The zombie at (118,76) bot-000092 took 8 tiles off with a helhound refused next to it: within the shun reach of the bot
+		const std::vector<tile_pos> hounds{{113, 69}, {112, 82}};
+		checks.expect(rules.detour_shun_tiles == 9 && near_any({117, 75}, hounds, rules.detour_shun_tiles) && near_any({118, 76}, hounds, rules.detour_shun_tiles)
+			&& !near_any({126, 100}, hounds, rules.detour_shun_tiles) && !near_any({117, 75}, hounds, 0), "detour shun: defaults to 9 tiles (the "
+			"server's NPC spell reach); the logged zombie and the bot beside it lie within it of the helhounds, a zombie 18 tiles off does not; 0 is off");
+	}
 	checks.expect(prey_waits(0, 1) && prey_waits(1, 0) && !prey_waits(0, 0), "detour: a scan that skipped prey near a lost place (or held "
 		"back for HP) is no want of prey, so a lost slime in its own spot's pen cannot end the hunt as no prey");
 	checks.expect(worth_detour(0.1, 0.0, 0.5) && worth_detour(0.1, 5.0, 0.0) && !worth_detour(2.4, 5.0, 0.5) && worth_detour(2.5, 5.0, 0.5),
@@ -8003,7 +8066,7 @@ static void check_cast_trace(check_list& checks, const std::filesystem::path& co
 /// <summary>HH-0703 on the live run's cases: a monster's spell names its caster (world_view::on_npc_cast), the defence and a hit on the way
 /// scan only hitters, and a hitter it will not fight makes it run after unbeatable_hits_before_escape hits; the threat a ranged caster
 /// now adds moves no line for one helhound.</summary>
-static void check_hitters(check_list& checks, const game_data& data, const bot_config& config)
+static void check_hitters(check_list& checks, const game_data& data, const bot_config& config, const std::filesystem::path& config_dir)
 {
 	constexpr int helhound_config = 14;   // npc_configs: type 27, best hit 35, target search 7 (2ndmiddle, aresdend1)
 	constexpr int slime_config = 0;
@@ -8213,6 +8276,46 @@ static void check_hitters(check_list& checks, const game_data& data, const bot_c
 		&& brain.unbeatable().hits == 2, "hitters: a hunt's escape ask stands for attacker_memory_ms and then lapses; the hit count lives in the "
 		"brain across defences");
 
+	// HH-0773 (live: 65 dglv2 plans in 1 h, 3 arrivals, 30 flights and 13 deaths on the d1 floors; each new plan a fresh dglv2 spot): a flight
+	// on the way books every spot of that map, not the one only; off, the one only
+	const auto spot_at = [](std::string map, int x, int y)
+	{
+		hunting_spot spot;
+		spot.map = std::move(map);
+		spot.x = x;
+		spot.y = y;
+		spot.width = 20;
+		spot.height = 20;
+		return spot;
+	};
+	const std::vector<hunting_spot> catalogue{spot_at("dglv2", 420, 320), spot_at("dglv2", 20, 170), spot_at("dglv2", 20, 370), spot_at("aresdend1", 120, 120)};
+	const auto visits_of = [](const bot_brain& owner, const hunting_spot& spot)
+	{
+		const spot_stats* learned = learned_at(owner.knowledge().spots(), spot);
+		return learned ? learned->visits : 0;
+	};
+	const std::filesystem::path route_dir = config_dir / "brain-check-route";
+	const std::filesystem::path single_dir = config_dir / "brain-check-route-single";
+	std::error_code route_ec;
+	std::filesystem::remove_all(route_dir, route_ec);
+	std::filesystem::remove_all(single_dir, route_ec);
+	{
+		bot_brain route_brain("brain-check-route", 1, config, data, route_dir);
+		route_brain.book_route_flee(catalogue[0], catalogue);
+		bot_config one_only = config;
+		one_only.travel.route_flee_books_map = false;
+		bot_brain single_brain("brain-check-route-single", 1, one_only, data, single_dir);
+		single_brain.book_route_flee(catalogue[0], catalogue);
+		const spot_stats* booked = learned_at(route_brain.knowledge().spots(), catalogue[1]);
+		checks.expect(config.travel.route_flee_books_map && visits_of(route_brain, catalogue[0]) == 1 && visits_of(route_brain, catalogue[1]) == 1
+			&& visits_of(route_brain, catalogue[2]) == 1 && visits_of(route_brain, catalogue[3]) == 0 && booked && booked->exp == 0.0
+			&& booked->seconds == config.travel.unreachable_seconds && booked->bad_ends == 1.0 && visits_of(single_brain, catalogue[0]) == 1
+			&& visits_of(single_brain, catalogue[1]) == 0, "route flight: driven off the way to a dglv2 spot books a fled visit with nothing on all "
+			"three dglv2 spots and none on aresdend1's; with travel.route_flee_books_map off only the one spot");
+	}
+	std::filesystem::remove_all(route_dir, route_ec);
+	std::filesystem::remove_all(single_dir, route_ec);
+
 	// No over-fleeing: one helhound's cast (35) on a full warrior moves no line; a slime beside it is still prey with the caster counted
 	const escape_settings escape;
 	const burst_read one_cast{35, 1, helhound->max_damage, 0, 267, true};
@@ -8268,6 +8371,12 @@ static void check_hunt_config(check_list& checks, const std::filesystem::path& c
 	checks.expect(missing_ok && tuned_ok && !bad_floor && !bad_edge && !bad_count && !bad_window && !bad_flee && !bad_late, "hunt config: "
 		"missing detour, lost-prey and chaser keys keep their defaults, tuned keys are read; a floor past 1, 6 edge tiles, a loop count of 1, "
 		"a 1 s window, a flee walk under 10 tiles or a chaser wait over 2.5 s (5 s at its slowest) fail the load");
+	// HH-0773: the detour shun and route-flight keys
+	const auto shun_tuned = load("{\"hunt\": {\"detour_shun_tiles\": 0}, \"travel\": {\"route_flee_books_map\": false}}");
+	checks.expect(missing && missing->hunt.detour_shun_tiles == 9 && missing->travel.route_flee_books_map && shun_tuned
+		&& shun_tuned->hunt.detour_shun_tiles == 0 && !shun_tuned->travel.route_flee_books_map && !load("{\"hunt\": {\"detour_shun_tiles\": 31}}")
+		&& !load("{\"hunt\": {\"detour_shun_tiles\": -1}}"), "hunt config (HH-0773): detour_shun_tiles defaults to 9 and route_flee_books_map to "
+		"true; 0 and false are read; a shun past 30 tiles or under 0 fails the load");
 	// HH-0703: the hitter keys
 	const auto hitters_tuned = load("{\"hunt\": {\"defend_retreat_tiles\": 14, \"unbeatable_hitter_escape\": false, "
 		"\"unbeatable_hits_before_escape\": 3, \"unbeatable_hit_window_ms\": 30000, \"unbeatable_slip_max_hits\": 5}}");
@@ -8940,7 +9049,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_pvp(checks, *data, config, config_dir);
 		check_detours(checks, *data, config);
 		check_churn(checks);
-		check_hitters(checks, *data, config);
+		check_hitters(checks, *data, config, config_dir);
 		check_cast_trace(checks, config_dir);
 		check_stamina_habits(checks, *data, config_dir);
 		check_criticals(checks, *data, config);

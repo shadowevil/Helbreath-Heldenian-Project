@@ -205,8 +205,9 @@ public:
 	void ask_escape(bot_time now, std::string why, std::optional<hunting_spot> route_spot = std::nullopt);
 	/// <summary>A spot the bot was driven off the way to (HH-0703 review): folded into its record as a visit of travel.unreachable_seconds
 	/// with nothing and a bad end (learn_visit), and the brain file saved. Unlike note_spot_visit it leaves the last good spot and the last
-	/// closed visit alone: no visit was open.</summary>
-	void book_route_flee(const hunting_spot& spot);
+	/// closed visit alone: no visit was open. With travel.route_flee_books_map (HH-0773) every spot of catalogue on the same map is booked
+	/// so, as they lie behind the same way; the faction pool hears of the one spot only.</summary>
+	void book_route_flee(const hunting_spot& spot, const std::vector<hunting_spot>& catalogue);
 	/// <summary>Whether a hunt's ask (ask_escape) still stands at now.</summary>
 	bool escape_asked(bot_time now) const { return m_escape_asked_until_ms && !reached(now, *m_escape_asked_until_ms); }
 	/// <summary>Every tick in the game after wants_escape (HH-0672, d-168): a task to take over from task, or nullptr. Notes players'

@@ -559,6 +559,9 @@ struct travel_settings
 	double bad_end_flight_share = 0.5;     // a costly flight or those break-offs count this much of a bad end (0..1)
 	int level_band_margin = 1;             // leave a map this many levels before its upper limit (the server recalls past it)
 	int unreachable_seconds = 900;         // a spot whose tiles cannot be walked to from where the bot arrives counts this long with no exp
+	bool route_flee_books_map = true;      // HH-0773: driven off the way to a spot books that fled visit on every spot of its map, not only that
+	                                       // one: 65 dglv2 plans in 1 h brought 3 arrivals, 30 flights and 13 deaths on the d1 floors, each new
+	                                       // plan a fresh dglv2 spot behind the same way
 	// Deep maps: how far from its town a bot goes with what it carries, and when it turns back
 	int deep_free_doors = 1;               // spots up to this many doors from its town need no extra supplies
 	int deep_fight_potions = 4;            // health potions it needs past them to fight its way back out, recall or not
@@ -661,6 +664,10 @@ struct hunt_settings
 	int detour_from_spot_tiles = 15;      // farther than this from the spot's rectangle, prey is a detour (0..500)
 	double detour_value_floor = 0.6;      // a detour's prey is taken only at this share of the spot's prey's value at the same distance or
 	                                      // more, unless it attacks the bot (0..1; 0 takes any)
+	int detour_shun_tiles = 9;            // HH-0773: no detour prey while a monster it would not fight (refuses_fight) is closer than this to it
+	                                      // or to the prey (near_shunned; a caster judged by its spells); 9 is the server's NPC spell reach
+	                                      // (0..30; 0 off). 18 of 28 deaths in 20 min were bots that fought zombies in 2ndmiddle's helhound
+	                                      // belt 60-170 tiles short of their spot
 	int view_edge_tiles = 1;              // no prey this many tiles inside the edge of the server's view (+-12 x +-9), unless it attacks (0..5)
 	int lost_place_tiles = 6;             // prey that went out of sight: none within this many tiles of where it was last seen ... (0..20)
 	int lost_place_cooldown_ms = 120000;  // ... for this long, unless it attacks (0..600000; 0 off)
