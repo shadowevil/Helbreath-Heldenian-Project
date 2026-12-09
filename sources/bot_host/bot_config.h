@@ -1238,6 +1238,24 @@ struct exploit_settings
 	int purchase_item_id = 91;            // what the amount probes ask the shop for: an item the shop keeper stocks (health potion)
 	int unstocked_item_id = 1;            // what shop.unstocked_buy asks the shop keeper for: an item only the blacksmith stocks (dagger)
 	int shop_keeper_config = 56;          // the shop keeper's npc config (shop 1: potions, food, scrolls)
+	// HH-0778: the speed and movement probes (P1d, bot_exploit_probes_speed.cpp). The server disconnects a player past ten timing
+	// refusals in a clump, draining one a second (server action_state.h): a burst sends at most speed_max_sends (under eleven) and one
+	// finder sends no two motion probes within speed_cooldown_seconds (over ten seconds), so a probe can never add up to that kick
+	int transient_repeats = 3;            // separate runs that must each show a transient change (speed, position) before it is proven (1..20)
+	int speed_burst_max = 4;              // actions sent past the server's burst allowance in one burst (1..5)
+	int speed_max_sends = 8;              // the most actions one burst sends, refused ones included (2..9)
+	int speed_slack_actions = 1;          // accepted actions past the allowance a burst forgives (server tick spread) before it shows (0..3)
+	int speed_cooldown_seconds = 20;      // the least time between two motion probes of one finder (12..3600)
+	int speed_idle_ms = 1500;             // a motion probe waits this long first, so the bot's own debt has drained (0..10000; capped
+	                                      // at two thirds of reply_timeout_ms)
+	int speed_allowance_ms = 1000;        // the server's burst allowance (action_state.h burst_allowance_ms) (100..5000)
+	int speed_attack_allowance_ms = 900;  // its tighter one for swings (attack_burst_allowance_ms) (100..5000)
+	int speed_cost_percent = 95;          // the share of the honest minimum the server charges each action (cost_percent) (50..100)
+	int speed_edge_margin_ms = 100;       // speed.spell_burst sends the release this long after the earliest the allowance admits (0..2000)
+	int speed_spell_id = 1;               // the spell the cast probes precast and release (heal: harmless on the bot's own tile) (0..99)
+	int speed_wrong_spell_id = 0;         // the other spell speed.cast_no_precast precasts first (magic missile) (0..99)
+	int speed_cast_min_mp = 30;           // the release probes start only with this much mana, so a refusal is not a lack of it (0..10000)
+	int teleport_step_tiles = 5;          // move.teleport_step names an origin this many tiles from the server's position (2..30)
 };
 
 /// <summary>The whole of bots.json.</summary>

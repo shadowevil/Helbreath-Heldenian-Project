@@ -82,6 +82,9 @@ void check_exploit(check_list& checks, const std::filesystem::path& config_dir);
 /// <summary>HH-0757's bots.json exploit keys: written with defaults, read when tuned, range-checked, counts checked against the population
 /// when the layer is on (d-167).</summary>
 void check_exploit_config(check_list& checks, const std::filesystem::path& config_dir);
+/// <summary>HH-0778's checks (end of bot_brain_check.cpp): the P1d speed and movement probes' budget arithmetic and kick bound, each
+/// probe's requests as sent and its verdict from hand-built server replies (transient proofs over several runs), and their bots.json keys.</summary>
+void check_probes_speed(check_list& checks, const std::filesystem::path& config_dir);
 
 /// <summary>Loads the game data and checks it, the personalities, the build spends and the character parser on hand-built messages;
 /// one line per check. 0 when every check passed, 1 otherwise.</summary>

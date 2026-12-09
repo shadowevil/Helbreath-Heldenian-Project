@@ -866,6 +866,21 @@ static void for_each_exploit_key(settings_type& s, visitor&& visit)
 	visit("purchase_item_id", s.purchase_item_id, 1, 30000);
 	visit("unstocked_item_id", s.unstocked_item_id, 1, 30000);
 	visit("shop_keeper_config", s.shop_keeper_config, 1, 30000);
+	// HH-0778: the speed and movement probes
+	visit("transient_repeats", s.transient_repeats, 1, 20);
+	visit("speed_burst_max", s.speed_burst_max, 1, 5);
+	visit("speed_max_sends", s.speed_max_sends, 2, 9);
+	visit("speed_slack_actions", s.speed_slack_actions, 0, 3);
+	visit("speed_cooldown_seconds", s.speed_cooldown_seconds, 12, 3600);
+	visit("speed_idle_ms", s.speed_idle_ms, 0, 10000);
+	visit("speed_allowance_ms", s.speed_allowance_ms, 100, 5000);
+	visit("speed_attack_allowance_ms", s.speed_attack_allowance_ms, 100, 5000);
+	visit("speed_cost_percent", s.speed_cost_percent, 50, 100);
+	visit("speed_edge_margin_ms", s.speed_edge_margin_ms, 0, 2000);
+	visit("speed_spell_id", s.speed_spell_id, 0, 99);
+	visit("speed_wrong_spell_id", s.speed_wrong_spell_id, 0, 99);
+	visit("speed_cast_min_mp", s.speed_cast_min_mp, 0, 10000);
+	visit("teleport_step_tiles", s.teleport_step_tiles, 2, 30);
 }
 
 /// <summary>The shared-learning keys with their ranges (d-167, HH-0699), in one place for writing, reading and checking. dir, a path, is
