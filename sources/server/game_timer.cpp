@@ -79,6 +79,7 @@ void timer_world_processors(CGame& game, uint32_t time)
 		hb::server::notice_manager::notice_handler(game);
 		hb::server::special_event::special_event_handler(game);
 		game.m_war_manager->energy_sphere_processor();
+		hb::server::map::expire_ground_items(game);
 		game.m_game_time_3 += 1000;
 		if (time - game.m_game_time_3 > 1000) game.m_game_time_3 = time;
 	}

@@ -493,7 +493,8 @@ int ItemManager::client_motion_get_item_handler(int client_h, short sX, short sY
 	m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_owner(client_h, hb::shared::owner_class::Player, sX, sY);
 
 	CItem* remain = nullptr;
-	item = m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->get_item(sX, sY, &remain);
+	uint32_t landed_ms = 0;
+	item = m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->get_item(sX, sY, &remain, &landed_ms);
 	if (item != 0) {
 		if (add_client_item_list(client_h, item, &erase_req)) {
 
@@ -515,7 +516,8 @@ int ItemManager::client_motion_get_item_handler(int client_h, short sX, short sY
 		}
 		else
 		{
-			m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(sX, sY, item);
+			// put back with its landing time, so a full bag does not restart the ground timer (d-206)
+			m_game->m_map_list[m_game->m_client_list[client_h]->m_map_index]->set_item(sX, sY, item, landed_ms);
 
 			ret = send_item_notify_msg(client_h, Notify::CannotCarryMoreItem, 0, 0);
 			switch (ret) {

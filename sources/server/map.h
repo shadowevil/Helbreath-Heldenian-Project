@@ -4,7 +4,12 @@
 #include "common_types.h"
 #include "net_constants.h"
 #include "occupy_flag.h"
+#include <array>
+#include <cstdint>
+#include <optional>
 #include <string_view>
+#include <unordered_map>
+#include <vector>
 #include "tile.h"
 #include "strategic_point.h"
 #include "game_geometry.h"
@@ -88,8 +93,13 @@ public:
 	bool search_teleport_dest(int sX, int sY, char * map_name, int * dx, int * dy, direction * dir);
 	bool init(std::string_view name);
 	bool is_valid_loc(short sX, short sY);
-	CItem* get_item(short sX, short sY, CItem** remain = nullptr);
-	bool set_item(short sX, short sY, CItem * item);
+	/// <summary>Takes the top item off a tile. remain receives the next item (nullptr when the tile is now empty) and landed_ms the taken item's landing time.</summary>
+	CItem* get_item(short sX, short sY, CItem** remain = nullptr, uint32_t* landed_ms = nullptr);
+	/// <summary>Puts an item on top of a tile, deleting the oldest when the tile already holds TilePerItems. The item lands now unless landed_ms is given, which keeps the landing time of an item put back where it was taken from (d-206).</summary>
+	bool set_item(short sX, short sY, CItem * item, std::optional<uint32_t> landed_ms = std::nullopt);
+	/// <summary>Deletes every item that has lain on this map for lifetime_ms or longer (d-206), walking only the tiles that hold items. Each tile whose top item was deleted is added to top_changed.</summary>
+	/// <tags>ground item, expiry, timer</tags>
+	void expire_items(uint32_t now, uint32_t lifetime_ms, std::vector<hb::shared::geometry::GamePoint>& top_changed);
 	void clear_dead_owner(short sX, short sY);
 	void clear_owner(int debug_code, short owner_h, char owner_type, short sX, short sY);
 	bool get_moveable(short dX, short dY, short * d_otype = 0, short * top_item = 0);
@@ -261,6 +271,8 @@ public:
 	bool m_is_energy_sphere_auto_creation;
 private:
 	bool decode_map_data_file_contents();
+	/// <summary>Landing times of the items on each tile that holds any, keyed by tile index; slot i matches the tile's m_item[i]. Its keys are the map's item tiles, so the expiry sweep walks only those.</summary>
+	std::unordered_map<int, std::array<uint32_t, hb::server::map::TilePerItems>> m_item_landed;
 public:
 	bool m_is_snow_enabled;
 	bool m_is_recall_impossible;
@@ -284,6 +296,10 @@ void get_map_initial_point(CGame& game, int map_index, short * pX, short * pY, c
 void update_map_sector_info(CGame& game);
 
 void aging_map_sector_info(CGame& game);
+
+/// <summary>Deletes the ground items on every map that have lain for timing.ground_item_lifetime_ms (d-206), and sends each tile whose top item went to the clients that hold it: the new top item, or none for an emptied tile.</summary>
+/// <tags>ground item, expiry, timer</tags>
+void expire_ground_items(CGame& game);
 
 int  get_map_location_side(char * map_name);
 

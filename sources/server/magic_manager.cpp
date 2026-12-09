@@ -2352,7 +2352,8 @@ bool MagicManager::player_magic_possession(player_cast_context& c)
 		if (c.owner_h != 0) return true;
 
 		CItem* remain = nullptr;
-		c.item = m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_item(c.dX, c.dY, &remain);
+		uint32_t landed_ms = 0;
+		c.item = m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->get_item(c.dX, c.dY, &remain, &landed_ms);
 		if (c.item != 0) {
 			if (m_game->m_item_manager->add_client_item_list(c.client_h, c.item, &c.erase_req)) {
 
@@ -2379,8 +2380,8 @@ bool MagicManager::player_magic_possession(player_cast_context& c)
 			}
 			else
 			{
-
-				m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->set_item(c.dX, c.dY, c.item);
+				// put back with its landing time, so a full bag does not restart the ground timer (d-206)
+				m_game->m_map_list[m_game->m_client_list[c.client_h]->m_map_index]->set_item(c.dX, c.dY, c.item, landed_ms);
 
 				c.ret = m_game->m_item_manager->send_item_notify_msg(c.client_h, Notify::CannotCarryMoreItem, 0, 0);
 

@@ -8,6 +8,8 @@
 #include "wire_text.h"
 #include "db/text_copy.h"
 #include "random_util.h"
+#include "entity_stream.h"
+#include "server_config.h"
 using namespace hb::server::map;
 using namespace hb::server::config;
 using namespace hb::shared::direction;
@@ -327,44 +329,91 @@ void CMap::clear_dead_owner(short sX, short sY)
 	tile->m_dead_owner_class = 0;
 }
 
-bool CMap::set_item(short sX, short sY, CItem* item)
+bool CMap::set_item(short sX, short sY, CItem* item, std::optional<uint32_t> landed_ms)
 {
-	class CTile* tile;
-	
+	if ((sX < 0) || (sX >= m_size_x) || (sY < 0) || (sY >= m_size_y)) return false;
 
-	if ((sX < 0) || (sX >= m_size_x) || (sY < 0) || (sY >= m_size_y)) return 0;
+	const int tile_index = sX + sY * m_size_x;
+	CTile* tile = m_tile + tile_index;
+	auto& landed = m_item_landed[tile_index];
 
-	tile = (class CTile*)(m_tile + sX + sY * m_size_x);
-
-	if (tile->m_item[TilePerItems - 1] != 0)
+	if (tile->m_item[TilePerItems - 1] != nullptr)
 		delete tile->m_item[TilePerItems - 1];
 	else tile->m_total_item++;
 
-	for(int i = TilePerItems - 2; i >= 0; i--)
+	for (int i = TilePerItems - 2; i >= 0; i--)
+	{
 		tile->m_item[i + 1] = tile->m_item[i];
+		landed[i + 1] = landed[i];
+	}
 
 	tile->m_item[0] = item;
+	landed[0] = landed_ms.value_or(GameClock::GetTimeMS());
 	return true;
 }
 
-CItem* CMap::get_item(short sX, short sY, CItem** remain)
+CItem* CMap::get_item(short sX, short sY, CItem** remain, uint32_t* landed_ms)
 {
 	if ((sX < 0) || (sX >= m_size_x) || (sY < 0) || (sY >= m_size_y)) return nullptr;
 
-	CTile* tile = (m_tile + sX + sY * m_size_x);
+	const int tile_index = sX + sY * m_size_x;
+	CTile* tile = m_tile + tile_index;
 	if (tile->m_total_item == 0) return nullptr;
 
 	CItem* item = tile->m_item[0];
+	auto& landed = m_item_landed[tile_index];
+	if (landed_ms)
+		*landed_ms = landed[0];
 
 	for (int i = 0; i <= TilePerItems - 2; i++)
+	{
 		tile->m_item[i] = tile->m_item[i + 1];
+		landed[i] = landed[i + 1];
+	}
 	tile->m_total_item--;
 	tile->m_item[tile->m_total_item] = nullptr;
+	if (tile->m_total_item == 0)
+		m_item_landed.erase(tile_index);
 
 	if (remain)
 		*remain = tile->m_item[0]; // next item on tile, or nullptr if empty
 
 	return item;
+}
+
+void CMap::expire_items(uint32_t now, uint32_t lifetime_ms, std::vector<hb::shared::geometry::GamePoint>& top_changed)
+{
+	for (auto it = m_item_landed.begin(); it != m_item_landed.end(); )
+	{
+		CTile* tile = m_tile + it->first;
+		auto& landed = it->second;
+
+		// The whole pile is scanned: an item put back keeps its old landing time on top, so the pile is not strictly
+		// newest first. The difference is signed so an item stamped after now (later in the same tick) is not yet due.
+		bool top_removed = false;
+		int kept = 0;
+		for (int i = 0; i < tile->m_total_item; i++)
+		{
+			if (static_cast<int32_t>(now - landed[i]) >= static_cast<int32_t>(lifetime_ms))
+			{
+				delete tile->m_item[i];
+				top_removed = top_removed || (i == 0);
+				continue;
+			}
+			tile->m_item[kept] = tile->m_item[i];
+			landed[kept] = landed[i];
+			kept++;
+		}
+		for (int i = kept; i < tile->m_total_item; i++)
+			tile->m_item[i] = nullptr;
+		tile->m_total_item = static_cast<char>(kept);
+
+		if (top_removed)
+			top_changed.emplace_back(it->first % m_size_x, it->first / m_size_x);
+
+		if (kept == 0) it = m_item_landed.erase(it);
+		else ++it;
+	}
 }
 
 int CMap::check_item(short sX, short sY)
@@ -962,6 +1011,30 @@ void aging_map_sector_info(CGame& game)
 					if (game.m_map_list[i]->m_sector_info[ix][iy].player_activity < 0) game.m_map_list[i]->m_sector_info[ix][iy].player_activity = 0;
 				}
 		}
+}
+
+void expire_ground_items(CGame& game)
+{
+	// Read here, not at the top of the tick, so no drop made earlier in this tick carries a later stamp.
+	const uint32_t now = GameClock::GetTimeMS();
+	const auto lifetime_ms = static_cast<uint32_t>(game.m_loaded_server_config.values.timing.ground_item_lifetime_ms);
+	std::vector<hb::shared::geometry::GamePoint> top_changed;
+
+	for (int i = 0; i < MaxMaps; i++)
+	{
+		CMap* map = game.m_map_list[i];
+		if (map == nullptr) continue;
+
+		top_changed.clear();
+		map->expire_items(now, lifetime_ms, top_changed);
+		for (const auto& tile : top_changed)
+		{
+			// the new top item, or nullptr for an emptied tile, as a pick-up sends
+			const CItem* top = map->m_tile[tile.x + tile.y * map->m_size_x].m_item[0];
+			hb::server::entity_stream::send_ground_item_event(game, hb::shared::net::CommonEvent::SetItem, static_cast<char>(i),
+				static_cast<short>(tile.x), static_cast<short>(tile.y), top);
+		}
+	}
 }
 
 int get_map_location_side(char* map_name)

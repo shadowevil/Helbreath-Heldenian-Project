@@ -30,6 +30,8 @@
 		"summon_duration_ms": 300000,
 		// Character autosave interval. Unit: ms. Range: 10000 to 86400000. [live]
 		"autosave_ms": 600000,
+		// An item on the ground is deleted after lying this long; picking it up and dropping it again restarts its time (d-206). Unit: ms. Range: 10000 to 86400000. [live]
+		"ground_item_lifetime_ms": 300000,
 		// Least time between two /online lists, and the open list's auto-refresh. Unit: ms. Range: 1000 to 3600000. [live]
 		"online_cooldown_ms": 30000,
 		// No join/leave updates this long before an open /online list's refresh is due; less than online_cooldown_ms. Unit: ms. Range: 0 to 3600000. [live]
@@ -155,7 +157,9 @@
 		// Opens the bot host's port on 127.0.0.1 (and writes bots/bot_secret.key when missing). [needs a restart]
 		"enabled": false,
 		// Port the bot host connects to, on 127.0.0.1 only; differs from the login and game ports. Range: 1 to 65535. [needs a restart]
-		"port": 9909
+		"port": 9909,
+		// Lets the bot host's exploit finders probe this server (HH-0757): told to the bot host in the bot handshake, which runs no probe without it. Turn it on only on a server whose world may be broken. [needs a restart]
+		"allow_probes": false
 	},
 	// Performance log lines (HH-0716): tick time, whole-pass time, late ticks and the split of a tick.
 	"perf": {

@@ -13,7 +13,7 @@ void timer_clock_tick(CGame& game, uint32_t time);
 /// <summary>Once a second: delayed events and the final shutdown countdown; false when the countdown stopped the server.</summary>
 bool timer_delay_events(CGame& game, uint32_t time);
 
-/// <summary>Once a second: war maps, dynamic objects, notices, special events and energy spheres.</summary>
+/// <summary>Once a second: war maps, dynamic objects, notices, special events, energy spheres and ground item expiry.</summary>
 void timer_world_processors(CGame& game, uint32_t time);
 
 /// <summary>Every 600 ms: entity spawns.</summary>
