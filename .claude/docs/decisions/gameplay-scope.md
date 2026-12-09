@@ -17,6 +17,7 @@
 - d-087 Items that exist only in 3.82 take their 3.82 price. Before pricing an item that is not in the original data.
 - d-088 Holiday shop items are on sale only in December. Before adding seasonal or event stock.
 - d-184 The barracks upper level limit stays 50, between 2.20's 40 and 3.82's 60. Before changing a barracks level limit.
+- d-204 A citizen in the enemy town is force-recalled as in 2.20; 3.82's own-town check that let visitors stay forever is dropped. Before changing the forced recall or war-location timer.
 
 ## d-054 The 3.82 chat commands the server never registered stay out
 
@@ -125,3 +126,10 @@
 - Quote: "I would keep the 50, as it's a natural middle." (told that the 2.20 map files set the barracks upper level limit to 40, the 3.82 community bundle to 60, and our data to 50).
 - Decided: the eight barracks maps (arebrk11/12/21/22, elvbrk11/12/21/22) keep upper_level_limit 50 in sources/database/mapinfo, an exception to d-055 that follows neither version.
 - Recorded in: decision only (no ticket; no data change).
+
+## d-204 Enemy-town visitors are force-recalled as in 2.20
+
+- Date: 2026-12-09.
+- Quote: "Restore 2.20" (answering: restore 2.20's recall for enemy-town visitors, or keep 3.82's behaviour?).
+- Decided: a citizen standing in the enemy's town counts down the forced-recall timer and is recalled when it runs out, as the official 2.20 server does (`Game.cpp:4000-4011`: the timer runs unless a crusade is on, or always while in a building). 3.82's check of the own-town flag, which never lets the timer run out for a visitor, is dropped.
+- Recorded in: HH-0785 (blocks HH-0779's enemy-town zone probes).

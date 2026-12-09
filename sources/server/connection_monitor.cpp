@@ -187,9 +187,8 @@ void check_client_response_time(CGame& game)
 				if (!game.m_client_list[i]->m_is_gm_mode) {
 
 				if ((game.m_client_list[i]->m_is_war_location) && hb::server::map::is_enemy_zone(game, i)) {
-					if (game.m_is_crusade_mode == false)
-						if (game.m_client_list[i]->m_is_inside_own_town == false)
-							game.m_client_list[i]->m_time_left_force_recall--;
+					if (!game.m_is_crusade_mode || game.m_client_list[i]->m_is_inside_own_town)
+						game.m_client_list[i]->m_time_left_force_recall--;
 
 					if (game.m_client_list[i]->m_time_left_force_recall <= 0) {
 						game.m_client_list[i]->m_time_left_force_recall = 0;
