@@ -213,8 +213,8 @@ bool out_hits(const npc_info& npc, const fighter& me);
 bool out_casts(const npc_info& npc, const fighter& me, const std::function<const monster_stats*(int)>& monster, const spell_fit_fn& by_spell);
 
 /// <summary>The map rule's share (HH-0783, HH-0773) of map's living monsters that out-level the bot: out_hits, out_casts when
-/// travel.map_caster_rule, a kind its own deaths weigh travel.map_killer_min_danger against (kind_danger), wherever it died, and under
-/// travel.map_refused_below_level a kind in travel.map_refused_kinds.</summary>
+/// travel.map_caster_rule, and a kind its own deaths weigh travel.map_killer_min_danger against (kind_danger), wherever it died. The
+/// refused kinds are their own rule (map_refused_share).</summary>
 /// <tags>spots, danger, maps</tags>
 double map_out_hit_share(const travel_settings& settings, const game_data& data, std::string_view map, const travel_input& input);
 
@@ -320,7 +320,8 @@ struct escape_door_ask
 
 /// <summary>The nearest door of ask.map within ask.max_tiles of ask.from (a doorway tile it reaches over the terrain when grid is given)
 /// that leads somewhere no worse (HH-0773, HH-0785): not the same map nor one it ran from, not the enemy town's location, a map that admits
-/// the level, recall possible there, not too_dangerous, and no more doors from home_town than ask.map (never a deeper floor). nullopt when
+/// the level, recall possible there, not too_dangerous (dropped when it leaves no door), and no more doors from home_town than ask.map
+/// (never a deeper floor). nullopt when
 /// there is none, when ask.map's own doors from home are unknown, or when ask.map is not shallower_than.</summary>
 /// <tags>spots, escape, doors</tags>
 std::optional<escape_door> escape_door_from(const world_data& world, const travel_settings& travel, const map_grid* grid, const escape_door_ask& ask);
@@ -333,8 +334,18 @@ std::vector<std::string> unknown_npc_kinds(const game_data& data, const std::vec
 /// <tags>spots, danger</tags>
 double map_danger_limit(const travel_settings& settings, double caution);
 
-/// <summary>Whether more of map's living monsters out-hit the bot (map_out_hit_share) than its map_danger_limit, as rank_spots refuses a
-/// spot's map (HH-0783); never with map_max_danger_share 0.</summary>
+/// <summary>The share of map's living monsters (game_data::map_population) of a kind in travel.map_refused_kinds, for a bot of this level
+/// (HH-0773); 0 at travel.map_refused_below_level and above.</summary>
+/// <tags>spots, danger, maps</tags>
+double map_refused_share(const travel_settings& settings, const game_data& data, std::string_view map, int level);
+
+/// <summary>Whether a map whose refused share (map_refused_share) is this is shut whatever the bot's caution (HH-0773): a share above 0 and
+/// at least travel.map_refused_min_share, that floor moved danger_slack of the way to 1 for a slip (HH-0688), as the map rule's limit.</summary>
+/// <tags>spots, danger, maps</tags>
+bool map_refused_closes(const travel_settings& settings, double refused_share, double danger_slack);
+
+/// <summary>Whether the refused kinds shut map (map_refused_closes), or more of its living monsters out-hit the bot (map_out_hit_share)
+/// than its map_danger_limit, as rank_spots refuses a spot's map (HH-0783); the out-hit part never with map_max_danger_share 0.</summary>
 /// <tags>spots, escape, danger</tags>
 bool map_too_dangerous(const travel_settings& settings, const game_data& data, std::string_view map, const travel_input& input);
 
@@ -368,7 +379,8 @@ std::optional<std::size_t> spot_avoided_by_pool(const std::vector<spot_rank>& ra
 /// of the monsters about it (HH-0729; dropped, like the no-potion limit, when it leaves nowhere open), a spot whose map, or a monster map the
 /// way there passes, has more than map_max_danger_share x (danger_caution_base - caution) of its living monsters that out-hit it (HH-0783,
 /// game_data::map_population, out_hits; moved by input.danger_slack like the spot's limit, dropped first when it leaves nowhere open, before
-/// the strongest-kind rule), or a mix it would take nothing of. The
+/// the strongest-kind rule) or that a refused kind shuts under the gate level whatever its caution (map_refused_closes, HH-0773; part of
+/// the map rule, dropped with it), or a mix it would take nothing of. The
 /// score: the blended exp per hour, x (1 - dangerous share)^danger_weight, x its death factor (HH-0783: its deaths on the maps the way passes
 /// count death_route_share each), / (1 + bad_end_weight x its bad ends
 /// there), x (1 + curiosity bonus), / (1 + route cost x door_penalty), x the bonuses for the map it stands on, its home farm and the spot

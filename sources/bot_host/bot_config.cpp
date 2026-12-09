@@ -394,6 +394,7 @@ static void for_each_travel_key(settings_type& s, visitor&& visit)
 	visit("map_max_danger_share", s.map_max_danger_share, 0.0, 1.0);
 	visit("map_caster_rule", s.map_caster_rule, false, true);
 	visit("map_killer_min_danger", s.map_killer_min_danger, 0.0, 2.0);
+	visit("map_refused_min_share", s.map_refused_min_share, 0.0, 1.0);
 	visit("map_refused_below_level", s.map_refused_below_level, 0, 200);
 	visit("dummy_max_level", s.dummy_max_level, 1, 50);
 	visit("spot_tie_share", s.spot_tie_share, 0.0, 0.5);

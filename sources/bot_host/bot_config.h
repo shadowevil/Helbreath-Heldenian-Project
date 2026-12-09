@@ -525,7 +525,8 @@ struct travel_settings
 	double map_max_danger_share = 0.04;    // HH-0783: a spot is skipped when more of the living monsters on its map, or on a monster map the way
 	                                       // there passes, than this x (danger_caution_base - caution) out-hit it (out_hits: over spot_max_hit_share
 	                                       // of its max HP) (moved like max_danger_share for a slip; dropped before spot_strong_kind_share when
-	                                       // it leaves nowhere open; 0..1; 0 off). On 2ndmiddle the share is 0.095 for a 100-116 HP bot
+	                                       // it leaves nowhere open; 0..1; 0 off, which leaves the map_refused_kinds refusal on: that is
+	                                       // turned off by map_refused_below_level 0). On 2ndmiddle the share is 0.095 for a 100-116 HP bot
 	                                       // (helhound 35, troll 40, cyclops 48), 0.054 at 117-133 (troll, cyclops), 0.027 at 134-159 (cyclops)
 	                                       // and 0 from 160 HP; golems (28) count only once they have killed it (map_killer_min_danger)
 	bool map_caster_rule = false;          // HH-0773: the map rule also counts a caster (magic_level > 0: helhound, cyclops, rudolph) the bot
@@ -539,13 +540,19 @@ struct travel_settings
 	                                       // counts as out-hitting it on every map and on the maps a way passes, not only where it died (0..2;
 	                                       // 0 off). A fresh death is 0.5, so it takes two recent deaths by a kind: one fluke death to an orc
 	                                       // does not close every map orcs live on; two at once fall under 0.6 after about 1.5 h of play
-	std::vector<std::string> map_refused_kinds{"helhound"};   // HH-0773: under map_refused_below_level these kinds (npc_configs unique_name)
-	                                       // count as out-hitting in the map rule, on a map and on the maps a way passes. Live 06:17-06:48: 9 of
-	                                       // 12 deaths were helhounds on 2ndmiddle (levels 27-45), 7 of them under 40; the kill rarely comes on
-	                                       // the spot but in the flight after (casters keep the recall lock up). A list, read on its own
-	int map_refused_below_level = 60;      // the level map_refused_kinds count under (0..200; 0 off). Under 40 it closes only 2ndmiddle; at 40-59
-	                                       // also dglv2 and dglv3, whose way in crosses aresdend1 or elvined1 (10.5% helhounds), and for some
-	                                       // level 52-58 bots those d1 maps (--brain-check prints the trade). Live 07:24-08:08 with 40: every
+	std::vector<std::string> map_refused_kinds{"helhound"};   // HH-0773: under map_refused_below_level a map where these kinds (npc_configs
+	                                       // unique_name) are map_refused_min_share of the living monsters is shut, and so are the maps whose
+	                                       // way passes it, whatever the bot's caution. Live 06:17-06:48: 9 of 12 deaths were helhounds on
+	                                       // 2ndmiddle (levels 27-45), 7 of them under 40; the kill rarely comes on the spot but in the flight
+	                                       // after (casters keep the recall lock up). A list, read on its own
+	double map_refused_min_share = 0.03;   // the share of a map's living monsters map_refused_kinds must be to shut it (0..1; 0: any one). Live
+	                                       // 08:41-09:38: 13 of 30 deaths were helhounds, on 2ndmiddle (4.1%) at caution 0.25-0.43, whose map
+	                                       // limit (0.04-0.06) the old add-to-the-out-hit-share rule stayed under. Helhound shares: toh1 25%,
+	                                       // aresdend1/elvined1 10.5%, dglv4 10.1%, 2ndmiddle 4.1%; middled1x and dglv3 2.0%, dglv2 1.5%,
+	                                       // huntzone3/4 1.2% (--brain-check prints them). 0.03 shuts the first group and not the stray ones
+	int map_refused_below_level = 60;      // the level map_refused_kinds count under (0..200; 0 off). Under 40 it closes 2ndmiddle (and for a level 39
+	                                       // warrior at caution 0.25 its d1 map); at 40-59 also aresdend1, elvined1 and dglv2 and dglv3, whose
+	                                       // way in crosses them (--brain-check prints the trade). Live 07:24-08:08 with 40: every
 	                                       // helhound death was at 40-52 (4 on 2ndmiddle, 3 on aresdend1/elvined1, 1 on huntzone3), and 2ndmiddle
 	                                       // paid levels 40-59 no more than their next best (40-49 32k/h against middleland 37k, 50-59 48k
 	                                       // gross, about 40k net of deaths, against aresden 42k); dglv2 made 29k/h for levels 45-49 (0.13 h)

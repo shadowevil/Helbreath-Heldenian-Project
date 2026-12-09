@@ -357,11 +357,9 @@ bool out_casts(const npc_info& npc, const fighter& me, const std::function<const
 double map_out_hit_share(const travel_settings& settings, const game_data& data, std::string_view map, const travel_input& input)
 {
 	const death_weighting rules = death_weighting_for(settings, std::max(input.me.level, 1));
-	const bool under_refusal = input.me.level < settings.map_refused_below_level;
 	return population_danger_share(data, data.map_population(map), [&](const npc_info& npc)
 	{
 		if (out_hits(npc, input.me)) return true;
-		if (under_refusal && std::ranges::find(settings.map_refused_kinds, npc.name) != settings.map_refused_kinds.end()) return true;   // HH-0773
 		if (settings.map_caster_rule && out_casts(npc, input.me, input.monster, input.by_spell)) return true;
 		return settings.map_killer_min_danger > 0.0 && input.deaths
 			&& kind_danger(*input.deaths, npc.id, input.play_seconds, rules) >= settings.map_killer_min_danger;
@@ -552,26 +550,33 @@ std::optional<escape_door> escape_door_from(const world_data& world, const trave
 	{
 		return ask.ran_from && std::find(ask.ran_from->begin(), ask.ran_from->end(), map) != ask.ran_from->end();
 	};
-	std::optional<escape_door> best;
-	std::set<std::string, std::less<>> judged;
-	for (const teleport_row& row : world.teleports_from(ask.map))
+	const auto nearest = [&](bool danger_filter)
 	{
-		if (row.dest_map == ask.map || ran_from(row.dest_map) || !judged.insert(row.dest_map).second) continue;
-		const map_info* dest = world.find_map(row.dest_map);
-		if (!dest || dest->recall_impossible || (!ask.enemy_town.empty() && (dest->location == ask.enemy_town || row.dest_map == ask.enemy_town))) continue;
-		if (!map_admits_level(world, row.dest_map, ask.level)) continue;
-		// Never a deeper floor: its doors from home no more than here (a map with no known way home is no refuge)
-		const std::optional<int> depth_there = doors_from(world, travel, ask.home_town, row.dest_map, ask.level, ask.enemy_town);
-		if (!depth_there || *depth_there > *depth_here) continue;
-		if (ask.too_dangerous && ask.too_dangerous(row.dest_map)) continue;
-		for (const tile_pos tile : world.door_tiles(ask.map, row.dest_map))
+		std::optional<escape_door> best;
+		std::set<std::string, std::less<>> judged;
+		for (const teleport_row& row : world.teleports_from(ask.map))
 		{
-			const int tiles = std::max(std::abs(tile.x - ask.from.x), std::abs(tile.y - ask.from.y));
-			if (tiles > ask.max_tiles || (best && tiles >= best->tiles)) continue;
-			if (grid && !grid->statically_reachable(ask.from, tile)) continue;
-			best = escape_door{row.dest_map, tile, tiles, *depth_here};
+			if (row.dest_map == ask.map || ran_from(row.dest_map) || !judged.insert(row.dest_map).second) continue;
+			const map_info* dest = world.find_map(row.dest_map);
+			if (!dest || dest->recall_impossible || (!ask.enemy_town.empty() && (dest->location == ask.enemy_town || row.dest_map == ask.enemy_town))) continue;
+			if (!map_admits_level(world, row.dest_map, ask.level)) continue;
+			// Never a deeper floor: its doors from home no more than here (a map with no known way home is no refuge)
+			const std::optional<int> depth_there = doors_from(world, travel, ask.home_town, row.dest_map, ask.level, ask.enemy_town);
+			if (!depth_there || *depth_there > *depth_here) continue;
+			if (danger_filter && ask.too_dangerous && ask.too_dangerous(row.dest_map)) continue;
+			for (const tile_pos tile : world.door_tiles(ask.map, row.dest_map))
+			{
+				const int tiles = std::max(std::abs(tile.x - ask.from.x), std::abs(tile.y - ask.from.y));
+				if (tiles > ask.max_tiles || (best && tiles >= best->tiles)) continue;
+				if (grid && !grid->statically_reachable(ask.from, tile)) continue;
+				best = escape_door{row.dest_map, tile, tiles, *depth_here};
+			}
 		}
-	}
+		return best;
+	};
+	// A map whose every door leads somewhere too dangerous (dglv2's to helhound maps, HH-0773) still has a way out: the danger rule is dropped
+	std::optional<escape_door> best = nearest(true);
+	if (!best && ask.too_dangerous) best = nearest(false);
 	return best;
 }
 
@@ -591,8 +596,24 @@ double map_danger_limit(const travel_settings& settings, double caution)
 	return settings.map_max_danger_share * (settings.danger_caution_base - std::clamp(caution, 0.0, 1.0));
 }
 
+double map_refused_share(const travel_settings& settings, const game_data& data, std::string_view map, int level)
+{
+	if (level >= settings.map_refused_below_level || settings.map_refused_kinds.empty()) return 0.0;
+	return population_danger_share(data, data.map_population(map), [&settings](const npc_info& npc)
+	{
+		return std::ranges::find(settings.map_refused_kinds, npc.name) != settings.map_refused_kinds.end();
+	});
+}
+
+bool map_refused_closes(const travel_settings& settings, double refused_share, double danger_slack)
+{
+	const double floor = settings.map_refused_min_share;
+	return refused_share > 0.0 && refused_share >= floor + std::clamp(danger_slack, 0.0, 1.0) * std::max(1.0 - floor, 0.0);
+}
+
 bool map_too_dangerous(const travel_settings& settings, const game_data& data, std::string_view map, const travel_input& input)
 {
+	if (map_refused_closes(settings, map_refused_share(settings, data, map, input.me.level), input.danger_slack)) return true;
 	return settings.map_max_danger_share > 0.0 && map_out_hit_share(settings, data, map, input) > map_danger_limit(settings, input.me.caution);
 }
 
@@ -747,6 +768,11 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 		if (known != map_shares.end()) return known->second;
 		return map_shares.emplace(map, map_out_hit_share(settings, data, map, input)).first->second;
 	};
+	// HH-0773: a map a refused kind lives on (2ndmiddle's helhounds) is shut under the gate level whatever the bot's caution
+	const auto refused_on = [&](const std::string& map)
+	{
+		return map_refused_closes(settings, map_refused_share(settings, data, map, level), input.danger_slack);
+	};
 
 	// Routes, depths and danger zones per map: a catalogue has many spots on few maps
 	struct map_reach
@@ -760,6 +786,8 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 		double map_danger = 0.0;          // HH-0783: the share of the map's living monsters that out-hit it
 		double passed_danger = 0.0;       // and the largest of the maps the route passes through
 		double route_deaths = 0.0;        // its deaths on those maps, weighted, x death_route_share
+		bool refused = false;             // HH-0773: a refused kind shuts the map (map_refused_closes)
+		bool passed_refused = false;      // or one of the maps the route passes through
 	};
 	std::map<std::string, map_reach, std::less<>> reach;
 	const auto reach_of = [&](const std::string& map) -> const map_reach&
@@ -795,11 +823,16 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 		entry.depth = doors_from(world, settings, input.home_town, map, level, enemy).value_or(route ? static_cast<int>(route->size()) : 0);
 		entry.zones = danger_zones(data, {map}, level, input.me.max_hp);
 		entry.map_danger = map_share_of(map);
+		entry.refused = refused_on(map);
 		for (std::size_t step = 0; route && step + 1 < route->size(); ++step)
 		{
 			const std::string& passed = (*route)[step];
 			// A town is walked through inside its walls: its outskirts' monsters (aresden's orcs) never shut the maps beyond it (HH-0773)
-			if (!is_town(passed)) entry.passed_danger = std::max(entry.passed_danger, map_share_of(passed));
+			if (!is_town(passed))
+			{
+				entry.passed_danger = std::max(entry.passed_danger, map_share_of(passed));
+				entry.passed_refused = entry.passed_refused || refused_on(passed);
+			}
 			if (!input.deaths) continue;
 			for (const death_record& death : *input.deaths)
 			{
@@ -881,6 +914,11 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 			continue;
 		}
 		out.map_danger = std::max(where.map_danger, where.passed_danger);
+		if (map_rule && (where.refused || where.passed_refused))
+		{
+			out.why_not = where.refused ? why_not_map_out_hits : why_not_way_out_hits;
+			continue;
+		}
 		if (map_rule && settings.map_max_danger_share > 0.0 && out.map_danger > map_cap)
 		{
 			out.why_not = where.map_danger > map_cap ? why_not_map_out_hits : why_not_way_out_hits;
