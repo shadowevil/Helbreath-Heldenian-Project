@@ -777,6 +777,13 @@ struct escape_settings
 	int leg_shun_max_tiles = 7;           // HH-0738: a flight leg keeps its tile and its straight line clear of each monster in view it does not
 	                                      // run from by that monster's target search range, at most this many tiles (a helhound looks 7); with
 	                                      // no such leg it takes one as before; 0 turns it off (0..15)
+	int door_flight_max_tiles = 12;       // HH-0773: an escape that cannot recall now (the 10 s damage lock, or no scroll or spell) runs through a
+	                                      // door this near instead of a flight leg: the server's door takes no damage lock (teleport_handler.cpp
+	                                      // request_teleport_auth_handler), and 5 of 12 helhound deaths 04:53-05:18 were flight legs under their
+	                                      // spells. Never a deeper floor, the enemy town, a map it ran from this escape, one over its map
+	                                      // out-hit limit or one that refuses its level; one run an escape unless from a shallower map; 0 off (0..40)
+	int door_flight_seconds = 8;          // a door run not through in this long gives way to the flight legs (2..120)
+	int door_flight_stall_ms = 2000;      // a door run that took no step in this long gives way to the flight legs (500..10000)
 	double burst_lookahead_rounds = 2.0;  // rounds of expected damage the escape and the potion look ahead; 0 turns the burst rule off (0..5)
 	int burst_round_ms = 1000;            // one round of blows, for the rate and the threat prior (300..3000)
 	int burst_window_ms = 2000;           // the damage taken within this long is measured; read as at least one round (500..10000)

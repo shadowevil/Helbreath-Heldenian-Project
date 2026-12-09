@@ -293,6 +293,46 @@ bool died_leaving(const travel_settings& settings, const hunting_spot& spot, std
 std::optional<int> doors_from(const world_data& world, const travel_settings& travel, std::string_view town, std::string_view map, int level,
 	std::string_view enemy_town);
 
+/// <summary>A door an escape that cannot recall runs through (HH-0773): where it leads and its doorway tile nearest the bot.</summary>
+struct escape_door
+{
+	std::string dest_map;
+	tile_pos tile;
+	int tiles = 0;        // Chebyshev from the bot
+	int from_depth = 0;   // doors from home to the map it runs from
+};
+
+/// <summary>Where and how an escape asks for a door (escape_door_from).</summary>
+/// <tags>spots, escape, doors</tags>
+struct escape_door_ask
+{
+	std::string_view map;
+	tile_pos from;
+	int level = 1;
+	std::string_view home_town;
+	std::string_view enemy_town;
+	int max_tiles = 0;
+	const std::vector<std::string>* ran_from = nullptr;   // maps it ran from this escape: never a destination (no ping-pong); may be null
+	std::optional<int> shallower_than;                    // a run after the first: only from a map with fewer doors from home than this
+	std::function<bool(std::string_view map)> too_dangerous;   // the map out-hit limit (map_too_dangerous); empty: none
+};
+
+/// <summary>The nearest door of ask.map within ask.max_tiles of ask.from (a doorway tile it reaches over the terrain when grid is given)
+/// that leads somewhere no worse (HH-0773, HH-0785): not the same map nor one it ran from, not the enemy town's location, a map that admits
+/// the level, recall possible there, not too_dangerous, and no more doors from home_town than ask.map (never a deeper floor). nullopt when
+/// there is none, when ask.map's own doors from home are unknown, or when ask.map is not shallower_than.</summary>
+/// <tags>spots, escape, doors</tags>
+std::optional<escape_door> escape_door_from(const world_data& world, const travel_settings& travel, const map_grid* grid, const escape_door_ask& ask);
+
+/// <summary>The map out-hit limit (HH-0783): map_max_danger_share x (danger_caution_base - caution), caution clamped to 0..1.</summary>
+/// <tags>spots, danger</tags>
+double map_danger_limit(const travel_settings& settings, double caution);
+
+/// <summary>Whether more of map's living monsters out-hit the bot (map_out_hit_share) than its map_danger_limit, as rank_spots refuses a
+/// spot's map (HH-0783); never with map_max_danger_share 0.</summary>
+/// <tags>spots, escape, danger</tags>
+bool map_too_dangerous(const travel_settings& settings, const game_data& data, std::string_view map, const travel_input& input);
+
 /// <summary>Why a spot this many doors from the bot's town is too deep for what it carries; empty when it may go. Past deep_free_doors it
 /// needs deep_fight_potions health potions to fight its way back out (a recall is read only once it got away, HH-0669 live run), and with
 /// no recall deep_potions_per_door more a door past them; with no food, deep_min_hunger; and with no recall, a walk home

@@ -77,14 +77,15 @@ public:
 	std::string_view name() const override { return m_mode == mode::escape ? "escape" : "rest"; }
 	std::string_view phase_name() const override;
 	task_result update(task_context& context, bot_time now) override;
-	bool busy_fighting() const override { return m_phase == phase::flee || m_phase == phase::break_out || m_hits.active(); }
-	/// <summary>Whether it is running now (starting, fleeing, breaking out or recalling); a stop request waits until it settles or rests.</summary>
+	bool busy_fighting() const override { return m_phase == phase::flee || m_phase == phase::door || m_phase == phase::break_out || m_hits.active(); }
+	/// <summary>Whether it is running now (starting, fleeing, running for a door, breaking out or recalling); a stop request waits until it settles or rests.</summary>
 	bool running_away() const
 	{
-		return m_phase == phase::starting || m_phase == phase::flee || m_phase == phase::break_out || m_phase == phase::recall;
+		return m_phase == phase::starting || m_phase == phase::flee || m_phase == phase::break_out || m_phase == phase::recall
+			|| m_phase == phase::door;
 	}
-	/// <summary>Whether the escape got away: a flight leg that took a step (HH-0697: a leg boxed in walks none), or a recall taken.</summary>
-	bool broke_contact() const { return m_legs_walked > 0 || m_recalled; }
+	/// <summary>Whether the escape got away: a flight leg that took a step (HH-0697: a leg boxed in walks none), a recall taken, or a door run through (HH-0773).</summary>
+	bool broke_contact() const { return m_legs_walked > 0 || m_recalled || m_door_through; }
 	/// <summary>When its rest began, while it rests; nullopt otherwise.</summary>
 	std::optional<bot_time> resting_since() const { return m_phase == phase::rest ? m_rest_started_ms : std::nullopt; }
 
@@ -109,6 +110,7 @@ private:
 		break_out,   // boxed in (HH-0697): fights the attacker next to it with the least HP left until a side opens
 		recall,
 		haven,       // no recall, a rest site not safe (HH-0738): walks toward its town by the doors before it rests
+		door,        // cannot recall now (HH-0773): runs through a near door (the server's door takes no damage lock)
 		settle,
 		rest,
 		done,
@@ -123,6 +125,15 @@ private:
 	/// escape.leg_retry_ms.</summary>
 	bool flee_leg(task_context& context, bot_time now);
 	void update_flee(task_context& context, bot_time now);
+	/// <summary>HH-0773: when it cannot recall now (no scroll or spell, or the damage lock up), starts a run through the nearest door within
+	/// escape.door_flight_max_tiles that leads somewhere no worse (escape_door_from): never back to a map it ran from, nor past its map
+	/// out-hit limit, and after the first run only from a map shallower than the last run's. False when there is none or a run failed.</summary>
+	bool start_door_flight(task_context& context, bot_time now);
+	/// <summary>Drives the run (judge_door_run): through the door it rests on the far side as after a haven walk; the recall turned due, it
+	/// recalls; a run that ended, outlasted escape.door_flight_seconds or took no step in escape.door_flight_stall_ms goes back to the flight legs.</summary>
+	void update_door(task_context& context, bot_time now);
+	/// <summary>Whether it holds a scroll or may cast the spell and the recall may go now (recall_due).</summary>
+	bool recall_ready(const task_context& context, bot_time now) const;
 	/// <summary>Boxed in (HH-0697): a free side opened, it runs through it (a flight leg, at once); the recall lock ran out, it recalls;
 	/// else it swings at the attacker next to it with the least HP left (break_out_scores; a slip takes another, wits::worse_pick), chosen
 	/// again when that one dies or leaves, or takes no damage in hunt_task::max_dry_swings swings (break_out_after_dry). Bounded by
@@ -236,6 +247,15 @@ private:
 	int m_refused_before = 0;
 	int m_restricted_before = 0;
 	bool m_recalled = false;
+	// Door run (HH-0773)
+	std::string m_door_dest;
+	std::vector<std::string> m_door_ran_from;    // every map a run left from this escape, the run now's last: never a run's destination
+	std::optional<int> m_door_last_depth;        // the last run's map's doors from home: a later run only from a shallower map
+	bot_time m_door_started_ms = 0;
+	bot_time m_door_step_ms = 0;                 // the run's start or its last step (escape.door_flight_stall_ms)
+	tile_pos m_door_tile;                        // where it stood then
+	bool m_door_failed = false;                  // a run that went nowhere: none again this escape
+	bool m_door_through = false;                 // a run got through (broke_contact)
 	// Haven (HH-0738)
 	route_walker m_haven;
 	bool m_haven_tried = false;                  // once an escape

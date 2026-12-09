@@ -540,6 +540,49 @@ std::optional<int> doors_from(const world_data& world, const travel_settings& tr
 	return route ? std::optional<int>(static_cast<int>(route->size())) : std::nullopt;
 }
 
+std::optional<escape_door> escape_door_from(const world_data& world, const travel_settings& travel, const map_grid* grid, const escape_door_ask& ask)
+{
+	if (ask.max_tiles <= 0) return std::nullopt;
+	// With no known depth here, "never deeper" cannot be judged: no run
+	const std::optional<int> depth_here = doors_from(world, travel, ask.home_town, ask.map, ask.level, ask.enemy_town);
+	if (!depth_here || (ask.shallower_than && *depth_here >= *ask.shallower_than)) return std::nullopt;
+	const auto ran_from = [&](const std::string& map)
+	{
+		return ask.ran_from && std::find(ask.ran_from->begin(), ask.ran_from->end(), map) != ask.ran_from->end();
+	};
+	std::optional<escape_door> best;
+	std::set<std::string, std::less<>> judged;
+	for (const teleport_row& row : world.teleports_from(ask.map))
+	{
+		if (row.dest_map == ask.map || ran_from(row.dest_map) || !judged.insert(row.dest_map).second) continue;
+		const map_info* dest = world.find_map(row.dest_map);
+		if (!dest || dest->recall_impossible || (!ask.enemy_town.empty() && (dest->location == ask.enemy_town || row.dest_map == ask.enemy_town))) continue;
+		if (!map_admits_level(world, row.dest_map, ask.level)) continue;
+		// Never a deeper floor: its doors from home no more than here (a map with no known way home is no refuge)
+		const std::optional<int> depth_there = doors_from(world, travel, ask.home_town, row.dest_map, ask.level, ask.enemy_town);
+		if (!depth_there || *depth_there > *depth_here) continue;
+		if (ask.too_dangerous && ask.too_dangerous(row.dest_map)) continue;
+		for (const tile_pos tile : world.door_tiles(ask.map, row.dest_map))
+		{
+			const int tiles = std::max(std::abs(tile.x - ask.from.x), std::abs(tile.y - ask.from.y));
+			if (tiles > ask.max_tiles || (best && tiles >= best->tiles)) continue;
+			if (grid && !grid->statically_reachable(ask.from, tile)) continue;
+			best = escape_door{row.dest_map, tile, tiles, *depth_here};
+		}
+	}
+	return best;
+}
+
+double map_danger_limit(const travel_settings& settings, double caution)
+{
+	return settings.map_max_danger_share * (settings.danger_caution_base - std::clamp(caution, 0.0, 1.0));
+}
+
+bool map_too_dangerous(const travel_settings& settings, const game_data& data, std::string_view map, const travel_input& input)
+{
+	return settings.map_max_danger_share > 0.0 && map_out_hit_share(settings, data, map, input) > map_danger_limit(settings, input.me.caution);
+}
+
 std::string_view too_deep(const travel_settings& settings, int depth, const travel_input& input)
 {
 	const int past = depth - settings.deep_free_doors;
@@ -682,7 +725,7 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 
 	// HH-0783: a map whose living monsters out-level it, as its destination or on the way (2ndmiddle's helhounds and trolls for a level 15-20
 	// bot); the same limit form as danger_cap
-	const double map_limit = settings.map_max_danger_share * (settings.danger_caution_base - caution);
+	const double map_limit = map_danger_limit(settings, caution);
 	const double map_cap = map_limit + std::clamp(input.danger_slack, 0.0, 1.0) * std::max(1.0 - map_limit, 0.0);
 	std::map<std::string, double, std::less<>> map_shares;
 	const auto map_share_of = [&](const std::string& map)

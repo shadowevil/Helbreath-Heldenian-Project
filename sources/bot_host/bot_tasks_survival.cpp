@@ -38,6 +38,7 @@ std::string_view survival_task::phase_name() const
 	case phase::break_out: return "break out";
 	case phase::recall:    return "recall";
 	case phase::haven:     return "haven";
+	case phase::door:      return "door";
 	case phase::settle:    return "settle";
 	case phase::rest:      return "rest";
 	case phase::done:      return "done";
@@ -90,6 +91,7 @@ task_result survival_task::update(task_context& context, bot_time now)
 	case phase::break_out: update_break_out(context, now); break;
 	case phase::recall:    update_recall(context, now); break;
 	case phase::haven:     update_haven(context, now); break;
+	case phase::door:      update_door(context, now); break;
 	case phase::settle:    update_settle(context, now); break;
 	case phase::rest:      update_rest(context, now); break;
 	case phase::starting:
@@ -248,6 +250,7 @@ bool survival_task::flee_leg(task_context& context, bot_time now)
 	// From whatever hit it, next to it or from range (HH-0693: a war unit shoots from 3 tiles), else the nearest monster, else any way
 	// off while the hits come from something it cannot see
 	if (m_round_legs >= max_flee_legs || !reached(now, m_next_leg_try_ms)) return false;
+	if (start_door_flight(context, now)) return true;   // a near door beats a leg it cannot outrun a caster on (HH-0773)
 	const auto attacker = last_attacker(context.session, context.data, now, context.config.escape.attacker_memory_ms);
 	const auto nearest = nearest_monster(context, 4);
 	const auto away = flee_from(nav.position(), attacker, nearest, hit_lately(now));
@@ -383,8 +386,7 @@ void survival_task::update_break_out(task_context& context, bot_time now)
 	}
 	m_break_free = std::min(m_break_free, free);   // a ring closing further lowers the bar
 	// Untouched for the server's recall lock (rare in a ring): the scroll or spell is the way out (update_recall)
-	const bool has_scroll = count_for(context.data, session.character(), item_use::recall) > 0;
-	if ((has_scroll || can_cast_recall(context)) && recall_due(context, now, has_scroll))
+	if (recall_ready(context, now))
 	{
 		m_phase = phase::recall;
 		return;
@@ -631,6 +633,97 @@ void survival_task::update_settle(task_context& context, bot_time now)
 	const navigator& nav = context.session.navigation();
 	if (nav.status() == task_status::running || nav.busy()) return;
 	settle(context, now);
+}
+
+bool survival_task::start_door_flight(task_context& context, bot_time now)
+{
+	const escape_settings& escape = context.config.escape;
+	if (m_mode != mode::escape || m_door_failed || escape.door_flight_max_tiles <= 0) return false;
+	bot_session& session = context.session;
+	navigator& nav = session.navigation();
+	if (nav.busy()) return false;
+	// The recall, when it may go now, is the surer way out; the damage lock keeps it from a bot still under the spells
+	if (recall_ready(context, now)) return false;
+	const bot_character& character = session.character();
+	const std::string map = nav.map_name();
+	const tile_pos from = nav.position();
+	// The map out-hit limit as the spot ranking judges a map (HH-0783): no run onto a map of monsters too strong for it
+	travel_input me;
+	const weapon_arm arm = weapon_of(context.data, character);
+	me.me.level = std::max(character.level, 1);
+	me.me.hp = me.me.max_hp = std::max(character.max_hp, 1);
+	me.me.damage_per_swing = arm.damage;
+	me.me.swing_ms = arm.swing_ms;
+	me.me.caution = context.brain.knowledge().traits().caution;
+	apply_prey_gate(me.me, context.config.travel);
+	me.deaths = &context.brain.knowledge().deaths();
+	me.play_seconds = context.brain.knowledge().play_seconds();
+	me.monster = [&context](int config_id) { return context.brain.knowledge().monster(config_id); };
+	escape_door_ask ask{map, from, session.level(), context.home_town, enemy_town_of(character.location), escape.door_flight_max_tiles};
+	ask.ran_from = &m_door_ran_from;
+	if (!m_door_ran_from.empty()) ask.shallower_than = m_door_last_depth;   // one run an escape, unless from a shallower map
+	ask.too_dangerous = [&](std::string_view dest) { return map_too_dangerous(context.config.travel, context.data, dest, me); };
+	const auto door = escape_door_from(context.world.world, context.config.travel, context.world.maps.get(map), ask);
+	if (!door || !nav.go_through_door(door->dest_map, travel_pace::flee)) return false;
+	m_door_dest = door->dest_map;
+	m_door_ran_from.push_back(map);
+	m_door_last_depth = door->from_depth;
+	m_door_started_ms = m_door_step_ms = now;
+	m_door_tile = from;
+	m_phase = phase::door;
+	const bool has_scroll = count_for(context.data, character, item_use::recall) > 0;
+	think(thought_kind::escape, session.account(), std::format("cannot recall now ({}): runs for the door to {} at ({},{}), {} tiles off, from "
+		"({},{}) at {} HP", has_scroll || can_cast_recall(context) ? "the damage lock" : "no scroll or spell", door->dest_map, door->tile.x,
+		door->tile.y, door->tiles, from.x, from.y, session.hp()));
+	return true;
+}
+
+bool survival_task::recall_ready(const task_context& context, bot_time now) const
+{
+	const bool has_scroll = count_for(context.data, context.session.character(), item_use::recall) > 0;
+	return (has_scroll || can_cast_recall(context)) && recall_due(context, now, has_scroll);
+}
+
+void survival_task::update_door(task_context& context, bot_time now)
+{
+	bot_session& session = context.session;
+	navigator& nav = session.navigation();
+	const bool on_new_map = nav.map_name() != m_door_ran_from.back();   // the run's own map: a run is over when the bot is elsewhere
+	// A reply awaited (a step, the teleport handshake) is no stall: the stall clock runs only while nothing is in flight
+	const bool awaiting = nav.busy();
+	if (!on_new_map && (awaiting || nav.position() != m_door_tile))
+	{
+		m_door_tile = nav.position();
+		m_door_step_ms = now;
+	}
+	const escape_settings& escape = context.config.escape;
+	const door_run::verdict verdict = judge_door_run(on_new_map, awaiting, recall_ready(context, now), nav.status() == task_status::running || awaiting,
+		now, m_door_started_ms, m_door_step_ms, escape.door_flight_seconds, escape.door_flight_stall_ms);
+	if (verdict == door_run::keep_on) return;
+	if (verdict == door_run::through)
+	{
+		m_door_through = true;
+		m_zones = danger_zones(context.data, {nav.map_name()}, session.character().level, session.character().max_hp);   // another map: its zones
+		think(thought_kind::escape, session.account(), std::format("ran through the door to {} ({},{}) at {} HP: rests", nav.map_name(),
+			nav.position().x, nav.position().y, session.hp()));
+		settle(context, now);
+		return;
+	}
+	if (nav.status() == task_status::running) nav.cancel();
+	if (verdict == door_run::recall)
+	{
+		think(thought_kind::escape, session.account(), std::format("the recall may go now: leaves the door run to {} at ({},{})", m_door_dest,
+			nav.position().x, nav.position().y));
+		m_phase = phase::recall;
+		return;
+	}
+	m_door_failed = true;
+	const std::string why = verdict == door_run::too_long ? "too long" : verdict == door_run::stalled ? "no step"
+		: nav.failure().empty() ? "no teleport" : std::string(nav.failure());
+	think(thought_kind::escape, session.account(), std::format("the door run to {} did not get through ({}) at ({},{}): flight legs", m_door_dest,
+		why, nav.position().x, nav.position().y));
+	m_phase = phase::flee;
+	flee_leg(context, now);   // none found: update_flee tries again or turns to the recall
 }
 
 bool survival_task::start_haven(task_context& context, bot_time now)

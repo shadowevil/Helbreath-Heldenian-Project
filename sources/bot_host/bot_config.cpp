@@ -563,6 +563,9 @@ static void for_each_escape_key(settings_type& s, visitor&& visit)
 	visit("burst_closing_weight", s.burst_closing_weight, 0.0, 2.0);
 	visit("cast_hit_radius_tiles", s.cast_hit_radius_tiles, 0, 3);
 	visit("leg_shun_max_tiles", s.leg_shun_max_tiles, 0, 15);
+	visit("door_flight_max_tiles", s.door_flight_max_tiles, 0, 40);
+	visit("door_flight_seconds", s.door_flight_seconds, 2, 120);
+	visit("door_flight_stall_ms", s.door_flight_stall_ms, 500, 10000);
 	visit("drink_potions", s.drink_potions, 0, 5);
 	visit("drink_flee_share", s.drink_flee_share, 0.0, 1.0);
 	visit("drink_floor_share", s.drink_floor_share, 0.0, 1.0);

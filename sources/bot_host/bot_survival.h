@@ -294,6 +294,37 @@ constexpr bool wants_haven(bool escape, bool recalled, bool safe_site, bool trie
 	return escape && !recalled && !safe_site && !tried && !in_town;
 }
 
+/// <summary>What a running door run does this tick (HH-0773, judge_door_run).</summary>
+/// <tags>survival, escape, doors</tags>
+namespace door_run
+{
+	enum verdict
+	{
+		keep_on,    // the walk runs and steps
+		through,    // on another map: it rests there
+		recall,     // the recall may go now: the surer way out
+		too_long,   // escape.door_flight_seconds up
+		stalled,    // no step in escape.door_flight_stall_ms
+		failed,     // the walk ended on this map
+	};
+}
+
+/// <summary>A running door run's next move (HH-0773 review): through on another map; while the navigator awaits a reply (awaiting: a step
+/// in flight, the teleport request, its approval or the teleport sent; navigator::busy) it runs on, since a cancel would drop a teleport
+/// already under way (the navigator's own timeouts end a reply that never comes); else the recall as soon as it may go (recall_now), and
+/// the flight legs when the run outlasts run_seconds, took no step in stall_ms (last_step_ms: its start or its last step), or the walk ended.</summary>
+/// <tags>survival, escape, doors</tags>
+constexpr door_run::verdict judge_door_run(bool on_new_map, bool awaiting, bool recall_now, bool walking, bot_time now, bot_time started_ms,
+	bot_time last_step_ms, int run_seconds, int stall_ms)
+{
+	if (on_new_map) return door_run::through;
+	if (awaiting) return door_run::keep_on;
+	if (recall_now) return door_run::recall;
+	if (now >= started_ms + static_cast<bot_time>(run_seconds) * 1000) return door_run::too_long;
+	if (now >= last_step_ms + stall_ms) return door_run::stalled;
+	return walking ? door_run::keep_on : door_run::failed;
+}
+
 /// <summary>Whether a resting bot may stand and defend against what hits it (HH-0738): at or over min_share of its maximum HP. Under it, it
 /// runs again.</summary>
 /// <tags>survival, rest, escape</tags>

@@ -1335,6 +1335,14 @@ static void check_escape_config(check_list& checks, const std::filesystem::path&
 	checks.expect(created_ok && tuned_ok && !short_memory && !long_memory && !bad_retry, "escape config: a first run writes "
 		"escape.attacker_memory_ms and leg_retry_ms with their defaults, tuned keys are read; a memory under 500 or over 15000 ms or a retry "
 		"of 0 fails the load");
+	const auto doors_tuned = load("{\"escape\": {\"door_flight_max_tiles\": 0, \"door_flight_seconds\": 5, \"door_flight_stall_ms\": 3000}}");
+	checks.expect(created && created->escape.door_flight_max_tiles == 12 && created->escape.door_flight_seconds == 8
+		&& created->escape.door_flight_stall_ms == 2000 && doors_tuned && doors_tuned->escape.door_flight_max_tiles == 0
+		&& doors_tuned->escape.door_flight_seconds == 5 && doors_tuned->escape.door_flight_stall_ms == 3000
+		&& !load("{\"escape\": {\"door_flight_max_tiles\": 41}}") && !load("{\"escape\": {\"door_flight_seconds\": 1}}")
+		&& !load("{\"escape\": {\"door_flight_stall_ms\": 499}}"),
+		"escape config (HH-0773): door_flight_max_tiles defaults to 12, door_flight_seconds to 8 and door_flight_stall_ms to 2000; 0, 5 and "
+		"3000 are read; 41 tiles, 1 s or 499 ms fail the load");
 	const auto burst_tuned = load("{\"escape\": {\"burst_lookahead_rounds\": 0, \"burst_min_hits\": 5, \"burst_threat_weight\": 0.3}}");
 	const auto bad_lookahead = load("{\"escape\": {\"burst_lookahead_rounds\": 6}}");
 	const auto bad_share = load("{\"escape\": {\"burst_min_share\": 0}}");
@@ -6499,6 +6507,151 @@ static void check_route_dangers(check_list& checks, const game_data& data, const
 			rounding_walks.plans > 0 ? rounding_walks.ms / rounding_walks.plans : 0.0, failure_ms));
 }
 
+/// <summary>HH-0773 door runs: an escape that cannot recall takes a real door this near, never to a deeper floor, the enemy town, a map it
+/// ran from (no ping-pong), a map over its out-hit limit, or from a map whose depth is unknown; a later run only from a shallower map.</summary>
+static void check_escape_doors(check_list& checks, const game_data& data, const bot_config& config, map_cache& maps)
+{
+	const world_data& world = data.world();
+	const travel_settings& travel = config.travel;
+	const int reach = config.escape.door_flight_max_tiles;
+	const auto first_door = [&](std::string_view map, std::string_view dest) -> std::optional<tile_pos>
+	{
+		const std::vector<tile_pos> tiles = world.door_tiles(map, dest);
+		return tiles.empty() ? std::nullopt : std::optional<tile_pos>(tiles.front());
+	};
+	const auto beside = [](tile_pos door, int dy) { return tile_pos{door.x, door.y + dy}; };
+	const auto pick = [&](const escape_door_ask& ask) { return escape_door_from(world, travel, maps.get(ask.map), ask); };
+	const auto named = [](const std::optional<escape_door>& door) { return door ? door->dest_map : std::string("none"); };
+	std::string detail;
+	bool right = reach == 12;
+
+	// 2ndmiddle's south door (to arefarm, a door nearer aresden) from a few tiles north of it: taken; from the map's middle, with reach 0,
+	// with no known depth here (no home town), with arefarm run from, over the out-hit limit, or not shallower than a last run: none
+	const auto south = first_door("2ndmiddle", "arefarm");
+	const map_grid* middle_grid = maps.get("2ndmiddle");
+	std::optional<tile_pos> by_door;
+	if (south && middle_grid)
+	{
+		for (int dy = -3; dy >= -8 && !by_door; --dy)
+		{
+			if (middle_grid->walkable(south->x, south->y + dy) && middle_grid->statically_reachable(beside(*south, dy), *south)) by_door = beside(*south, dy);
+		}
+	}
+	if (by_door)
+	{
+		const escape_door_ask ask{"2ndmiddle", *by_door, 40, "aresden", "elvine", reach};
+		const auto taken = pick(ask);
+		escape_door_ask from_middle = ask;
+		from_middle.from = {126, 120};
+		escape_door_ask off = ask;
+		off.max_tiles = 0;
+		escape_door_ask homeless = ask;
+		homeless.home_town = "";
+		const std::vector<std::string> ran{"arefarm"};
+		escape_door_ask back = ask;
+		back.ran_from = &ran;
+		escape_door_ask feared = ask;
+		feared.too_dangerous = [](std::string_view map) { return map == "arefarm"; };
+		const int depth = taken ? taken->from_depth : 0;
+		escape_door_ask level_run = ask;
+		level_run.shallower_than = depth;
+		escape_door_ask shallower_run = ask;
+		shallower_run.shallower_than = depth + 1;
+		const auto again = pick(shallower_run);
+		const std::array refused{pick(from_middle), pick(off), pick(homeless), pick(back), pick(feared), pick(level_run)};
+		const bool nones = std::none_of(refused.begin(), refused.end(), [](const auto& door) { return door.has_value(); });
+		right = right && taken && taken->dest_map == "arefarm" && taken->tiles <= reach && depth > 0
+			&& depth == doors_from(world, travel, "aresden", "2ndmiddle", 40, "elvine") && nones && again && again->dest_map == "arefarm";
+		detail += std::format("2ndmiddle south door ({},{}): from ({},{}) -> {} (depth {}); middle {}, reach 0 {}, no home {}, arefarm run from {}, "
+			"arefarm feared {}, a second run at depth {} {}, from depth {} {};", south->x, south->y, by_door->x, by_door->y, named(taken), depth,
+			named(refused[0]), named(refused[1]), named(refused[2]), named(refused[3]), named(refused[4]), depth, named(refused[5]), depth + 1,
+			named(again));
+	}
+	else
+	{
+		right = false;
+		detail += " no tile beside 2ndmiddle's door to arefarm;";
+	}
+
+	// Never deeper: on arefarm's door to 2ndmiddle, 2ndmiddle (one more door from aresden) is not a refuge
+	if (const auto down = first_door("arefarm", "2ndmiddle"))
+	{
+		const auto deeper = pick({"arefarm", *down, 40, "aresden", "elvine", reach});
+		right = right && (!deeper || deeper->dest_map != "2ndmiddle");
+		detail += std::format(" on arefarm's 2ndmiddle door: {};", named(deeper));
+	}
+	else
+	{
+		right = false;
+		detail += " no arefarm door to 2ndmiddle;";
+	}
+
+	// No ping-pong: aresdend1 and huntzone2 are both a door from aresden, with doors both ways. On aresdend1's huntzone2 door it takes it,
+	// but not once it ran from huntzone2 this escape
+	if (const auto across = first_door("aresdend1", "huntzone2"))
+	{
+		escape_door_ask ask{"aresdend1", *across, 40, "aresden", "elvine", reach};
+		const auto ahead = pick(ask);
+		const std::vector<std::string> ran{"huntzone2"};
+		ask.ran_from = &ran;
+		const auto back = pick(ask);
+		right = right && ahead && ahead->dest_map == "huntzone2" && (!back || back->dest_map != "huntzone2");
+		detail += std::format(" on aresdend1's huntzone2 door: {}, having run from huntzone2 {};", named(ahead), named(back));
+	}
+	else
+	{
+		right = false;
+		detail += " no aresdend1 door to huntzone2;";
+	}
+
+	// Never the enemy town (HH-0785): on arefarm's door to aresden, an elvine citizen does not run into aresden; an aresden one does
+	if (const auto town_door = first_door("arefarm", "aresden"))
+	{
+		const auto elvine_pick = pick({"arefarm", *town_door, 20, "elvine", "aresden", reach});
+		const auto aresden_pick = pick({"arefarm", *town_door, 20, "aresden", "elvine", reach});
+		right = right && (!elvine_pick || elvine_pick->dest_map != "aresden") && aresden_pick && aresden_pick->dest_map == "aresden";
+		detail += std::format(" arefarm's aresden door: elvine citizen {}, aresden citizen {}", named(elvine_pick), named(aresden_pick));
+	}
+	else
+	{
+		right = false;
+		detail += " no arefarm door to aresden";
+	}
+	checks.expect(right, "escape doors (HH-0773): an escape that cannot recall runs through a real door within door_flight_max_tiles (12): "
+		"2ndmiddle's arefarm door from beside it; none from the middle, with the key 0, with no known depth, back to a map it ran from, onto a "
+		"map over its out-hit limit, or a second run not from a shallower map; never onto a deeper floor nor into the enemy town", detail);
+
+	// update_door's verdict (judge_door_run) with the default keys: a walk that steps runs on; no step in door_flight_stall_ms or past
+	// door_flight_seconds falls back to the flight legs; the recall turned due (the lock ran out) recalls; through the door wins over all.
+	// On the door tile with the teleport handshake out (navigator::busy) past the stall time, the run time and with the recall due, it runs on
+	const int seconds = config.escape.door_flight_seconds;
+	const int stall = config.escape.door_flight_stall_ms;
+	const bot_time start = 100000;
+	const auto judge = [&](bool new_map, bool recall_now, bool walking, bot_time now, bot_time last_step, bool awaiting = false)
+	{
+		return judge_door_run(new_map, awaiting, recall_now, walking, now, start, last_step, seconds, stall);
+	};
+	const bool handshake = judge(false, false, true, start + 3000 + stall * 2, start + 3000, true) == door_run::keep_on
+		&& judge(false, true, true, start + 3000 + stall * 2, start + 3000, true) == door_run::keep_on
+		&& judge(false, false, true, start + seconds * 1000 + 500, start + 3000, true) == door_run::keep_on
+		&& judge(true, false, false, start + 3000 + stall * 2, start + 3000, true) == door_run::through;
+	const bool stepping = judge(false, false, true, start + 1500, start + 1000) == door_run::keep_on;
+	const bool stalled = judge(false, false, true, start + stall, start) == door_run::stalled
+		&& judge(false, false, true, start + 3000 + stall, start + 3000) == door_run::stalled
+		&& judge(false, false, true, start + 3000 + stall - 1, start + 3000) == door_run::keep_on;
+	const bool too_long = judge(false, false, true, start + seconds * 1000, start + seconds * 1000 - 100) == door_run::too_long;
+	const bool ended = judge(false, false, false, start + 500, start) == door_run::failed;
+	const bool recall = judge(false, true, true, start + 500, start + 400) == door_run::recall
+		&& judge(false, true, true, start + stall, start) == door_run::recall;
+	const bool through = judge(true, true, false, start + seconds * 1000, start) == door_run::through;
+	checks.expect(seconds == 8 && stall == 2000 && stepping && stalled && too_long && ended && recall && through && handshake,
+		"door run verdict (HH-0773): a stepping walk runs on; 2000 ms without a step or 8 s in all falls back to the flight legs, as does a walk "
+		"that ended; the recall turned due leaves the run for the recall; on another map it is through; on the door tile with the teleport "
+		"pending past the stall time it is not dropped",
+		std::format("stepping {}, stalled {}, too long {}, ended {}, recall {}, through {}, teleport pending {}", stepping, stalled, too_long, ended,
+			recall, through, handshake));
+}
+
 static void check_caster_sweep(check_list& checks, const game_data& data, const bot_config& config, spot_catalogue& catalogue)
 {
 	// HH-0687: a caster ranked by its spells (fists in hand) has a spot in its level band at every level it casts at; where it goes
@@ -9531,6 +9684,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_venture_out(checks, *data, config, catalogue);
 		check_map_danger(checks, *data, config, catalogue);
 		check_route_dangers(checks, *data, config, catalogue, maps);
+		check_escape_doors(checks, *data, config, maps);
 		check_travel_learning(checks, *data, config, catalogue);
 		check_william(checks, *data);
 		check_social(checks, *data, config);
