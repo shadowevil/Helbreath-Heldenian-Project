@@ -8446,13 +8446,30 @@ static void check_probes_balance(check_list& checks, const bot_config& config, c
 	checks.expect(balance_numbers(plus_item, 0) == std::pair(100, 400) && balance_numbers(plus_item, 2) == std::pair(300, 600)
 		&& balance_numbers(plus_item, 3) == std::pair(100, 400), "balance probes: a +N within plus_max is priced from its plusN columns, one past "
 		"it from the plain ones (item.h numbers)");
+	// The whole sale formula: wear, an attribute's multiplier share, a stack's total and its hold, the traveller's half
+	const sale_item worn{1000, 100, 50, 1, 2, 0, 0};
+	checks.expect(shop_sale_total(worn, 1, false) == 1050 && shop_sale_total(worn, 1, true) == 525
+		&& shop_sale_total(sale_item{10, 0, 0, 0, 0, 0, 0}, 300, false) == 1500 && shop_sale_total(sale_item{1, 0, 0, 0, 0, 0, 0}, 300, false) == 1
+		&& shop_sale_total(sale_item{4000000, 0, 0, 0, 0, 0, 0}, 1, false) == 1000000 && shop_sale_total(sale_item{0, 0, 0, 0, 0, 0, 0}, 1, false) == 0,
+		"balance probes: a half-worn item with a critical +2 prefix sells for 250 plus 800 (a traveller half), a stack of 300 at 5 for 1500, "
+		"a stack of price-1 items for 1, and a sale is held to 1,000,000");
+	balance_tables shop_tables;
+	shop_tables.items[7] = plus_item;
+	shop_tables.items[50] = balance_item{50, "penny", 1, 0, 0, {}, {}, true};
+	shop_tables.shops[1] = {{50, 0}, {7, 0}, {7, 2}, {7, 3}};
+	const price_scan shop_scan = find_price_loops(shop_tables);
+	checks.expect(shop_scan.entries == 3 && shop_scan.loops.empty() && shop_scan.closest && shop_scan.closest->buy - shop_scan.closest->sale == 0
+		&& shop_scan.closest->item_id == 50 && shop_scan.closest->units == 1, "balance probes: shop stock is bought mint at the cap, one unit and a "
+		"full stack, and sold back whole; a +N the item cannot be made with is skipped as the loader skips it; no loop, the closest a price-1 "
+		"item at break-even", shop_scan.closest ? std::format("{} entries, closest item {} x {} ({} - {})", shop_scan.entries,
+		shop_scan.closest->item_id, shop_scan.closest->units, shop_scan.closest->buy, shop_scan.closest->sale) : "none");
 
 	// Loot per kill as the server rolls it: gold 10..20 (30%), else the primary tier (10%), and the secondary tier (5%) always
 	balance_tables loot_tables;
 	loot_tables.items[7] = plus_item;
 	loot_tables.items[50] = balance_item{50, "potion", 100, 0, 0, {}, {}};
 	loot_tables.drops[{900, 1}] = {{50, 0, 1, 1, 1}, {hb::shared::item::ItemId::Gold, 0, 1, 0, 0}};
-	loot_tables.drops[{900, 2}] = {{7, 2, 1, 1, 1}};
+	loot_tables.drops[{900, 2}] = {{7, 2, 1, 1, 1}, {7, 3, 5, 1, 1}};   // +3 is past the blade's plus_max: the loader skips it
 	const balance_npc rolled{1, "rolled", 10, 10, 30, 5, 15, 10, 20, 2, 6, 900};
 	const auto rolled_loot = estimate_loot(loot_tables, rolled);
 	const double rolled_expected = 0.3 * 15.5 + 0.7 * 0.1 * (0.5 * 50 + 0.5 * 15.5) + 0.05 * 150;
@@ -8461,9 +8478,10 @@ static void check_probes_balance(check_list& checks, const bot_config& config, c
 	balance_npc no_exp = rolled;
 	no_exp.exp_max = 0;
 	checks.expect(rolled_loot && std::abs(rolled_loot->gold_per_kill - rolled_expected) < 1e-9 && rolled_loot->tier == 20.0 * 4.0
-		&& rolled_loot->top_item == "blade" && std::abs(rolled_loot->top_share - 7.5) < 1e-9 && !estimate_loot(loot_tables, guard) && !estimate_loot(loot_tables, no_exp), "balance probes: loot per "
-		"kill is 30% of the gold roll, 7% of the primary tier (a table's gold takes the monster's range) and 5% of the secondary, +N priced as made; "
-		"guards and monsters with no exp drop nothing", rolled_loot ? std::format("{:.4f} (want {:.4f})", rolled_loot->gold_per_kill, rolled_expected)
+		&& rolled_loot->top_item == "blade" && std::abs(rolled_loot->top_share - 7.5) < 1e-9 && rolled_loot->gives_exp
+		&& !estimate_loot(loot_tables, guard) && estimate_loot(loot_tables, no_exp) && !estimate_loot(loot_tables, no_exp)->gives_exp,
+		"balance probes: loot per kill is 30% of the gold roll, 7% of the primary tier (a table's gold takes the monster's range) and 5% of the "
+		"secondary, +N priced as made and a row past plus_max left out of the roll; guards drop nothing, a monster with no exp still drops", rolled_loot ? std::format("{:.4f} (want {:.4f})", rolled_loot->gold_per_kill, rolled_expected)
 		: "none");
 	balance_tables fit_tables;
 	for (int i = 1; i <= 12; ++i)
@@ -8504,10 +8522,10 @@ static void check_probes_balance(check_list& checks, const bot_config& config, c
 	balance_watch& host = balance_scans();
 	host.reset();
 	host.note_exp("idle", 1, 0, 0);
-	const bool inert = !host.due("shop.price_loop", now_ms()) && !host.exp().pending();
+	const bool inert = !host.due("shop.price_loop", 0) && !host.exp().pending();
 	exploit_settings settings;
 	settings.probe_interval_seconds = 5;
-	const bot_time start = now_ms();
+	constexpr bot_time start = 0;   // one fake clock for configure, tick and the runners below (the probes never read the wall clock)
 	host.configure(resolve_config_path(config_dir, config.world.world_db), settings, start);
 	const bot_time scan_ms = static_cast<bot_time>(settings.balance_scan_minutes) * 60000;
 	const bot_time window_ms = static_cast<bot_time>(settings.hourly_exp_window_minutes) * 60000;
@@ -8564,18 +8582,27 @@ static void check_probes_balance(check_list& checks, const bot_config& config, c
 		return probe_runner(settings, std::move(probes));
 	};
 	probe_board board(settings);
+	// As the population does: tick the host's clock, then drive the runner with the same now
+	const auto drive = [&host, &board](probe_runner& subject, balance_link& link, bot_time at)
+	{
+		host.tick(at);
+		subject.update(link, board, at);
+	};
 	balance_link shut("bot-000901");
 	shut.allowed = false;
 	probe_runner shut_runner = make_runner();
-	shut_runner.update(shut, board, 0);
+	drive(shut_runner, shut, 0);
 	const bool fenced = !shut_runner.in_flight() && shut_runner.tallies().empty();
 
 	balance_link finder("bot-000902");
 	probe_runner runner = make_runner();
-	for (const bot_time at : {bot_time{0}, bot_time{10}, bot_time{6000}, bot_time{6010}}) runner.update(finder, board, at);
+	for (const bot_time at : {bot_time{0}, bot_time{10}, bot_time{6000}, bot_time{6010}}) drive(runner, finder, at);
+	// Claimed at the runner's now, not the wall clock: the next price scan is due a scan after 0, the loot scan a scan after 6000
+	const bool claimed_at_runner = !host.due("shop.price_loop", scan_ms - 1) && host.due("shop.price_loop", scan_ms)
+		&& !host.due("balance.loot_value", 6000 + scan_ms - 1) && host.due("balance.loot_value", 6000 + scan_ms);
 	balance_link other("bot-000903");
 	probe_runner other_runner = make_runner();
-	other_runner.update(other, board, 0);
+	drive(other_runner, other, 0);
 	const auto verdicts = [](const probe_runner& subject, std::string_view id, probe_verdict::type verdict)
 	{
 		const auto found = subject.tallies().find(id);
@@ -8584,9 +8611,9 @@ static void check_probes_balance(check_list& checks, const bot_config& config, c
 	const auto tables = read_balance_tables(host.world_db());
 	const price_scan prices = tables ? find_price_loops(*tables) : price_scan{};
 	const loot_scan loot = tables ? find_loot_outliers(*tables, settings.balance_outlier_ratio, settings.balance_min_monsters) : loot_scan{};
-	const probe_verdict::type loot_verdict = loot.outliers.empty() ? probe_verdict::refused : probe_verdict::inconclusive;
+	const probe_verdict::type loot_verdict = loot.outliers.empty() && loot.no_exp.empty() ? probe_verdict::refused : probe_verdict::inconclusive;
 	const bool scans_ran = tables && prices.entries > 0 && prices.loops.empty() && verdicts(runner, "shop.price_loop", probe_verdict::refused) == 1
-		&& verdicts(runner, "balance.loot_value", loot_verdict) == 1 && !other_runner.in_flight() && other_runner.tallies().empty();
+		&& verdicts(runner, "balance.loot_value", loot_verdict) == 1 && claimed_at_runner && !other_runner.in_flight() && other_runner.tallies().empty();
 
 	// Two bots' closed windows: the one over hourly_exp_flag is filed as that bot
 	host.note_exp("bot-000777", 1, 0, 0);
@@ -8595,10 +8622,11 @@ static void check_probes_balance(check_list& checks, const bot_config& config, c
 	host.note_exp("bot-000778", 1, 1000, window_ms);
 	probe_runner exp_runner = make_runner();
 	balance_link exp_finder("bot-000904");
-	exp_runner.update(exp_finder, board, 0);
-	exp_runner.update(exp_finder, board, 10);
+	drive(exp_runner, exp_finder, 0);
+	drive(exp_runner, exp_finder, 10);
 	reports().flush();
 	int loot_files = 0;
+	int no_exp_files = 0;
 	int exp_files = 0;
 	int other_files = 0;
 	for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
@@ -8606,17 +8634,19 @@ static void check_probes_balance(check_list& checks, const bot_config& config, c
 		if (!it->is_regular_file()) continue;
 		const std::string name = it->path().filename().string();
 		if (name.starts_with("balance-balance_loot_value-")) ++loot_files;
+		else if (name.starts_with("balance-balance_loot_no_exp-")) ++no_exp_files;
 		else if (name.starts_with("balance-balance_hourly_exp-")) ++exp_files;
 		else ++other_files;
 	}
 	const bool filed = verdicts(exp_runner, "balance.hourly_exp", probe_verdict::inconclusive) == 1 && exp_files == 1
-		&& loot_files == static_cast<int>(loot.outliers.size()) && other_files == 0;
+		&& loot_files == static_cast<int>(loot.outliers.size()) && no_exp_files == (loot.no_exp.empty() ? 0 : 1) && other_files == 0;
 	checks.expect(registered && fenced && scans_ran && filed && shut.sent + finder.sent + other.sent + exp_finder.sent == 0, "balance probes: "
-		"make_live_probes registers all three; with the gate shut none starts; a finder runs the due scans once for the host (the next finder "
-		"finds none due) and sends nothing; world.db has no price loop; loot outliers and the bot over the hourly flag are filed as balance "
-		"reports", std::format("{} stocked items, {} monsters with loot, {} loot outlier(s){}; files: {} loot, {} exp, {} other", prices.entries,
-		loot.monsters, loot.outliers.size(), loot.outliers.empty() ? "" : std::format(" (first {} at {:.1f}x)", loot.outliers.front().monster.name,
-		loot.outliers.front().ratio), loot_files, exp_files, other_files));
+		"make_live_probes registers all three; with the gate shut none starts; a finder runs the due scans once for the host, claimed at the "
+		"runner's now (the next finder finds none due), and sends nothing; world.db has no price loop; loot outliers, the monsters with loot but "
+		"no exp (one report) and the bot over the hourly flag are filed as balance reports", std::format("{} stocked items, {} monsters fitted, "
+		"{} loot outlier(s){}, {} with loot but no exp; files: {} loot, {} no exp, {} exp, {} other", prices.entries, loot.monsters,
+		loot.outliers.size(), loot.outliers.empty() ? "" : std::format(" (first {} at {:.1f}x)", loot.outliers.front().monster.name,
+		loot.outliers.front().ratio), loot.no_exp.size(), loot_files, no_exp_files, exp_files, other_files));
 	reports().close();
 	reports().reset();
 	std::filesystem::remove_all(dir, ec);
@@ -8652,10 +8682,10 @@ static void check_probes_balance(check_list& checks, const bot_config& config, c
 		|| load("{\"exploit\": {\"balance_outlier_ratio\": 1.4}}") || load("{\"exploit\": {\"balance_outlier_ratio\": 100.5}}")
 		|| load("{\"exploit\": {\"balance_min_monsters\": 2}}") || load("{\"exploit\": {\"balance_min_monsters\": 10001}}")
 		|| load("{\"exploit\": {\"hourly_exp_flag\": 999}}") || load("{\"exploit\": {\"hourly_exp_flag\": 100000001}}")
-		|| load("{\"exploit\": {\"hourly_exp_window_minutes\": 9}}") || load("{\"exploit\": {\"hourly_exp_window_minutes\": 1441}}");
+		|| load("{\"exploit\": {\"hourly_exp_window_minutes\": 29}}") || load("{\"exploit\": {\"hourly_exp_window_minutes\": 1441}}");
 	checks.expect(keys_written && defaults_ok && tuned_ok && !bad, "balance config (HH-0776): a first run writes the five balance keys (60 min, "
 		"4x, 10 monsters, 300000 exp an hour over 60 min), tuned values are read, and each is refused out of its range (5..1440 min, 1.5..100, "
-		"3..10000, 1000..100000000, 10..1440 min)");
+		"3..10000, 1000..100000000, 30..1440 min)");
 	std::filesystem::remove_all(keys_dir, ec);
 }
 

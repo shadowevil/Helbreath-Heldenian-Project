@@ -1245,7 +1245,7 @@ struct exploit_settings
 	                                      // (HP x damage) predicts (1.5..100)
 	int balance_min_monsters = 10;        // monsters with loot before balance.loot_value judges any (3..10000)
 	int hourly_exp_flag = 300000;         // balance.hourly_exp reports a bot over this much exp an hour (2.20's check) (1000..100000000)
-	int hourly_exp_window_minutes = 60;   // the window a bot's exp is judged over (10..1440)
+	int hourly_exp_window_minutes = 60;   // the window a bot's exp is judged over (30..1440)
 };
 
 /// <summary>The whole of bots.json.</summary>

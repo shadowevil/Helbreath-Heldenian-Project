@@ -850,6 +850,7 @@ void bot_population::run_probes(bot_agent& agent, bot_session& session, bot_time
 		return;
 	}
 	session_probe_link link(session);
+	balance_scans().tick(now);   // the balance probes' ready reads the runner's clock (HH-0776)
 	agent.probes->update(link, *m_probe_board, now);
 }
 
