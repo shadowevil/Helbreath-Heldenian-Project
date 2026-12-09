@@ -1327,6 +1327,24 @@ struct exploit_settings
 	                                      // (player_modes.cpp:120-125): the bank probes' place (a list, read on its own; none empty)
 	std::vector<std::string> shop_maps = {"gshop", "bsmith", "gldhall"};   // map-name prefixes of the shops items.logout_mid_sale sells in
 	                                      // (a list, read on its own; none empty)
+	// HH-0781: the P3 single-bot probes (bot_exploit_probes_faction.h)
+	int recall_scroll_item_id = 114;      // the recall scroll faction.recall_escape reads (1..30000)
+	int recall_escape_window_ms = 7000;   // faction.recall_escape sends only this soon after an attack's HP fall: well inside the server's
+	                                      // 10 s damage lock (teleport_handler.h damage_lock_ms), with room for the clock's spread (1000..9500)
+	int recall_hit_match_ms = 1500;       // an NPC's swing at the bot this close to the HP fall makes the fall an attack (100..5000)
+	int traveller_level_cap = 19;         // the level the server holds a traveller at (player_progression.cpp check_level_up) (19..200)
+	int level_cap_recheck_minutes = 60;   // traveller.level_cap reads a capped traveller again after this long (1..1440)
+	int shield_spell_id = 13;             // traveller.citizen_shield casts this protection spell (defense shield) when known (0..99)
+	int shield_alt_spell_id = 24;         // ... else this one (protection from arrow, a lower circle) (0..99)
+	int shield_min_mp = 30;               // ... only with this much mana, so a refusal is not a lack of it (0..10000)
+	int shield_release_margin_ms = 300;   // ... released this long after the cast's frames end, an honest pace (0..3000)
+	int knockback_quiet_ms = 7000;        // combat.free_knockback runs only this long after the bot's last HP fall, so no knockback the
+	                                      // server sent is still pending (6000..60000)
+	std::vector<std::string> aresden_building_maps = {"gshop_1", "bsmith_1", "gldhall_1", "wrhus_1", "arewrhus", "cityhall_1"};   // map-name
+	                                      // prefixes of Aresden's buildings (a list, read on its own; none empty)
+	std::vector<std::string> elvine_building_maps = {"gshop_2", "bsmith_2", "gldhall_2", "wrhus_2", "elvwrhus", "cityhall_2"};   // and
+	                                      // Elvine's: the enemy-town probes run only for a citizen standing in one of the other town's
+	std::vector<std::string> cityhall_maps = {"cityhall"};   // map-name prefixes of the city halls (a list, read on its own; none empty)
 };
 
 /// <summary>The whole of bots.json.</summary>

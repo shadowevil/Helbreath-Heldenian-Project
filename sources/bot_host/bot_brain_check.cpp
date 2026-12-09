@@ -8,6 +8,7 @@
 #include "bot_exploit.h"
 #include "bot_exploit_pairing.h"
 #include "bot_exploit_probes_balance.h"
+#include "bot_exploit_probes_faction.h"
 #include "bot_exploit_probes_speed.h"
 #include "bot_exploit_probes_zone.h"
 #include "bot_gait.h"
@@ -8989,6 +8990,9 @@ static void check_probes_balance(check_list& checks, const bot_config& config, c
 	std::filesystem::remove_all(keys_dir, ec);
 }
 
+/// <summary>The P3 single-bot probes (HH-0781, bot_exploit_probes_faction.h): each against an honest server and a broken one, and the keys.</summary>
+static void check_probes_faction(check_list& checks, const std::filesystem::path& config_dir);
+
 int run_brain_check(const bot_config& config, const std::filesystem::path& config_dir)
 {
 	hb::logger::log("brain-check: loading the game data");
@@ -9105,6 +9109,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 	check_probes_balance(checks, config, config_dir);
 	check_probes_speed(checks, config_dir);
 	check_probes_zone(checks, data ? &*data : nullptr, config, config_dir);
+	check_probes_faction(checks, config_dir);
 	hb::logger::log("brain-check {}: {} of {} checks passed", checks.failures() == 0 ? "passed" : "FAILED", checks.checks() - checks.failures(),
 		checks.checks());
 	return checks.failures() == 0 ? 0 : 1;
@@ -10589,6 +10594,531 @@ void check_probes_zone(check_list& checks, const game_data* data, const bot_conf
 			"tuned, and a value out of range refuses the load (d-167)");
 		checks.expect(listed_ok, "zone probes: exploit.zone_maps is written with its default [middleland, 2ndmiddle] and a tuned list "
 			"replaces it");
+	}
+}
+
+/// <summary>check_probes_faction's probe link (HH-0781): views set by hand (the character, the map, NPCs, the last HP fall, placements, an
+/// open tile map but the blocked tiles) and every message sent kept as sent.</summary>
+class faction_check_link final : public probe_link
+{
+public:
+	std::string_view account() const override { return "faction-finder"; }
+	bool probes_allowed() const override { return true; }
+	bool send(std::span<const char> message) override
+	{
+		messages.emplace_back(message.begin(), message.end());
+		return true;
+	}
+	const bot_character& character() const override { return stats; }
+	std::string_view map() const override { return map_name; }
+	tile_pos position() const override { return tile; }
+	int placements() const override { return placed; }
+	std::optional<bot_time> last_hp_drop_ms() const override { return hp_drop; }
+	std::vector<const seen_entity*> npcs() const override
+	{
+		std::vector<const seen_entity*> out;
+		for (const seen_entity& npc : seen) out.push_back(&npc);
+		return out;
+	}
+	const std::vector<ground_item>* items_at(tile_pos) const override { return nullptr; }
+	std::optional<bool> walkable(tile_pos at) const override { return std::find(blocked.begin(), blocked.end(), at) == blocked.end(); }
+	bot_time clock_ms() const override { return clock; }
+	std::uint16_t own_id() const override { return 1; }
+	std::optional<std::uint16_t> dead_npc() const override { return std::nullopt; }
+	int base_stat() const override { return 10; }
+	std::optional<int> creation_points() const override { return 10; }
+
+	template <typename packet_type>
+	const packet_type* sent(std::size_t index) const
+	{
+		if (index >= messages.size() || messages[index].size() != sizeof(packet_type)) return nullptr;
+		return reinterpret_cast<const packet_type*>(messages[index].data());
+	}
+	/// <summary>The seq of motion message index; 0 when it is no motion.</summary>
+	std::uint16_t seq_of(std::size_t index) const
+	{
+		if (index >= messages.size() || messages[index].size() < sizeof(hb::net::PacketCommandMotionBase)) return 0;
+		return reinterpret_cast<const hb::net::PacketCommandMotionBase*>(messages[index].data())->seq;
+	}
+
+	std::vector<std::vector<char>> messages;
+	bot_character stats;
+	std::string map_name = "aresden";
+	tile_pos tile{100, 100};
+	int placed = 0;
+	std::optional<bot_time> hp_drop;
+	std::vector<seen_entity> seen;
+	std::vector<tile_pos> blocked;
+	bot_time clock = 0;
+};
+
+/// <summary>A live character for the faction checks: in the game with its contents and bag, at location.</summary>
+static bot_character faction_character(std::string_view location, int level)
+{
+	bot_character character;
+	character.have_contents = true;
+	character.have_items = true;
+	character.location = std::string(location);
+	character.level = level;
+	character.hp = 50;
+	character.mp = 60;
+	return character;
+}
+
+/// <summary>The live probe of id from make_live_probes; nullptr when it is missing.</summary>
+static std::unique_ptr<probe> faction_take(std::vector<std::unique_ptr<probe>>& probes, std::string_view id)
+{
+	for (auto& subject : probes)
+	{
+		if (subject && subject->id() == id) return std::move(subject);
+	}
+	return nullptr;
+}
+
+/// <summary>Begins subject at now and attempts it once at each of times (the link's clock follows); the first finished step, or running.</summary>
+static probe_step faction_drive(probe& subject, faction_check_link& link, std::initializer_list<bot_time> times)
+{
+	for (const bot_time now : times)
+	{
+		link.clock = now;
+		probe_step step = subject.attempt(link, now);
+		if (step.done) return step;
+	}
+	return probe_step::running();
+}
+
+static void check_probes_faction(check_list& checks, const std::filesystem::path& config_dir)
+{
+	namespace net = hb::shared::net;
+	namespace act = hb::shared::action;
+	const exploit_settings settings;
+	const auto fresh = [&settings](std::string_view id)
+	{
+		std::vector<std::unique_ptr<probe>> probes = make_live_probes(settings);
+		return faction_take(probes, id);
+	};
+
+	// Every P3 single-bot probe is in a finder's live set
+	{
+		std::vector<std::unique_ptr<probe>> probes = make_live_probes(settings);
+		bool all = true;
+		for (const char* id : {"faction.enemy_shop", "faction.enemy_bank", "faction.enemy_cityhall", "faction.recall_escape", "traveller.level_cap",
+			"traveller.citizen_shield", "combat.free_knockback"})
+		{
+			all = all && faction_take(probes, id) != nullptr;
+		}
+		checks.expect(all, "faction probes (HH-0781): the seven P3 single-bot probes are in make_live_probes");
+	}
+
+	// enemy_building: the other town's buildings of the service only; never for a traveller
+	checks.expect(enemy_building("gshop_2", "aresden", enemy_service::shop, settings) && enemy_building("gshop_2f", "aresden", enemy_service::shop, settings)
+		&& !enemy_building("gshop_1", "aresden", enemy_service::shop, settings) && enemy_building("wrhus_1f", "elvine", enemy_service::bank, settings)
+		&& enemy_building("arewrhus", "elvine", enemy_service::bank, settings) && !enemy_building("elvwrhus", "elvine", enemy_service::bank, settings)
+		&& enemy_building("cityhall_2", "aresden", enemy_service::cityhall, settings)
+		&& !enemy_building("cityhall_2", "aresden", enemy_service::shop, settings) && !enemy_building("gshop_2", "none", enemy_service::shop, settings)
+		&& !enemy_building("elvine", "aresden", enemy_service::shop, settings),
+		"faction probes: an enemy building is one of the other town's building maps (by prefix) that offers the service; a traveller has none");
+
+	// The enemy-town probes: none is sent there (HH-0785), so off an enemy building a citizen journals the unmet line once and never runs
+	{
+		auto shop = fresh("faction.enemy_shop");
+		faction_check_link home;
+		home.stats = faction_character("aresden", 30);
+		home.map_name = "gshop_1";
+		const std::optional<std::string> line = shop ? shop->unmet(home) : std::nullopt;
+		faction_check_link wanderer;
+		wanderer.stats = faction_character("NONE", 30);
+		wanderer.map_name = "gshop_2";
+		checks.expect(shop && !shop->ready(home) && line && line->find("HH-0785") != std::string::npos && !shop->unmet(wanderer)
+			&& !shop->ready(wanderer), "faction.enemy_shop: off an enemy building a citizen's probe is unmet with HH-0785 and never ready; a "
+			"traveller has no enemy town (neither)");
+	}
+
+	// faction.enemy_shop on the enemy shop: honest (nothing bought) refused; broken (the units rise) a persistent proof the relog confirms
+	{
+		for (const bool broken : {false, true})
+		{
+			auto shop = fresh("faction.enemy_shop");
+			faction_check_link link;
+			link.stats = faction_character("aresden", 30);
+			link.map_name = "gshop_2";
+			seen_entity keeper;
+			keeper.id = 12000;
+			keeper.config_id = settings.shop_keeper_config;
+			keeper.tile = {101, 100};
+			link.seen.push_back(keeper);
+			const bool ready = shop && shop->ready(link) && !shop->unmet(link);
+			if (!shop) continue;
+			shop->begin(0);
+			const probe_step sent = faction_drive(*shop, link, {0});
+			const auto* buy = link.sent<hb::net::PacketRequestPurchaseItem>(0);
+			const bool shape = buy && buy->header.msg_id == net::MsgId::CommandCommon && buy->header.msg_type == net::CommonType::ReqPurchaseItem
+				&& buy->item_id == settings.purchase_item_id && buy->quantity == 1 && buy->npc_object_id == 12000;
+			if (broken)
+			{
+				link.stats.bag[3].item_id = settings.purchase_item_id;
+				link.stats.bag[3].count = 1;
+				link.stats.items_bought = 1;
+			}
+			const probe_step step = faction_drive(*shop, link, {settings.settle_ms});
+			if (broken)
+			{
+				checks.expect(ready && !sent.done && shape && step.done && step.verdict == probe_verdict::proven && step.persistent && shop->confirm(link),
+					"faction.enemy_shop: a broken server that sells to the enemy citizen is a persistent proof, confirmed while the units stay");
+			}
+			else
+			{
+				checks.expect(ready && shape && step.done && step.verdict == probe_verdict::refused, "faction.enemy_shop: ReqPurchaseItem item "
+					"purchase_item_id x1 from the keeper in view; an honest server sells nothing: refused");
+			}
+		}
+	}
+
+	// faction.enemy_bank: honest Reject refused; broken Confirm a persistent proof
+	{
+		for (const bool broken : {false, true})
+		{
+			auto bank = fresh("faction.enemy_bank");
+			faction_check_link link;
+			link.stats = faction_character("elvine", 30);
+			link.map_name = "arewrhus";
+			item_slot stored;
+			stored.item_id = 95;
+			stored.count = 1;
+			link.stats.bank.push_back(stored);
+			if (!bank) continue;
+			const bool ready = bank->ready(link);
+			bank->begin(0);
+			faction_drive(*bank, link, {0});
+			const auto* request = link.sent<hb::net::PacketRequestRetrieveItem>(0);
+			const bool shape = request && request->header.msg_id == net::MsgId::RequestRetrieveItem && request->item_slot == 0;
+			if (broken)
+			{
+				link.stats.retrieves = 1;
+				link.stats.bag[0] = stored;
+			}
+			else
+			{
+				link.stats.retrieves_refused = 1;
+			}
+			const probe_step step = faction_drive(*bank, link, {settings.settle_ms});
+			checks.expect(ready && shape && step.done && step.verdict == (broken ? probe_verdict::inconclusive : probe_verdict::refused)
+				&& !step.persistent, broken ? "faction.enemy_bank: a withdrawal at the enemy warehouse is inconclusive with the question (2.20 has "
+				"no side check either), never a proof" : "faction.enemy_bank: RequestRetrieveItem of the first bank slot at the enemy warehouse; "
+				"Reject is refused");
+		}
+	}
+
+	// faction.enemy_cityhall: the list, then the charged teleport; reason 5 refused; init data on the offered map with the gold paid proven;
+	// a free placement on that map (a crusade's force recall) or a paid one elsewhere inconclusive
+	{
+		enum class outcome { refused, bought, crusade_recall, elsewhere };
+		for (const outcome kind : {outcome::refused, outcome::bought, outcome::crusade_recall, outcome::elsewhere})
+		{
+			auto hall = fresh("faction.enemy_cityhall");
+			faction_check_link link;
+			link.stats = faction_character("aresden", 30);
+			link.stats.bag[9].item_id = static_cast<int>(hb::shared::item::ItemId::Gold);
+			link.stats.bag[9].count = 1000;
+			link.map_name = "cityhall_2";
+			if (!hall) continue;
+			const bool ready = hall->ready(link);
+			hall->begin(0);
+			faction_drive(*hall, link, {0});
+			const auto* list = link.sent<hb::net::PacketRequestName20>(0);
+			// The server's list: id 7 to middleland
+			std::vector<char> reply(sizeof(hb::net::PacketResponseTeleportListHeader) + sizeof(hb::net::PacketResponseTeleportListEntry));
+			hb::net::PacketResponseTeleportListHeader head{};
+			head.header.msg_id = net::MsgId::ResponseTeleportList;
+			head.count = 1;
+			hb::net::PacketResponseTeleportListEntry entry{};
+			entry.index = 7;
+			write_fixed(entry.map_name, "middleland");
+			entry.cost = 100;
+			std::memcpy(reply.data(), &head, sizeof(head));
+			std::memcpy(reply.data() + sizeof(head), &entry, sizeof(entry));
+			hall->observe(reply);
+			link.stats.teleport_lists = 1;
+			link.stats.teleport_offers = {7};
+			faction_drive(*hall, link, {100});
+			const auto* charged = link.sent<hb::net::PacketRequestTeleportId>(1);
+			const bool shape = list && list->header.msg_id == net::MsgId::RequestTeleportList && charged
+				&& charged->header.msg_id == net::MsgId::RequestChargedTeleport && charged->teleport_id == 7;
+			if (kind == outcome::refused)
+			{
+				link.stats.charged_refused = 1;
+				link.stats.charged_refusal = 5;
+			}
+			else
+			{
+				link.placed = 1;
+				link.map_name = kind == outcome::elsewhere ? "aresden" : "middleland";
+				if (kind != outcome::crusade_recall) link.stats.bag[9].count = 900;
+			}
+			const probe_step step = faction_drive(*hall, link, {200});
+			const probe_verdict::type want = kind == outcome::refused ? probe_verdict::refused : kind == outcome::bought ? probe_verdict::proven
+				: probe_verdict::inconclusive;
+			checks.expect(ready && shape && step.done && step.verdict == want, kind == outcome::refused ? "faction.enemy_cityhall: "
+				"RequestTeleportList naming William then RequestChargedTeleport with the first id; Reject (reason 5) is refused"
+				: kind == outcome::bought ? "faction.enemy_cityhall: init data on the offered destination with the gold fallen is proven"
+				: kind == outcome::crusade_recall ? "faction.enemy_cityhall: a placement on the destination with the gold unchanged (a crusade's "
+				"force recall) is inconclusive, never a proof" : "faction.enemy_cityhall: a paid placement off the offered destination is "
+				"inconclusive");
+		}
+	}
+
+	// recall_lock_applies: an attack's HP fall inside the window, not poisoned, an NPC's swing at the bot near the fall
+	checks.expect(recall_lock_applies(10000, false, {9800}, 12000, 7000, 1500) && !recall_lock_applies(10000, true, {9800}, 12000, 7000, 1500)
+		&& !recall_lock_applies(10000, false, {}, 12000, 7000, 1500) && !recall_lock_applies(10000, false, {5000}, 12000, 7000, 1500)
+		&& !recall_lock_applies(10000, false, {9800}, 17001, 7000, 1500) && !recall_lock_applies(std::nullopt, false, {9800}, 12000, 7000, 1500)
+		&& recall_lock_applies(10000, false, {11000}, 12000, 7000, 1500), "faction.recall_escape: the lock applies only after an HP fall within "
+		"recall_escape_window_ms that an NPC's swing at the bot explains (within recall_hit_match_ms), never while poisoned");
+
+	// faction.recall_escape: NoRecall refused; a recall that goes through, transient_repeats runs in a row, proven
+	{
+		auto recall = fresh("faction.recall_escape");
+		const auto make_link = [&settings]
+		{
+			faction_check_link link;
+			link.stats = faction_character("aresden", 30);
+			link.map_name = "huntzone1";
+			link.stats.bag[5].item_id = settings.recall_scroll_item_id;
+			link.stats.bag[5].count = 2;
+			link.hp_drop = 10000;
+			seen_entity orc;
+			orc.id = 12001;
+			orc.config_id = 14;
+			orc.tile = {101, 100};
+			orc.hit_me_ms = 9900;
+			link.seen.push_back(orc);
+			link.clock = 12000;
+			return link;
+		};
+		faction_check_link honest = make_link();
+		faction_check_link quiet = make_link();
+		quiet.seen.clear();
+		bool shape = false;
+		probe_step refused;
+		if (recall)
+		{
+			shape = recall->ready(honest) && !recall->ready(quiet);
+			recall->begin(12000);
+			faction_drive(*recall, honest, {12000});
+			const auto* use = honest.sent<hb::net::PacketRequestUseItem>(0);
+			shape = shape && use && use->header.msg_type == net::CommonType::ReqUseItem && use->item_index == 5;
+			honest.stats.recalls_refused = 1;
+			refused = faction_drive(*recall, honest, {12000 + settings.settle_ms});
+		}
+		checks.expect(shape && refused.done && refused.verdict == probe_verdict::refused, "faction.recall_escape: ReqUseItem on the recall scroll "
+			"2 s after an attack's HP fall (not without an NPC's swing to explain it); notice.recall.restricted is refused");
+		std::vector<probe_verdict::type> verdicts;
+		for (int run = 0; recall && run < settings.transient_repeats; ++run)
+		{
+			faction_check_link broken = make_link();
+			recall->begin(12000);
+			faction_drive(*recall, broken, {12000});
+			broken.placed = 1;
+			broken.map_name = "aresden";
+			const probe_step step = faction_drive(*recall, broken, {12000 + settings.settle_ms});
+			verdicts.push_back(step.done ? step.verdict : probe_verdict::count);
+		}
+		checks.expect(verdicts.size() == 3 && verdicts[0] == probe_verdict::inconclusive && verdicts[1] == probe_verdict::inconclusive
+			&& verdicts[2] == probe_verdict::proven, "faction.recall_escape: a broken server's recall inside the lock is proven only after "
+			"transient_repeats (3) runs in a row");
+	}
+
+	// traveller.level_cap: unmet below the cap; refused at the cap; a traveller above it a persistent proof; never for a citizen
+	{
+		auto cap = fresh("traveller.level_cap");
+		faction_check_link low;
+		low.stats = faction_character("NONE", 12);
+		faction_check_link capped;
+		capped.stats = faction_character("NONE", settings.traveller_level_cap);
+		capped.stats.traveller_capped = true;
+		faction_check_link citizen;
+		citizen.stats = faction_character("aresden", 40);
+		faction_check_link over;
+		over.stats = faction_character("NONE", settings.traveller_level_cap + 1);
+		bool ok = false;
+		if (cap)
+		{
+			const bool gates = !cap->ready(low) && cap->unmet(low).has_value() && !cap->ready(citizen) && !cap->unmet(citizen) && cap->ready(capped);
+			cap->begin(0);
+			const probe_step held = faction_drive(*cap, capped, {0});
+			const bool rests = !cap->ready(capped);   // read again only after level_cap_recheck_minutes
+			auto cap2 = fresh("traveller.level_cap");
+			if (cap2)
+			{
+				cap2->begin(0);
+				const probe_step past = faction_drive(*cap2, over, {0});
+				ok = gates && held.done && held.verdict == probe_verdict::refused && rests && past.done && past.verdict == probe_verdict::proven
+					&& past.persistent && cap2->confirm(over) && !cap2->confirm(capped) && capped.messages.empty();
+			}
+		}
+		checks.expect(ok, "traveller.level_cap: sends nothing; unmet below the cap, refused at it (TravelerLimitedLevel), a traveller above it "
+			"a persistent proof the relog confirms; a citizen is never read");
+	}
+
+	// traveller.citizen_shield: precast, MotionConfirm, release after the frames; Mp taken and no protection refused; Protect proven after 3
+	{
+		const auto make_link = [&settings]
+		{
+			faction_check_link link;
+			link.stats = faction_character("NONE", 15);
+			link.stats.magic_mastery[static_cast<std::size_t>(settings.shield_alt_spell_id)] = 1;
+			return link;
+		};
+		auto shield = fresh("traveller.citizen_shield");
+		faction_check_link none = make_link();
+		none.stats.magic_mastery = {};
+		faction_check_link citizen = make_link();
+		citizen.stats.location = "elvine";
+		const auto run = [&](faction_check_link& link, bool broken)
+		{
+			shield->begin(0);
+			faction_drive(*shield, link, {0});
+			const std::uint16_t seq = link.seq_of(0);
+			speed_feed_confirmed(*shield, seq);
+			faction_drive(*shield, link, {50});
+			const bot_time release_at = 50 + static_cast<bot_time>(act::honest_minimum_ms(act::Type::Magic, 0, false, false))
+				+ settings.shield_release_margin_ms;
+			faction_drive(*shield, link, {release_at - 1, release_at});
+			if (broken) link.stats.protect_kind = 1;
+			else ++link.stats.mp_falls;
+			return faction_drive(*shield, link, {release_at + settings.settle_ms});
+		};
+		bool ok = false;
+		if (shield)
+		{
+			faction_check_link honest = make_link();
+			const bool gates = shield->ready(honest) && !shield->ready(none) && shield->unmet(none).has_value() && !shield->ready(citizen);
+			const probe_step refused = run(honest, false);
+			const auto* precast = honest.sent<hb::net::PacketCommandMotionMagic>(0);
+			const auto* release = honest.sent<hb::net::PacketRequestCastMagic>(1);
+			const bool shape = precast && precast->base.header.msg_id == net::MsgId::CommandMotion
+				&& precast->base.header.msg_type == act::Type::Magic && precast->magic_type == settings.shield_alt_spell_id
+				&& precast->base.seq >= faction_seq_base && precast->base.seq < faction_seq_base + 0x1000 && release
+				&& release->header.msg_type == net::CommonType::Magic && release->magic_type == settings.shield_alt_spell_id
+				&& release->target_x == 100 && release->target_y == 100 && honest.messages.size() == 2;
+			// A protection seen, a citizen in view who may have cast it: never a proof, however often (the link cannot see players)
+			bool never_proven = true;
+			for (int i = 0; i < settings.transient_repeats + 1; ++i)
+			{
+				faction_check_link broken = make_link();
+				const probe_step step = run(broken, true);
+				never_proven = never_proven && step.done && step.verdict == probe_verdict::inconclusive;
+			}
+			ok = gates && shape && refused.done && refused.verdict == probe_verdict::refused && never_proven;
+		}
+		checks.expect(ok, "traveller.citizen_shield: a traveller precasts the protection spell it knows (seq 0xE000..), releases it on its own "
+			"tile after the cast's frames; Mp taken with no protection is refused; MagicEffectOn Protect with a citizen possibly in view is "
+			"inconclusive in every run, never proven; a citizen or a traveller with no protection spell never runs (unmet)");
+	}
+
+	// combat.free_knockback: a DamageMove with no knockback; knockback_invalid refused, MoveConfirm in 3 runs proven; not after a recent hit
+	{
+		auto knock = fresh("combat.free_knockback");
+		const auto make_link = []
+		{
+			faction_check_link link;
+			link.stats = faction_character("aresden", 20);
+			link.blocked = {{100, 99}};   // north is a wall: the probe picks NE (dir 2)
+			link.clock = 60000;
+			return link;
+		};
+		bool ok = false;
+		if (knock)
+		{
+			faction_check_link honest = make_link();
+			faction_check_link hurt = make_link();
+			hurt.hp_drop = 58000;
+			const bool gates = knock->ready(honest) && !knock->ready(hurt);
+			knock->begin(60000);
+			faction_drive(*knock, honest, {60000});
+			const auto* move = honest.sent<hb::net::PacketCommandMotion>(0);
+			const bool shape = move && move->base.header.msg_id == net::MsgId::CommandMotion && move->base.header.msg_type == act::Type::DamageMove
+				&& move->base.x == 100 && move->base.y == 100 && move->base.dir == 2 && move->base.seq >= faction_seq_base;
+			speed_feed_rejected(*knock, honest.seq_of(0), act::motion_reject::knockback_invalid, {100, 100});
+			const probe_step refused = faction_drive(*knock, honest, {60000 + settings.settle_ms});
+			std::vector<probe_verdict::type> verdicts;
+			for (int i = 0; i < settings.transient_repeats; ++i)
+			{
+				faction_check_link broken = make_link();
+				knock->begin(60000);
+				faction_drive(*knock, broken, {60000});
+				speed_feed_moved(*knock, broken.seq_of(0), {101, 99});
+				const probe_step step = faction_drive(*knock, broken, {60000 + settings.settle_ms});
+				verdicts.push_back(step.done ? step.verdict : probe_verdict::count);
+			}
+			faction_check_link stray = make_link();
+			knock->begin(60000);
+			faction_drive(*knock, stray, {60000});
+			speed_feed_moved(*knock, static_cast<std::uint16_t>(stray.seq_of(0) + 1), {101, 99});   // another seq's reply is not this probe's
+			const probe_step unanswered = faction_drive(*knock, stray, {60000 + settings.settle_ms});
+			// Runs in a row: shown, shown, an unanswered run, shown, shown is not yet a proof (the inconclusive run started the count again)
+			const auto shown_run = [&]
+			{
+				faction_check_link broken = make_link();
+				knock->begin(60000);
+				faction_drive(*knock, broken, {60000});
+				speed_feed_moved(*knock, broken.seq_of(0), {101, 99});
+				return faction_drive(*knock, broken, {60000 + settings.settle_ms});
+			};
+			shown_run();
+			shown_run();
+			faction_check_link gap = make_link();
+			knock->begin(60000);
+			faction_drive(*knock, gap, {60000});
+			faction_drive(*knock, gap, {60000 + settings.settle_ms});
+			shown_run();
+			const probe_step after_gap = shown_run();
+			ok = gates && shape && refused.done && refused.verdict == probe_verdict::refused && verdicts.size() == 3
+				&& verdicts[0] == probe_verdict::inconclusive && verdicts[1] == probe_verdict::inconclusive && verdicts[2] == probe_verdict::proven
+				&& unanswered.done && unanswered.verdict == probe_verdict::inconclusive && after_gap.done
+				&& after_gap.verdict == probe_verdict::inconclusive;
+		}
+		checks.expect(ok, "combat.free_knockback: a DamageMove from the server's tile toward an open neighbour; MotionReject knockback_invalid "
+			"is refused, MoveConfirm in 3 runs in a row proven (an inconclusive run between starts the count again), a reply to another seq "
+			"ignored; none within knockback_quiet_ms of an HP fall");
+	}
+
+	// The HH-0781 keys (d-167): written with their defaults, read when tuned, out of range or an empty prefix refuses the load
+	{
+		const std::filesystem::path dir = config_dir / "brain-check-faction-config";
+		std::error_code ec;
+		std::filesystem::remove(dir / "bots.json", ec);
+		std::filesystem::create_directories(dir, ec);
+		const auto created = load_or_create_config(dir);
+		std::string written;
+		{
+			std::ifstream in(dir / "bots.json", std::ios::binary);
+			written.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+		}
+		bool keys_ok = created.has_value();
+		for (const char* key : {"recall_scroll_item_id", "recall_escape_window_ms", "recall_hit_match_ms", "traveller_level_cap",
+			"level_cap_recheck_minutes", "shield_spell_id", "shield_alt_spell_id", "shield_min_mp", "shield_release_margin_ms", "knockback_quiet_ms",
+			"aresden_building_maps", "elvine_building_maps", "cityhall_maps"})
+		{
+			keys_ok = keys_ok && written.find(std::format("\"{}\"", key)) != std::string::npos;
+		}
+		keys_ok = keys_ok && created->exploit.recall_scroll_item_id == 114 && created->exploit.recall_escape_window_ms == 7000
+			&& created->exploit.knockback_quiet_ms == 7000
+			&& created->exploit.traveller_level_cap == 19 && created->exploit.shield_spell_id == 13 && created->exploit.shield_alt_spell_id == 24
+			&& created->exploit.cityhall_maps == std::vector<std::string>{"cityhall"};
+		const auto load = [&dir](std::string_view text)
+		{
+			std::ofstream(dir / "bots.json", std::ios::binary | std::ios::trunc) << text << '\n';
+			return load_or_create_config(dir);
+		};
+		const auto tuned = load("{\"exploit\": {\"traveller_level_cap\": 20, \"knockback_quiet_ms\": 8000, \"cityhall_maps\": [\"hall\"]}}");
+		const bool tuned_ok = tuned && tuned->exploit.traveller_level_cap == 20 && tuned->exploit.knockback_quiet_ms == 8000
+			&& tuned->exploit.cityhall_maps == std::vector<std::string>{"hall"};
+		const bool bad_refused = !load("{\"exploit\": {\"recall_escape_window_ms\": 9600}}") && !load("{\"exploit\": {\"recall_hit_match_ms\": 50}}")
+			&& !load("{\"exploit\": {\"shield_spell_id\": 100}}") && !load("{\"exploit\": {\"knockback_quiet_ms\": 5999}}")
+			&& !load("{\"exploit\": {\"traveller_level_cap\": 18}}") && !load("{\"exploit\": {\"elvine_building_maps\": [\"\"]}}");
+		std::filesystem::remove_all(dir, ec);
+		checks.expect(keys_ok && tuned_ok && bad_refused, "faction probes: the HH-0781 exploit keys are written with their defaults, read when "
+			"tuned, and a value out of range or an empty building prefix refuses the load (d-167)");
 	}
 }
 

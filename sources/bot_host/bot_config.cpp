@@ -918,6 +918,17 @@ static void for_each_exploit_key(settings_type& s, visitor&& visit)
 	visit("trade_town_only", s.trade_town_only, false, true);
 	visit("trade_max_refused", s.trade_max_refused, 1, 1000);
 	visit("overweight_margin_percent", s.overweight_margin_percent, 0, 1000);
+	// HH-0781: the P3 single-bot probes
+	visit("recall_scroll_item_id", s.recall_scroll_item_id, 1, 30000);
+	visit("recall_escape_window_ms", s.recall_escape_window_ms, 1000, 9500);
+	visit("recall_hit_match_ms", s.recall_hit_match_ms, 100, 5000);
+	visit("traveller_level_cap", s.traveller_level_cap, 19, 200);
+	visit("level_cap_recheck_minutes", s.level_cap_recheck_minutes, 1, 1440);
+	visit("shield_spell_id", s.shield_spell_id, 0, 99);
+	visit("shield_alt_spell_id", s.shield_alt_spell_id, 0, 99);
+	visit("shield_min_mp", s.shield_min_mp, 0, 10000);
+	visit("shield_release_margin_ms", s.shield_release_margin_ms, 0, 3000);
+	visit("knockback_quiet_ms", s.knockback_quiet_ms, 6000, 60000);
 }
 
 /// <summary>The shared-learning keys with their ranges (d-167, HH-0699), in one place for writing, reading and checking. dir, a path, is
@@ -1101,6 +1112,9 @@ static ordered_json to_json(const bot_config& config)
 	exploit["zone_maps"] = config.exploit.zone_maps;   // HH-0779
 	exploit["warehouse_maps"] = config.exploit.warehouse_maps;   // HH-0780
 	exploit["shop_maps"] = config.exploit.shop_maps;             // HH-0780
+	exploit["aresden_building_maps"] = config.exploit.aresden_building_maps;   // HH-0781
+	exploit["elvine_building_maps"] = config.exploit.elvine_building_maps;
+	exploit["cityhall_maps"] = config.exploit.cityhall_maps;
 
 	return {
 		{"server", {
@@ -1564,7 +1578,12 @@ static bot_config from_json(const ordered_json& root)
 	read_key(exploit, "zone_maps", config.exploit.zone_maps);   // HH-0779
 	read_key(exploit, "warehouse_maps", config.exploit.warehouse_maps);   // HH-0780
 	read_key(exploit, "shop_maps", config.exploit.shop_maps);             // HH-0780
-	for (const auto& [name, prefixes] : {std::pair{"warehouse_maps", &config.exploit.warehouse_maps}, std::pair{"shop_maps", &config.exploit.shop_maps}})
+	read_key(exploit, "aresden_building_maps", config.exploit.aresden_building_maps);   // HH-0781
+	read_key(exploit, "elvine_building_maps", config.exploit.elvine_building_maps);
+	read_key(exploit, "cityhall_maps", config.exploit.cityhall_maps);
+	for (const auto& [name, prefixes] : {std::pair{"warehouse_maps", &config.exploit.warehouse_maps}, std::pair{"shop_maps", &config.exploit.shop_maps},
+		std::pair{"aresden_building_maps", &config.exploit.aresden_building_maps}, std::pair{"elvine_building_maps", &config.exploit.elvine_building_maps},
+		std::pair{"cityhall_maps", &config.exploit.cityhall_maps}})
 	{
 		// An empty prefix would match every map: the bank and sale probes would run anywhere
 		if (std::any_of(prefixes->begin(), prefixes->end(), [](const std::string& prefix) { return prefix.empty(); }))

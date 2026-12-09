@@ -59,6 +59,7 @@ set(BOT_HOST_SOURCES
     bot_exploit_probes_zone.cpp
     bot_exploit_probes_trade.cpp
     bot_exploit_probes_bank.cpp
+    bot_exploit_probes_faction.cpp
     bot_reports.cpp
     bot_reports_check.cpp
     bot_routes.cpp
