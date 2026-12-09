@@ -391,10 +391,12 @@ static void for_each_travel_key(settings_type& s, visitor&& visit)
 	visit("spot_max_kill_risk", s.spot_max_kill_risk, 0.0, 1.0);
 	visit("spot_gate_min_level", s.spot_gate_min_level, 1, 200);
 	visit("spot_strong_kind_share", s.spot_strong_kind_share, 0.0, 1.0);
+	visit("map_max_danger_share", s.map_max_danger_share, 0.0, 1.0);
 	visit("dummy_max_level", s.dummy_max_level, 1, 50);
 	visit("spot_tie_share", s.spot_tie_share, 0.0, 0.5);
 	visit("death_map_kind_share", s.death_map_kind_share, 0.0, 2.0);
 	visit("death_map_share", s.death_map_share, 0.0, 1.0);
+	visit("death_route_share", s.death_route_share, 0.0, 2.0);
 	visit("death_level_band", s.death_level_band, 0, 200);
 	visit("death_old_level_share", s.death_old_level_share, 0.0, 1.0);
 	visit("death_memory_seconds", s.death_memory_seconds, 60.0, 864000.0);

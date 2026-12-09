@@ -377,6 +377,54 @@ double strongest_refused_share(const game_data& data, const hunting_spot& spot, 
 	return total > 0.0 ? strongest / total : 0.0;
 }
 
+std::vector<mix_entry> map_population(const game_data& data, std::string_view map)
+{
+	std::vector<mix_entry> population;
+	const auto add = [&population](int npc_config_id, double weight)
+	{
+		if (weight <= 0.0) return;
+		const auto known = std::find_if(population.begin(), population.end(), [npc_config_id](const mix_entry& entry) { return entry.npc_config_id == npc_config_id; });
+		if (known != population.end()) known->weight += weight;
+		else population.push_back({npc_config_id, weight});
+	};
+	int generated = 0;
+	for (const spot_generator& generator : data.spot_generators())
+	{
+		if (generator.map != map) continue;
+		generated += std::max(generator.max_mobs, 0);
+		add(generator.npc_config_id, generator.max_mobs);
+	}
+	const map_info* info = data.world().find_map(map);
+	if (!info || !info->random_mobs) return population;
+	const std::vector<mix_entry>& mix = random_mix(info->random_level);
+	double total = 0.0;
+	for (const mix_entry& entry : mix) total += entry.weight;
+	const double alive = std::max(info->maximum_object - 30 - generated, 0);
+	if (total > 0.0) for (const mix_entry& entry : mix) add(entry.npc_config_id, alive * entry.weight / total);
+	return population;
+}
+
+bool out_hits(const npc_info& npc, const fighter& me)
+{
+	const int max_hp = std::max(me.max_hp, 1);
+	if (is_dangerous(npc, me.level, max_hp) || npc.max_damage >= max_hp) return true;
+	return me.level >= me.gate_min_level && me.max_hit_share > 0.0 && npc.max_damage > me.max_hit_share * max_hp;
+}
+
+double population_danger_share(const game_data& data, const std::vector<mix_entry>& population, const std::function<bool(const npc_info&)>& too_strong_of)
+{
+	double total = 0.0;
+	double strong = 0.0;
+	for (const mix_entry& entry : population)
+	{
+		const npc_info* npc = data.npc(entry.npc_config_id);
+		if (!npc || npc->exp_max <= 0) continue;   // no monster
+		total += entry.weight;
+		if (too_strong_of(*npc)) strong += entry.weight;
+	}
+	return total > 0.0 ? strong / total : 0.0;
+}
+
 std::vector<int> dangerous_kinds(const game_data& data, const hunting_spot& spot, int level, int max_hp)
 {
 	std::vector<int> kinds;
@@ -604,10 +652,10 @@ std::string rank_breakdown(const travel_settings& settings, const std::vector<hu
 	{
 		const spot_rank& rank = ranks[i];
 		const double bad_end_divisor = 1.0 + (rank.bad_ends + rank.pooled.bad_ends) * settings.bad_end_weight;
-		text += std::format(" {}{} {:.0f} = exp/h {:.0f} x danger {:.2f} x deaths {:.2f} x curiosity {:.2f} x pool danger {:.2f} x crowd {:.2f}"
+		text += std::format(" {}{} {:.0f} = exp/h {:.0f} x danger {:.2f} (map {:.0f}%) x deaths {:.2f} x curiosity {:.2f} x pool danger {:.2f} x crowd {:.2f}"
 			" / bad ends {:.2f} (own {:.1f}, pool {:.1f}, evidence {:.2f} of {:.1f} h) / route {:.2f} x stay {:.2f};",
 			chosen && i == *chosen ? "chosen " : "", rank.index < spots.size() ? spots[rank.index].key() : std::string("?"), rank.score, rank.estimate,
-			std::pow(1.0 - rank.danger_share, settings.danger_weight), rank.death_factor, 1.0 + rank.explore, rank.pooled.danger,
+			std::pow(1.0 - rank.danger_share, settings.danger_weight), rank.map_danger * 100.0, rank.death_factor, 1.0 + rank.explore, rank.pooled.danger,
 			rank.crowd * rank.pooled.crowd, bad_end_divisor, rank.bad_ends, rank.pooled.bad_ends, rank.pooled.evidence, rank.pooled.map_seconds / 3600.0,
 			1.0 + rank.route_cost * settings.door_penalty, rank.stay);
 	}
@@ -637,6 +685,20 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 	const auto faded = [stay_share](double bonus) { return 1.0 + (bonus - 1.0) * stay_share; };
 	int total_visits = 0;
 	for (const spot_stats& entry : learned) total_visits += entry.visits;
+	const death_weighting death_rules = death_weighting_for(settings, level);
+
+	// HH-0783: a map whose living monsters out-level it, as its destination or on the way (2ndmiddle's helhounds and trolls for a level 15-20
+	// bot); the same limit form as danger_cap
+	const double map_limit = settings.map_max_danger_share * (settings.danger_caution_base - caution);
+	const double map_cap = map_limit + std::clamp(input.danger_slack, 0.0, 1.0) * std::max(1.0 - map_limit, 0.0);
+	std::map<std::string, double, std::less<>> map_shares;
+	const auto map_share_of = [&](const std::string& map)
+	{
+		const auto known = map_shares.find(map);
+		if (known != map_shares.end()) return known->second;
+		const double share = population_danger_share(data, map_population(data, map), [&](const npc_info& npc) { return out_hits(npc, input.me); });
+		return map_shares.emplace(map, share).first->second;
+	};
 
 	// Routes, depths and danger zones per map: a catalogue has many spots on few maps
 	struct map_reach
@@ -647,6 +709,9 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 		const map_grid* grid = nullptr;   // set only when arrivals is known
 		std::vector<tile_pos> arrivals;   // where it would stand on the map: its position, or the last door's landing tiles
 		std::set<std::uint32_t> regions;  // the regions a walk and the map's doors onto itself lead to from arrivals (HH-0762)
+		double map_danger = 0.0;          // HH-0783: the share of the map's living monsters that out-hit it
+		double passed_danger = 0.0;       // and the largest of the maps the route passes through
+		double route_deaths = 0.0;        // its deaths on those maps, weighted, x death_route_share
 	};
 	std::map<std::string, map_reach, std::less<>> reach;
 	const auto reach_of = [&](const std::string& map) -> const map_reach&
@@ -681,15 +746,22 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 		// Doors from its town; with no route from there, the doors from where it stands (never 0 for an unknown depth)
 		entry.depth = doors_from(world, settings, input.home_town, map, level, enemy).value_or(route ? static_cast<int>(route->size()) : 0);
 		entry.zones = danger_zones(data, {map}, level, input.me.max_hp);
+		entry.map_danger = map_share_of(map);
+		for (std::size_t step = 0; route && step + 1 < route->size(); ++step)
+		{
+			const std::string& passed = (*route)[step];
+			entry.passed_danger = std::max(entry.passed_danger, map_share_of(passed));
+			if (!input.deaths) continue;
+			for (const death_record& death : *input.deaths)
+			{
+				if (death.map == passed) entry.route_deaths += leveled_death_weight(death, input.play_seconds, death_rules) * settings.death_route_share;
+			}
+		}
 		return reach.emplace(map, std::move(entry)).first->second;
 	};
 
 	std::vector<double> death_factors;
-	if (input.deaths)
-	{
-		const death_weighting rules = death_weighting_for(settings, level);
-		death_factors = spot_death_factors(spots, *input.deaths, input.play_seconds, caution, rules);
-	}
+	if (input.deaths) death_factors = spot_death_factors(spots, *input.deaths, input.play_seconds, caution, death_rules);
 
 	std::vector<spot_rank> ranks;
 	ranks.reserve(spots.size());
@@ -759,6 +831,12 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 			out.why_not = "monsters about it out-hit it or cost too much to kill";
 			continue;
 		}
+		out.map_danger = std::max(where.map_danger, where.passed_danger);
+		if (strong_rule && settings.map_max_danger_share > 0.0 && out.map_danger > map_cap)
+		{
+			out.why_not = where.map_danger > map_cap ? why_not_map_out_hits : why_not_way_out_hits;
+			continue;
+		}
 		out.route_cost = *where.cost;
 		out.depth = where.depth;
 		if (const std::string_view deep = too_deep(settings, out.depth, input); !deep.empty())
@@ -784,7 +862,7 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 		out.learned_hours = measured ? measured->seconds / 3600.0 : 0.0;
 		out.visits = measured ? measured->visits : 0;
 		out.bad_ends = measured ? std::max(measured->bad_ends, 0.0) : 0.0;
-		out.death_factor = i < death_factors.size() ? death_factors[i] : 1.0;
+		out.death_factor = (i < death_factors.size() ? death_factors[i] : 1.0) * danger_factor(where.route_deaths, caution, death_rules);
 		out.explore = exploration_bonus(settings, input.curiosity, total_visits, out.visits);
 		// HH-0772: the stay-put bonuses fade with level (travel.stay_bonus_fade_level)
 		if (spot.map == input.current_map) out.stay *= faded(settings.current_map_bonus);
