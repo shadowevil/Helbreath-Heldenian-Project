@@ -92,9 +92,21 @@ bool is_gear_upgrade(const game_data& data, const bot_character& character, cons
 
 /// <summary>What an item's prefix and secondary attribute add to its worth (HH-0764): the sum over both of the loot weight x the real
 /// effect (value x the server's multiplier, item_manager.cpp and attribute_*_types). 0 for a plain item. A caster counts no melee
-/// attribute (attack ratio, combo, damage, critical, poison, agile, critical chance).</summary>
+/// attribute (attack ratio, combo, damage, critical, poison, agile, critical chance). HH-0770: Sharp and Ancient add flat damage on the
+/// server, so they count as weight x value / info's average damage (a +7 Sharp long sword of 5 average is worth 2.4 times the plain one);
+/// with no info (nullptr, or no damage) they count 0.</summary>
 /// <tags>errands, loot, attributes</tags>
-double attribute_bonus(const item_slot& slot, const loot_settings& rules, bool caster);
+double attribute_bonus(const item_slot& slot, const loot_settings& rules, bool caster, const item_info* info);
+
+/// <summary>What cast gear in a slot is worth to a caster (HH-0770): casting_value (1 + its mana save percent), plus special_weight x the
+/// cast chance its Special prefix adds (value x 3 percent, magic_manager.cpp player_magic_cast_chance). 0 for an item that stops a cast.</summary>
+/// <tags>errands, loot, attributes, wand</tags>
+double cast_gear_worth(const item_info& info, const item_slot& slot, const loot_settings& rules);
+
+/// <summary>Whether an attributed item is a rare worth keeping (d-202, HH-0770): its items.sell_price reaches keep_rare_armour_min_price for
+/// armour and shields, keep_rare_min_price for anything else; never a tool (a hand item of mining, fishing, farming or no skill).</summary>
+/// <tags>errands, loot, attributes, d-202</tags>
+bool keeps_rare(const loot_settings& rules, const item_info& info);
 
 /// <summary>The bag slot of a piece it carries that is_gear_upgrade and not worn, not broken and not refused by the server; -1 when none.</summary>
 /// <tags>errands, loot, equip, upgrade</tags>
@@ -188,6 +200,7 @@ enum class bag_verdict : std::uint8_t
 	keep,
 	sell,
 	bank,
+	drop,    // HH-0770: broken and not worth its repair (no shop buys a broken item): dropped at the blacksmith
 };
 
 /// <summary>judge_bag's verdict on one bag slot, with the reason the logs show.</summary>
@@ -201,18 +214,67 @@ struct bag_entry
 /// <summary>A verdict for every bag item but gold: keep what it wears, its supplies (up to keep_supplies_factor x the target), a
 /// better weapon to equip, a broken weapon to repair when nothing is wielded, armour for an empty place, a manual it should read, and
 /// what cannot be sold; for a caster its best cast gear when it beats what it holds (HH-0687: a wand needs no wand skill to cast, so
-/// the weapon rule would sell it); gear that beats what it wears (is_gear_upgrade); bank attributed items and the loot settings' quest
-/// items; sell the rest.</summary>
+/// the weapon rule would sell it; HH-0770: worth cast_gear_worth); gear that beats what it wears (is_gear_upgrade); bank the loot
+/// settings' quest items; sell the rest.</summary>
+/// <remarks>HH-0770, d-202: an attributed item it does not wear is banked when keeps_rare holds (sold while can_bank does not), else
+/// sold. A broken item is kept when its repair is worth it (a rare attributed one, a weapon beating the wielded one, armour it would
+/// wear: gear_repair_target), else dropped.</remarks>
 /// <tags>errands, bag, sell, bank</tags>
 std::vector<bag_entry> judge_bag(const errand_settings& settings, const game_data& data, const bot_character& character,
 	const supply_targets& targets, const std::vector<int>& refused, bool caster = false);
+
+/// <summary>A broken unworn bag item worth its repair (HH-0770; judge_bag keeps it for this), slots in skip aside: the first one; -1 for
+/// none. The blacksmith repairs it after the weapons (repair_target, spare_repair_target).</summary>
+/// <tags>errands, repair</tags>
+int gear_repair_target(const errand_settings& settings, const game_data& data, const bot_character& character, const std::vector<int>& refused,
+	bool caster, const std::vector<int>& skip);
+
+/// <summary>What every repair gear_repair_target would make costs (HH-0770), less the broken main weapon (the plan counts that itself): the
+/// plan's withdrawal covers it.</summary>
+/// <tags>errands, repair, budget</tags>
+std::int64_t gear_repair_cost(const errand_settings& settings, const game_data& data, const bot_character& character, const std::vector<int>& refused,
+	bool caster);
+
+/// <summary>The drops the server refused (HH-0770): of the (bag slot, item) pairs an errand dropped, those whose slot still holds the same
+/// item (same_item) once the answers have come. The session remembers them (character.undroppable) and judge_bag keeps them.</summary>
+/// <tags>errands, drop</tags>
+std::vector<item_slot> drops_refused(const bot_character& character, const std::vector<std::pair<int, item_slot>>& dropped);
+
+/// <summary>How many more items an errand may take out of the bank now (HH-0770): max_withdraw_items less the asked so far, and the free
+/// bag slots past withdraw_free_slots; never below 0.</summary>
+/// <tags>errands, bank</tags>
+int withdraw_room(const errand_settings& settings, const bot_character& character, int asked);
+
+/// <summary>What to take back out of the bank (HH-0770).</summary>
+enum class bank_verdict : std::uint8_t
+{
+	wear,   // it beats what the bot wears (or a caster's cast gear)
+	sell,   // an early attributed item (d-202): the bank is no place for it
+};
+
+/// <summary>judge_bank's verdict on one bank slot, with the reason the logs show.</summary>
+struct bank_entry
+{
+	int slot = -1;
+	bank_verdict verdict = bank_verdict::wear;
+	std::string_view reason;
+};
+
+/// <summary>The bank items to withdraw (HH-0770), every wear first, then every sell, in bank order: gear that beats what it wears
+/// (is_gear_upgrade with its attributes; for a caster cast gear worth more than it holds, cast_gear_worth), and attributed items below
+/// the d-202 floor (keeps_rare) that sell. Never gold, a quest item or a broken item. judge_bag gives each the same verdict once it is in
+/// the bag (kept, or sold), so nothing withdrawn is banked again. Never to wear an item the server refused to equip this session
+/// (character.unequippable). Bank slots shift on every withdrawal: judge again after each.</summary>
+/// <tags>errands, bank, d-202</tags>
+std::vector<bank_entry> judge_bank(const errand_settings& settings, const game_data& data, const bot_character& character,
+	const std::vector<int>& refused, bool caster = false);
 
 /// <summary>Whether this errand may bank an item: max_bank_items above 0 and room in the bank (a capacity not yet told counts as room).
 /// Bank verdicts count towards an errand only while this holds, so an item the bank cannot take never sends a bot to town.</summary>
 /// <tags>errands, bank</tags>
 bool can_bank(const errand_settings& settings, const bot_character& character);
 
-/// <summary>The bag slots judge_bag would empty on an errand: every sell verdict, and the bank verdicts while can_bank holds.</summary>
+/// <summary>The bag slots judge_bag would empty on an errand: every sell and drop verdict, and the bank verdicts while can_bank holds.</summary>
 /// <tags>errands, bag</tags>
 int emptiable_slots(const errand_settings& settings, const bot_character& character, const std::vector<bag_entry>& verdicts);
 
@@ -249,8 +311,10 @@ std::vector<weapon_offer> cast_gear_offers(const game_data& data, const bot_char
 /// <tags>errands, wand, intelligence, mistakes</tags>
 std::optional<std::size_t> pick_cast_gear(const std::vector<weapon_offer>& offers, const wits& wit, std::mt19937& random);
 
-/// <summary>What the best cast gear a character holds is worth (bot_magic.h best_cast_gear, casting_value); 0 for none.</summary>
-double current_casting_value(const game_data& data, const bot_character& character, const std::vector<int>& refused);
+/// <summary>What the best cast gear a character holds is worth (bot_magic.h best_cast_gear, casting_value; with rules, cast_gear_worth,
+/// so a Special wand counts its cast chance); 0 for none.</summary>
+double current_casting_value(const game_data& data, const bot_character& character, const std::vector<int>& refused,
+	const loot_settings* rules = nullptr);
 
 /// <summary>One cheap armour piece for a place it wears nothing on (body, legs, boots, arms, head; a shield unless two_handed): the
 /// highest defence it can wear within budget, the cheaper on a tie. 0 when none.</summary>

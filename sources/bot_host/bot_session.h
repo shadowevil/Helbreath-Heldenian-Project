@@ -180,6 +180,12 @@ public:
 	/// <summary>Takes off a worn item as the client's unequip does (CommandCommon ReleaseItem with the slot): the server answers
 	/// ItemReleased, which unmarks it; it says nothing when the item was not worn there (item_manager.cpp release_item_handler).</summary>
 	bool release_item(int slot);
+	/// <summary>Drops an unworn bag slot at its feet, the whole stack, as the client's drop does (CommandCommon ItemDrop with the slot and
+	/// amount, HH-0770): the server answers DropItemFinEraseItem, which empties the slot (item_manager.cpp drop_item_handler).</summary>
+	bool drop_item(int slot);
+	/// <summary>Remembers a drop the server refused (HH-0770: the slot still held the item after the errand's drop), so judge_bag keeps it
+	/// rather than dropping it on every errand.</summary>
+	void note_refused_drop(const item_slot& item);
 	/// <summary>Unmarks a worn item the server did not answer a release for: it was not worn there (a silent equip refusal).</summary>
 	void drop_equip_mark(int slot);
 	/// <summary>Releases a spell after its precast as the client's click does (player_controller.cpp point_command_handler): CommandCommon

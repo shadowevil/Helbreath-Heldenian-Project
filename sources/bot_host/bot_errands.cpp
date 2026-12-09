@@ -7,6 +7,7 @@
 #include "bot_planner.h"
 #include "bot_spots.h"
 #include "game/balance_constants.h"
+#include "item/item_attributes.h"
 #include "item/item_enums.h"
 #include "shared_calculations.h"
 #include <algorithm>
@@ -400,8 +401,8 @@ bool is_special_item(const loot_settings& rules, const item_info& info)
 	return std::find(rules.special_items.begin(), rules.special_items.end(), info.name) != rules.special_items.end();
 }
 
-/// <summary>One attribute's weight: the loot key, the server's multiplier for its value, whether only melee uses it, and whether its value counts
-/// (Agile has none: it counts as 1).</summary>
+/// <summary>One attribute's weight: the loot key, the server's multiplier for its value, whether only melee uses it, whether its value counts
+/// (Agile has none: it counts as 1), and whether it is flat damage (Sharp, Ancient: counted as the share of the weapon's average damage it adds).</summary>
 struct attribute_weight
 {
 	double loot_settings::* weight = nullptr;
@@ -409,7 +410,13 @@ struct attribute_weight
 	bool melee = false;
 	bool valueless = false;
 	bool caster_only = false;
+	bool flat_damage = false;
 };
+
+/// <summary>The Special prefix's multiplier (attribute_prefix_types): value x 3 percent of cast chance (magic_manager.cpp player_magic_cast_chance).</summary>
+constexpr int special_cast_multiplier = 3;
+/// <summary>Skills 0..2 are mining, fishing and farming (2.20 skill ids): a hand item of one of these, or of none, is a tool, not a weapon.</summary>
+constexpr int tool_skill_limit = 3;
 
 /// <summary>The secondary attributes by id (attribute_secondary_types; multipliers as seeded there and applied in item_manager.cpp).</summary>
 static constexpr std::array<attribute_weight, 13> secondary_weights{{
@@ -428,7 +435,8 @@ static constexpr std::array<attribute_weight, 13> secondary_weights{{
 	{&loot_settings::gold_bonus_weight, 10},
 }};
 
-/// <summary>The prefix attributes by id (attribute_prefix_types). Righteous and the reserved id carry nothing a bot uses.</summary>
+/// <summary>The prefix attributes by id (attribute_prefix_types). Righteous and the reserved id carry nothing a bot uses; Special counts
+/// in cast_gear_worth, not here.</summary>
 static constexpr std::array<attribute_weight, 13> prefix_weights{{
 	{},
 	{&loot_settings::critical_weight, 1, true},
@@ -437,24 +445,43 @@ static constexpr std::array<attribute_weight, 13> prefix_weights{{
 	{},
 	{&loot_settings::agile_weight, 1, true, true},
 	{&loot_settings::light_weight, 4},
-	{&loot_settings::sharp_weight, 1, true},
+	{&loot_settings::sharp_weight, 1, true, false, false, true},
 	{&loot_settings::strong_weight, 7},
-	{&loot_settings::ancient_weight, 1, true},
+	{&loot_settings::ancient_weight, 1, true, false, false, true},
 	{},
 	{&loot_settings::mana_converting_weight, 1, false, false, true},
 	{&loot_settings::crit_chance_weight, 1, true},
 }};
 
-double attribute_bonus(const item_slot& slot, const loot_settings& rules, bool caster)
+double attribute_bonus(const item_slot& slot, const loot_settings& rules, bool caster, const item_info* info)
 {
+	const double base_damage = info ? average_effect(*info) : 0.0;
 	const auto worth = [&](const std::array<attribute_weight, 13>& table, int type, int value)
 	{
 		if (type <= 0 || type >= static_cast<int>(table.size())) return 0.0;
 		const attribute_weight& entry = table[static_cast<std::size_t>(type)];
 		if (!entry.weight || (caster && entry.melee) || (!caster && entry.caster_only)) return 0.0;
-		return rules.*entry.weight * (entry.valueless ? 1 : std::max(value, 0) * entry.multiplier);
+		const double effect = entry.valueless ? 1.0 : static_cast<double>(std::max(value, 0) * entry.multiplier);
+		if (entry.flat_damage) return base_damage > 0.0 ? rules.*entry.weight * effect / base_damage : 0.0;
+		return rules.*entry.weight * effect;
 	};
 	return worth(prefix_weights, slot.prefix_type, slot.prefix_value) + worth(secondary_weights, slot.secondary_type, slot.secondary_value);
+}
+
+double cast_gear_worth(const item_info& info, const item_slot& slot, const loot_settings& rules)
+{
+	const double value = casting_value(info);
+	if (value <= 0.0 || slot.prefix_type != static_cast<int>(item_ids::AttributePrefixType::Special)) return value;
+	return value + rules.special_weight * std::max(slot.prefix_value, 0) * special_cast_multiplier;
+}
+
+bool keeps_rare(const loot_settings& rules, const item_info& info)
+{
+	const EquipPos pos = position_of(info);
+	const bool hand = pos == EquipPos::RightHand || pos == EquipPos::TwoHand;
+	if (hand && info.related_skill < tool_skill_limit) return false;   // a pick axe or a hoe
+	const bool armour = static_cast<ItemEffectType>(info.effect_type) == ItemEffectType::Defense && pos != EquipPos::None;
+	return info.sell_price >= (armour ? rules.keep_rare_armour_min_price : rules.keep_rare_min_price);
 }
 
 /// <summary>The wielded weapon's slot, null for bare hands.</summary>
@@ -491,7 +518,7 @@ static worn_place worn_at(const game_data& data, const bot_character& character,
 		if (pos != place) continue;
 		worn.any = true;
 		if (static_cast<ItemEffectType>(info->effect_type) != ItemEffectType::Defense || info->effect_values.empty()) worn.not_armour = true;
-		else worn.defence = std::max(worn.defence, info->effect_values[0] * (1.0 + attribute_bonus(slot, rules, caster)));
+		else worn.defence = std::max(worn.defence, info->effect_values[0] * (1.0 + attribute_bonus(slot, rules, caster, info)));
 	}
 	return worn;
 }
@@ -500,7 +527,7 @@ bool is_gear_upgrade(const game_data& data, const bot_character& character, cons
 	const loot_settings& rules, bool caster, const item_slot* candidate)
 {
 	if (!rules.equip_upgrades || !can_wear(info, character)) return false;
-	const double bonus = candidate ? attribute_bonus(*candidate, rules, caster) : 0.0;
+	const double bonus = candidate ? attribute_bonus(*candidate, rules, caster, &info) : 0.0;
 	for (const int slot : refused)
 	{
 		if (slot >= 0 && slot < static_cast<int>(character.bag.size()) && character.bag[static_cast<std::size_t>(slot)].item_id == info.id) return false;
@@ -523,7 +550,7 @@ bool is_gear_upgrade(const game_data& data, const bot_character& character, cons
 		}
 		const item_slot* held = wielded_slot(data, character);
 		// The fallback bag weapon current_weapon_rate may use when nothing is wielded has no attribute bonus counted (held is null then)
-		const double held_worth = current_weapon_rate(data, character, {}) * (1.0 + (held ? attribute_bonus(*held, rules, false) : 0.0));
+		const double held_worth = current_weapon_rate(data, character, {}) * (1.0 + (held ? attribute_bonus(*held, rules, false, data.item(held->item_id)) : 0.0));
 		return weapon_rate(&info, character.stats.str) * (1.0 + bonus) > held_worth * rules.weapon_margin;
 	}
 	if (static_cast<ItemEffectType>(info.effect_type) != ItemEffectType::Defense || info.effect_values.empty() || info.effect_values[0] <= 0) return false;
@@ -560,6 +587,70 @@ std::vector<std::pair<int, int>> world_stock(const game_data& data, int npc_conf
 	return stock;
 }
 
+/// <summary>Whether a broken item is worth its repair (half its price, HH-0770): a rare attributed one (keeps_rare), a weapon that would beat
+/// the wielded one's rate (spare_repair_target's rule), armour it would wear (is_gear_upgrade, or a bare place it can wear it on). A repair
+/// to sell nets nothing (it sells for half its price), so anything else is dropped.</summary>
+static bool broken_worth_repair(const errand_settings& settings, const game_data& data, const bot_character& character, const item_info& info,
+	const item_slot& slot, const std::vector<int>& refused, bool caster, double wielded_rate)
+{
+	if ((slot.prefix_type != 0 || slot.secondary_type != 0) && keeps_rare(settings.loot, info)) return true;
+	if (is_melee_weapon(info))
+	{
+		const double worth = weapon_rate(&info, character.stats.str) * (1.0 + attribute_bonus(slot, settings.loot, caster, &info));
+		return knows_weapon_skill(character, info) && can_wear(info, character) && worth > wielded_rate;
+	}
+	if (is_gear_upgrade(data, character, info, refused, settings.loot, caster, &slot)) return true;
+	const EquipPos pos = position_of(info);
+	return static_cast<ItemEffectType>(info.effect_type) == ItemEffectType::Defense && pos != EquipPos::None && can_wear(info, character)
+		&& !worn_on(data, character, pos);
+}
+
+int gear_repair_target(const errand_settings& settings, const game_data& data, const bot_character& character, const std::vector<int>& refused,
+	bool caster, const std::vector<int>& skip)
+{
+	const double wielded_rate = weapon_rate(data.item(equipped_weapon(data, character)), character.stats.str);
+	for (std::size_t i = 0; i < character.bag.size(); ++i)
+	{
+		const item_slot& slot = character.bag[i];
+		const item_info* info = slot.empty() || slot.equipped ? nullptr : data.item(slot.item_id);
+		if (!info || !broken(*info, slot) || std::find(skip.begin(), skip.end(), static_cast<int>(i)) != skip.end()) continue;
+		if (broken_worth_repair(settings, data, character, *info, slot, refused, caster, wielded_rate)) return static_cast<int>(i);
+	}
+	return -1;
+}
+
+std::int64_t gear_repair_cost(const errand_settings& settings, const game_data& data, const bot_character& character, const std::vector<int>& refused,
+	bool caster)
+{
+	std::int64_t cost = 0;
+	std::vector<int> counted;
+	if (const int main_weapon = broken_main_weapon(data, character); main_weapon >= 0) counted.push_back(main_weapon);   // the plan's repair_cost
+	for (int slot = gear_repair_target(settings, data, character, refused, caster, counted); slot >= 0;
+		slot = gear_repair_target(settings, data, character, refused, caster, counted))
+	{
+		counted.push_back(slot);
+		const item_slot& item = character.bag[static_cast<std::size_t>(slot)];
+		if (const item_info* info = data.item(item.item_id)) cost += std::max(0, repair_price(*info, item.durability));
+	}
+	return cost;
+}
+
+std::vector<item_slot> drops_refused(const bot_character& character, const std::vector<std::pair<int, item_slot>>& dropped)
+{
+	std::vector<item_slot> refused;
+	for (const auto& [slot, item] : dropped)
+	{
+		if (slot >= 0 && slot < static_cast<int>(character.bag.size()) && same_item(character.bag[static_cast<std::size_t>(slot)], item)) refused.push_back(item);
+	}
+	return refused;
+}
+
+int withdraw_room(const errand_settings& settings, const bot_character& character, int asked)
+{
+	const int free_slots = static_cast<int>(character.bag.size()) - character.bag_used();
+	return std::max(0, std::min(settings.max_withdraw_items - asked, free_slots - settings.withdraw_free_slots));
+}
+
 std::vector<bag_entry> judge_bag(const errand_settings& settings, const game_data& data, const bot_character& character,
 	const supply_targets& targets, const std::vector<int>& refused, bool caster)
 {
@@ -569,10 +660,11 @@ std::vector<bag_entry> judge_bag(const errand_settings& settings, const game_dat
 	const int best_spare = usable_weapon_slot(data, character, refused);
 	const int to_repair = broken_main_weapon(data, character);
 	// A caster's best cast gear in the bag, when it beats what it holds (best_cast_gear prefers the worn one on a tie)
-	const int gear = caster ? best_cast_gear(data, character, refused) : -1;
+	const int gear = caster ? best_cast_gear(data, character, refused, &settings.loot) : -1;
 	const int cast_gear = gear >= 0 && !character.bag[static_cast<std::size_t>(gear)].equipped ? gear : -1;
 	std::array<int, item_use::manual + 1> supplies{};
 	std::vector<int> upgrades_kept;
+	const bool bank_room = can_bank(settings, character);
 	for (std::size_t i = 0; i < character.bag.size(); ++i)
 	{
 		const item_slot& slot = character.bag[i];
@@ -582,15 +674,34 @@ std::vector<bag_entry> judge_bag(const errand_settings& settings, const game_dat
 		const auto verdict = [&](bag_verdict v, std::string_view why) { verdicts.push_back({index, v, why}); };
 		if (slot.equipped) { verdict(bag_verdict::keep, "worn"); continue; }
 		if (!info) { verdict(bag_verdict::keep, "unknown item"); continue; }
-		if (slot.prefix_type != 0 || slot.secondary_type != 0)
+		if (index == cast_gear) { verdict(bag_verdict::keep, "cast gear to hold"); continue; }
+		if (index == to_repair) { verdict(bag_verdict::keep, "weapon to repair"); continue; }
+		if (is_special_item(settings.loot, *info)) { verdict(bag_verdict::bank, "special item"); continue; }
+		const bool gear = info->type == item_ids::item_type::equipment;
+		if (gear && info->sell_price <= 0) { verdict(bag_verdict::keep, "cannot be sold"); continue; }
+		// HH-0770: broken gear cannot be sold; it is repaired when worth it, else dropped (it stuck in the bag before), unless the server
+		// already refused its drop
+		if (gear && broken(*info, slot))
 		{
-			// Attributed gear it does not wear is banked unless it beats what it wears (HH-0764)
-			const bool wear = !broken(*info, slot) && is_gear_upgrade(data, character, *info, refused, settings.loot, caster, &slot);
-			if (wear) upgrades_kept.push_back(info->id);   // a plain copy of it is loot
-			verdict(wear ? bag_verdict::keep : bag_verdict::bank, wear ? "attributed gear that beats what it wears" : "attributed");
+			if (broken_worth_repair(settings, data, character, *info, slot, refused, caster, wielded_rate)) verdict(bag_verdict::keep, "broken: to repair");
+			else if (remembered(character.undroppable, slot)) verdict(bag_verdict::keep, "broken: the server refused its drop");
+			else verdict(bag_verdict::drop, "broken: not worth its repair");
 			continue;
 		}
-		if (is_special_item(settings.loot, *info)) { verdict(bag_verdict::bank, "special item"); continue; }
+		if (slot.prefix_type != 0 || slot.secondary_type != 0)
+		{
+			// HH-0764, d-202 (HH-0770): attributed gear that beats what it wears is kept; else the rare is banked (sold while the bank is full)
+			// and the early one sold
+			if (is_gear_upgrade(data, character, *info, refused, settings.loot, caster, &slot))
+			{
+				upgrades_kept.push_back(info->id);   // a plain copy of it is loot
+				verdict(bag_verdict::keep, "attributed gear that beats what it wears");
+			}
+			else if (!keeps_rare(settings.loot, *info)) verdict(bag_verdict::sell, "early attributed (d-202)");
+			else if (bank_room) verdict(bag_verdict::bank, "rare attributed (d-202)");
+			else verdict(bag_verdict::sell, "rare attributed, the bank is full");
+			continue;
+		}
 
 		std::optional<item_use::type> use;
 		for (const item_use::type u : {item_use::health, item_use::mana, item_use::stamina, item_use::food, item_use::recall})
@@ -619,8 +730,6 @@ std::vector<bag_entry> judge_bag(const errand_settings& settings, const game_dat
 			verdict(has_weapon ? bag_verdict::keep : bag_verdict::sell, has_weapon ? "manual to read" : "manual it needs not");
 			continue;
 		}
-		if (index == to_repair) { verdict(bag_verdict::keep, "weapon to repair"); continue; }
-		if (index == cast_gear) { verdict(bag_verdict::keep, "cast gear to hold"); continue; }
 		if (index == best_spare && weapon_rate(info, character.stats.str) > wielded_rate)
 		{
 			upgrades_kept.push_back(info->id);   // a second copy of it is loot
@@ -628,7 +737,6 @@ std::vector<bag_entry> judge_bag(const errand_settings& settings, const game_dat
 			continue;
 		}
 		if (info->sell_price <= 0) { verdict(bag_verdict::keep, "cannot be sold"); continue; }
-		if (broken(*info, slot)) { verdict(bag_verdict::keep, "broken: cannot be sold"); continue; }
 		const EquipPos pos = position_of(*info);
 		const bool armour = static_cast<ItemEffectType>(info->effect_type) == ItemEffectType::Defense && pos != EquipPos::None;
 		if (armour && can_wear(*info, character) && !worn_on(data, character, pos)) { verdict(bag_verdict::keep, "armour to wear"); continue; }
@@ -654,8 +762,44 @@ int emptiable_slots(const errand_settings& settings, const bot_character& charac
 	const bool bank = can_bank(settings, character);
 	return static_cast<int>(std::count_if(verdicts.begin(), verdicts.end(), [bank](const bag_entry& e)
 	{
-		return e.verdict == bag_verdict::sell || (bank && e.verdict == bag_verdict::bank);
+		return e.verdict == bag_verdict::sell || e.verdict == bag_verdict::drop || (bank && e.verdict == bag_verdict::bank);
 	}));
+}
+
+std::vector<bank_entry> judge_bank(const errand_settings& settings, const game_data& data, const bot_character& character,
+	const std::vector<int>& refused, bool caster)
+{
+	const loot_settings& rules = settings.loot;
+	std::vector<bank_entry> wear;
+	std::vector<bank_entry> sell;
+	const double held_cast = caster ? current_casting_value(data, character, refused, &rules) : 0.0;
+	for (std::size_t i = 0; i < character.bank.size(); ++i)
+	{
+		const item_slot& slot = character.bank[i];
+		if (slot.empty() || slot.item_id == item_ids::ItemId::Gold) continue;
+		const item_info* info = data.item(slot.item_id);
+		if (!info || broken(*info, slot) || is_special_item(rules, *info)) continue;
+		const int index = static_cast<int>(i);
+		// The same rules as judge_bag, so what comes out is never banked again: worn (or held to cast) when it beats what it wears, sold
+		// when it is an early attributed item. Never to wear one the server refused to equip this session (it would be banked again)
+		const bool wearable = !remembered(character.unequippable, slot);
+		if (wearable && caster && allows_casting(*info) && can_wear(*info, character) && cast_gear_worth(*info, slot, rules) > held_cast)
+		{
+			wear.push_back({index, bank_verdict::wear, "cast gear that beats what it holds"});
+			continue;
+		}
+		if (wearable && is_gear_upgrade(data, character, *info, refused, rules, caster, &slot))
+		{
+			wear.push_back({index, bank_verdict::wear, "gear that beats what it wears"});
+			continue;
+		}
+		if ((slot.prefix_type != 0 || slot.secondary_type != 0) && info->sell_price > 0 && !keeps_rare(rules, *info))
+		{
+			sell.push_back({index, bank_verdict::sell, "early attributed (d-202)"});
+		}
+	}
+	wear.insert(wear.end(), sell.begin(), sell.end());
+	return wear;
 }
 
 std::optional<weapon_offer> choose_weapon(const errand_settings& settings, const game_data& data, const bot_character& character,
@@ -725,11 +869,14 @@ std::optional<std::size_t> pick_cast_gear(const std::vector<weapon_offer>& offer
 	return wit.worse_pick(values, 0, random).value_or(0);
 }
 
-double current_casting_value(const game_data& data, const bot_character& character, const std::vector<int>& refused)
+double current_casting_value(const game_data& data, const bot_character& character, const std::vector<int>& refused, const loot_settings* rules)
 {
-	const int slot = best_cast_gear(data, character, refused);
-	const item_info* info = slot >= 0 ? data.item(character.bag[static_cast<std::size_t>(slot)].item_id) : nullptr;
-	return info ? casting_value(*info) : 0.0;
+	const int slot = best_cast_gear(data, character, refused, rules);
+	if (slot < 0) return 0.0;
+	const item_slot& held = character.bag[static_cast<std::size_t>(slot)];
+	const item_info* info = data.item(held.item_id);
+	if (!info) return 0.0;
+	return rules ? cast_gear_worth(*info, held, *rules) : casting_value(*info);
 }
 
 int choose_armour(const game_data& data, const bot_character& character, const std::vector<std::pair<int, int>>& stock, std::int64_t budget,

@@ -548,7 +548,7 @@ double casting_value(const item_info& info)
 	return 1.0 + (mana_save && info.effect_values.size() >= 4 ? std::max(info.effect_values[3], 0) : 0);
 }
 
-int best_cast_gear(const game_data& data, const bot_character& character, const std::vector<int>& refused)
+int best_cast_gear(const game_data& data, const bot_character& character, const std::vector<int>& refused, const loot_settings* rules)
 {
 	int best = -1;
 	double best_value = 0.0;
@@ -558,7 +558,7 @@ int best_cast_gear(const game_data& data, const bot_character& character, const 
 		const item_info* info = slot.empty() ? nullptr : data.item(slot.item_id);
 		if (!info || !allows_casting(*info) || (info->durability > 0 && slot.durability <= 0)) continue;
 		if (!slot.equipped && (!can_wear(*info, character) || std::find(refused.begin(), refused.end(), static_cast<int>(i)) != refused.end())) continue;
-		const double value = casting_value(*info);
+		const double value = rules ? cast_gear_worth(*info, slot, *rules) : casting_value(*info);
 		if (best < 0 || value > best_value || (value == best_value && slot.equipped))
 		{
 			best = static_cast<int>(i);
@@ -581,9 +581,10 @@ static int wielded_slot(const game_data& data, const bot_character& character)
 	return -1;
 }
 
-hands_step caster_hands(const game_data& data, const bot_character& character, hands_mode mode, const std::vector<int>& refused)
+hands_step caster_hands(const game_data& data, const bot_character& character, hands_mode mode, const std::vector<int>& refused,
+	const loot_settings* rules)
 {
-	const int gear = best_cast_gear(data, character, refused);
+	const int gear = best_cast_gear(data, character, refused, rules);
 	hands_step step;
 	if (mode == hands_mode::melee)
 	{

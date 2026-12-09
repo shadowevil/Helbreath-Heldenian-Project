@@ -13,6 +13,7 @@
 #include "net_messages.h"
 #include "packet/shared_packets.h"
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <format>
 #include <set>
@@ -46,6 +47,34 @@ item_slot item_slot::from_wire(const hb::net::PacketItemInstance& item)
 	slot.secondary_value = item.secondary_value;
 	slot.enchant_bonus = item.enchant_bonus;
 	return slot;
+}
+
+std::string attribute_note(const item_slot& slot)
+{
+	// attribute_prefix_types and attribute_secondary_types, by id
+	static constexpr std::array<std::string_view, 13> prefixes{"", "Critical", "Poisoning", "Righteous", "Reserved", "Agile", "Light", "Sharp",
+		"Strong", "Ancient", "Special", "ManaConverting", "CritChance"};
+	static constexpr std::array<std::string_view, 13> secondaries{"", "PoisonResistance", "HittingProb", "DefenseRatio", "HPRecovery", "SPRecovery",
+		"MPRecovery", "MagicResistance", "PhysicalAbsorb", "MagicAbsorb", "ConsecutiveAttack", "ExperienceBonus", "GoldBonus"};
+	const auto name = [](const std::array<std::string_view, 13>& table, int type)
+	{
+		return type > 0 && type < static_cast<int>(table.size()) ? std::string(table[static_cast<std::size_t>(type)]) : std::format("type {}", type);
+	};
+	std::string note;
+	if (slot.prefix_type != 0) note = std::format("{} {}", name(prefixes, slot.prefix_type), slot.prefix_value);
+	if (slot.secondary_type != 0) note += std::format("{}{} {}", note.empty() ? "" : ", ", name(secondaries, slot.secondary_type), slot.secondary_value);
+	return note.empty() ? note : std::format(" [{}]", note);
+}
+
+bool same_item(const item_slot& a, const item_slot& b)
+{
+	return a.item_id == b.item_id && a.prefix_type == b.prefix_type && a.prefix_value == b.prefix_value && a.secondary_type == b.secondary_type
+		&& a.secondary_value == b.secondary_value;
+}
+
+bool remembered(const std::vector<item_slot>& items, const item_slot& slot)
+{
+	return std::any_of(items.begin(), items.end(), [&slot](const item_slot& item) { return same_item(item, slot); });
 }
 
 std::uint64_t bot_character::gold() const
@@ -420,8 +449,15 @@ void character_parser::on_item_gained(const char* data, std::size_t size)
 {
 	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifyItemGained>(data, size);
 	if (!notify) return malformed(net::MsgId::Notify, net::Notify::ItemObtained, size);
-	place(item_slot::from_wire(notify->item), true);
+	const item_slot gained = item_slot::from_wire(notify->item);
+	place(gained, true);
 	++m_character.items_obtained;
+	// HH-0770: the "picks up" line is written before the item exists; its attributes come here
+	if (gained.prefix_type != 0 || gained.secondary_type != 0)
+	{
+		const item_info* info = m_data.item(gained.item_id);
+		hb::logger::log<hb::log_channel::brain>("{}: obtains {}{}", m_account, info ? info->name : std::format("item {}", gained.item_id), attribute_note(gained));
+	}
 	// The level-up gold (HH-0659, give_level_up_gold) follows its LevelUp at once, as an ItemObtained of gold
 	if (notify->item.item_id == hb::shared::item::ItemId::Gold && m_last_level_up_ms && now_ms() - *m_last_level_up_ms <= level_up_gold_window_ms)
 	{

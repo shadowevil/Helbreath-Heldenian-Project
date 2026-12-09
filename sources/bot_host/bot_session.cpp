@@ -335,8 +335,8 @@ bool bot_session::equip_item(int slot)
 	m_stats.bag[slot].equipped = true;
 	// The server confirms nothing and most refusals are silent: for a weapon its wear decides (note_landed_hit)
 	if (position == EquipPos::RightHand || position == EquipPos::TwoHand) m_equip_watch = equip_watch{slot, m_stats.bag[slot].durability, 0};
-	hb::logger::log<hb::log_channel::sessions>("{}: equips bag slot {} (item {}, durability {})", m_account, slot, m_stats.bag[slot].item_id,
-		m_stats.bag[slot].durability);
+	hb::logger::log<hb::log_channel::sessions>("{}: equips bag slot {} (item {} {}{}, durability {})", m_account, slot, m_stats.bag[slot].item_id,
+		info ? info->name : "?", attribute_note(m_stats.bag[slot]), m_stats.bag[slot].durability);
 	return true;
 }
 
@@ -493,6 +493,28 @@ bool bot_session::offer_exchange_item(int slot, int amount)
 	return true;
 }
 
+bool bot_session::drop_item(int slot)
+{
+	if (m_state != state::in_game || m_dead || slot < 0 || slot >= static_cast<int>(m_stats.bag.size())) return false;
+	const item_slot& item = m_stats.bag[static_cast<std::size_t>(slot)];
+	if (item.empty() || item.equipped) return false;
+	hb::net::PacketRequestItemAmount request{};
+	request.header.msg_id = net::MsgId::CommandCommon;
+	request.header.msg_type = net::CommonType::ItemDrop;
+	request.item_index = static_cast<std::uint8_t>(slot);
+	request.amount = static_cast<int>(std::max<std::uint64_t>(item.count, 1));
+	send_game(&request, sizeof(request));
+	return true;
+}
+
+void bot_session::note_refused_drop(const item_slot& item)
+{
+	if (remembered(m_stats.undroppable, item)) return;
+	m_stats.undroppable.push_back(item);
+	hb::logger::warn<hb::log_channel::sessions>("{}: the server did not drop item {}{}; not dropped again this session", m_account, item.item_id,
+		attribute_note(item));
+}
+
 bool bot_session::confirm_exchange(std::uint32_t offer_revision)
 {
 	if (m_state != state::in_game || m_dead || offer_revision == 0) return false;
@@ -643,6 +665,7 @@ void bot_session::note_landed_hit()
 	// Taken off (ItemReleased), or no wear after equip_confirm_hits hits: the server refused it
 	item.equipped = false;
 	m_refused_equips.emplace_back(m_equip_watch->slot, item.item_id);
+	if (!remembered(m_stats.unequippable, item)) m_stats.unequippable.push_back(item);   // HH-0770: never taken out of the bank to wear again
 	hb::logger::warn<hb::log_channel::sessions>("{}: the server did not equip bag slot {} (item {}); not tried again this session", m_account,
 		m_equip_watch->slot, item.item_id);
 	m_equip_watch.reset();

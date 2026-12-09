@@ -331,12 +331,17 @@ trade_verdict judge_trade(const trade_settings& settings, const trade_view& view
 	return view.theirs >= mine * settings.fair_ratio ? trade_verdict::fair : trade_verdict::unfair;
 }
 
+/// <summary>Whether a judge_bag verdict lets the item go to a player: sold or banked, never kept nor a broken one it drops (HH-0770).</summary>
+static bool tradeable(const bag_entry& entry)
+{
+	return entry.verdict == bag_verdict::sell || entry.verdict == bag_verdict::bank;
+}
+
 bool still_for_sale(const bot_config& config, const game_data& data, const bot_character& character, build_kind build,
 	const supply_targets& targets, const std::vector<int>& refused, int slot)
 {
 	const auto entries = judge_bag(config.errands, data, character, targets, refused, build == build_kind::mage);
-	return std::any_of(entries.begin(), entries.end(),
-		[slot](const bag_entry& entry) { return entry.slot == slot && entry.verdict != bag_verdict::keep; });
+	return std::any_of(entries.begin(), entries.end(), [slot](const bag_entry& entry) { return entry.slot == slot && tradeable(entry); });
 }
 
 std::optional<trade_ad> pick_sale(const bot_config& config, const game_data& data, const bot_character& character, build_kind build,
@@ -346,7 +351,7 @@ std::optional<trade_ad> pick_sale(const bot_config& config, const game_data& dat
 	double best_value = 0.0;
 	for (const bag_entry& entry : judge_bag(config.errands, data, character, targets, refused, build == build_kind::mage))
 	{
-		if (entry.verdict == bag_verdict::keep || entry.slot < 0 || entry.slot >= static_cast<int>(character.bag.size())) continue;
+		if (!tradeable(entry) || entry.slot < 0 || entry.slot >= static_cast<int>(character.bag.size())) continue;
 		const item_slot& slot = character.bag[static_cast<std::size_t>(entry.slot)];
 		if (slot.empty() || slot.equipped || slot.item_id == gold_id) continue;
 		const std::uint64_t count = std::max<std::uint64_t>(slot.count, 1);

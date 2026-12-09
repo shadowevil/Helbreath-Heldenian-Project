@@ -181,6 +181,8 @@ static void for_each_errand_key(settings_type& s, visitor&& visit)
 	visit("deposit_min_thrift", s.deposit_min_thrift, 0, 1000000);
 	visit("max_sell_batches", s.max_sell_batches, 1, 10);
 	visit("max_bank_items", s.max_bank_items, 0, 50);
+	visit("max_withdraw_items", s.max_withdraw_items, 0, 20);
+	visit("withdraw_free_slots", s.withdraw_free_slots, 0, 50);
 	visit("browse_min_ms", s.browse_min_ms, 0, 60000);
 	visit("browse_max_ms", s.browse_max_ms, 0, 60000);
 	visit("action_min_ms", s.action_min_ms, 0, 60000);
@@ -228,8 +230,11 @@ static void for_each_loot_key(settings_type& s, visitor&& visit)
 	visit("sp_recovery_weight", s.sp_recovery_weight, 0.0, 1.0);
 	visit("mp_recovery_weight", s.mp_recovery_weight, 0.0, 1.0);
 	visit("combo_damage_weight", s.combo_damage_weight, 0.0, 1.0);
-	visit("sharp_weight", s.sharp_weight, 0.0, 1.0);
-	visit("ancient_weight", s.ancient_weight, 0.0, 1.0);
+	visit("sharp_weight", s.sharp_weight, 0.0, 3.0);
+	visit("ancient_weight", s.ancient_weight, 0.0, 3.0);
+	visit("special_weight", s.special_weight, 0.0, 10.0);
+	visit("keep_rare_min_price", s.keep_rare_min_price, 0, 1000000);
+	visit("keep_rare_armour_min_price", s.keep_rare_armour_min_price, 0, 1000000);
 	visit("critical_weight", s.critical_weight, 0.0, 1.0);
 	visit("poisoning_weight", s.poisoning_weight, 0.0, 1.0);
 	visit("agile_weight", s.agile_weight, 0.0, 1.0);

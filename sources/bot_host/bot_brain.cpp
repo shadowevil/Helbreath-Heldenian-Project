@@ -1080,7 +1080,7 @@ errand_call bot_brain::assess_errand(const bot_session& session, std::string_vie
 	const std::int64_t spell_cost = spell ? spell->gold_cost + m_config.magic.learn_gold_reserve : 0;
 	const std::int64_t budget = weapon_budget(settings, gold - spell_cost, supplies, traits.greed);
 	const auto stock = world_stock(m_data, errand_keeper::blacksmith);
-	state.upgrade = caster ? !cast_gear_offers(m_data, character, stock, budget, current_casting_value(m_data, character, refused), m_refused_gear).empty()
+	state.upgrade = caster ? !cast_gear_offers(m_data, character, stock, budget, current_casting_value(m_data, character, refused, &settings.loot), m_refused_gear).empty()
 		: choose_weapon(settings, m_data, character, stock, budget, current_weapon_rate(m_data, character, refused)).has_value();
 	return errand_due(settings, state);
 }
@@ -1497,7 +1497,7 @@ bool bot_brain::casting(const bot_session& session, bot_time now)
 		// fallback is a melee weapon (a wand in hand casts and fights alike: nothing to keep)
 		const wits wit = mind();
 		const bool melee_fallback = now_casting
-			&& caster_hands(m_data, character, hands_mode::melee, session.refused_equips()).kind == hands_kind::melee;
+			&& caster_hands(m_data, character, hands_mode::melee, session.refused_equips(), &m_config.errands.loot).kind == hands_kind::melee;
 		if (const bot_time linger = melee_fallback ? melee_linger(magic, wit, m_random) : 0; linger > 0)
 		{
 			m_melee_linger_until_ms = now + linger;
@@ -1545,7 +1545,7 @@ void bot_brain::update_loadout(bot_session& session, bool fighting, bot_time now
 	}
 	// A melee weapon only in a fight it does not cast in, put away only once it casts again; else its wand or empty hands
 	const hands_mode mode = casting(session, now) ? hands_mode::casting : fighting ? hands_mode::melee : hands_mode::waiting;
-	const hands_step step = caster_hands(m_data, character, mode, session.refused_equips());
+	const hands_step step = caster_hands(m_data, character, mode, session.refused_equips(), &m_config.errands.loot);
 	if (step.equip >= 0)
 	{
 		const item_info* info = m_data.item(character.bag[static_cast<std::size_t>(step.equip)].item_id);

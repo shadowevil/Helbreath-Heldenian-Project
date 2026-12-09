@@ -196,6 +196,7 @@ struct loot_settings
 	// Attribute weights (HH-0764): an item with a prefix or secondary attribute is worth (1 + the sum of weight x the attribute's real
 	// effect) times what its base is worth, in the same comparison as the margins above. The effect is value x the server's multiplier
 	// (attribute_*_types): a percentage, a point of damage or a point of ratio, as the key says. Melee-only attributes count 0 for a caster, and mana converting 0 for anyone else.
+	// Sharp and Ancient add flat damage, so they count as the share of the weapon's own average damage they add (HH-0770).
 	double exp_bonus_weight = 0.03;            // per percent of experience (ExperienceBonus: value 1 or 2 x 10 = +10% or +20%)
 	double gold_bonus_weight = 0.004;          // per percent of gold dropped (GoldBonus: 5 x 10 = +50%)
 	double hit_prob_weight = 0.004;            // per point of attack ratio (HittingProb: value x 7)
@@ -208,8 +209,14 @@ struct loot_settings
 	double sp_recovery_weight = 0.001;         // per point of SP recovery (value x 7)
 	double mp_recovery_weight = 0.002;         // per point of MP recovery (value x 7)
 	double combo_damage_weight = 0.03;         // per point of consecutive-attack damage (ConsecutiveAttack: value x 1)
-	double sharp_weight = 0.03;                // per point of damage (Sharp prefix: value x 1)
-	double ancient_weight = 0.03;              // per point of damage (Ancient prefix: value x 1; it also hardens the weapon)
+	double sharp_weight = 1.0;                 // times the share of the weapon's own average damage it adds (Sharp prefix: value x 1 flat, item_manager.cpp; 1 is exact)
+	double ancient_weight = 1.0;               // the same for the Ancient prefix (value x 1 flat; it also hardens the weapon)
+	double special_weight = 1.0;               // cast gear only (HH-0770): casting worth per percent of cast chance (Special prefix: value x 3, magic_manager.cpp),
+	                                           // in the units of the wand's own worth, 1 + its mana save percent
+	// The d-202 tier line (HH-0770): an attributed item whose items.sell_price reaches the floor is kept (worn, or banked); below it, it is
+	// worn while it beats what the bot wears, else sold, never banked. Tools (no weapon skill: pick axe, hoe) never reach it
+	int keep_rare_min_price = 500;             // weapons and anything not armour (great_sword 500, war_axe and flameberge 700)
+	int keep_rare_armour_min_price = 1000;     // armour and shields (chain mail 1200, plate leggings 1000, full helm 1500, lagi shield 1300)
 	double critical_weight = 0.02;             // per point of Critical prefix (value x 1)
 	double poisoning_weight = 0.004;           // per point of Poisoning prefix (value x 5)
 	double agile_weight = 0.1;                 // for the Agile prefix (a swing a tick faster; it has no value)
@@ -297,6 +304,8 @@ struct errand_settings
 	int deposit_min_thrift = 400;
 	int max_sell_batches = 4;              // sell lists at one stop (12 items each)
 	int max_bank_items = 5;                // items deposited on one errand (gold aside)
+	int max_withdraw_items = 3;            // items taken back from the bank on one errand (judge_bank, HH-0770: to wear, or to sell); 0 never reads the bank
+	int withdraw_free_slots = 2;           // ... only while the bag keeps this many free slots after the item (the loot is sold after the warehouse)
 	// Pacing
 	int browse_min_ms = 2000;              // standing at a counter before the first action
 	int browse_max_ms = 6000;

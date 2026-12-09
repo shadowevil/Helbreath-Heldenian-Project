@@ -77,6 +77,7 @@ private:
 		repair_quote,
 		repair_confirm,
 		retrieve,
+		retrieve_item,   // HH-0770: an item out of the bank (judge_bank)
 		deposit,
 		study,        // a spell at the wizard tower
 	};
@@ -131,7 +132,8 @@ private:
 	void update_waiting(task_context& context, bot_time now);
 	/// <summary>Notes the bag slot a purchase landed in (the slot that now holds m_buying_id and did not before it was sent).</summary>
 	void note_bought_slot(const bot_character& character);
-	/// <summary>The next weapon to quote a repair for at this stop: the main one (no upgrade bought), else a better broken spare; -1 none.</summary>
+	/// <summary>The next item to quote a repair for at this stop: the main weapon (no upgrade bought), else a better broken spare, else
+	/// broken gear worth its repair (gear_repair_target, HH-0770); -1 none.</summary>
 	int next_repair(task_context& context) const;
 	/// <summary>Whether a slot holds the weapon this errand bought or its manual: never sold on this errand.</summary>
 	bool bought_for_weapon(const bot_character& character, int slot) const;
@@ -139,7 +141,11 @@ private:
 	step act(task_context& context, bot_time now);
 	step act_blacksmith(task_context& context, bot_time now);
 	step act_shop(task_context& context, bot_time now);
+	/// <summary>At the warehouse first: the gold the plan lacks, one slot at a time; then (HH-0770) what judge_bank takes back, up to
+	/// max_withdraw_items while the bag keeps withdraw_free_slots, putting on each piece that beats what it wears.</summary>
 	step act_withdraw(task_context& context);
+	/// <summary>Drops one broken bag item judge_bag will not repair (HH-0770); done when there is none.</summary>
+	step drop_broken(task_context& context);
 	step act_deposit(task_context& context, bot_time now);
 	/// <summary>At the wizard tower: buys the next spell (bot_brain::spell_to_learn) while it carries its price past the supplies; one
 	/// refusal ends the stop.</summary>
@@ -205,6 +211,8 @@ private:
 	bool m_supplies_planned = false;
 	std::vector<purchase> m_queue;
 	bool m_withdrawn = false;
+	bool m_item_withdraw_failed = false;   // HH-0770: an item withdrawal refused, unanswered or too heavy: no more this errand
+	std::vector<std::pair<int, item_slot>> m_dropped;   // HH-0770: (slot, item) dropped at this stop; still there at its end = refused
 	bool m_gold_deposited = false;
 	int m_items_deposited = 0;
 	bool m_deposit_failed = false;
@@ -225,6 +233,9 @@ private:
 	std::int64_t m_supply_estimate = 0;   // what the planned supplies cost (world.db prices)
 	std::int64_t m_planned_spend = 0;     // supplies and the weapon (or its repair): what a withdrawal covers
 	std::int64_t m_weapon_budget = 0;     // weapon_budget of all its gold at the start: the counter spends no more
+	std::vector<int> m_withdrawn_ids;     // HH-0770: items asked of the bank this errand (at most max_withdraw_items), never banked again on it
+	int m_items_withdrawn = 0;            // ... of which the server handed over
+	int m_items_dropped = 0;
 	int m_failed_stops = 0;
 	int m_done_stops = 0;
 	errand_totals m_totals;

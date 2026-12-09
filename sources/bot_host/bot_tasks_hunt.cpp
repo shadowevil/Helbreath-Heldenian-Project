@@ -275,7 +275,7 @@ bool hunt_task::hands_outpace(task_context& context, const seen_entity& target) 
 	if (!info) return true;
 	bot_session& session = context.session;
 	const bot_character& character = session.character();
-	const hands_step hands = caster_hands(context.data, character, hands_mode::melee, session.refused_equips());
+	const hands_step hands = caster_hands(context.data, character, hands_mode::melee, session.refused_equips(), &context.config.errands.loot);
 	const int item = hands.equip >= 0 ? character.bag[static_cast<std::size_t>(hands.equip)].item_id : equipped_weapon(context.data, character);
 	const weapon_arm arm = arm_of(context.data, character, item);
 	fighter hands_fighter;
@@ -1118,8 +1118,8 @@ void hunt_task::check_weapon(task_context& context, bot_time now)
 	const item_slot& slot = session.character().bag[static_cast<std::size_t>(better)];
 	if (session.equip_item(better))
 	{
-		hb::logger::log<hb::log_channel::brain>("{}: equips {} (slot {}), better than what it wears", session.account(), item_name(context.data, slot.item_id),
-			better);
+		hb::logger::log<hb::log_channel::brain>("{}: equips {}{} (slot {}), better than what it wears", session.account(), item_name(context.data, slot.item_id),
+			attribute_note(slot), better);
 	}
 }
 

@@ -43,6 +43,19 @@ struct item_slot
 	static item_slot from_wire(const hb::net::PacketItemInstance& item);
 };
 
+/// <summary>A slot's prefix and secondary attribute with their values for a log line (HH-0770): " [Sharp 7, HittingProb 5]"; empty for a
+/// plain item.</summary>
+/// <tags>item, attributes, logs</tags>
+std::string attribute_note(const item_slot& slot);
+
+/// <summary>Whether two slots hold the same kind of item with the same attributes (HH-0770: the refused-item memories match by this).</summary>
+/// <tags>item, attributes</tags>
+bool same_item(const item_slot& a, const item_slot& b);
+
+/// <summary>Whether a list of remembered items holds one like this slot (same_item).</summary>
+/// <tags>item, attributes</tags>
+bool remembered(const std::vector<item_slot>& items, const item_slot& slot);
+
 /// <summary>The character: what the server last said about it. HP is written by the session (it times the logout wait from HP drops);
 /// everything else by character_parser.</summary>
 /// <tags>bot character, stats, inventory</tags>
@@ -76,6 +89,10 @@ struct bot_character
 	bool traveller_capped = false;       // TravelerLimitedLevel: exp is pinned until it joins a town
 	std::array<item_slot, hb::shared::limits::MaxItems> bag{};
 	std::vector<item_slot> bank;         // as the client lists it: a retrieved slot closes the gap
+	// HH-0770: what the server refused this session, by item and attributes (the session writes these; a bag slot alone is forgotten once
+	// the item moves, and a refused item would cycle through the bank or the drop on every errand)
+	std::vector<item_slot> unequippable; // an equip the server refused (bot_session::note_landed_hit)
+	std::vector<item_slot> undroppable;  // a drop the server refused (the slot still held the item after the errand dropped it)
 	std::array<std::uint8_t, hb::shared::limits::MaxMagicType> magic_mastery{};
 	std::array<std::uint8_t, hb::shared::limits::MaxSkillType> skill_mastery{};
 	bool have_contents = false;          // PlayerCharacterContents came

@@ -1543,13 +1543,31 @@ static void check_loot(check_list& checks, const game_data& data)
 	item_slot dull_shield{.item_id = wood_shield, .count = 1, .durability = 300, .secondary_type = 3, .secondary_value = 1};
 	item_slot sharp_dagger{.item_id = dagger, .count = 1, .durability = 300, .prefix_type = 7, .prefix_value = 13};
 	item_slot sharp_sword{.item_id = sword->id, .count = 1, .durability = 300, .prefix_type = 7, .prefix_value = 5};
-	checks.expect(std::abs(attribute_bonus(exp_shield, rules, false) - 0.6) < 1e-9 && std::abs(attribute_bonus(exp_shield, rules, true) - 0.6) < 1e-9
-		&& attribute_bonus(item_slot{.item_id = dagger}, rules, false) == 0.0,
+	const item_info* shield_info = data.item(wood_shield);
+	const item_info* dagger_info = data.item(dagger);
+	checks.expect(std::abs(attribute_bonus(exp_shield, rules, false, shield_info) - 0.6) < 1e-9 && std::abs(attribute_bonus(exp_shield, rules, true, shield_info) - 0.6) < 1e-9
+		&& attribute_bonus(item_slot{.item_id = dagger}, rules, false, dagger_info) == 0.0,
 		"attributes: an experience bonus of 2 is +20% and worth 0.6 to a warrior and a caster; a plain item nothing",
-		std::format("{:.3f}", attribute_bonus(exp_shield, rules, false)));
-	checks.expect(attribute_bonus(sharp_dagger, rules, false) > 0.3 && attribute_bonus(sharp_dagger, rules, true) == 0.0
-		&& attribute_bonus(item_slot{.item_id = dagger, .prefix_type = 5}, rules, true) == 0.0 && attribute_bonus(item_slot{.item_id = dagger, .prefix_type = 5}, rules, false) > 0.0,
+		std::format("{:.3f}", attribute_bonus(exp_shield, rules, false, shield_info)));
+	checks.expect(attribute_bonus(sharp_dagger, rules, false, dagger_info) > 0.3 && attribute_bonus(sharp_dagger, rules, true, dagger_info) == 0.0
+		&& attribute_bonus(item_slot{.item_id = dagger, .prefix_type = 5}, rules, true, dagger_info) == 0.0
+		&& attribute_bonus(item_slot{.item_id = dagger, .prefix_type = 5}, rules, false, dagger_info) > 0.0,
 		"attributes: a caster counts no melee prefix (sharp, agile); a warrior does");
+	// HH-0770: Sharp adds value x 1 flat damage (item_manager.cpp), so it counts as value / the weapon's average damage: +13 on a 1d5 dagger
+	// (3 average) is 13 / 3; with no item to measure it counts nothing
+	checks.expect(dagger_info && std::abs(attribute_bonus(sharp_dagger, rules, false, dagger_info) - 13.0 / average_effect(*dagger_info)) < 1e-9
+		&& attribute_bonus(sharp_dagger, rules, false, nullptr) == 0.0,
+		"attributes (HH-0770): +13 Sharp on a dagger is worth 13 / its average damage, not 0.03 a point; unmeasured it counts 0",
+		dagger_info ? std::format("{:.3f}, dagger average {:.1f}", attribute_bonus(sharp_dagger, rules, false, dagger_info), average_effect(*dagger_info)) : "no dagger");
+	// Ancient (9) adds the same flat damage as Sharp (item_manager.cpp:3130-3138), weighted by ancient_weight; a caster counts neither
+	const item_slot ancient_dagger{.item_id = dagger, .count = 1, .durability = 300, .prefix_type = 9, .prefix_value = 6};
+	loot_settings ancient_heavy = rules;
+	ancient_heavy.ancient_weight = 2.0;
+	checks.expect(dagger_info && std::abs(attribute_bonus(ancient_dagger, rules, false, dagger_info) - 6.0 / average_effect(*dagger_info)) < 1e-9
+		&& std::abs(attribute_bonus(ancient_dagger, ancient_heavy, false, dagger_info) - 12.0 / average_effect(*dagger_info)) < 1e-9
+		&& attribute_bonus(ancient_dagger, rules, true, dagger_info) == 0.0 && attribute_bonus(ancient_dagger, rules, false, nullptr) == 0.0,
+		"attributes (HH-0770): +6 Ancient is 6 / the weapon's average damage, doubled at ancient_weight 2; a caster and an unmeasured item count 0",
+		dagger_info ? std::format("{:.3f}", attribute_bonus(ancient_dagger, rules, false, dagger_info)) : "no dagger");
 	bot_character shield_exp = shielded;
 	shield_exp.bag[1].secondary_type = 11;
 	shield_exp.bag[1].secondary_value = 2;
@@ -1561,7 +1579,7 @@ static void check_loot(check_list& checks, const game_data& data)
 		&& !is_gear_upgrade(data, shield_exp, *data.item(wood_shield), {}, rules, false, &exp_shield),
 		"attributes: the exp-bonus shield it wears is not replaced by a dull or an equal one");
 	checks.expect(is_gear_upgrade(data, armed, *sword, {}, rules, false, &sharp_sword) && !is_gear_upgrade(data, armed, *sword, {}, rules, false),
-		"attributes: a sharp short sword (1.17 x 1.15) beats the dagger where the plain one is under the margin");
+		"attributes: a +5 sharp short sword (1.17 x (1 + 5 / 3.5)) beats the dagger where the plain one is under the margin");
 	loot_settings no_exp = rules;
 	no_exp.exp_bonus_weight = 0.0;
 	checks.expect(!is_gear_upgrade(data, shielded, *data.item(wood_shield), {}, no_exp, false, &exp_shield), "attributes: exp_bonus_weight is a key (0 values it nothing)");
@@ -1577,8 +1595,8 @@ static void check_loot(check_list& checks, const game_data& data)
 			const auto it = std::find_if(verdicts_of.begin(), verdicts_of.end(), [slot](const bag_entry& e) { return e.slot == slot; });
 			return it == verdicts_of.end() ? std::optional<bag_verdict>{} : std::optional<bag_verdict>{it->verdict};
 		};
-		checks.expect(gear_upgrade_slot(data, carried, {}, rules, false) == 2 && find_verdict(2) == bag_verdict::keep && find_verdict(3) == bag_verdict::bank,
-			"attributes: the exp-bonus shield is found to wear and kept; the dull attributed one is banked, not worn");
+		checks.expect(gear_upgrade_slot(data, carried, {}, rules, false) == 2 && find_verdict(2) == bag_verdict::keep && find_verdict(3) == bag_verdict::sell,
+			"attributes: the exp-bonus shield is found to wear and kept; the dull attributed one (100 gold, an early one: d-202) is sold, not banked");
 	}
 	checks.expect(judged(armed, wood_shield, rules).reason == "gear that beats what it wears", "loot: a bare place's armour is kept as an upgrade",
 		std::string(judged(armed, wood_shield, rules).reason));
@@ -1713,6 +1731,20 @@ static void check_loot_config(check_list& checks, const std::filesystem::path& c
 	const auto bad_retry_high = load("{\"errands\": {\"loot\": {\"free_gold_retry_seconds\": 3601}}}");
 	checks.expect(created && created->errands.loot.free_gold_retry_seconds == 600 && retry_tuned && retry_tuned->errands.loot.free_gold_retry_seconds == 45
 		&& !bad_retry_low && !bad_retry_high, "loot config (HH-0768): free_gold_retry_seconds loads 600 by default, a tuned 45 is read; 29 or 3601 fails the load");
+	// HH-0770: the rare floors, the flat-damage and Special weights
+	const auto rare_tuned = load("{\"errands\": {\"loot\": {\"keep_rare_min_price\": 700, \"keep_rare_armour_min_price\": 4500, \"sharp_weight\": 0.5, "
+		"\"ancient_weight\": 2.0, \"special_weight\": 0.25}}}");
+	const auto bad_floor = load("{\"errands\": {\"loot\": {\"keep_rare_min_price\": -1}}}");
+	const auto bad_armour_floor = load("{\"errands\": {\"loot\": {\"keep_rare_armour_min_price\": 1000001}}}");
+	const auto bad_sharp = load("{\"errands\": {\"loot\": {\"sharp_weight\": 3.5}}}");
+	const auto bad_special = load("{\"errands\": {\"loot\": {\"special_weight\": 11}}}");
+	checks.expect(created && created->errands.loot.keep_rare_min_price == 500 && created->errands.loot.keep_rare_armour_min_price == 1000
+		&& created->errands.loot.sharp_weight == 1.0 && created->errands.loot.ancient_weight == 1.0 && created->errands.loot.special_weight == 1.0
+		&& rare_tuned && rare_tuned->errands.loot.keep_rare_min_price == 700 && rare_tuned->errands.loot.keep_rare_armour_min_price == 4500
+		&& rare_tuned->errands.loot.sharp_weight == 0.5 && rare_tuned->errands.loot.ancient_weight == 2.0 && rare_tuned->errands.loot.special_weight == 0.25
+		&& !bad_floor && !bad_armour_floor && !bad_sharp && !bad_special,
+		"loot config (HH-0770): the floors load 500 and 1000 and the Sharp, Ancient and Special weights 1.0 by default, tuned ones are read; a floor "
+		"under 0 or over 1000000, a Sharp weight over 3 or a Special weight over 10 fails the load");
 	const loot_settings defaults;
 	checks.expect(created && created->errands.loot.free_gold_detour_tiles == 8 && created->errands.loot.free_gold_player_radius == 5
 		&& created->errands.loot.free_gold_grace_seconds == 60 && gold_tuned && gold_tuned->errands.loot.free_gold_detour_tiles == 4
@@ -1723,7 +1755,8 @@ static void check_loot_config(check_list& checks, const std::filesystem::path& c
 	{
 		for (const char* key : {"sell_bar_per_stone", "reserve_base", "reserve_span", "light_load_share", "min_sale_gold", "equip_upgrades", "weapon_margin",
 			"armour_margin", "special_max_carried", "left_memory_seconds", "special_items", "free_gold_detour_tiles", "free_gold_player_radius",
-			"free_gold_grace_seconds", "free_gold_retry_seconds"})
+			"free_gold_grace_seconds", "free_gold_retry_seconds", "sharp_weight", "ancient_weight", "special_weight", "keep_rare_min_price",
+			"keep_rare_armour_min_price"})
 		{
 			if (written.find(std::format("\"{}\"", key)) == std::string::npos) return false;
 		}
@@ -2748,8 +2781,8 @@ static void check_errand_choices(check_list& checks, const game_data& data, cons
 	character.bag[4] = bag_item(data, 79);   // a wood shield: nothing on the left hand
 	character.bag[5] = bag_item(data, 315);  // a gold necklace: loot
 	character.bag[6] = bag_item(data, 23);   // a sabre: long-sword skill at 0, no manual
-	character.bag[7] = bag_item(data, 332);
-	character.bag[7].prefix_type = 3;       // an attributed ring
+	character.bag[7] = bag_item(data, 338);
+	character.bag[7].prefix_type = 3;       // an attributed ring of 1000 gold: a rare (d-202, past keep_rare_min_price)
 	const auto verdicts = judge_bag(settings, data, character, careful, {});
 	const auto verdict_of = [&](int slot)
 	{
@@ -2831,6 +2864,259 @@ static void check_errand_choices(check_list& checks, const game_data& data, cons
 	checks.expect(bank_gold(character) == 780 && bank_gold_slot(character, 150) == 3 && bank_gold_slot(character, 600) == 0 && bank_gold_slot(character, 50) == 2,
 		"errand gold: bank gold and the slot to take back");
 	character.bank.clear();
+}
+
+/// <summary>HH-0770, d-202: rares by the sell price floor, Sharp by real damage, Special wands for casters, the bank read back.</summary>
+static void check_rare_tier(check_list& checks, const game_data& data, const errand_settings& settings)
+{
+	constexpr int long_sword = 17;      // 1d9: 5 average, 180 gold
+	constexpr int bastad_sword = 42;    // 2d8: 9 average, two hands, 300 gold
+	constexpr int great_sword = 50;     // 2d10, 500 gold: the d-202 floor
+	constexpr int war_axe = 71;         // 700 gold
+	constexpr int flameberge = 54;      // 2d11, 700 gold
+	constexpr int pick_axe = 231;       // 500 gold, mining skill: a tool
+	constexpr int chain_mail = 476;     // 1200 gold
+	constexpr int leather_armour = 475; // 500 gold
+	constexpr int tower_shield = 87;    // 1800 gold
+	constexpr int wood_shield = 79;     // 100 gold
+	constexpr int wand = 258;           // magic_wand_ms0: level 30, no mana save
+	for (const int id : {long_sword, bastad_sword, great_sword, war_axe, flameberge, pick_axe, chain_mail, leather_armour, tower_shield, wood_shield, wand})
+	{
+		if (!data.item(id))
+		{
+			checks.expect(false, "rare tier: the d-202 items are in the game data", std::format("item {} missing", id));
+			return;
+		}
+	}
+	const loot_settings& rules = settings.loot;
+	checks.expect(keeps_rare(rules, *data.item(great_sword)) && keeps_rare(rules, *data.item(war_axe)) && keeps_rare(rules, *data.item(flameberge))
+		&& !keeps_rare(rules, *data.item(long_sword)) && !keeps_rare(rules, *data.item(bastad_sword)) && !keeps_rare(rules, *data.item(pick_axe)),
+		"rare tier (d-202): great sword, war axe and flameberge reach keep_rare_min_price; long sword, bastad sword and the pick axe (a tool) do not");
+	checks.expect(keeps_rare(rules, *data.item(chain_mail)) && keeps_rare(rules, *data.item(tower_shield)) && !keeps_rare(rules, *data.item(leather_armour))
+		&& !keeps_rare(rules, *data.item(wood_shield)), "rare tier (HH-0770): armour has its own floor of 1000: chain mail and a tower shield keep, leather armour (500) and a wood shield do not");
+
+	// A level 50 warrior with a bastad sword in both hands, long-sword skill 50
+	bot_character warrior = level_one(data);
+	warrior.level = 50;
+	warrior.gender = 1;
+	warrior.stats = stat_block{60, 40, 40, 10, 10, 10};
+	warrior.max_load = data.max_load(50, 60);
+	warrior.skill_mastery.fill(50);
+	warrior.bag[0] = item_slot{.item_id = hb::shared::item::ItemId::Gold, .count = 1000};
+	warrior.bag[1] = bag_item(data, bastad_sword, -1, true);
+	const double held = weapon_rate(data.item(bastad_sword), warrior.stats.str);
+	const double plain = weapon_rate(data.item(long_sword), warrior.stats.str);
+	item_slot sharp_seven = bag_item(data, long_sword);
+	sharp_seven.prefix_type = 7;
+	sharp_seven.prefix_value = 7;
+	item_slot sharp_one = sharp_seven;
+	sharp_one.prefix_value = 1;
+	bot_character carrying = warrior;
+	carrying.bag[2] = sharp_seven;
+	carrying.bag[3] = sharp_one;
+	const auto verdicts = judge_bag(settings, data, carrying, supply_targets{}, {}, false);
+	const auto verdict_of = [](const std::vector<bag_entry>& list, int slot)
+	{
+		const auto it = std::find_if(list.begin(), list.end(), [slot](const bag_entry& e) { return e.slot == slot; });
+		return it == list.end() ? std::optional<bag_verdict>{} : std::optional<bag_verdict>{it->verdict};
+	};
+	const double seven_worth = plain * (1.0 + 7.0 / 5.0);
+	const double one_worth = plain * (1.0 + 1.0 / 5.0);
+	checks.expect(seven_worth > held * rules.weapon_margin && one_worth <= held * rules.weapon_margin && verdict_of(verdicts, 2) == bag_verdict::keep
+		&& verdict_of(verdicts, 3) == bag_verdict::sell && gear_upgrade_slot(data, carrying, {}, rules, false) == 2,
+		"rare tier (HH-0770): a +7 Sharp long sword (12 a hit against the bastad's 9) is worn; a +1 Sharp one under the margin is sold, not banked",
+		std::format("bastad {:.2f}/s x {:.1f}, long sword {:.2f}/s: +7 worth {:.2f}, +1 worth {:.2f}", held, rules.weapon_margin, plain, seven_worth, one_worth));
+
+	// A great sword over the floor that is no upgrade on its flameberge is banked; with the bank full it is sold
+	bot_character flamed = warrior;
+	flamed.bag[1] = bag_item(data, flameberge, -1, true);
+	flamed.bag[2] = bag_item(data, great_sword);
+	flamed.bag[2].prefix_type = 8;   // Strong
+	flamed.bag[2].prefix_value = 3;
+	flamed.bag[3] = bag_item(data, pick_axe);
+	flamed.bag[3].prefix_type = 8;
+	flamed.bag[3].prefix_value = 3;
+	const auto banked = judge_bag(settings, data, flamed, supply_targets{}, {}, false);
+	checks.expect(verdict_of(banked, 2) == bag_verdict::bank && verdict_of(banked, 3) == bag_verdict::sell,
+		"rare tier (d-202): a Strong great sword it does not need is banked; a Strong pick axe (a tool, 500 gold) is sold");
+
+	// A caster: a Special MS0 beats the plain MS0 it holds (cast chance, special_weight), and is kept to hold
+	bot_character mage = warrior;
+	mage.level = 40;
+	mage.bag[1] = bag_item(data, wand, -1, true);
+	mage.bag[2] = bag_item(data, wand);
+	mage.bag[2].prefix_type = 10;
+	mage.bag[2].prefix_value = 5;
+	const auto mage_verdicts = judge_bag(settings, data, mage, supply_targets{}, {}, true);
+	checks.expect(best_cast_gear(data, mage, {}, &rules) == 2 && best_cast_gear(data, mage, {}) == 1
+		&& std::abs(cast_gear_worth(*data.item(wand), mage.bag[2], rules) - (casting_value(*data.item(wand)) + rules.special_weight * 15.0)) < 1e-9
+		&& verdict_of(mage_verdicts, 2) == bag_verdict::keep && current_casting_value(data, mage, {}, &rules) > current_casting_value(data, mage, {}),
+		"rare tier (HH-0770): a +5 Special wand (15% cast chance) beats the plain one a caster holds and is kept to hold");
+
+	// The bank full: the rare great sword is sold, not left in the bag (a quest item still banks)
+	bot_character full_bank = flamed;
+	full_bank.max_bank_items = 1;
+	full_bank.bank = {item_slot{.item_id = 91, .count = 1}};
+	const auto full_verdicts = judge_bag(settings, data, full_bank, supply_targets{}, {}, false);
+	checks.expect(!can_bank(settings, full_bank) && verdict_of(full_verdicts, 2) == bag_verdict::sell,
+		"rare tier (HH-0770): with the bank full, the rare it would bank is sold rather than kept in the bag");
+
+	// The bank read back: a +7 Sharp long sword in the bank is taken out to wear, a +1 one to sell, a Strong tower shield (a rare, and
+	// no use under its two-hander) stays; each, once in the bag, gets a verdict other than bank (no withdraw and deposit ping-pong)
+	item_slot strong_shield = bag_item(data, tower_shield);
+	strong_shield.prefix_type = 8;
+	strong_shield.prefix_value = 3;
+	bot_character banker = warrior;
+	banker.bank = {item_slot{.item_id = hb::shared::item::ItemId::Gold, .count = 500}, sharp_one, strong_shield, sharp_seven};
+	const auto from_bank = judge_bank(settings, data, banker, {}, false);
+	const bool bank_order = from_bank.size() == 2 && from_bank[0].slot == 3 && from_bank[0].verdict == bank_verdict::wear && from_bank[1].slot == 1
+		&& from_bank[1].verdict == bank_verdict::sell;
+	bool no_ping_pong = !from_bank.empty();
+	for (const bank_entry& entry : from_bank)
+	{
+		bot_character after = banker;
+		after.bag[5] = after.bank[static_cast<std::size_t>(entry.slot)];
+		after.bank.erase(after.bank.begin() + entry.slot);
+		const auto bag_verdict_now = verdict_of(judge_bag(settings, data, after, supply_targets{}, {}, false), 5);
+		const bool consistent = entry.verdict == bank_verdict::wear ? bag_verdict_now == bag_verdict::keep : bag_verdict_now == bag_verdict::sell;
+		no_ping_pong = no_ping_pong && consistent;
+	}
+	checks.expect(bank_order && no_ping_pong,
+		"bank read-back (HH-0770): judge_bank takes out the +7 Sharp long sword to wear, then the +1 one to sell, and leaves gold and the rare tower shield; "
+		"in the bag each is kept or sold, never banked again", std::format("{} entries", from_bank.size()));
+	// A caster takes a Special wand out of the bank when it beats the wand it holds
+	bot_character mage_banker = mage;
+	mage_banker.bag[2] = {};
+	mage_banker.bank = {mage.bag[2]};
+	const auto mage_bank = judge_bank(settings, data, mage_banker, {}, true);
+	checks.expect(mage_bank.size() == 1 && mage_bank[0].verdict == bank_verdict::wear && judge_bank(settings, data, mage_banker, {}, false).empty(),
+		"bank read-back (HH-0770): a caster takes out a Special wand that beats the one it holds; a warrior leaves it (a rare at 1000 gold)");
+
+	// Broken items: armour worse than the worn piece is dropped, not stuck in the bag; armour for a bare place is kept for the blacksmith
+	int mail = 0;
+	int scale = 0;
+	for (const auto& [chain_id, scale_id] : {std::pair{456, 457}, std::pair{476, 477}})
+	{
+		if (data.item(chain_id) && data.item(scale_id) && can_wear(*data.item(chain_id), warrior) && can_wear(*data.item(scale_id), warrior))
+		{
+			mail = chain_id;
+			scale = scale_id;
+			break;
+		}
+	}
+	if (mail == 0)
+	{
+		checks.expect(false, "broken items (HH-0770): a chain mail and a scale mail the warrior can wear");
+		return;
+	}
+	bot_character worn_mail = warrior;
+	worn_mail.bag[2] = bag_item(data, mail, -1, true);
+	worn_mail.bag[3] = bag_item(data, scale, 0);   // broken
+	worn_mail.bag[4] = bag_item(data, long_sword, 0);   // broken, worse than the bastad sword
+	const auto worn_verdicts = judge_bag(settings, data, worn_mail, supply_targets{}, {}, false);
+	bot_character bare = warrior;
+	bare.bag[3] = bag_item(data, mail, 0);   // a broken chain mail and nothing on its body
+	const auto bare_verdicts = judge_bag(settings, data, bare, supply_targets{}, {}, false);
+	checks.expect(verdict_of(worn_verdicts, 3) == bag_verdict::drop && verdict_of(worn_verdicts, 4) == bag_verdict::drop
+		&& emptiable_slots(settings, worn_mail, worn_verdicts) == 2 && gear_repair_target(settings, data, worn_mail, {}, false, {}) == -1
+		&& verdict_of(bare_verdicts, 3) == bag_verdict::keep && gear_repair_target(settings, data, bare, {}, false, {}) == 3
+		&& gear_repair_target(settings, data, bare, {}, false, {3}) == -1,
+		"broken items (HH-0770): a broken scale mail under a worn chain mail and a broken weaker sword are dropped (an errand empties them); a broken "
+		"chain mail with nothing on the body is kept for the blacksmith to repair");
+	item_slot broken_rare = flamed.bag[2];
+	broken_rare.durability = 0;
+	bot_character rare_broken = flamed;
+	rare_broken.bag[2] = broken_rare;
+	checks.expect(verdict_of(judge_bag(settings, data, rare_broken, supply_targets{}, {}, false), 2) == bag_verdict::keep
+		&& gear_repair_target(settings, data, rare_broken, {}, false, {}) == 2,
+		"broken items (HH-0770): a broken rare great sword is repaired (then banked), not dropped");
+	checks.expect(attribute_note(sharp_seven) == " [Sharp 7]" && attribute_note(item_slot{.item_id = 1, .prefix_type = 8, .prefix_value = 3, .secondary_type = 2,
+		.secondary_value = 5}) == " [Strong 3, HittingProb 5]" && attribute_note(bag_item(data, 1)).empty(),
+		"logs (HH-0770): an item's attributes are named with their values; a plain item adds nothing");
+
+	// Review fixes (HH-0770). A quest item banks even with the bank full (the rare beside it is sold)
+	constexpr int stone_piece = 868;
+	if (const item_info* stone = data.item(stone_piece))
+	{
+		errand_settings quest_rules = settings;
+		if (!is_special_item(quest_rules.loot, *stone)) quest_rules.loot.special_items.push_back(stone->name);
+		bot_character quest_full = full_bank;
+		quest_full.bag[4] = item_slot{.item_id = stone_piece, .count = 1};
+		const auto quest_verdicts = judge_bag(quest_rules, data, quest_full, supply_targets{}, {}, false);
+		checks.expect(!can_bank(quest_rules, quest_full) && verdict_of(quest_verdicts, 4) == bag_verdict::bank && verdict_of(quest_verdicts, 2) == bag_verdict::sell,
+			"review (HH-0770): with the bank full a quest item is still banked, never sold or dropped; the rare beside it is sold");
+		bot_character quest_broken = warrior;
+		quest_broken.bag[4] = item_slot{.item_id = stone_piece, .count = 1, .durability = 0};
+		checks.expect(verdict_of(judge_bag(quest_rules, data, quest_broken, supply_targets{}, {}, false), 4) == bag_verdict::bank,
+			"review (HH-0770): a quest item at durability 0 is banked, not dropped as broken");
+	}
+	else checks.expect(false, "review (HH-0770): the ancient stone piece is in the game data");
+
+	// The withdrawal caps act_withdraw applies (withdraw_room): max_withdraw_items less the asked, and the bag's room past withdraw_free_slots
+	const int bag_free = static_cast<int>(warrior.bag.size()) - warrior.bag_used();
+	bot_character tight = warrior;
+	for (std::size_t i = 2; static_cast<int>(tight.bag.size()) - tight.bag_used() > settings.withdraw_free_slots + 1 && i < tight.bag.size(); ++i)
+	{
+		tight.bag[i] = bag_item(data, wood_shield);
+	}
+	bot_character full_room = tight;
+	for (std::size_t i = 2; i < full_room.bag.size(); ++i)
+	{
+		if (full_room.bag[i].empty())
+		{
+			full_room.bag[i] = bag_item(data, wood_shield);
+			break;
+		}
+	}
+	errand_settings no_withdraw = settings;
+	no_withdraw.max_withdraw_items = 0;
+	const int cap = settings.max_withdraw_items;
+	checks.expect(withdraw_room(settings, warrior, 0) == std::min(cap, bag_free - settings.withdraw_free_slots) && withdraw_room(settings, warrior, cap) == 0
+		&& withdraw_room(settings, warrior, cap + 5) == 0 && (cap < 1 || withdraw_room(settings, warrior, cap - 1) == 1)
+		&& withdraw_room(settings, tight, 0) == std::min(cap, 1) && withdraw_room(settings, full_room, 0) == 0 && withdraw_room(no_withdraw, warrior, 0) == 0,
+		"withdraw caps (HH-0770): at most max_withdraw_items an errand, and only while the bag keeps withdraw_free_slots free; 0 turns it off",
+		std::format("room {} of {} free, tight {}, full {}", withdraw_room(settings, warrior, 0), bag_free, withdraw_room(settings, tight, 0),
+			withdraw_room(settings, full_room, 0)));
+
+	// An equip the server refused is remembered by item and attributes: judge_bank never takes it out to wear again
+	bot_character refused_banker = banker;
+	refused_banker.unequippable = {sharp_seven};
+	const auto refused_bank = judge_bank(settings, data, refused_banker, {}, false);
+	bot_character refused_mage = mage_banker;
+	refused_mage.unequippable = {mage.bag[2]};
+	item_slot sharp_six = sharp_seven;
+	sharp_six.prefix_value = 6;
+	checks.expect(std::none_of(refused_bank.begin(), refused_bank.end(), [](const bank_entry& e) { return e.verdict == bank_verdict::wear; })
+		&& judge_bank(settings, data, refused_mage, {}, true).empty() && same_item(sharp_seven, banker.bank[3]) && !same_item(sharp_seven, sharp_six)
+		&& !remembered(refused_banker.unequippable, sharp_six),
+		"review (HH-0770): an item the server refused to equip is not taken out of the bank to wear (warrior or caster); the memory matches item and attributes",
+		std::format("{} entries", refused_bank.size()));
+
+	// A drop the server refused is remembered: judge_bag keeps it and the errand no longer counts it as room
+	bot_character undroppable = worn_mail;
+	undroppable.undroppable = {worn_mail.bag[3]};
+	const auto kept_verdicts = judge_bag(settings, data, undroppable, supply_targets{}, {}, false);
+	bot_character after_drops = worn_mail;
+	after_drops.bag[4] = {};   // the server erased the sword and kept the scale mail
+	const auto refused_drops = drops_refused(after_drops, {{3, worn_mail.bag[3]}, {4, worn_mail.bag[4]}, {5, sharp_seven}});
+	checks.expect(verdict_of(kept_verdicts, 3) == bag_verdict::keep && verdict_of(kept_verdicts, 4) == bag_verdict::drop
+		&& emptiable_slots(settings, undroppable, kept_verdicts) == 1 && refused_drops.size() == 1 && same_item(refused_drops[0], worn_mail.bag[3]),
+		"review (HH-0770): a drop the server refused is kept (not dropped again, not counted as room); a slot still holding it after the stop is the refusal",
+		std::format("{} refused", refused_drops.size()));
+
+	// Trade never offers an item judge_bag drops
+	bot_config trade_config;
+	trade_config.errands = settings;
+	checks.expect(!pick_sale(trade_config, data, worn_mail, build_kind::warrior, supply_targets{}, {})
+		&& !still_for_sale(trade_config, data, worn_mail, build_kind::warrior, supply_targets{}, {}, 3)
+		&& !still_for_sale(trade_config, data, worn_mail, build_kind::warrior, supply_targets{}, {}, 4),
+		"review (HH-0770): a broken item judge_bag drops is never offered for trade");
+
+	// The plan's withdrawal covers the gear's repairs
+	const item_info* mail_info = data.item(mail);
+	checks.expect(mail_info && gear_repair_cost(settings, data, bare, {}, false) == std::max(0, repair_price(*mail_info, 0)) && gear_repair_cost(settings, data, warrior, {}, false) == 0,
+		"review (HH-0770): gear_repair_cost is the repair of the broken chain mail it would wear, 0 with nothing to repair",
+		std::format("{} gold", gear_repair_cost(settings, data, bare, {}, false)));
 }
 
 static void check_errand_trigger(check_list& checks, const game_data& data, const errand_settings& settings)
@@ -3119,6 +3405,21 @@ static void check_errand_config(check_list& checks, const std::filesystem::path&
 		&& good->errands.min_score == defaults.min_score && good->errands.supply_keep_gold == defaults.supply_keep_gold
 		&& good->errands.starving_hunger == defaults.starving_hunger,
 		"errand config: a key out of range or a worn share above the repair share fails the load; good keys are read, missing ones keep their defaults");
+	// HH-0770: the bank read-back's keys, written on a first run with their defaults
+	const auto withdraw_keys = load_text("{\"errands\": {\"max_withdraw_items\": 6, \"withdraw_free_slots\": 4}}");
+	const auto bad_withdraw = load_text("{\"errands\": {\"max_withdraw_items\": 21}}");
+	const auto bad_withdraw_room = load_text("{\"errands\": {\"withdraw_free_slots\": -1}}");
+	std::filesystem::remove(dir / "bots.json", ec);
+	const auto first_run = load_or_create_config(dir);
+	std::string written;
+	{
+		std::ifstream in(dir / "bots.json", std::ios::binary);
+		written.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+	}
+	checks.expect(first_run && first_run->errands.max_withdraw_items == 3 && first_run->errands.withdraw_free_slots == 2
+		&& written.find("\"max_withdraw_items\": 3") != std::string::npos && written.find("\"withdraw_free_slots\": 2") != std::string::npos
+		&& withdraw_keys && withdraw_keys->errands.max_withdraw_items == 6 && withdraw_keys->errands.withdraw_free_slots == 4 && !bad_withdraw && !bad_withdraw_room,
+		"errand config (HH-0770): a first run writes max_withdraw_items 3 and withdraw_free_slots 2, tuned ones are read; 21 items or -1 slots fails the load");
 	std::filesystem::remove(dir / "bots.json", ec);
 	std::filesystem::remove(dir, ec);
 }
@@ -7688,6 +7989,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_survival_parser(checks, *data);
 		check_errand_prices(checks, *data);
 		check_errand_choices(checks, *data, config.errands);
+		check_rare_tier(checks, *data, config.errands);
 		check_errand_trigger(checks, *data, config.errands);
 		check_errand_parser(checks, *data);
 		check_gait_parser(checks, *data);

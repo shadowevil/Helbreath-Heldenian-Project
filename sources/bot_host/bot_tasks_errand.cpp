@@ -5,6 +5,7 @@
 #include "bot_game_data.h"
 #include "bot_log_channels.h"
 #include "bot_planner.h"
+#include "game/balance_constants.h"
 #include "item/item_enums.h"
 #include "bot_thoughts.h"
 #include "log.h"
@@ -100,6 +101,7 @@ std::string_view errand_task::request_name(request r) const
 	case request::repair_quote:   return "repair quote";
 	case request::repair_confirm: return "repair";
 	case request::retrieve:       return "withdrawal";
+	case request::retrieve_item:  return "item withdrawal";
 	case request::deposit:        return "deposit";
 	case request::study:          return "spell";
 	}
@@ -230,7 +232,7 @@ void errand_task::plan(task_context& context)
 	std::optional<weapon_offer> offer;
 	if (caster)
 	{
-		const auto gear = cast_gear_offers(context.data, character, stock, m_weapon_budget, current_casting_value(context.data, character, refused),
+		const auto gear = cast_gear_offers(context.data, character, stock, m_weapon_budget, current_casting_value(context.data, character, refused, &settings.loot),
 			context.brain.refused_cast_gear());
 		if (!gear.empty()) offer = gear.front();
 	}
@@ -238,8 +240,9 @@ void errand_task::plan(task_context& context)
 	{
 		offer = choose_weapon(settings, context.data, character, stock, m_weapon_budget, current_weapon_rate(context.data, character, refused));
 	}
-	// The supplies first (HH-0769): the withdrawal draws their reserve with the weapon work and the spell
-	const std::int64_t planned = supply_reserve(settings, m_supply_estimate) + (offer ? offer->total() : repair_cost) + spell_cost;
+	// The supplies first (HH-0769): the withdrawal draws their reserve with the weapon work, the gear's repairs (HH-0770) and the spell
+	const std::int64_t gear_cost = gear_repair_cost(settings, context.data, character, refused, caster);
+	const std::int64_t planned = supply_reserve(settings, m_supply_estimate) + (offer ? offer->total() : repair_cost) + gear_cost + spell_cost;
 	m_planned_spend = planned;
 	if (wanted.recall_by_danger && count_for(context.data, character, item_use::recall) < wanted.recall && m_supply_estimate > 0)
 	{
@@ -247,8 +250,13 @@ void errand_task::plan(task_context& context)
 			context.brain.hunt_danger()));
 	}
 
-	if (planned > carried && banked > 0) m_stops.push_back(stop::withdraw);
-	const bool smith = repair_slot >= 0 || offer || sells > 0;
+	// HH-0770: the bank read back, when the bag has room for it; an item taken out to sell sends it to the blacksmith too
+	const auto from_bank = withdraw_room(settings, character, 0) > 0 ? judge_bank(settings, context.data, character, refused, caster) : std::vector<bank_entry>{};
+	const bool bank_sells = std::any_of(from_bank.begin(), from_bank.end(), [](const bank_entry& e) { return e.verdict == bank_verdict::sell; });
+	const bool drops = std::any_of(verdicts.begin(), verdicts.end(), [](const bag_entry& e) { return e.verdict == bag_verdict::drop; });
+	const bool gear_repair = gear_cost > 0 || gear_repair_target(settings, context.data, character, refused, caster, {}) >= 0;
+	if ((planned > carried && banked > 0) || !from_bank.empty()) m_stops.push_back(stop::withdraw);
+	const bool smith = repair_slot >= 0 || offer || sells > 0 || bank_sells || drops || gear_repair;
 	if (smith) m_stops.push_back(stop::blacksmith);
 	if (spell) m_stops.push_back(stop::tower);
 	if (m_supply_estimate > 0) m_stops.push_back(stop::shop);
@@ -256,8 +264,8 @@ void errand_task::plan(task_context& context)
 
 	std::string stops;
 	for (const stop s : m_stops) stops += std::format("{}{}", stops.empty() ? "" : ", ", stop_name(s));
-	think(thought_kind::errand, context.session.account(), std::format("errand ({}): {}; {} to sell, supplies ~{} gold, {}{}, gold {} carried + {} banked",
-		m_reason, stops.empty() ? "no stops" : stops, sells, m_supply_estimate,
+	think(thought_kind::errand, context.session.account(), std::format("errand ({}): {}; {} to sell, {} from the bank, supplies ~{} gold, {}{}, gold {} carried + {} banked",
+		m_reason, stops.empty() ? "no stops" : stops, sells, from_bank.size(), m_supply_estimate,
 		offer ? std::format("upgrade {} ~{} gold{}", context.data.item(offer->item_id)->name, offer->total(), offer->manual_id ? " with its manual" : "")
 			: repair_slot >= 0 ? std::format("repair ~{} gold", repair_cost) : std::string("no weapon work"),
 		spell ? std::format(", spell {} {} gold", spell->name, spell->gold_cost) : std::string(), carried, banked));
@@ -330,6 +338,9 @@ void errand_task::next_stop(task_context& context)
 	m_repair_spare = false;
 	m_repair_keeps_supplies = false;
 	m_rewield_slot = -1;
+	// HH-0770: a drop whose slot still holds the item once the stop is over was refused; never dropped again this session
+	for (const item_slot& item : drops_refused(context.session.character(), m_dropped)) context.session.note_refused_drop(item);
+	m_dropped.clear();
 	if (!stops_over()) begin_stop(context);
 }
 
@@ -463,6 +474,7 @@ bool errand_task::answered(const bot_character& c) const
 	case request::repair_confirm:
 		return c.items_repaired > m_base.items_repaired || c.not_enough_gold > m_base.not_enough_gold || c.cannot_repair > m_base.cannot_repair;
 	case request::retrieve:
+	case request::retrieve_item:
 		return c.retrieves > m_base.retrieves || c.retrieves_refused > m_base.retrieves_refused || c.cannot_carry > m_base.cannot_carry;
 	case request::deposit:        return c.items_banked > m_base.items_banked;
 	case request::study:          return knows_spell(c, m_study_id) || c.study_failed > m_base.study_failed;
@@ -532,6 +544,10 @@ void errand_task::update_waiting(task_context& context, bot_time now)
 	case request::retrieve:
 		// Taken: the next slot may still be wanted (act_withdraw checks the shortfall); refused or unanswered: no more
 		if (!done || c.retrieves_refused > m_base.retrieves_refused || c.cannot_carry > m_base.cannot_carry) m_withdrawn = true;
+		break;
+	case request::retrieve_item:
+		if (!done || c.retrieves_refused > m_base.retrieves_refused || c.cannot_carry > m_base.cannot_carry) m_item_withdraw_failed = true;
+		else ++m_items_withdrawn;
 		break;
 	case request::deposit:
 		if (!done) m_deposit_failed = true;
@@ -656,7 +672,7 @@ errand_task::step errand_task::equip(task_context& context, int slot, int item_i
 	if (!info || item.equipped || (info->durability > 0 && item.durability <= 0)) return step::done;
 	if (!context.session.equip_item(slot)) return step::paused;
 	++m_totals.equipped;
-	hb::logger::log<hb::log_channel::brain>("{}: errand: equips {} (slot {})", context.session.account(), info->name, slot);
+	hb::logger::log<hb::log_channel::brain>("{}: errand: equips {}{} (slot {})", context.session.account(), info->name, attribute_note(item), slot);
 	return step::paused;
 }
 
@@ -669,7 +685,8 @@ int errand_task::next_repair(task_context& context) const
 		const int main = repair_target(context.data, character, context.config.errands.repair_opportunistic_share);
 		if (main >= 0 && !tried(main)) return main;
 	}
-	return spare_repair_target(context.data, character, m_repairs_tried);
+	if (const int spare = spare_repair_target(context.data, character, m_repairs_tried); spare >= 0) return spare;
+	return gear_repair_target(context.config.errands, context.data, character, context.session.refused_equips(), caster_bot(context), m_repairs_tried);
 }
 
 /// <summary>The gold the spell due still costs at the tower, which comes after the smith (its price and magic.learn_gold_reserve); 0
@@ -705,7 +722,7 @@ errand_task::step errand_task::act_blacksmith(task_context& context, bot_time no
 			spell_cost_due(context));
 		const std::vector<int> refused = session.refused_equips();
 		m_offer = caster ? buy_cast_gear(context, cast_gear_offers(context.data, character, character.shop_items, budget,
-				current_casting_value(context.data, character, refused), context.brain.refused_cast_gear()))
+				current_casting_value(context.data, character, refused, &settings.loot), context.brain.refused_cast_gear()))
 			: choose_weapon(settings, context.data, character, character.shop_items, budget, current_weapon_rate(context.data, character, refused));
 		if (m_offer)
 		{
@@ -745,8 +762,10 @@ errand_task::step errand_task::act_blacksmith(task_context& context, bot_time no
 		// A repaired weapon that beats the one in hand (or a repaired broken one with nothing in hand) is wielded
 		const int slot = std::exchange(m_rewield_slot, -1);
 		const item_info* repaired = context.data.item(character.bag[static_cast<std::size_t>(slot)].item_id);
+		const auto pos = repaired ? static_cast<item_ids::EquipPos>(repaired->equip_pos) : item_ids::EquipPos::None;
+		const bool weapon = pos == item_ids::EquipPos::RightHand || pos == item_ids::EquipPos::TwoHand;   // repaired armour goes on as an upgrade (the hunt's)
 		const double wielded = weapon_rate(context.data.item(equipped_weapon(context.data, character)), character.stats.str);
-		if (repaired && weapon_rate(repaired, character.stats.str) > wielded && equip(context, slot, m_rewield_id) == step::paused)
+		if (weapon && weapon_rate(repaired, character.stats.str) > wielded && equip(context, slot, m_rewield_id) == step::paused)
 		{
 			return step::paused;
 		}
@@ -790,8 +809,28 @@ errand_task::step errand_task::act_blacksmith(task_context& context, bot_time no
 	{
 		if (equip(context, std::exchange(m_armour_slot, -1), std::exchange(m_armour_id, 0)) == step::paused) return step::paused;
 	}
-	// What the new weapon made spare
+	// The broken items the repairs left (HH-0770), then what the new weapon made spare
+	if (drop_broken(context) == step::paused) return step::paused;
 	return sell(context);
+}
+
+errand_task::step errand_task::drop_broken(task_context& context)
+{
+	bot_session& session = context.session;
+	const bot_character& character = session.character();
+	for (const bag_entry& entry : judge_bag(context.config.errands, context.data, character, targets(context), session.refused_equips(), caster_bot(context)))
+	{
+		const auto asked = [&entry](const std::pair<int, item_slot>& d) { return d.first == entry.slot; };
+		if (entry.verdict != bag_verdict::drop || std::any_of(m_dropped.begin(), m_dropped.end(), asked)) continue;
+		const item_slot item = character.bag[static_cast<std::size_t>(entry.slot)];
+		const item_info* info = context.data.item(item.item_id);
+		if (!session.drop_item(entry.slot)) return step::done;
+		m_dropped.emplace_back(entry.slot, item);
+		++m_items_dropped;
+		hb::logger::log<hb::log_channel::brain>("{}: errand: drops {} (slot {}, {})", session.account(), info ? info->name : "?", entry.slot, entry.reason);
+		return step::paused;
+	}
+	return step::done;
 }
 
 errand_task::step errand_task::act_shop(task_context& context, bot_time now)
@@ -856,16 +895,46 @@ errand_task::step errand_task::act_tower(task_context& context, bot_time now)
 
 errand_task::step errand_task::act_withdraw(task_context& context)
 {
-	if (m_withdrawn) return step::done;
-	// One gold slot at a time until the plan is covered (deposits never merge, so the bank holds several)
-	const bot_character& character = context.session.character();
-	const std::int64_t shortfall = m_planned_spend - static_cast<std::int64_t>(character.gold());
-	const int slot = shortfall > 0 ? bank_gold_slot(character, shortfall) : -1;
-	if (slot < 0 || !context.session.retrieve_item(slot)) return step::done;
-	hb::logger::log<hb::log_channel::brain>("{}: errand: takes {} gold from the bank", context.session.account(),
-		character.bank[static_cast<std::size_t>(slot)].count);
-	sent(context, request::retrieve, now_ms());
-	return step::sent;
+	bot_session& session = context.session;
+	const bot_character& character = session.character();
+	if (!m_withdrawn)
+	{
+		// One gold slot at a time until the plan is covered (deposits never merge, so the bank holds several)
+		const std::int64_t shortfall = m_planned_spend - static_cast<std::int64_t>(character.gold());
+		const int slot = shortfall > 0 ? bank_gold_slot(character, shortfall) : -1;
+		if (slot >= 0 && session.retrieve_item(slot))
+		{
+			hb::logger::log<hb::log_channel::brain>("{}: errand: takes {} gold from the bank", session.account(), character.bank[static_cast<std::size_t>(slot)].count);
+			sent(context, request::retrieve, now_ms());
+			return step::sent;
+		}
+		m_withdrawn = true;
+	}
+	// HH-0770: what it took back to wear goes on here (a caster's wand is the brain's to take out, bot_brain::update_loadout)
+	const errand_settings& settings = context.config.errands;
+	const std::vector<int> refused = session.refused_equips();
+	const bool caster = caster_bot(context);
+	if (!caster)
+	{
+		const int better = gear_upgrade_slot(context.data, character, refused, settings.loot, false);
+		if (better >= 0 && equip(context, better, character.bag[static_cast<std::size_t>(better)].item_id) == step::paused) return step::paused;
+	}
+	// Then the next item judge_bank takes out, judged afresh (the bank's slots close up after each), while the bag keeps its room
+	if (m_item_withdraw_failed || withdraw_room(settings, character, static_cast<int>(m_withdrawn_ids.size())) <= 0) return step::done;
+	const long long limit = static_cast<long long>(character.max_load) * hb::shared::balance::weight_units_per_stone;
+	const long long carried = carried_weight(context.data, character);
+	for (const bank_entry& entry : judge_bank(settings, context.data, character, refused, caster))
+	{
+		const item_slot& slot = character.bank[static_cast<std::size_t>(entry.slot)];
+		const item_info* info = context.data.item(slot.item_id);
+		if (!info || (limit > 0 && carried + info->weight > limit)) continue;   // too heavy now: the server would refuse it
+		if (!session.retrieve_item(entry.slot)) return step::done;
+		m_withdrawn_ids.push_back(slot.item_id);
+		hb::logger::log<hb::log_channel::brain>("{}: errand: takes {}{} from the bank ({})", session.account(), info->name, attribute_note(slot), entry.reason);
+		sent(context, request::retrieve_item, now_ms());
+		return step::sent;
+	}
+	return step::done;
 }
 
 errand_task::step errand_task::act_deposit(task_context& context, bot_time now)
@@ -905,10 +974,11 @@ errand_task::step errand_task::act_deposit(task_context& context, bot_time now)
 	{
 		if (entry.verdict != bag_verdict::bank) continue;
 		const item_slot& slot = character.bag[static_cast<std::size_t>(entry.slot)];
+		if (std::find(m_withdrawn_ids.begin(), m_withdrawn_ids.end(), slot.item_id) != m_withdrawn_ids.end()) continue;   // taken out this errand (HH-0770)
 		if (!session.give_item(entry.slot, static_cast<int>(std::max<std::uint64_t>(slot.count, 1)), npc->id)) return step::done;
 		++m_items_deposited;
 		const item_info* info = context.data.item(slot.item_id);
-		hb::logger::log<hb::log_channel::brain>("{}: errand: banks {} ({})", session.account(), info ? info->name : "?", entry.reason);
+		hb::logger::log<hb::log_channel::brain>("{}: errand: banks {}{} ({})", session.account(), info ? info->name : "?", attribute_note(slot), entry.reason);
 		sent(context, request::deposit, now);
 		return step::sent;
 	}
@@ -920,10 +990,20 @@ task_result errand_task::finish(task_context& context, bool ok, std::string_view
 	const bot_character& character = context.session.character();
 	settle(character);
 	const item_info* weapon = context.data.item(equipped_weapon(context.data, character));
+	// HH-0770: the wear of what it wears and of anything broken it still carries
+	std::string wear;
+	for (const item_slot& slot : character.bag)
+	{
+		const item_info* info = slot.empty() ? nullptr : context.data.item(slot.item_id);
+		if (!info || info->durability <= 0 || (!slot.equipped && slot.durability > 0)) continue;
+		wear += std::format("{}{}{} {}/{}{}", wear.empty() ? "" : ", ", info->name, attribute_note(slot), slot.durability, info->durability,
+			slot.equipped ? "" : " broken");
+	}
 	think(thought_kind::errand, context.session.account(), std::format("errand {} ({}): sold {} items for {} gold, bought {} for {} gold, banked {} "
-		"gold and {} items, repaired {}, equipped {}, manuals {}; {} of {} stops failed; gold {}, weapon {}", ok ? "done" : "failed", why,
-		m_totals.items_sold, m_totals.sold_gold, m_totals.items_bought, m_totals.spent_gold, m_totals.banked_gold, m_totals.items_banked,
-		m_totals.repaired, m_totals.equipped, m_totals.skills_read, m_failed_stops, m_stops.size(), character.gold(), weapon ? weapon->name : "fists"));
+		"gold and {} items, took back {} items, dropped {}, repaired {}, equipped {}, manuals {}; {} of {} stops failed; gold {}, weapon {}; wear: {}",
+		ok ? "done" : "failed", why, m_totals.items_sold, m_totals.sold_gold, m_totals.items_bought, m_totals.spent_gold, m_totals.banked_gold,
+		m_totals.items_banked, m_items_withdrawn, m_items_dropped, m_totals.repaired, m_totals.equipped, m_totals.skills_read, m_failed_stops,
+		m_stops.size(), character.gold(), weapon ? weapon->name : "fists", wear.empty() ? "none" : wear));
 	context.brain.note_errand(ok, m_totals, context.session, now_ms());
 	if (ok) return task_result::finished;
 	m_failure = std::format("errand: {}", why);

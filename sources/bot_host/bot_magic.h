@@ -351,9 +351,10 @@ bool allows_casting(const item_info& info);
 double casting_value(const item_info& info);
 
 /// <summary>The bag slot of the best cast-allowing item it could hold (casting_value, worn or not): durability left, can_wear (level 30
-/// for the shop's MS0), not refused; the worn one on a tie. -1 for none. Its wand skill does not matter: a wand is held to cast.</summary>
+/// for the shop's MS0), not refused; the worn one on a tie. -1 for none. Its wand skill does not matter: a wand is held to cast. With the
+/// loot rules, a slot is worth cast_gear_worth (HH-0770: a Special wand's cast chance counts).</summary>
 /// <tags>magic, wand, hands</tags>
-int best_cast_gear(const game_data& data, const bot_character& character, const std::vector<int>& refused);
+int best_cast_gear(const game_data& data, const bot_character& character, const std::vector<int>& refused, const loot_settings* rules = nullptr);
 
 /// <summary>What a caster's hands hold (HH-0687).</summary>
 enum class hands_kind : std::uint8_t
@@ -389,7 +390,8 @@ enum class hands_mode : std::uint8_t
 /// - melee: cast gear already in hand stays and fights (no swap at all); else its best cast gear; else any weapon already wielded; else
 ///   the best melee weapon it could wield (usable_weapon_slot); else its fists.
 /// </remarks>
-hands_step caster_hands(const game_data& data, const bot_character& character, hands_mode mode, const std::vector<int>& refused);
+hands_step caster_hands(const game_data& data, const bot_character& character, hands_mode mode, const std::vector<int>& refused,
+	const loot_settings* rules = nullptr);
 
 /// <summary>A caster as a fighter against one monster (HH-0687): its best attack spell for it (choose_attack_spell with the character's MP)
 /// as the planner's swing, the spell's damage over prior_hit_chance (the planner takes that share of swings as hits; a spell's damage
