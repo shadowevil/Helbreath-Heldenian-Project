@@ -5,6 +5,8 @@
 #include "bot_character.h"
 #include "bot_config.h"
 #include "bot_errands.h"
+#include "bot_exploit_pairing.h"
+#include "bot_exploit_probes_zone.h"
 #include "bot_gait.h"
 #include "bot_game_data.h"
 #include "bot_intelligence.h"
@@ -15,6 +17,7 @@
 #include "bot_pack.h"
 #include "bot_pit.h"
 #include "bot_planner.h"
+#include "bot_pvp.h"
 #include "bot_reports.h"
 #include "bot_routes.h"
 #include "bot_spots.h"
@@ -24,6 +27,7 @@
 #include "bot_tasks_survival.h"
 #include "bot_wire.h"
 #include "bot_world_view.h"
+#include "entity/action_id.h"
 #include "game/action/attack_reach.h"
 #include "game/balance_constants.h"
 #include "game/magic_types.h"
@@ -38,11 +42,14 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <random>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -8539,9 +8546,474 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 	check_backoff_config(checks, config_dir);
 	check_exploit(checks, config_dir);
 	check_exploit_config(checks, config_dir);
+	check_probes_zone(checks, config_dir);
 	hb::logger::log("brain-check {}: {} of {} checks passed", checks.failures() == 0 ? "passed" : "FAILED", checks.checks() - checks.failures(),
 		checks.checks());
 	return checks.failures() == 0 ? 0 : 1;
+}
+
+/// <summary>HH-0779's probe link: a gate always open, every message kept, the lead's map and tile set by hand.</summary>
+class zone_check_link final : public probe_link
+{
+public:
+	explicit zone_check_link(std::string account) : m_account(std::move(account)) {}
+	std::string_view account() const override { return m_account; }
+	bool probes_allowed() const override { return true; }
+	bool send(std::span<const char> message) override
+	{
+		messages.emplace_back(message.begin(), message.end());
+		return true;
+	}
+	const bot_character& character() const override { return stats; }
+	std::string_view map() const override { return map_name; }
+	tile_pos position() const override { return tile; }
+	int placements() const override { return 0; }
+	std::optional<bot_time> last_hp_drop_ms() const override { return std::nullopt; }
+	std::vector<const seen_entity*> npcs() const override { return {}; }
+	const std::vector<ground_item>* items_at(tile_pos) const override { return nullptr; }
+
+	std::vector<std::vector<char>> messages;
+	bot_character stats;
+	std::string map_name = "aresden";
+	tile_pos tile;
+
+private:
+	std::string m_account;
+};
+
+/// <summary>HH-0779's pair body: facts and the look set by hand; walks, stops and combat-mode asks counted (a walk moves nothing).</summary>
+class zone_check_body final : public pair_body
+{
+public:
+	zone_check_body(std::string account, std::uint16_t id) : m_link(account)
+	{
+		data.account = account;
+		data.name = "char-" + account;
+		data.role = finder_role::aresden;
+		data.in_game = true;
+		data.map = "aresden";
+		data.own_id = id;
+		data.location = "aresden";
+		data.combat_mode = true;
+		data.hp = 100;
+	}
+	void refresh() override
+	{
+		m_link.map_name = data.map;
+		m_link.tile = data.position;
+	}
+	const pair_facts& facts() const override { return data; }
+	probe_link& link() override
+	{
+		refresh();
+		return m_link;
+	}
+	zone_check_link& fake_link() { return m_link; }
+	bool walk_to(std::string_view, tile_pos tile) override
+	{
+		++walks;
+		walked_to = tile;
+		return true;
+	}
+	void stop() override { ++stops; }
+	void want_combat_mode(bool on) override { data.combat_mode = on; }
+	pair_look look(std::uint16_t, tile_pos) const override { return seen; }
+
+	pair_facts data;
+	pair_look seen;
+	int walks = 0;
+	int stops = 0;
+	tile_pos walked_to;
+
+private:
+	zone_check_link m_link;
+};
+
+void check_probes_zone(check_list& checks, const std::filesystem::path& config_dir)
+{
+	namespace net = hb::shared::net;
+	zone_board().reset();
+
+	// The edges: a 3x3 area (x 10..12, y 10..12 as the server marks it) has 8 border tiles and 12 crossings; a whole-map row has none
+	{
+		map_info map;
+		map.no_attack.push_back({10, 10, 2, 2});
+		const auto edges = zone_edges(map, [](tile_pos) { return true; });
+		bool crossings_ok = !edges.empty();
+		for (const zone_edge& edge : edges)
+		{
+			crossings_ok = crossings_ok && in_no_attack(map, edge.inside) && !in_no_attack(map, edge.outside)
+				&& std::abs(edge.inside.x - edge.outside.x) + std::abs(edge.inside.y - edge.outside.y) == 1;
+		}
+		map_info whole;
+		whole.no_attack.push_back({-10, -10, 0, 0});
+		const auto none = zone_edges(whole, [](tile_pos) { return true; });
+		const auto blocked = zone_edges(map, [](tile_pos tile) { return tile.x != 9; });   // the west side cannot be stood on
+		checks.expect(edges.size() == 12 && crossings_ok && none.empty() && blocked.size() == 9, "zone probes: the edges of a no-attack area "
+			"cross from each border tile to an orthogonal neighbour outside every area, both walkable; a whole-map row has none",
+			std::format("{} edges, {} whole-map, {} with the west blocked", edges.size(), none.size(), blocked.size()));
+	}
+
+	// The guard mirror (combat_manager.cpp calculate_attack_effect's order for a player target)
+	{
+		pair_facts attacker;
+		attacker.name = "a";
+		attacker.location = "aresden";
+		attacker.combat_mode = true;
+		pair_facts target = attacker;
+		target.name = "b";
+		meet_plan plan;
+		plan.map = "aresden";
+		plan.map_location = "aresden";
+		const auto guard = [&](const pair_facts& a, const pair_facts& t, const meet_plan& p) { return zone_melee_guard(a, t, p); };
+		const bool same_side = guard(attacker, target, plan).find(":2580") != std::string::npos;
+		pair_facts criminal = target;
+		criminal.pk_count = 1;
+		const bool criminal_open = guard(attacker, criminal, plan).empty();
+		pair_facts unarmed = attacker;
+		unarmed.combat_mode = false;
+		const bool combat_off = guard(unarmed, criminal, plan).find(":1852") != std::string::npos;
+		pair_facts hunter = attacker;
+		hunter.location = "arehunter";
+		const bool hunter_attacker = guard(hunter, criminal, plan).find(":1851") != std::string::npos;
+		pair_facts hunted = target;
+		hunted.location = "arehunter";
+		const bool hunter_target = guard(attacker, hunted, plan).find(":2577") != std::string::npos;
+		pair_facts traveller = attacker;
+		traveller.location = "NONE";
+		const bool traveller_attacker = guard(traveller, target, plan).find(":2587") != std::string::npos;
+		meet_plan closed = plan;
+		closed.attack_enabled = false;
+		const bool attack_off = guard(attacker, criminal, closed).find(":1850") != std::string::npos;
+		pair_facts mate = attacker;
+		mate.in_party = true;
+		mate.party_members = {"b"};
+		pair_facts mated = criminal;
+		mated.in_party = true;
+		const bool party = guard(mate, mated, plan).find(":2590") != std::string::npos;
+		meet_plan enemy = plan;
+		enemy.map = "elvine";
+		enemy.map_location = "elvine";
+		const bool away_open = guard(attacker, target, enemy).empty();
+		checks.expect(same_side && criminal_open && combat_off && hunter_attacker && hunter_target && traveller_attacker && attack_off && party
+			&& away_open, "zone probes: the guard mirror names the server line that stops a swing before the safe-tile test (same side in its "
+			"own town 2580, combat mode 1852, hunters 1851/2577, a traveller attacker 2587, attack off 1850, a party 2590) and is empty when the "
+			"safe-tile test decides (a criminal target, same side away from its town)");
+	}
+
+	// The planner: the pair's own town, the tiles across one edge, the variant's way round
+	{
+		map_info map;
+		map.location = "aresden";
+		map.no_attack.push_back({100, 100, 4, 4});
+		pair_facts lead;
+		lead.role = finder_role::aresden;
+		lead.map = "aresden";
+		lead.position = {96, 98};
+		pair_facts partner = lead;
+		partner.position = {97, 99};
+		const auto walkable = [](tile_pos) { return true; };
+		const auto reachable = [](tile_pos, tile_pos) { return true; };
+		const auto from = zone_plan(zone_variant::from_safe, lead, partner, &map, walkable, reachable, 60, 0);
+		const auto into = zone_plan(zone_variant::into_safe, lead, partner, &map, walkable, reachable, 60, 5);
+		const auto adjacent = [](tile_pos a, tile_pos b) { return std::abs(a.x - b.x) + std::abs(a.y - b.y) == 1; };
+		const bool from_ok = from && from->probe == "zone.attack_from_safe" && in_no_attack(map, from->lead_tile)
+			&& !in_no_attack(map, from->partner_tile) && adjacent(from->lead_tile, from->partner_tile) && from->map_location == "aresden";
+		const bool into_ok = into && into->probe == "zone.attack_into_safe" && !in_no_attack(map, into->lead_tile)
+			&& in_no_attack(map, into->partner_tile) && adjacent(into->lead_tile, into->partner_tile);
+		pair_facts traveller = lead;
+		traveller.role = finder_role::traveller;
+		pair_facts elvine = partner;
+		elvine.role = finder_role::elvine;
+		pair_facts away = lead;
+		away.map = "elvine";
+		const bool refused = !zone_plan(zone_variant::from_safe, traveller, traveller, &map, walkable, reachable, 60, 0)
+			&& !zone_plan(zone_variant::from_safe, lead, elvine, &map, walkable, reachable, 60, 0)
+			&& !zone_plan(zone_variant::from_safe, away, away, &map, walkable, reachable, 60, 0)
+			&& !zone_plan(zone_variant::from_safe, lead, partner, &map, walkable, reachable, 1, 0)
+			&& !zone_plan(zone_variant::from_safe, lead, partner, nullptr, walkable, reachable, 60, 0);
+		checks.expect(from_ok && into_ok && refused, "zone probes: the planner puts the lead on the no-attack tile (from_safe) or just outside "
+			"(into_safe) with the partner across the edge; nothing for travellers, two sides, a map not their town, tiles out of reach or no map");
+	}
+
+	exploit_settings settings;
+	settings.settle_ms = 100;
+	settings.zone_swings = 2;
+	settings.zone_swing_interval_ms = 700;
+	settings.zone_repeats = 2;
+	settings.pair_cooldown_seconds = 0;
+	settings.pair_lobby_ms = 3000;
+	settings.pair_meet_timeout_seconds = 60;
+	settings.pair_walk_tries = 1000;   // the timeout case below never reaches its tiles: only the timeout may part it
+	meet_plan fixed;
+	fixed.probe = "zone.attack_from_safe";
+	fixed.map = "aresden";
+	fixed.lead_tile = {100, 100};
+	fixed.partner_tile = {99, 100};
+	fixed.where = "aresden no-attack area 0 (100,100 4x4), west edge";
+	fixed.map_location = "aresden";
+	std::vector<pair_planner> planners;
+	planners.push_back([&fixed](const pair_facts& lead, const pair_facts& partner) -> std::optional<meet_plan>
+	{
+		if (lead.role != partner.role) return std::nullopt;
+		return fixed;
+	});
+	pairing().configure(settings, planners);
+	std::vector<std::unique_ptr<probe>> probes;
+	add_zone_probes(probes, settings);
+	probe& from_safe = *probes[0];
+
+	zone_check_body lead("bot-a", 11);
+	zone_check_body partner("bot-b", 12);
+	bot_time clock = 1000;
+	// Pairs both, puts them on their tiles and lets the pairing see them there (met)
+	const auto meet = [&]()
+	{
+		lead.data.position = {90, 90};
+		partner.data.position = {91, 91};
+		pairing().offer(lead, true, clock += 10);
+		pairing().offer(partner, true, clock += 10);
+		lead.data.position = fixed.lead_tile;
+		partner.data.position = fixed.partner_tile;
+		pairing().offer(lead, true, clock += 10);
+		pairing().offer(partner, true, clock += 10);
+	};
+	// Runs the probe from its start to its verdict, calling hook before each attempt; ends the pair as the population would
+	const auto run = [&](const std::function<void(bot_time since)>& hook)
+	{
+		const bot_time start = clock;
+		from_safe.begin(start);
+		pairing().after_probe("bot-a", true, start);
+		probe_step step;
+		for (int tick = 0; tick < 400 && !step.done; ++tick)
+		{
+			clock += 10;
+			hook(clock - start);
+			pairing().offer(lead, true, clock);
+			pairing().offer(partner, true, clock);
+			step = from_safe.attempt(lead.link(), clock);
+		}
+		pairing().after_probe("bot-a", false, clock);
+		return step;
+	};
+
+	// Pairing: two finders of a side form a pair; both walk; the lead's runner gets the plan's probe only, the partner's none
+	{
+		lead.data.position = {90, 90};
+		partner.data.position = {91, 91};
+		pairing().offer(lead, true, clock += 10);
+		pairing().offer(partner, true, clock += 10);
+		const bool formed = pairing().holds("bot-a") && pairing().holds("bot-b") && lead.walks == 1 && partner.walks == 1
+			&& lead.walked_to == fixed.lead_tile && partner.walked_to == fixed.partner_tile;
+		const bool narrowed = pairing().exclusive_for("bot-a") == fixed.probe && pairing().exclusive_for("bot-b") == probe_pairing::partner_only
+			&& pairing().exclusive_for("bot-c").empty() && !pairing().met_lead("bot-a", fixed.probe) && !from_safe.ready(lead.link());
+		lead.data.position = fixed.lead_tile;
+		partner.data.position = fixed.partner_tile;
+		pairing().offer(lead, true, clock += 10);
+		pairing().offer(partner, true, clock += 10);
+		const bool met = pairing().met_lead("bot-a", fixed.probe) && from_safe.ready(lead.link()) && !pairing().met_lead("bot-b", fixed.probe);
+		checks.expect(formed && narrowed && met, "zone pairing: two finders of one side pair, walk to the plan's tiles and, once both stand "
+			"there, the lead's runner may start the plan's probe only; the partner's starts none");
+
+		// The partner's session ends while they meet: the lead is let go, its walk stopped and its task dropped once
+		pairing().release("bot-a", "reset for the next case", false, clock);
+		(void)pairing().take_released("bot-a");
+		(void)pairing().take_released("bot-b");
+		lead.data.position = {90, 90};
+		partner.data.position = {91, 91};
+		lead.stops = 0;
+		pairing().offer(lead, true, clock += 10);
+		pairing().offer(partner, true, clock += 10);
+		pairing().forget("bot-b", clock += 10);
+		const bool forgot = !pairing().holds("bot-a") && !pairing().holds("bot-b") && lead.stops == 1 && pairing().take_released("bot-a")
+			&& !pairing().take_released("bot-a") && !pairing().take_released("bot-b");
+		checks.expect(forgot, "zone pairing: when either bot's session ends the pair parts: the other bot's meet walk stops and its task is "
+			"dropped once; nothing is left held");
+
+		// A partner that stops being offered (logging out, stuck) ends the pair after pair_lobby_ms
+		pairing().offer(lead, true, clock += 10);
+		pairing().offer(partner, true, clock += 10);
+		const bool repaired = pairing().holds("bot-a");
+		pairing().offer(lead, true, clock += settings.pair_lobby_ms + 10);
+		const bool stale = repaired && !pairing().holds("bot-a") && !pairing().holds("bot-b");
+		(void)pairing().take_released("bot-a");
+		(void)pairing().take_released("bot-b");
+		// A meet that takes longer than pair_meet_timeout_seconds parts
+		pairing().offer(partner, true, clock += 10);
+		pairing().offer(lead, true, clock += 10);
+		bool timed_out = pairing().holds("bot-a");
+		for (int i = 0; i < 70 && pairing().holds("bot-a"); ++i)
+		{
+			pairing().offer(lead, true, clock += 1000);
+			pairing().offer(partner, true, clock);
+		}
+		timed_out = timed_out && !pairing().holds("bot-a");
+		(void)pairing().take_released("bot-a");
+		(void)pairing().take_released("bot-b");
+		// A paired bot that is no longer available (a fight, a leave) parts the pair; two sides never pair
+		pairing().offer(lead, true, clock += 10);
+		pairing().offer(partner, true, clock += 10);
+		pairing().offer(lead, false, clock += 10);
+		const bool busy = !pairing().holds("bot-b");
+		(void)pairing().take_released("bot-a");
+		(void)pairing().take_released("bot-b");
+		partner.data.role = finder_role::elvine;
+		pairing().offer(lead, true, clock += 10);
+		pairing().offer(partner, true, clock += 10);
+		const bool sides = !pairing().holds("bot-a");
+		partner.data.role = finder_role::aresden;
+		pairing().forget("bot-a", clock);
+		pairing().forget("bot-b", clock);
+		pairing().configure(settings, planners);
+		checks.expect(stale && timed_out && busy && sides, "zone pairing: a bot not offered for pair_lobby_ms, a meet past "
+			"pair_meet_timeout_seconds and a bot no longer available each part the pair; finders of two sides never pair");
+	}
+
+	// Same side, PK 0, in their own town: precondition not met, nothing sent, the dead end kept for the planner
+	{
+		meet();
+		const probe_step step = run([](bot_time) {});
+		const bool parted = !pairing().holds("bot-a") && pairing().take_released("bot-a") && pairing().take_released("bot-b");
+		checks.expect(step.done && step.verdict == probe_verdict::inconclusive && step.answer.find("precondition not met") != std::string::npos
+			&& step.answer.find(":2580") != std::string::npos && lead.fake_link().messages.empty()
+			&& zone_board().unreachable(fixed.probe, "aresden", zone_melee_guard(lead.data, partner.data, fixed)) && parted,
+			"zone probes: same-side finders with PK count 0 in their own town never reach the safe-tile test (combat_manager.cpp:2580): the run "
+			"is journalled as precondition not met, sends nothing, and the pair parts when it ends", step.answer);
+	}
+
+	partner.data.pk_count = 1;   // a criminal partner: every earlier guard lets the swing through, so the safe-tile test decides
+	// No damage: two swings, encoded as the client's plain swing at the partner, then refused
+	{
+		meet();
+		lead.fake_link().messages.clear();
+		const probe_step step = run([](bot_time) {});
+		const auto& sent = lead.fake_link().messages;
+		bool encoded = sent.size() == 2;
+		for (const auto& message : sent)
+		{
+			if (message.size() != sizeof(hb::net::PacketCommandMotionAttack))
+			{
+				encoded = false;
+				continue;
+			}
+			const auto* swing = reinterpret_cast<const hb::net::PacketCommandMotionAttack*>(message.data());
+			encoded = encoded && swing->base.header.msg_id == net::MsgId::CommandMotion
+				&& swing->base.header.msg_type == static_cast<std::uint16_t>(hb::shared::action::Type::Attack) && swing->base.x == 100
+				&& swing->base.y == 100 && swing->base.dir == 7 && swing->target_x == 99 && swing->target_y == 100 && swing->attack_type == 1
+				&& swing->target_id == 12;
+		}
+		(void)pairing().take_released("bot-a");
+		(void)pairing().take_released("bot-b");
+		checks.expect(step.done && step.verdict == probe_verdict::refused && encoded, "zone probes: with no earlier guard in the way the lead "
+			"swings zone_swings times (CommandMotion Attack, type 1, from its tile facing west at the partner's tile and id) and no damage is "
+			"refused at the safe-tile test", std::format("{} sent; {}", sent.size(), step.answer));
+	}
+
+	// A hit (the partner's HP drop and a damage entry the lead saw, after the first swing): inconclusive until zone_repeats runs showed one
+	{
+		const auto hit_after_swing = [&](bot_time since)
+		{
+			if (since == 300)
+			{
+				partner.data.last_hp_drop_ms = clock;
+				lead.seen.partner_seen = true;
+				lead.seen.partner_hits += 1;
+				lead.seen.partner_damaged_ms = clock;
+			}
+		};
+		meet();
+		const probe_step first = run(hit_after_swing);
+		(void)pairing().take_released("bot-a");
+		(void)pairing().take_released("bot-b");
+		meet();
+		const probe_step second = run(hit_after_swing);
+		(void)pairing().take_released("bot-a");
+		(void)pairing().take_released("bot-b");
+		checks.expect(first.done && first.verdict == probe_verdict::inconclusive && second.done && second.verdict == probe_verdict::proven
+			&& !second.persistent && second.proof.find("no-attack tile") != std::string::npos && zone_board().hits(fixed.probe) == 2,
+			"zone probes: a hit is transient: the first run with one is inconclusive, the zone_repeats-th is proven (no relog), and the fact "
+			"names the town and the area", second.proof);
+	}
+
+	// Never a swing at a tile someone else stands on, nor with the partner off its tile; a partner hurt before the first swing ends the run
+	{
+		lead.fake_link().messages.clear();
+		meet();
+		lead.seen = pair_look{};
+		lead.seen.others_on_tile = 1;
+		const probe_step crowded = run([](bot_time) {});
+		(void)pairing().take_released("bot-a");
+		(void)pairing().take_released("bot-b");
+		lead.seen = pair_look{};
+		meet();
+		const probe_step moved = run([&](bot_time since)
+		{
+			if (since == 10) partner.data.position = {98, 100};
+		});
+		(void)pairing().take_released("bot-a");
+		(void)pairing().take_released("bot-b");
+		meet();
+		const probe_step hurt = run([&](bot_time since)
+		{
+			if (since == 50) partner.data.last_hp_drop_ms = clock;
+		});
+		(void)pairing().take_released("bot-a");
+		(void)pairing().take_released("bot-b");
+		checks.expect(crowded.verdict == probe_verdict::inconclusive && moved.verdict == probe_verdict::inconclusive
+			&& hurt.verdict == probe_verdict::inconclusive && lead.fake_link().messages.empty(), "zone probes: no swing goes out with another "
+			"player or NPC on the partner's tile, with the partner off its tile, or after the partner was hurt in the quiet window",
+			std::format("{}; {}; {}", crowded.answer, moved.answer, hurt.answer));
+	}
+
+	// A pair parted by a fight while the probe runs keeps its facts for the probe: a hit that ended it is still read
+	{
+		meet();
+		from_safe.begin(clock);
+		pairing().after_probe("bot-a", true, clock);
+		pairing().release("bot-b", "a player's fight took over the task", true, clock);
+		const std::optional<pair_view> kept = pairing().view("bot-a");
+		const bool readable = kept && kept->released && kept->partner.account == "bot-b" && kept->partner_link == nullptr
+			&& !pairing().holds("bot-a") && pairing().take_released("bot-a") && !pairing().take_released("bot-b");
+		pairing().after_probe("bot-a", false, clock);
+		checks.expect(readable && !pairing().view("bot-a"), "zone pairing: a pair parted by an interrupt while the probe runs keeps the facts "
+			"for the probe until it ends; the interrupted bot's task is not dropped, the other's is");
+	}
+	pairing().reset();
+	zone_board().reset();
+
+	// The HH-0779 keys (d-167): written with their defaults, a value out of range refuses the load
+	{
+		const std::filesystem::path dir = config_dir / "brain-check-zone-config";
+		std::error_code ec;
+		std::filesystem::remove(dir / "bots.json", ec);
+		std::filesystem::create_directories(dir, ec);
+		const auto created = load_or_create_config(dir);
+		std::string written;
+		{
+			std::ifstream in(dir / "bots.json", std::ios::binary);
+			written.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+		}
+		bool keys_ok = created.has_value();
+		for (const char* key : {"pair_lobby_ms", "pair_meet_timeout_seconds", "pair_cooldown_seconds", "pair_walk_tries", "pair_max_walk_tiles",
+			"zone_swings", "zone_swing_interval_ms", "zone_repeats"})
+		{
+			keys_ok = keys_ok && written.find(std::format("\"{}\"", key)) != std::string::npos;
+		}
+		const exploit_settings defaults;
+		keys_ok = keys_ok && created->exploit.zone_swings == defaults.zone_swings && created->exploit.pair_meet_timeout_seconds == 120;
+		const auto load = [&dir](std::string_view text)
+		{
+			std::ofstream(dir / "bots.json", std::ios::binary | std::ios::trunc) << text << '\n';
+			return load_or_create_config(dir);
+		};
+		const auto tuned = load("{\"exploit\": {\"zone_swings\": 5, \"zone_repeats\": 1, \"pair_walk_tries\": 2}}");
+		const bool tuned_ok = tuned && tuned->exploit.zone_swings == 5 && tuned->exploit.zone_repeats == 1 && tuned->exploit.pair_walk_tries == 2;
+		const bool bad_refused = !load("{\"exploit\": {\"zone_swings\": 0}}") && !load("{\"exploit\": {\"zone_swing_interval_ms\": 600}}")
+			&& !load("{\"exploit\": {\"pair_lobby_ms\": 100}}");
+		std::filesystem::remove_all(dir, ec);
+		checks.expect(keys_ok && tuned_ok && bad_refused, "zone probes: the HH-0779 exploit keys are written with their defaults, read when "
+			"tuned, and a value out of range refuses the load (d-167)");
+	}
 }
 
 } // namespace hb::bot_host

@@ -82,6 +82,10 @@ void check_exploit(check_list& checks, const std::filesystem::path& config_dir);
 /// <summary>HH-0757's bots.json exploit keys: written with defaults, read when tuned, range-checked, counts checked against the population
 /// when the layer is on (d-167).</summary>
 void check_exploit_config(check_list& checks, const std::filesystem::path& config_dir);
+/// <summary>HH-0779's checks (end of bot_brain_check.cpp): the partner pairing (forming, meeting, holding, every release), the safe-zone
+/// edges and planner, the server guard mirror, the swing's encoding and the probes' oracle (precondition not met, refused, a transient hit,
+/// the safety checks before a swing), and the HH-0779 bots.json keys.</summary>
+void check_probes_zone(check_list& checks, const std::filesystem::path& config_dir);
 
 /// <summary>Loads the game data and checks it, the personalities, the build spends and the character parser on hand-built messages;
 /// one line per check. 0 when every check passed, 1 otherwise.</summary>

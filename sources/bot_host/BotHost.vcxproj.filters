@@ -46,6 +46,8 @@
     <ClCompile Include="bot_exploit.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_exploit_check.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_exploit_probes.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_exploit_pairing.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_exploit_probes_zone.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_reports.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_reports_check.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_tasks_pvp.cpp"><Filter>Source Files</Filter></ClCompile>
@@ -108,6 +110,8 @@
     <ClInclude Include="bot_pvp.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_platform.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_exploit.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_exploit_pairing.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_exploit_probes_zone.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_reports.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_tasks_pvp.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_planner.h"><Filter>Source Files</Filter></ClInclude>

@@ -1238,6 +1238,18 @@ struct exploit_settings
 	int purchase_item_id = 91;            // what the amount probes ask the shop for: an item the shop keeper stocks (health potion)
 	int unstocked_item_id = 1;            // what shop.unstocked_buy asks the shop keeper for: an item only the blacksmith stocks (dagger)
 	int shop_keeper_config = 56;          // the shop keeper's npc config (shop 1: potions, food, scrolls)
+	// HH-0779: partner pairing (bot_exploit_pairing.h) and the safe-zone probes (bot_exploit_probes_zone.h)
+	int pair_lobby_ms = 3000;             // a finder offered this recently counts as waiting for a partner; a paired bot not offered this long
+	                                      // (logging out, stuck) ends its pair (500..60000)
+	int pair_meet_timeout_seconds = 120;  // a pair whose lead's probe has not started this long after it formed parts (10..1800)
+	int pair_cooldown_seconds = 60;       // after a pair parts, its bots wait this long before they pair again (0..3600)
+	int pair_walk_tries = 3;              // walks to the meet tile one bot may start before the pair parts (1..10)
+	int pair_max_walk_tiles = 60;         // a pair forms only with both meet tiles within this many steps of the bots (5..400)
+	int zone_swings = 3;                  // swings of one safe-zone run: a swing that passes every guard may still miss its roll (1..10)
+	int zone_swing_interval_ms = 1200;    // between two swings of a run: above the honest swing time (624 ms) (700..10000). At or above
+	                                      // reply_timeout_ms the silence clock ends the run after its first swing, which is then judged
+	int zone_repeats = 3;                 // runs that must each show a hit before a safe-zone probe is proven: a transient proof
+	                                      // (mechanism.md proof rule 4) (1..20)
 };
 
 /// <summary>The whole of bots.json.</summary>
