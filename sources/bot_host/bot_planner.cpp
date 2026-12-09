@@ -531,6 +531,23 @@ bool own_drop(int source_npc, bool dropped, bot_time seen_ms, const std::vector<
 	});
 }
 
+std::optional<tile_pos> pick_free_gold(const std::vector<gold_pile>& piles, tile_pos from, const std::vector<tile_pos>& active_players, bot_time now,
+	const loot_settings& rules)
+{
+	if (rules.free_gold_detour_tiles <= 0) return std::nullopt;
+	const bot_time grace_ms = static_cast<bot_time>(rules.free_gold_grace_seconds) * 1000;
+	std::optional<tile_pos> best;
+	for (const gold_pile& pile : piles)
+	{
+		const int detour = tile_distance(from, pile.tile);
+		if (detour > rules.free_gold_detour_tiles) continue;
+		const bool lain = now - pile.seen_ms >= grace_ms;
+		if (!lain && players_near(active_players, pile.tile, rules.free_gold_player_radius) > 0) continue;
+		if (!best || detour < tile_distance(from, *best)) best = pile.tile;
+	}
+	return best;
+}
+
 long long carried_weight(const game_data& data, const bot_character& character)
 {
 	long long total = 0;
@@ -549,6 +566,11 @@ void remember_left(std::vector<left_drop>& memory, tile_pos tile, int item_id, b
 	const auto same = std::find_if(memory.begin(), memory.end(), [&](const left_drop& drop) { return drop.tile == tile && drop.item_id == item_id; });
 	if (same != memory.end()) same->until_ms = now + memory_ms;
 	else memory.push_back({tile, item_id, now + memory_ms});
+}
+
+void remember_failed_gold(std::vector<left_drop>& memory, tile_pos tile, int item_id, bot_time now, const loot_settings& rules)
+{
+	remember_left(memory, tile, item_id, now, static_cast<bot_time>(std::max(rules.free_gold_retry_seconds, 30)) * 1000);
 }
 
 bool recently_left(std::vector<left_drop>& memory, tile_pos tile, int item_id, bot_time now)

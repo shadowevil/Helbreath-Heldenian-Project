@@ -232,7 +232,8 @@ public:
 	/// door is farther than escape.rest_shop_tiles from the bot is no shop near (HH-0728: out in the middle of nowhere it may rest).</summary>
 	heal_way heal_way_now(const bot_session& session, std::string_view home_town, bot_time now, bool any_distance = false) const;
 	/// <summary>An errand ended (errand_task): its totals counted this session and in the brain file, which is saved; a failure backs
-	/// off errands for errands.failure_backoff_minutes.</summary>
+	/// off errands for errands.failure_backoff_minutes. One that ends still out of supplies counts towards errands.supplies_short_limit
+	/// (HH-0769).</summary>
 	void note_errand(bool ok, const errand_totals& totals, const bot_session& session, bot_time now);
 	/// <summary>The survival view of the character now: mage by build, the threat round it (threat_round), this tick's burst damage.</summary>
 	survival_view view_of(const bot_session& session, bool fighting) const;
@@ -433,6 +434,7 @@ private:
 	bot_time m_rest_pause_until_ms = 0;   // a rest hit escape.rest_max_seconds (HH-0728): no rest starts before this
 	bool m_heal_trip = false;   // make_survival chose a trip to the shop to heal (HH-0727): make_errand starts it
 	bool m_food_run_failed = false;   // the last errand left it starving with no food bought (errand_state::food_run_failed)
+	int m_short_errands = 0;          // errands in a row that ended still out of supplies (HH-0769, errand_may_start)
 
 	// Magic (HH-0668); reset at each login
 	bool m_casting = true;                        // casting_mode's state: fights by spell (else with its weapon)

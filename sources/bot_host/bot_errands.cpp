@@ -762,7 +762,17 @@ int choose_armour(const game_data& data, const bot_character& character, const s
 std::int64_t weapon_budget(const errand_settings& settings, std::int64_t gold, std::int64_t supplies, double greed)
 {
 	const double share = std::max(0.0, settings.weapon_budget_share - settings.weapon_budget_greed_cut * std::clamp(greed, 0.0, 1.0));
-	return static_cast<std::int64_t>(static_cast<double>(std::max<std::int64_t>(gold - supplies, 0)) * share);
+	return static_cast<std::int64_t>(static_cast<double>(std::max<std::int64_t>(gold - supply_reserve(settings, supplies), 0)) * share);
+}
+
+std::int64_t supply_reserve(const errand_settings& settings, std::int64_t supplies)
+{
+	return supplies > 0 ? supplies + settings.supply_keep_gold : 0;
+}
+
+std::int64_t smith_budget(const errand_settings& settings, std::int64_t weapon_budget, std::int64_t carried, std::int64_t supplies, std::int64_t spell_cost)
+{
+	return std::min(weapon_budget, std::max<std::int64_t>(carried - supply_reserve(settings, supplies) - spell_cost, 0));
 }
 
 std::int64_t supply_estimate(const game_data& data, const bot_character& character, const supply_targets& targets, const supply_limits& limits)
@@ -825,9 +835,9 @@ bool errand_left_without_potions(const game_data& data, const bot_character& cha
 errand_call errand_due(const errand_settings& settings, const errand_state& state)
 {
 	errand_call best;
-	const auto consider = [&best](bool applies, double score, bool urgent, std::string_view reason)
+	const auto consider = [&best](bool applies, double score, bool urgent, std::string_view reason, bool supplies = false)
 	{
-		if (applies && score > best.score) best = {score, urgent, reason};
+		if (applies && score > best.score) best = {score, urgent, reason, supplies};
 	};
 	const bool full = state.free_slots <= settings.bag_full_free_slots || state.weight_share >= settings.bag_full_weight_share || state.cannot_carry;
 	consider(full && state.sellable >= settings.min_sellable_full, settings.score_bag_full, true, "bag full");
@@ -835,7 +845,7 @@ errand_call errand_due(const errand_settings& settings, const errand_state& stat
 	consider(state.starving && state.food_price > 0 && state.gold >= state.food_price, settings.score_starving, !state.food_run_failed,
 		"starving");
 	consider(state.out_of_supplies && state.supply_price > 0 && state.gold >= state.supply_price, settings.score_out_of_supplies, false,
-		"out of supplies");
+		"out of supplies", true);
 	consider(state.no_potions && state.health_price > 0 && state.gold >= state.health_price, settings.score_no_potions, true, "no health potions");
 	const bool near_breaking = state.weapon_wear < settings.repair_urgent_share;
 	consider(!state.weapon_broken && state.weapon_wear < settings.repair_below_share
@@ -847,11 +857,12 @@ errand_call errand_due(const errand_settings& settings, const errand_state& stat
 }
 
 bool errand_may_start(const errand_settings& settings, const errand_call& call, bot_time now, std::optional<bot_time> last_errand_ms,
-	std::optional<bot_time> last_failure_ms)
+	std::optional<bot_time> last_failure_ms, int short_errands)
 {
 	if (call.score <= 0.0 || call.score < settings.min_score) return false;
 	if (last_failure_ms && !reached(now, *last_failure_ms + static_cast<bot_time>(settings.failure_backoff_minutes) * 60000)) return false;
-	const int spacing = call.urgent ? settings.urgent_spacing_minutes : settings.spacing_minutes;
+	const bool supplies_soon = call.supplies && short_errands < settings.supplies_short_limit;
+	const int spacing = call.urgent ? settings.urgent_spacing_minutes : supplies_soon ? settings.supplies_spacing_minutes : settings.spacing_minutes;
 	return !last_errand_ms || reached(now, *last_errand_ms + static_cast<bot_time>(spacing) * 60000);
 }
 

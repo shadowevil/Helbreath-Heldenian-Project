@@ -94,6 +94,7 @@ void bot_brain::on_login()
 	m_next_urgent_check_ms = 0;
 	m_urgent_errand = false;
 	m_food_run_failed = false;
+	m_short_errands = 0;
 	m_william_after_ms = 0;   // m_spot and m_last_good_spot are kept across the run's sessions
 	m_last_visit.reset();
 	m_visit_open = false;
@@ -1110,7 +1111,7 @@ std::unique_ptr<bot_task> bot_brain::make_errand(task_context& context, std::str
 	}
 	if (call.score <= 0.0) return nullptr;
 	const bot_time now = now_ms();
-	if (!errand_may_start(m_config.errands, call, now, m_last_errand_ms, m_errand_failed_ms))
+	if (!errand_may_start(m_config.errands, call, now, m_last_errand_ms, m_errand_failed_ms, m_short_errands))
 	{
 		note += std::format(" | errand {:.2f} waits ({})", call.score, call.reason);
 		return nullptr;
@@ -1182,7 +1183,7 @@ bool bot_brain::errand_urgent(const bot_session& session, std::string_view home_
 	if (!reached(now, m_next_urgent_check_ms)) return m_urgent_errand;
 	m_next_urgent_check_ms = now + static_cast<bot_time>(m_config.errands.urgent_check_seconds) * 1000;
 	const errand_call call = assess_errand(session, home_town);
-	m_urgent_errand = call.urgent && errand_may_start(m_config.errands, call, now, m_last_errand_ms, m_errand_failed_ms);
+	m_urgent_errand = call.urgent && errand_may_start(m_config.errands, call, now, m_last_errand_ms, m_errand_failed_ms, m_short_errands);
 	return m_urgent_errand;
 }
 
@@ -1192,6 +1193,14 @@ void bot_brain::note_errand(bool ok, const errand_totals& totals, const bot_sess
 	// An errand that ends with no health potion (bag full, too heavy, no stock, gold spent elsewhere) backs off, so the urgent restock and
 	// the heal trip are not started again at once (HH-0737)
 	if (errand_left_without_potions(m_data, session.character())) m_errand_failed_ms = now;
+	// Still out of supplies (a forgetful slip, too little gold or room): the next supply errand soon only up to supplies_short_limit (HH-0769)
+	const errand_settings& settings = m_config.errands;
+	const personality& traits = m_knowledge.traits();
+	const supply_targets targets = errand_targets(settings, m_data, session.character(), m_knowledge.build(), traits.caution, traits.road_stamina_potions,
+		m_hunt_danger);
+	const bool short_of_supplies = errand_state_of(settings, m_data, session.character(), targets, session.refused_equips(), false,
+		is_caster(m_data, session.character(), m_knowledge.build())).out_of_supplies;
+	m_short_errands = short_of_supplies ? m_short_errands + 1 : 0;
 	m_cannot_carry_seen = session.character().cannot_carry;
 	if (ok) ++m_counters.errands;
 	else
@@ -1607,7 +1616,7 @@ std::optional<int> bot_brain::spell_to_learn(const bot_session& session, std::st
 		m_knowledge.traits().road_stamina_potions, m_hunt_danger);
 	const int free_slots = static_cast<int>(character.bag.size()) - character.bag_used();
 	const std::int64_t supplies = supply_estimate(m_data, character, targets, {gold, free_slots, settings.free_slots_after_buying, settings.supply_keep_gold});
-	if (!can_afford_spell(m_config.magic, *spell, gold - supplies)) return std::nullopt;
+	if (!can_afford_spell(m_config.magic, *spell, gold - supply_reserve(settings, supplies))) return std::nullopt;
 	return id;
 }
 

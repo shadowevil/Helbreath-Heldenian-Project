@@ -258,9 +258,20 @@ double current_casting_value(const game_data& data, const bot_character& charact
 int choose_armour(const game_data& data, const bot_character& character, const std::vector<std::pair<int, int>>& stock, std::int64_t budget,
 	bool two_handed);
 
-/// <summary>What a bot with this much gold spends on a weapon at most: the gold past the supplies' cost, times weapon_budget_share
-/// less weapon_budget_greed_cut x greed. The one rule for the errand check, the plan and the counter.</summary>
+/// <summary>What a bot with this much gold spends on a weapon at most: the gold past the supplies' reserve (supply_reserve), times
+/// weapon_budget_share less weapon_budget_greed_cut x greed. The one rule for the errand check, the plan and the counter.</summary>
 std::int64_t weapon_budget(const errand_settings& settings, std::int64_t gold, std::int64_t supplies, double greed);
+
+/// <summary>The gold an errand holds back for its supplies (HH-0769): their estimate and, when it buys any, supply_keep_gold, which
+/// plan_supplies never spends past the first of each kind. The withdrawal draws it, and the smith and the tower leave it alone, so the
+/// general shop (the last stop) can buy them all.</summary>
+/// <tags>errands, supplies, budget</tags>
+std::int64_t supply_reserve(const errand_settings& settings, std::int64_t supplies);
+
+/// <summary>What the smith may spend on an upgrade now (HH-0769): the plan's weapon budget, within the gold carried past the supplies'
+/// reserve and the spell still to pay. A withdrawal that fell short skips or cheapens the upgrade, never the supplies.</summary>
+/// <tags>errands, budget, upgrade</tags>
+std::int64_t smith_budget(const errand_settings& settings, std::int64_t weapon_budget, std::int64_t carried, std::int64_t supplies, std::int64_t spell_cost);
 
 /// <summary>What the supplies it lacks cost at the general shop's world.db prices, within the limits (plan_supplies summed).</summary>
 std::int64_t supply_estimate(const game_data& data, const bot_character& character, const supply_targets& targets, const supply_limits& limits);
@@ -308,6 +319,7 @@ struct errand_call
 	double score = 0.0;
 	bool urgent = false;
 	std::string_view reason;
+	bool supplies = false;   // out of supplies is the reason (HH-0769): errand_may_start gives it supplies_spacing_minutes
 };
 
 /// <summary>Why to go to town now, the strongest reason first: the bag full with enough to sell (urgent), the weapon broken with no
@@ -321,10 +333,13 @@ errand_call errand_due(const errand_settings& settings, const errand_state& stat
 int cheapest_price(const game_data& data, const bot_character& character, item_use::type use);
 
 /// <summary>Whether an errand may start: its score reaches min_score, no errand failed within failure_backoff_minutes, and the last
-/// ended spacing_minutes ago (urgent_spacing_minutes for an urgent one, so an errand that could not fix its cause does not repeat at once).</summary>
+/// ended spacing_minutes ago (urgent_spacing_minutes for an urgent one, so an errand that could not fix its cause does not repeat at once).
+/// Out of supplies waits supplies_spacing_minutes instead (HH-0769: a recall scroll read a minute after a full restock), unless
+/// short_errands, the errands in a row that ended still out of supplies, reached supplies_short_limit: a forgetful slip (HH-0688) or
+/// too little gold is not retried at once.</summary>
 /// <tags>errands, trigger, back-off</tags>
 bool errand_may_start(const errand_settings& settings, const errand_call& call, bot_time now, std::optional<bot_time> last_errand_ms,
-	std::optional<bot_time> last_failure_ms);
+	std::optional<bot_time> last_failure_ms, int short_errands);
 
 /// <summary>The errand state of a character now; upgrade is the caller's (choose_weapon on the blacksmith's world.db stock, cast gear
 /// for a caster). A caster's melee weapon is only its fallback (HH-0687): its empty hands with a broken one in the bag are no broken weapon.</summary>

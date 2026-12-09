@@ -238,7 +238,8 @@ void errand_task::plan(task_context& context)
 	{
 		offer = choose_weapon(settings, context.data, character, stock, m_weapon_budget, current_weapon_rate(context.data, character, refused));
 	}
-	const std::int64_t planned = m_supply_estimate + (offer ? offer->total() : repair_cost) + spell_cost;
+	// The supplies first (HH-0769): the withdrawal draws their reserve with the weapon work and the spell
+	const std::int64_t planned = supply_reserve(settings, m_supply_estimate) + (offer ? offer->total() : repair_cost) + spell_cost;
 	m_planned_spend = planned;
 	if (wanted.recall_by_danger && count_for(context.data, character, item_use::recall) < wanted.recall && m_supply_estimate > 0)
 	{
@@ -671,6 +672,15 @@ int errand_task::next_repair(task_context& context) const
 	return spare_repair_target(context.data, character, m_repairs_tried);
 }
 
+/// <summary>The gold the spell due still costs at the tower, which comes after the smith (its price and magic.learn_gold_reserve); 0
+/// with none due.</summary>
+static std::int64_t spell_cost_due(task_context& context)
+{
+	const std::optional<int> study_id = context.brain.spell_to_learn(context.session, context.home_town);
+	const magic_info* spell = study_id ? context.data.magic(*study_id) : nullptr;
+	return spell ? spell->gold_cost + context.config.magic.learn_gold_reserve : 0;
+}
+
 errand_task::step errand_task::act_blacksmith(task_context& context, bot_time now)
 {
 	bot_session& session = context.session;
@@ -690,12 +700,9 @@ errand_task::step errand_task::act_blacksmith(task_context& context, bot_time no
 	if (!m_weapon_decided && list_ok)
 	{
 		m_weapon_decided = true;
-		// The plan's budget (all its gold, the bank's included), within what it carries now past the supplies
-		const std::optional<int> study_id = context.brain.spell_to_learn(session, context.home_town);
-		const magic_info* spell = study_id ? context.data.magic(*study_id) : nullptr;
-		const std::int64_t spell_cost = spell ? spell->gold_cost + context.config.magic.learn_gold_reserve : 0;   // the tower comes after
-		const std::int64_t carried = static_cast<std::int64_t>(character.gold()) - m_supply_estimate - spell_cost;
-		const std::int64_t budget = std::min(m_weapon_budget, std::max<std::int64_t>(carried, 0));
+		// The plan's budget (all its gold, the bank's included), within what it carries now past the supplies and the spell
+		const std::int64_t budget = smith_budget(settings, m_weapon_budget, static_cast<std::int64_t>(character.gold()), m_supply_estimate,
+			spell_cost_due(context));
 		const std::vector<int> refused = session.refused_equips();
 		m_offer = caster ? buy_cast_gear(context, cast_gear_offers(context.data, character, character.shop_items, budget,
 				current_casting_value(context.data, character, refused), context.brain.refused_cast_gear()))
@@ -763,7 +770,8 @@ errand_task::step errand_task::act_blacksmith(task_context& context, bot_time no
 	if (!m_armour_done && list_ok)
 	{
 		m_armour_done = true;
-		const std::int64_t spare = static_cast<std::int64_t>(character.gold()) - m_supply_estimate - pocket_gold(settings, character.level);
+		const std::int64_t spare = static_cast<std::int64_t>(character.gold()) - supply_reserve(settings, m_supply_estimate) - spell_cost_due(context)
+			- pocket_gold(settings, character.level);
 		// Two hands taken (or a caster's kept free) means no shield
 		const bool two_handed = caster || [&]
 		{
@@ -837,7 +845,7 @@ errand_task::step errand_task::act_tower(task_context& context, bot_time now)
 	const std::optional<int> id = context.brain.spell_to_learn(session, context.home_town);
 	const magic_info* spell = id ? context.data.magic(*id) : nullptr;
 	// From the gold it carries (the tower takes none from the bank), the supplies still to buy kept back
-	const std::int64_t spare = static_cast<std::int64_t>(character.gold()) - m_supply_estimate;
+	const std::int64_t spare = static_cast<std::int64_t>(character.gold()) - supply_reserve(context.config.errands, m_supply_estimate);
 	if (!spell || *id == m_study_id || !can_afford_spell(context.config.magic, *spell, spare) || !session.study_magic(*id)) return step::done;
 	m_study_id = *id;
 	hb::logger::log<hb::log_channel::brain>("{}: errand: asks the sorcerer for {} ({} gold, INT {})", session.account(), spell->name, spell->gold_cost,

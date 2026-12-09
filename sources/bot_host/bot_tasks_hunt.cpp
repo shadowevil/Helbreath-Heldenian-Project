@@ -13,6 +13,7 @@
 #include "bot_survival.h"
 #include "bot_thoughts.h"
 #include "game/action/cast_range.h"
+#include "item/item_enums.h"
 #include "log.h"
 #include <algorithm>
 #include <format>
@@ -22,6 +23,8 @@
 
 namespace hb::bot_host
 {
+
+namespace item_ids = hb::shared::item;
 
 constexpr int roam_tile_tries = 40;
 constexpr int roam_crowd_tries = 30;       // of them, the tries that pass over a tile with a crowd round it (HH-0740); the rest take any
@@ -316,6 +319,7 @@ void hunt_task::forget_area(task_context& context)
 	m_kills.clear();
 	m_loot_skipped.clear();
 	m_left_drops.clear();
+	m_gold_failed.clear();
 	m_loot_tile.reset();
 	m_ignored.clear();
 	m_fought_ms.clear();
@@ -758,6 +762,7 @@ void hunt_task::update_roam(task_context& context, bot_time now)
 			m_idle_since_ms.reset();
 			return;
 		}
+		if (go_for_free_gold(context, now)) return;
 	}
 	note_hit(context);   // a hit mid-walk is kept for the walk's end
 	maybe_sheathe(context, now);
@@ -864,6 +869,7 @@ void hunt_task::update_pause(task_context& context, bot_time now)
 			m_idle_since_ms.reset();
 			return;
 		}
+		if (go_for_free_gold(context, now)) return;
 	}
 	maybe_sheathe(context, now);
 	// At hunger 0 nothing regenerates and the brain would choose no rest: it stands here as before rather than wander between hunts
@@ -2820,7 +2826,82 @@ std::optional<tile_pos> hunt_task::next_loot_tile(task_context& context, bot_tim
 		if (nav.view().occupied(kill.tile.x, kill.tile.y) && kill.tile != from) continue;   // someone stands on it
 		if (!best || chebyshev(from, kill.tile) < chebyshev(from, *best)) best = kill.tile;
 	}
-	return best;
+	return best ? best : free_gold_tile(context, now);
+}
+
+std::optional<tile_pos> hunt_task::free_gold_tile(task_context& context, bot_time now)
+{
+	const loot_settings& rules = context.config.errands.loot;
+	if (rules.free_gold_detour_tiles <= 0 || m_defend || m_travel_answer || wrapping_up(now) || too_hurt(context) || context.brain.social_hold(now))
+	{
+		return std::nullopt;
+	}
+	const navigator& nav = context.session.navigation();
+	const world_view& view = nav.view();
+	const tile_pos from = nav.position();
+	std::vector<gold_pile> piles;
+	for (const tile_pos tile : view.item_tiles())
+	{
+		const ground_item& top = view.items_at(tile)->back();
+		if (top.item_id != item_ids::ItemId::Gold || chebyshev(from, tile) > rules.free_gold_detour_tiles) continue;
+		if (std::find(m_loot_skipped.begin(), m_loot_skipped.end(), tile) != m_loot_skipped.end() || recently_left(m_left_drops, tile, top.item_id, now)
+			|| recently_left(m_gold_failed, tile, top.item_id, now))
+		{
+			continue;
+		}
+		if (view.occupied(tile.x, tile.y) && tile != from) continue;   // someone stands on it
+		if (in_danger(m_zones, nav.map_name(), tile) || in_hazard(nav.hazards(), tile) || !m_walk_bounds.keeps(from, tile)) continue;
+		piles.push_back({tile, top.seen_ms});
+	}
+	if (piles.empty()) return std::nullopt;
+	std::vector<tile_pos> players;
+	for (const seen_entity* player : view.players())
+	{
+		if (player_contests(player->active_ms, now, context.config.hunt.contest_active_ms)) players.push_back(player->tile);
+	}
+	const std::optional<tile_pos> tile = pick_free_gold(piles, from, players, now, rules);
+	if (!tile) return std::nullopt;
+	// The bag-room rules hold for free gold too (too heavy, bag full)
+	const ground_item& top = view.items_at(*tile)->back();
+	const item_judgement verdict = judge_item(context.data, context.session.character(), top.item_id, top.count,
+		context.brain.knowledge().traits().greed, is_caster(context.data, context.session.character(), context.brain.build()),
+		context.session.refused_equips(), rules);
+	if (verdict.verdict == keep_verdict::keep) return tile;
+	hb::logger::log<hb::log_channel::brain>("{}: leaves free gold x{} at ({},{}): {}", context.session.account(), top.count, tile->x, tile->y,
+		verdict.reason);
+	remember_left(m_left_drops, *tile, top.item_id, now, static_cast<bot_time>(rules.left_memory_seconds) * 1000);
+	return std::nullopt;
+}
+
+bool hunt_task::go_for_free_gold(task_context& context, bot_time now)
+{
+	navigator& nav = context.session.navigation();
+	const bool walking = nav.status() == task_status::running;
+	if (nav.busy() || (walking && nav.pace() == travel_pace::flee)) return false;
+	const std::optional<tile_pos> tile = free_gold_tile(context, now);
+	if (!tile) return false;
+	if (walking) nav.cancel();
+	hb::logger::log<hb::log_channel::brain>("{}: goes for free gold x{} at ({},{}), {} tiles off", context.session.account(),
+		nav.view().items_at(*tile)->back().count, tile->x, tile->y, chebyshev(nav.position(), *tile));
+	m_loot_tile.reset();
+	m_phase = phase::loot;
+	return true;
+}
+
+void hunt_task::give_up_loot_tile(task_context& context, tile_pos tile, bot_time now)
+{
+	m_loot_skipped.push_back(tile);
+	const std::vector<ground_item>* stack = context.session.navigation().view().items_at(tile);
+	if (!stack) return;
+	const ground_item& top = stack->back();
+	const loot_settings& rules = context.config.errands.loot;
+	// Free gold has no loot window to end the tries: its own memory, with a floor
+	if (top.item_id == item_ids::ItemId::Gold && !own_drop(top.source_npc, top.dropped, top.seen_ms, m_kills, now))
+	{
+		remember_failed_gold(m_gold_failed, tile, top.item_id, now, rules);
+		return;
+	}
+	remember_left(m_left_drops, tile, top.item_id, now, static_cast<bot_time>(rules.left_memory_seconds) * 1000);
 }
 
 void hunt_task::settle_pickups(task_context& context)
@@ -2864,6 +2945,8 @@ void hunt_task::update_loot(task_context& context, bot_time now)
 		m_cannot_carry_before = session.character().cannot_carry;
 		hb::logger::log<hb::log_channel::brain>("{}: cannot carry more; the loot is left", session.account());
 		m_kills.clear();
+		// Free gold too: the pile the server refused is not tried again (others are judged afresh by judge_item)
+		if (m_loot_tile) give_up_loot_tile(context, *m_loot_tile, now);
 	}
 
 	const std::optional<tile_pos> tile = next_loot_tile(context, now);
@@ -2901,7 +2984,7 @@ void hunt_task::update_loot(task_context& context, bot_time now)
 	{
 		hb::logger::log<hb::log_channel::brain>("{}: could not loot ({},{}) in {} s; left", session.account(), tile->x, tile->y,
 			loot_tile_timeout_ms / 1000);
-		m_loot_skipped.push_back(*tile);
+		give_up_loot_tile(context, *tile, now);
 		return;
 	}
 
@@ -2909,16 +2992,22 @@ void hunt_task::update_loot(task_context& context, bot_time now)
 	{
 		if (nav.status() == task_status::running || !reached(now, m_next_replan_ms)) return;
 		m_next_replan_ms = now + replan_spacing_ms;
-		if (!nav.walk_to(nav.map_name(), tile->x, tile->y, travel_pace::approach))
+		// The way to the loot keeps out of the danger zones and hazards, as a roam does (HH-0768: free gold may lie past one)
+		const tile_filter avoid = [zones = m_zones, hazards = nav.hazards(), map = std::string(nav.map_name())](int x, int y)
+		{
+			return in_danger(zones, map, {x, y}) || in_hazard(hazards, {x, y});
+		};
+		if (!nav.walk_to(nav.map_name(), tile->x, tile->y, travel_pace::approach, avoid))
 		{
 			hb::logger::debug<hb::log_channel::brain>("{}: no path to loot at ({},{}); left", session.account(), tile->x, tile->y);
-			m_loot_skipped.push_back(*tile);
+			give_up_loot_tile(context, *tile, now);
 		}
 		return;
 	}
 	const ground_item& top = nav.view().items_at(*tile)->back();
 	const int item_id = top.item_id;
 	const int count = top.count;
+	const bool free_gold = !own_drop(top.source_npc, top.dropped, top.seen_ms, m_kills, now);   // the only other item a loot run takes
 	m_obtained_before = session.character().items_obtained;
 	const bot_time interval = random_between(context.random, pickup_jitter_min_ms, pickup_jitter_max_ms) + 300;
 	if (nav.pick_up(interval) != motion_result::sent)
@@ -2926,8 +3015,8 @@ void hunt_task::update_loot(task_context& context, bot_time now)
 		m_obtained_before.reset();
 		return;
 	}
-	hb::logger::log<hb::log_channel::brain>("{}: picks up {} x{} at ({},{})", session.account(), item_name(context.data, item_id), count, tile->x,
-		tile->y);
+	hb::logger::log<hb::log_channel::brain>("{}: picks up {}{} x{} at ({},{})", session.account(), free_gold ? "free " : "", item_name(context.data, item_id),
+		count, tile->x, tile->y);
 }
 
 task_result hunt_task::update_ending(task_context& context, bot_time now)

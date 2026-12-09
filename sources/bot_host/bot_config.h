@@ -218,6 +218,11 @@ struct loot_settings
 	double mana_converting_weight = 0.02;      // per point of mana converting (ManaConverting prefix, casters only: value x 1; 13 is the server's cap on the sum, the seed's max per item is 6)
 	double crit_chance_weight = 0.02;          // per point of critical chance (CritChance prefix: value x 1, capped at 20 by the server)
 	int left_memory_seconds = 120;         // a drop it left is not judged (nor logged) again this long; 0 forgets at once
+	// Free gold (HH-0768): gold on top of a tile in view that is not its own kill's, taken while it roams or pauses at a hunt
+	int free_gold_detour_tiles = 8;        // taken only this many tiles off or fewer (0: never takes free gold)
+	int free_gold_player_radius = 5;       // free when no other active player (hunt.contest_active_ms) stands this near it ...
+	int free_gold_grace_seconds = 60;      // ... or once the bot has seen it lie this long (the courtesy for a player still fighting or looting there)
+	int free_gold_retry_seconds = 600;     // free gold it could not reach or the server refused is not tried again this long (30..3600)
 	std::vector<std::string> special_items{"an_ancient_piece_of_stone_ul", "an_ancient_piece_of_stone_ll", "an_ancient_piece_of_stone_ur",
 		"an_ancient_piece_of_stone_lr", "ancient_tablet"};   // items rows (unique_name) kept whatever they sell for, and banked rather than sold
 };
@@ -248,6 +253,8 @@ struct errand_settings
 	int spacing_minutes = 15;              // between errands that are not urgent
 	int urgent_spacing_minutes = 3;        // between urgent ones (an errand that could not empty the bag does not repeat at once)
 	int failure_backoff_minutes = 10;      // no errand at all after one failed
+	int supplies_spacing_minutes = 2;      // out of supplies waits only this long after the last errand (HH-0769: a supply used up after a full restock) ...
+	int supplies_short_limit = 1;          // ... until this many errands in a row ended still out of supplies (a slip, too little gold): then spacing_minutes (0: always spacing_minutes)
 	int urgent_check_seconds = 5;          // how often a hunt is checked for an urgent errand (it stops between fights)
 	// What to carry (supply_targets_for: base + per_caution x caution, rounded)
 	int health_base = 4;

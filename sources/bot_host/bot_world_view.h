@@ -251,6 +251,9 @@ public:
 	/// <summary>The stack on a tile as the bot knows it, the top last; nullptr when it knows of no item there.</summary>
 	const std::vector<ground_item>* items_at(tile_pos tile) const;
 
+	/// <summary>The tiles with a known item on them (HH-0768), in no order.</summary>
+	std::vector<tile_pos> item_tiles() const;
+
 	/// <summary>The bot's own war (combat) mode when an entry about itself named it since the last call (the server echoes the state
 	/// after a ToggleCombatMode); nullopt when none did.</summary>
 	std::optional<bool> take_own_war_mode();

@@ -382,6 +382,42 @@ static void check_courtesy(check_list& checks)
 	checks.expect(!own_drop(501, true, now - 5000, kills, now), "courtesy: another monster's drop (a player's kill) is not");
 	checks.expect(!own_drop(500, true, now - 5000, kills, now + loot_window_ms), "courtesy: its own drop past the loot window is not");
 	checks.expect(!own_drop(500, true, now - 100, kills, now), "courtesy: a drop of a later monster with the reused id 500 is not (review fix 2)");
+
+	// HH-0768: free gold, by the defaults (detour 8, player radius 5, grace 60 s)
+	const loot_settings gold_rules;
+	const tile_pos self{100, 100};
+	const bot_time fresh = now - 5000;
+	const bot_time lain = now - static_cast<bot_time>(gold_rules.free_gold_grace_seconds) * 1000;
+	const std::vector<tile_pos> nobody;
+	const std::vector<tile_pos> looter{{106, 100}};   // an active player beside the gold at (104,100)
+	checks.expect(pick_free_gold({{{104, 100}, fresh}}, self, nobody, now, gold_rules) == tile_pos{104, 100},
+		"free gold: gold in view 4 tiles off with no active player near it is taken");
+	checks.expect(!pick_free_gold({{{104, 100}, fresh}}, self, looter, now, gold_rules),
+		"free gold: gold beside an active player (2 tiles from it), seen 5 s ago, is left (d-159)");
+	checks.expect(pick_free_gold({{{104, 100}, lain}}, self, looter, now, gold_rules) == tile_pos{104, 100},
+		"free gold: the same gold once seen lying the grace time is taken");
+	checks.expect(!pick_free_gold({{{109, 100}, fresh}}, self, nobody, now, gold_rules) && pick_free_gold({{{108, 100}, fresh}}, self, nobody, now, gold_rules),
+		"free gold: a detour of 9 tiles (past free_gold_detour_tiles 8) is skipped, 8 is taken");
+	checks.expect(pick_free_gold({{{106, 100}, fresh}, {{102, 101}, fresh}, {{104, 100}, fresh}}, self, {{98, 101}}, now, gold_rules) == tile_pos{104, 100},
+		"free gold: of the free piles the nearest is taken; one by an active player is passed over");
+	loot_settings no_gold = gold_rules;
+	no_gold.free_gold_detour_tiles = 0;
+	checks.expect(!pick_free_gold({{{100, 100}, lain}}, self, nobody, now, no_gold), "free gold: a detour of 0 takes none, not even underfoot");
+	// A pile it could not reach is passed over for free_gold_retry_seconds (600), whatever left_memory_seconds says (0 here)
+	loot_settings forgetful = gold_rules;
+	forgetful.left_memory_seconds = 0;
+	std::vector<left_drop> failed;
+	const int gold_id = hb::shared::item::ItemId::Gold;
+	remember_failed_gold(failed, {104, 100}, gold_id, now, forgetful);
+	const bot_time retry_ms = static_cast<bot_time>(gold_rules.free_gold_retry_seconds) * 1000;
+	const bool held_scan = recently_left(failed, {104, 100}, gold_id, now + 500) && recently_left(failed, {104, 100}, gold_id, now + retry_ms - 1);
+	const bool freed = !recently_left(failed, {104, 100}, gold_id, now + retry_ms);
+	loot_settings too_short = gold_rules;
+	too_short.free_gold_retry_seconds = 0;   // below the key's range: the floor of 30 s still holds
+	std::vector<left_drop> floored;
+	remember_failed_gold(floored, {104, 100}, gold_id, now, too_short);
+	checks.expect(held_scan && freed && recently_left(floored, {104, 100}, gold_id, now + 29000),
+		"free gold: an unreachable pile is passed over for free_gold_retry_seconds (600 s) with left_memory_seconds 0, then tried again; never under 30 s");
 }
 
 static void check_retreat(check_list& checks)
@@ -1668,11 +1704,26 @@ static void check_loot_config(check_list& checks, const std::filesystem::path& c
 	const auto bad_memory = load("{\"errands\": {\"loot\": {\"left_memory_seconds\": 4000}}}");
 	const auto bad_light = load("{\"errands\": {\"loot\": {\"light_load_share\": 0.95}}}");
 	const auto bad_margin = load("{\"errands\": {\"loot\": {\"weapon_margin\": 0.5}}}");
+	const auto gold_tuned = load("{\"errands\": {\"loot\": {\"free_gold_detour_tiles\": 4, \"free_gold_player_radius\": 2, \"free_gold_grace_seconds\": 30}}}");
+	const auto bad_detour = load("{\"errands\": {\"loot\": {\"free_gold_detour_tiles\": 13}}}");
+	const auto bad_radius = load("{\"errands\": {\"loot\": {\"free_gold_player_radius\": -1}}}");
+	const auto bad_grace = load("{\"errands\": {\"loot\": {\"free_gold_grace_seconds\": 3601}}}");
+	const auto retry_tuned = load("{\"errands\": {\"loot\": {\"free_gold_retry_seconds\": 45}}}");
+	const auto bad_retry_low = load("{\"errands\": {\"loot\": {\"free_gold_retry_seconds\": 29}}}");
+	const auto bad_retry_high = load("{\"errands\": {\"loot\": {\"free_gold_retry_seconds\": 3601}}}");
+	checks.expect(created && created->errands.loot.free_gold_retry_seconds == 600 && retry_tuned && retry_tuned->errands.loot.free_gold_retry_seconds == 45
+		&& !bad_retry_low && !bad_retry_high, "loot config (HH-0768): free_gold_retry_seconds loads 600 by default, a tuned 45 is read; 29 or 3601 fails the load");
 	const loot_settings defaults;
+	checks.expect(created && created->errands.loot.free_gold_detour_tiles == 8 && created->errands.loot.free_gold_player_radius == 5
+		&& created->errands.loot.free_gold_grace_seconds == 60 && gold_tuned && gold_tuned->errands.loot.free_gold_detour_tiles == 4
+		&& gold_tuned->errands.loot.free_gold_player_radius == 2 && gold_tuned->errands.loot.free_gold_grace_seconds == 30 && !bad_detour && !bad_radius
+		&& !bad_grace, "loot config (HH-0768): free gold loads detour 8, radius 5, grace 60 s by default, tuned keys are read; a detour over 12, a "
+		"negative radius or a grace over 3600 s fails the load");
 	const bool keys_written = [&]
 	{
 		for (const char* key : {"sell_bar_per_stone", "reserve_base", "reserve_span", "light_load_share", "min_sale_gold", "equip_upgrades", "weapon_margin",
-			"armour_margin", "special_max_carried", "left_memory_seconds", "special_items"})
+			"armour_margin", "special_max_carried", "left_memory_seconds", "special_items", "free_gold_detour_tiles", "free_gold_player_radius",
+			"free_gold_grace_seconds", "free_gold_retry_seconds"})
 		{
 			if (written.find(std::format("\"{}\"", key)) == std::string::npos) return false;
 		}
@@ -2688,8 +2739,8 @@ static void check_errand_choices(check_list& checks, const game_data& data, cons
 		"errand supplies: a hungry bot buys the food it will eat too; an unknown hunger adds none",
 		std::format("food {} hungry, {} at the target", hungry.food, careful.food));
 	checks.expect(supply_estimate(data, character, careful, {1000, 40, 0, 0}) > 0 && weapon_budget(settings, 1000, 200, 0.5) ==
-		static_cast<std::int64_t>(800 * std::max(0.0, settings.weapon_budget_share - settings.weapon_budget_greed_cut * 0.5)),
-		"errand budgets: the supplies' estimate, and the weapon budget of the gold past them");
+		static_cast<std::int64_t>((800 - settings.supply_keep_gold) * std::max(0.0, settings.weapon_budget_share - settings.weapon_budget_greed_cut * 0.5)),
+		"errand budgets: the supplies' estimate, and the weapon budget of the gold past them and supply_keep_gold (HH-0769)");
 
 	// Bag verdicts: worn kept, supplies kept up to the factor, loot sold, attributed banked, a better weapon kept
 	character.bag[2] = bag_item(data, 91);
@@ -2862,21 +2913,51 @@ static void check_errand_trigger(check_list& checks, const game_data& data, cons
 	state.food_run_failed = true;
 	const errand_call held = errand_due(settings, state);
 	checks.expect(held.reason == "starving" && !held.urgent
-		&& !errand_may_start(settings, held, 100 * 60000, 100 * 60000 - (settings.urgent_spacing_minutes + 1) * 60000, std::nullopt)
-		&& errand_may_start(settings, held, 100 * 60000, 100 * 60000 - (settings.spacing_minutes + 1) * 60000, std::nullopt),
+		&& !errand_may_start(settings, held, 100 * 60000, 100 * 60000 - (settings.urgent_spacing_minutes + 1) * 60000, std::nullopt, 0)
+		&& errand_may_start(settings, held, 100 * 60000, 100 * 60000 - (settings.spacing_minutes + 1) * 60000, std::nullopt, 0),
 		"errand trigger: after a trip that bought no food, starving waits the normal spacing, not the urgent one");
 
 	// Back-off: a non-urgent errand waits the spacing, any errand the failure back-off
 	const bot_time minute = 60000;
 	const bot_time now = 100 * minute;
-	checks.expect(errand_may_start(settings, supplies, now, std::nullopt, std::nullopt)
-		&& !errand_may_start(settings, supplies, now, now - minute, std::nullopt)
-		&& errand_may_start(settings, supplies, now, now - (settings.spacing_minutes + 1) * minute, std::nullopt)
-		&& errand_may_start(settings, full, now, now - (settings.urgent_spacing_minutes + 1) * minute, std::nullopt)
-		&& (settings.urgent_spacing_minutes == 0 || !errand_may_start(settings, full, now, now - 10, std::nullopt))
-		&& !errand_may_start(settings, full, now, std::nullopt, now - minute)
-		&& !errand_may_start(settings, errand_call{settings.min_score / 2, false, "x"}, now, std::nullopt, std::nullopt),
+	checks.expect(errand_may_start(settings, supplies, now, std::nullopt, std::nullopt, 0)
+		&& !errand_may_start(settings, supplies, now, now - minute, std::nullopt, 0)
+		&& errand_may_start(settings, supplies, now, now - (settings.spacing_minutes + 1) * minute, std::nullopt, 0)
+		&& errand_may_start(settings, full, now, now - (settings.urgent_spacing_minutes + 1) * minute, std::nullopt, 0)
+		&& (settings.urgent_spacing_minutes == 0 || !errand_may_start(settings, full, now, now - 10, std::nullopt, 0))
+		&& !errand_may_start(settings, full, now, std::nullopt, now - minute, 0)
+		&& !errand_may_start(settings, errand_call{settings.min_score / 2, false, "x"}, now, std::nullopt, std::nullopt, 0),
 		"errand trigger: spacing for the non-urgent, back-off after a failure, the minimum score");
+
+	// HH-0769 (Corwyn, 2026-12-08): a full restock at 18:34:44, the one recall scroll read at 18:35:58, the next plan at 18:38:34 (230 s
+	// on) held the errand for the whole 15 min spacing. Out of supplies has its own spacing, until errands in a row end still short
+	const bot_time corwyn_end = now - 230000;
+	checks.expect(supplies.supplies && !full.supplies && settings.supplies_spacing_minutes < settings.spacing_minutes
+		&& errand_may_start(settings, supplies, now, corwyn_end, std::nullopt, 0)
+		&& !errand_may_start(settings, supplies, now, now - 10, std::nullopt, 0)
+		&& !errand_may_start(settings, supplies, now, corwyn_end, std::nullopt, settings.supplies_short_limit)
+		&& errand_may_start(settings, supplies, now, now - (settings.spacing_minutes + 1) * minute, std::nullopt, settings.supplies_short_limit)
+		&& !errand_may_start(settings, supplies, now, corwyn_end, now - minute, 0),
+		"errand trigger (HH-0769): out of supplies 230 s after a full errand may start (supplies_spacing_minutes), not 10 ms after one; after "
+		"supplies_short_limit errands in a row that ended still short it waits spacing_minutes, and a failure's back-off still holds it");
+	errand_settings no_soon = settings;
+	no_soon.supplies_short_limit = 0;
+	checks.expect(!errand_may_start(no_soon, supplies, now, corwyn_end, std::nullopt, 0), "errand trigger (HH-0769): a short limit of 0 always waits spacing_minutes");
+
+	// HH-0769: the supplies are budgeted first. Corwyn's plan: supplies ~95, 1693 carried + 12370 banked, greed 0.6, magic_wand_ms10 2500
+	const std::int64_t reserve = supply_reserve(settings, 95);
+	const std::int64_t wand_budget = weapon_budget(settings, 1693 + 12370, 95, 0.6);
+	const std::int64_t planned = reserve + 2500;
+	const std::int64_t after_withdrawal = 1693 + 1417;   // the bank slot it took for the shortfall of planned - 1693
+	const std::int64_t at_smith = smith_budget(settings, wand_budget, after_withdrawal, 95, 0);
+	checks.expect(reserve == 95 + settings.supply_keep_gold && supply_reserve(settings, 0) == 0 && wand_budget >= 2500 && planned - 1693 <= 1417
+		&& at_smith >= 2500 && after_withdrawal - 2500 >= reserve,
+		"errand budget (HH-0769): the reserve is the supplies and supply_keep_gold; the withdrawal covers it and the wand, and the smith leaves it for the shop",
+		std::format("reserve {}, weapon budget {}, planned {}, smith {}", reserve, wand_budget, planned, at_smith));
+	checks.expect(smith_budget(settings, wand_budget, 1693, 95, 0) == 1693 - reserve && smith_budget(settings, wand_budget, 1693, 95, 0) < 2500
+		&& smith_budget(settings, wand_budget, 100, 95, 0) == 0 && smith_budget(settings, 300, 5000, 95, 0) == 300,
+		"errand budget (HH-0769): with no withdrawal the smith may spend only what the reserve leaves (the 2500 wand is skipped), nothing when the "
+		"reserve takes it all, and never past the plan's weapon budget");
 
 	// From a character: a starter with a broken dagger and gold
 	bot_character character = level_one(data);
@@ -3016,6 +3097,20 @@ static void check_errand_config(check_list& checks, const std::filesystem::path&
 		out << "{\"errands\": {\"repair_below_share\": 0.2, \"repair_opportunistic_share\": 0.6, \"repair_urgent_share\": 0.05}}\n";
 	}
 	const auto repair_keys = load_or_create_config(dir);
+	const auto load_text = [&dir](std::string_view text)
+	{
+		{
+			std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
+			out << text << '\n';
+		}
+		return load_or_create_config(dir);
+	};
+	const auto supply_keys = load_text("{\"errands\": {\"supplies_spacing_minutes\": 5, \"supplies_short_limit\": 3}}");
+	const auto bad_supply_spacing = load_text("{\"errands\": {\"supplies_spacing_minutes\": -1}}");
+	const auto bad_short_limit = load_text("{\"errands\": {\"supplies_short_limit\": 11}}");
+	checks.expect(supply_keys && supply_keys->errands.supplies_spacing_minutes == 5 && supply_keys->errands.supplies_short_limit == 3 && !bad_supply_spacing
+		&& !bad_short_limit && good && good->errands.supplies_spacing_minutes == 2 && good->errands.supplies_short_limit == 1,
+		"errand config (HH-0769): supplies_spacing_minutes (default 2) and supplies_short_limit (default 1) are read; -1 minutes or a limit over 10 fails the load");
 	// The good file predates the hunger keys: a bots.json without them loads with their defaults (an existing file is never rewritten)
 	const errand_settings defaults;
 	checks.expect(!backwards && repair_keys && repair_keys->errands.repair_opportunistic_share == 0.6 && repair_keys->errands.repair_below_share == 0.2,

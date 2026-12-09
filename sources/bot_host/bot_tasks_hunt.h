@@ -1,4 +1,4 @@
-// bot_tasks_hunt.h: the hunt (HH-0655 B2): melee on level-appropriate monsters at a hunting spot, and the loot of its own kills.
+// bot_tasks_hunt.h: the hunt (HH-0655 B2): melee on level-appropriate monsters at a hunting spot, the loot of its own kills and free gold.
 
 #pragma once
 
@@ -47,7 +47,7 @@ std::vector<area_neighbour> area_neighbours(const task_context& context, const s
 std::vector<tile_pos> area_veto_tiles(const navigator& nav, const std::vector<area_neighbour>& monsters);
 
 /// <summary>Hunts at one spot for a while: travels there, roams it, fights the best monster in view with the plain swing, picks up what
-/// its own kills drop, and goes on until its time is up.</summary>
+/// its own kills drop and free gold it walks past, and goes on until its time is up.</summary>
 /// <tags>bot task, hunt, combat, loot</tags>
 /// <remarks>
 /// - Targets: the NPCs in view scored by bot_planner score_target (prey, not too risky, within max_target_range), never one in a danger
@@ -69,6 +69,9 @@ std::vector<tile_pos> area_veto_tiles(const navigator& nav, const std::vector<ar
 /// - A kill is the bot's when its own target dies within kill_credit_ms of its last swing; only then are the drops it saw come from
 ///   that monster its to take (own_drop), each judged by judge_item, picked up one at a time from the top of the tile's stack within
 ///   loot_window_ms.
+/// - Free gold (HH-0768): roaming or pausing, and after its own loot, it takes gold on top of a tile in view that pick_free_gold finds
+///   free (no active player near it, or lain past the grace time) within free_gold_detour_tiles; one it cannot reach is not tried
+///   again for loot.free_gold_retry_seconds. Every loot walk keeps out of danger zones and hazards. Gold under another item is not taken.
 /// - A fight that runs far past its expected time (fight_overrun, counting every pick of that monster) is left, and that monster is
 ///   not taken again for unkillable_ignore_ms even when it hits the bot; the bot walks away from it.
 /// - Deaths: while dead it waits; after the restart it forgets its kills and loot (as on any map change) and travels back to the
@@ -329,8 +332,19 @@ private:
 	void on_target_died(task_context& context, const seen_death& death, bot_time now);
 	/// <summary>The target's death, when one came after it was picked (an older death of its id was another monster's).</summary>
 	const seen_death* target_death(const world_view& view) const;
-	/// <summary>The nearest tile of an own kill whose top item is an own drop worth keeping; logs and skips those it leaves.</summary>
+	/// <summary>The nearest tile of an own kill whose top item is an own drop worth keeping; logs and skips those it leaves. With none,
+	/// free gold (free_gold_tile).</summary>
 	std::optional<tile_pos> next_loot_tile(task_context& context, bot_time now);
+	/// <summary>The tile of the nearest free gold in view (HH-0768, pick_free_gold): gold on top of a tile it has not left or failed to
+	/// reach lately, nobody standing on it, out of danger zones and hazards and within its walk bounds, that judge_item keeps (bag room
+	/// and weight); nullopt when none, and always in a defence, a hit answered on the way, a wrap-up, a social hold or too hurt.</summary>
+	std::optional<tile_pos> free_gold_tile(task_context& context, bot_time now);
+	/// <summary>Between fights (roam, pause): starts a loot run to free gold when free_gold_tile finds some, never mid-flight. A roam walk
+	/// is cancelled for it.</summary>
+	bool go_for_free_gold(task_context& context, bot_time now);
+	/// <summary>A loot tile it could not reach or empty: skipped for this loot run; free gold there is not tried again for
+	/// loot.free_gold_retry_seconds (remember_failed_gold), any other top item for loot.left_memory_seconds.</summary>
+	void give_up_loot_tile(task_context& context, tile_pos tile, bot_time now);
 	/// <summary>Counts the items gained since the last pickup started.</summary>
 	void settle_pickups(task_context& context);
 	/// <summary>Whether the hunt should wrap up now: a stop request or its time is up.</summary>
@@ -682,6 +696,7 @@ private:
 	std::vector<own_kill> m_kills;
 	std::vector<tile_pos> m_loot_skipped;   // tiles whose top item it chose to leave (or could not reach)
 	std::vector<left_drop> m_left_drops;    // items it judged not worth taking, not judged (nor logged) again for loot.left_memory_seconds (HH-0734)
+	std::vector<left_drop> m_gold_failed;   // free gold it could not reach or was refused, passed over for loot.free_gold_retry_seconds (HH-0768)
 	std::optional<tile_pos> m_loot_tile;
 	bot_time m_loot_tile_since_ms = 0;
 	std::optional<int> m_obtained_before;   // character.items_obtained when a pickup run started

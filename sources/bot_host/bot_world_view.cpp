@@ -568,6 +568,17 @@ const std::vector<ground_item>* world_view::items_at(tile_pos tile) const
 	return found != m_ground.end() && !found->second.empty() ? &found->second : nullptr;
 }
 
+std::vector<tile_pos> world_view::item_tiles() const
+{
+	std::vector<tile_pos> tiles;
+	tiles.reserve(m_ground.size());
+	for (const auto& [tile_key, stack] : m_ground)
+	{
+		if (!stack.empty()) tiles.push_back(tile_of(tile_key));
+	}
+	return tiles;
+}
+
 std::optional<bool> world_view::take_own_war_mode()
 {
 	return std::exchange(m_own_war_mode, std::nullopt);

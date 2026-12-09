@@ -142,6 +142,8 @@ static void for_each_errand_key(settings_type& s, visitor&& visit)
 	visit("spacing_minutes", s.spacing_minutes, 0, 1440);
 	visit("urgent_spacing_minutes", s.urgent_spacing_minutes, 0, 1440);
 	visit("failure_backoff_minutes", s.failure_backoff_minutes, 0, 1440);
+	visit("supplies_spacing_minutes", s.supplies_spacing_minutes, 0, 1440);
+	visit("supplies_short_limit", s.supplies_short_limit, 0, 10);
 	visit("urgent_check_seconds", s.urgent_check_seconds, 1, 600);
 	visit("health_base", s.health_base, 0, 40);
 	visit("health_per_caution", s.health_per_caution, 0.0, 40.0);
@@ -237,6 +239,10 @@ static void for_each_loot_key(settings_type& s, visitor&& visit)
 	visit("crit_chance_weight", s.crit_chance_weight, 0.0, 1.0);
 	visit("special_max_carried", s.special_max_carried, 0, 50);
 	visit("left_memory_seconds", s.left_memory_seconds, 0, 3600);
+	visit("free_gold_detour_tiles", s.free_gold_detour_tiles, 0, 12);
+	visit("free_gold_player_radius", s.free_gold_player_radius, 0, 12);
+	visit("free_gold_grace_seconds", s.free_gold_grace_seconds, 0, 3600);
+	visit("free_gold_retry_seconds", s.free_gold_retry_seconds, 30, 3600);
 }
 
 /// <summary>The magic keys with their ranges (d-167, HH-0668), in one place for writing, reading and checking: visit(name, field, low,

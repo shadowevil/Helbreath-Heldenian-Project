@@ -558,10 +558,28 @@ struct own_kill
 
 /// <summary>Whether a ground item is the bot's to take: an ItemDrop it saw come from one of its own kills of the last loot_window_ms,
 /// seen within drop_match_ms of that death (an NPC id the server reuses names another monster later). Anything else (another
-/// player's kill or drop, an item from a map block) is never its (courtesy, d-159).</summary>
+/// player's kill or drop, an item from a map block) is never its (courtesy, d-159), except gold that pick_free_gold finds free (HH-0768).</summary>
 /// <tags>planner, loot, courtesy</tags>
 bool own_drop(int source_npc, bool dropped, bot_time seen_ms, const std::vector<own_kill>& kills, bot_time now);
 constexpr bot_time loot_window_ms = 20000;
+
+/// <summary>Gold on top of a ground tile in view, and when the bot first saw it there (HH-0768).</summary>
+/// <tags>planner, loot, free gold</tags>
+struct gold_pile
+{
+	tile_pos tile;
+	bot_time seen_ms = 0;
+};
+
+/// <summary>The nearest gold pile that is free for the bot to take (HH-0768): within rules.free_gold_detour_tiles of from, and either no
+/// active player (active_players: the tiles of those player_contests counts) within rules.free_gold_player_radius of it, or seen lying
+/// rules.free_gold_grace_seconds or longer. Gold beside a player still fighting or looting there is theirs for the grace time (d-159).
+/// nullopt when none is free, or with a detour of 0.</summary>
+/// <tags>planner, loot, free gold, courtesy</tags>
+/// <remarks>The age is now - seen_ms, a lower bound: the world view forgets a tile that leaves its view and stamps it afresh when it
+/// comes back.</remarks>
+std::optional<tile_pos> pick_free_gold(const std::vector<gold_pile>& piles, tile_pos from, const std::vector<tile_pos>& active_players, bot_time now,
+	const loot_settings& rules);
 
 /// <summary>Keep the item or leave it on the ground, and why.</summary>
 /// <tags>planner, loot, judge item</tags>
@@ -607,6 +625,12 @@ void remember_left(std::vector<left_drop>& memory, tile_pos tile, int item_id, b
 /// tile is judged afresh.</summary>
 /// <tags>planner, loot, judge item</tags>
 bool recently_left(std::vector<left_drop>& memory, tile_pos tile, int item_id, bot_time now);
+
+/// <summary>Remembers free gold on a tile the bot could not reach or the server refused (HH-0768), so it is passed over for
+/// rules.free_gold_retry_seconds (at least 30 by its range): not at every scan, and apart from loot.left_memory_seconds, which may be 0.
+/// recently_left reads the memory.</summary>
+/// <tags>planner, loot, free gold</tags>
+void remember_failed_gold(std::vector<left_drop>& memory, tile_pos tile, int item_id, bot_time now, const loot_settings& rules);
 
 /// <summary>The weight the bag holds, in the items' thousandths of a stone.</summary>
 /// <tags>planner, weight</tags>
