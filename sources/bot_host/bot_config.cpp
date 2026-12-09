@@ -878,6 +878,7 @@ static void for_each_exploit_key(settings_type& s, visitor&& visit)
 	visit("zone_swing_interval_ms", s.zone_swing_interval_ms, 700, 10000);
 	visit("zone_repeats", s.zone_repeats, 1, 20);
 	visit("zone_max_refused", s.zone_max_refused, 1, 1000);
+	visit("zone_enemy_town", s.zone_enemy_town, false, true);
 }
 
 /// <summary>The shared-learning keys with their ranges (d-167, HH-0699), in one place for writing, reading and checking. dir, a path, is
@@ -1518,6 +1519,12 @@ static bot_config from_json(const ordered_json& root)
 	}
 	const ordered_json exploit = read_section("exploit", config.exploit, [](auto& s, auto&& visit) { for_each_exploit_key(s, visit); });
 	read_key(exploit, "disabled_probes", config.exploit.disabled_probes);
+	if (config.exploit.probe_interval_seconds > config.exploit.pair_meet_timeout_seconds)
+	{
+		// HH-0779: a met pair waits for its lead's runner; past the meet timeout it parts before the probe could start
+		hb::logger::warn("bots.json: exploit.probe_interval_seconds {} is above pair_meet_timeout_seconds {}; a met pair may part before its "
+			"probe starts", config.exploit.probe_interval_seconds, config.exploit.pair_meet_timeout_seconds);
+	}
 	if (config.exploit.probe_max_ms < config.exploit.reply_timeout_ms)
 	{
 		bad += std::format("{}exploit.probe_max_ms is under reply_timeout_ms", bad.empty() ? "" : "; ");

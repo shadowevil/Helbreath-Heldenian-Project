@@ -1254,7 +1254,10 @@ struct exploit_settings
 	                                      // reply_timeout_ms the silence clock ends the run after its first swing, which is then judged
 	int zone_repeats = 3;                 // runs that must each show a hit before a safe-zone probe is proven: a transient proof
 	                                      // (mechanism.md proof rule 4) (1..20)
-	int zone_max_refused = 5;             // refused runs of one safe-zone variant in one town before no more pairs are sent there (1..1000)
+	int zone_max_refused = 5;             // refused runs of one safe-zone variant on one map before no more pairs are sent there (1..1000)
+	bool zone_enemy_town = false;         // the safe-zone probes also meet in a town, the lead entering the enemy town. Off: shared maps only.
+	                                      // The server never recalls an enemy from the town map, refuses its doors and recalls, and a relog
+	                                      // puts it back there (teleport_handler.cpp, init_data.cpp): the lead stays until it dies
 };
 
 /// <summary>The whole of bots.json.</summary>

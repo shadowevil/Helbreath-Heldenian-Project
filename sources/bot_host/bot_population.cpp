@@ -879,7 +879,7 @@ void bot_population::pair_finder(bot_agent& agent, bot_session& session, bool fi
 	const std::string& account = session.account();
 	const bool available = session.server_allows_probes() && !agent.leaving && !fighting && !awaiting && !agent.probes->awaiting_relog()
 		&& (pairs.holds(account) || !agent.probes->in_flight());
-	pairs.offer(pairs.body_for(session, agent.finder), available, now);
+	pairs.offer(pairs.body_for(session, agent.finder, now), available, now);
 	agent.probes->set_exclusive(pairs.exclusive_for(account));
 	// The meet walk replaced whatever its task was walking to: a bot let go takes a fresh task
 	if (pairs.take_released(account)) drop_task(agent, now);
