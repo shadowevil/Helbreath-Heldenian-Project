@@ -5,6 +5,7 @@
 #include "bot_character.h"
 #include "bot_config.h"
 #include "bot_credentials.h"
+#include "bot_exploit.h"
 #include "bot_game_data.h"
 #include "bot_knowledge.h"
 #include "bot_navigator.h"
@@ -113,6 +114,20 @@ public:
 	bool send_probe(std::span<const char> message);
 	/// <summary>Every game message the server sends goes to tap as well, after the session has read it (the probe runner's replies).</summary>
 	void set_probe_tap(std::function<void(std::span<const char>)> tap) { m_probe_tap = std::move(tap); }
+	/// <summary>Closes the game connection now, with no logout wait, and ends the session as done (HH-0780: a disconnect probe's own close;
+	/// the population logs the bot in again as after any logout). False, and nothing closed, outside the game.</summary>
+	bool close_at_once(std::string_view why);
+	/// <summary>Whether close_at_once ended this session (no logout: its place is the probe's, not a building's).</summary>
+	bool closed_at_once() const { return m_closed_at_once; }
+	/// <summary>login.double_enter (HH-0780): opens a second game connection to the game port this session entered on and binds the same
+	/// character with RequestInitPlayer, as the first did. False when not in the game, the probe gate is shut, or one is open already.</summary>
+	bool open_second_entry();
+	/// <summary>How the second game connection stands; none when it was never opened or was closed by close_second_entry.</summary>
+	second_entry::type second_entry_state() const { return m_second_state; }
+	/// <summary>Closes the second game connection, if any (the session's end closes it too).</summary>
+	void close_second_entry();
+	/// <summary>The game's rules (world.db items, the stat formulas).</summary>
+	const game_data& data() const { return m_context.data; }
 	/// <summary>The character's hit points as the server last told them (init data, character contents, steps, HP notifies).</summary>
 	int hp() const { return m_stats.hp; }
 	/// <summary>The character's level from PlayerCharacterContents and level-ups; 0 before it came.</summary>
@@ -278,6 +293,10 @@ private:
 	void on_enter_game_reply(std::uint16_t code, const char* data, std::size_t size);
 
 	void pump_game_link();
+	/// <summary>The second game connection's events: the bind once admitted, then its answer or its close.</summary>
+	void pump_second_entry();
+	/// <summary>RequestInitPlayer for this character, as the client binds a game connection.</summary>
+	std::vector<char> bind_request() const;
 	void on_game_packet(const char* data, std::size_t size);
 	void on_init_player(std::uint16_t code);
 	/// <summary>ResponseInitData: the first after login enters the game; later ones (a teleport) go to the navigator.</summary>
@@ -324,6 +343,10 @@ private:
 	std::unique_ptr<net_link> m_game;
 	bool m_probe_role = false;                                  // an exploit finder (HH-0757)
 	std::function<void(std::span<const char>)> m_probe_tap;     // the probe runner's copy of each game message
+	int m_game_port = 0;                                        // the game port the enter-game reply named
+	std::unique_ptr<net_link> m_second;                         // login.double_enter's second game connection (HH-0780)
+	second_entry::type m_second_state = second_entry::none;
+	bool m_closed_at_once = false;   // close_at_once ended it (a disconnect probe), not a logout
 
 	state m_state = state::idle;
 	bot_time m_state_since_ms = 0;

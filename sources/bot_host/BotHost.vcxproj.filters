@@ -50,6 +50,8 @@
     <ClCompile Include="bot_exploit_probes_balance.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_exploit_probes_speed.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_exploit_probes_zone.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_exploit_probes_trade.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_exploit_probes_bank.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_reports.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_reports_check.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_tasks_pvp.cpp"><Filter>Source Files</Filter></ClCompile>
@@ -116,6 +118,8 @@
     <ClInclude Include="bot_exploit_probes_balance.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_exploit_probes_speed.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_exploit_probes_zone.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_exploit_probes_trade.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_exploit_probes_bank.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_reports.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_tasks_pvp.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_planner.h"><Filter>Source Files</Filter></ClInclude>

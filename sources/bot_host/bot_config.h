@@ -1304,6 +1304,21 @@ struct exploit_settings
 	                                      // puts it back there (teleport_handler.cpp, init_data.cpp): the lead stays until it dies
 	std::vector<std::string> zone_maps = {"middleland", "2ndmiddle"};   // the shared maps the safe-zone probes may meet on (a list,
 	                                      // read on its own); others (toh1, abaddon, procella...) shut low-level bots out or hold them
+	// HH-0780: the races and two-bot conservation probes (P2, bot_exploit_probes_trade.h and bot_exploit_probes_bank.h)
+	int trade_gold = 10;                  // gold a trade probe offers: cheap, and gold sums exactly (1..100000)
+	int race_units = 1;                   // units a give, drop or pick-up probe moves from a stack (1..100): a race that dupes or loses
+	                                      // costs no more than this
+	int trade_step_ms = 400;              // between two steps of a paired probe (an offer's echo, a confirm landing before the next send)
+	                                      // (50..5000; twice it plus settle_ms under reply_timeout_ms)
+	bool trade_town_only = true;          // the paired item probes meet only on a map of the finders' town (a traveller: either town), away
+	                                      // from monsters; off, on any map but a fight zone
+	int trade_max_refused = 20;           // refused runs of one paired item probe before it is not planned again this run (1..1000)
+	int overweight_margin_percent = 10;   // bank.overweight_retrieve picks a bank item this much past the bot's own load estimate, so a
+	                                      // withdrawal that goes through is not the estimate's error (0..1000)
+	std::vector<std::string> warehouse_maps = {"wrhus", "arewrhus", "elvwrhus"};   // map-name prefixes where the server opens the bank
+	                                      // (player_modes.cpp:120-125): the bank probes' place (a list, read on its own; none empty)
+	std::vector<std::string> shop_maps = {"gshop", "bsmith", "gldhall"};   // map-name prefixes of the shops items.logout_mid_sale sells in
+	                                      // (a list, read on its own; none empty)
 };
 
 /// <summary>The whole of bots.json.</summary>

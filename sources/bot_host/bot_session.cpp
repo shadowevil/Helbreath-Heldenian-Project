@@ -216,6 +216,8 @@ void bot_session::update()
 {
 	pump_login_link();
 	pump_game_link();
+	pump_second_entry();
+	if (m_second && finished()) close_second_entry();
 
 	const bot_time now = now_ms();
 	if (m_game && m_game->is_connected() && now - m_last_keepalive_ms >= keepalive_interval_ms)
@@ -981,6 +983,7 @@ void bot_session::on_enter_game_reply(std::uint16_t code, const char* data, std:
 		hb::logger::log<hb::log_channel::sessions>("{}: entering the game as '{}' at {}:{}", m_account, m_character, address, port);
 
 		if (!m_game) m_game = m_context.net.create_link();
+		m_game_port = port;
 		m_game->open(address, port, std::make_unique<bot_handshake_client>(bot_role::game, m_context.secret));
 		enter_state(state::awaiting_init_player);
 		return;
@@ -1033,12 +1036,8 @@ void bot_session::pump_game_link()
 		{
 		case net_event::kind::connected:
 		{
-			hb::net::PacketRequestPlayerBind bind{};
-			bind.header.msg_id = net::MsgId::RequestInitPlayer;
-			write_fixed(bind.player, m_character);
-			write_fixed(bind.account, m_account);
-			write_fixed(bind.password, m_password);
-			send_game(&bind, sizeof(bind));
+			const std::vector<char> bind = bind_request();
+			send_game(bind.data(), bind.size());
 			send_keepalive();
 			break;
 		}
@@ -1055,6 +1054,78 @@ void bot_session::pump_game_link()
 			break;
 		}
 	}
+}
+
+std::vector<char> bot_session::bind_request() const
+{
+	hb::net::PacketRequestPlayerBind bind{};
+	bind.header.msg_id = net::MsgId::RequestInitPlayer;
+	write_fixed(bind.player, m_character);
+	write_fixed(bind.account, m_account);
+	write_fixed(bind.password, m_password);
+	return packet_bytes(bind);
+}
+
+void bot_session::pump_second_entry()
+{
+	net_event event;
+	while (m_second && m_second->pop(event))
+	{
+		switch (event.type)
+		{
+		case net_event::kind::connected:
+		{
+			const std::vector<char> bind = bind_request();
+			if (m_second->send(bind.data(), bind.size(), random_key()) < 0) m_second_state = second_entry::closed;
+			break;
+		}
+		case net_event::kind::packet:
+		{
+			const auto* header = hb::net::PacketCast<hb::net::PacketHeader>(reinterpret_cast<const char*>(event.packet.data.data()),
+				event.packet.size());
+			if (!header || header->msg_id != net::MsgId::ResponseInitPlayer || m_second_state != second_entry::connecting) break;
+			m_second_state = header->msg_type == net::MsgType::Confirm ? second_entry::admitted : second_entry::refused;
+			hb::logger::log<hb::log_channel::sessions>("{}: the second game connection's bind was {}", m_account,
+				m_second_state == second_entry::admitted ? "admitted" : "refused");
+			break;
+		}
+		case net_event::kind::closed:
+			if (m_second_state == second_entry::connecting || m_second_state == second_entry::admitted) m_second_state = second_entry::closed;
+			hb::logger::log<hb::log_channel::sessions>("{}: the server closed the second game connection: {}", m_account, describe_close(event));
+			break;
+		}
+	}
+}
+
+bool bot_session::open_second_entry()
+{
+	if (!probes_allowed() || m_second || m_game_port <= 0) return false;
+	m_second = m_context.net.create_link();
+	m_second_state = second_entry::connecting;
+	m_second->open(m_context.config.server.host, m_game_port, std::make_unique<bot_handshake_client>(bot_role::game, m_context.secret));
+	hb::logger::log<hb::log_channel::sessions>("{}: opening a second game connection for '{}' (login.double_enter)", m_account, m_character);
+	return true;
+}
+
+void bot_session::close_second_entry()
+{
+	if (m_second) m_second->close();
+	m_second.reset();
+	m_second_state = second_entry::none;
+}
+
+bool bot_session::close_at_once(std::string_view why)
+{
+	if (m_state != state::in_game || !m_game) return false;
+	m_game->close();
+	close_second_entry();
+	m_logout_map = m_nav.map_name();
+	m_logout_stood_ms = 0;
+	m_closed_at_once = true;
+	const tile_pos pos = m_nav.position();
+	hb::logger::log<hb::log_channel::sessions>("{}: closed the game connection at once on {} ({},{}): {}", m_account, m_logout_map, pos.x, pos.y, why);
+	enter_state(state::done);
+	return true;
 }
 
 void bot_session::on_game_packet(const char* data, std::size_t size)

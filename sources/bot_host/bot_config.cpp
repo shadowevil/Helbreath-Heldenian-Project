@@ -909,6 +909,13 @@ static void for_each_exploit_key(settings_type& s, visitor&& visit)
 	visit("zone_repeats", s.zone_repeats, 1, 20);
 	visit("zone_max_refused", s.zone_max_refused, 1, 1000);
 	visit("zone_enemy_town", s.zone_enemy_town, false, true);
+	// HH-0780: the races and two-bot conservation probes
+	visit("trade_gold", s.trade_gold, 1, 100000);
+	visit("race_units", s.race_units, 1, 100);
+	visit("trade_step_ms", s.trade_step_ms, 50, 5000);
+	visit("trade_town_only", s.trade_town_only, false, true);
+	visit("trade_max_refused", s.trade_max_refused, 1, 1000);
+	visit("overweight_margin_percent", s.overweight_margin_percent, 0, 1000);
 }
 
 /// <summary>The shared-learning keys with their ranges (d-167, HH-0699), in one place for writing, reading and checking. dir, a path, is
@@ -1090,6 +1097,8 @@ static ordered_json to_json(const bot_config& config)
 	for_each_exploit_key(config.exploit, [&exploit](const char* name, const auto& field, auto, auto) { exploit[name] = field; });
 	exploit["disabled_probes"] = config.exploit.disabled_probes;
 	exploit["zone_maps"] = config.exploit.zone_maps;   // HH-0779
+	exploit["warehouse_maps"] = config.exploit.warehouse_maps;   // HH-0780
+	exploit["shop_maps"] = config.exploit.shop_maps;             // HH-0780
 
 	return {
 		{"server", {
@@ -1551,6 +1560,16 @@ static bot_config from_json(const ordered_json& root)
 	const ordered_json exploit = read_section("exploit", config.exploit, [](auto& s, auto&& visit) { for_each_exploit_key(s, visit); });
 	read_key(exploit, "disabled_probes", config.exploit.disabled_probes);
 	read_key(exploit, "zone_maps", config.exploit.zone_maps);   // HH-0779
+	read_key(exploit, "warehouse_maps", config.exploit.warehouse_maps);   // HH-0780
+	read_key(exploit, "shop_maps", config.exploit.shop_maps);             // HH-0780
+	for (const auto& [name, prefixes] : {std::pair{"warehouse_maps", &config.exploit.warehouse_maps}, std::pair{"shop_maps", &config.exploit.shop_maps}})
+	{
+		// An empty prefix would match every map: the bank and sale probes would run anywhere
+		if (std::any_of(prefixes->begin(), prefixes->end(), [](const std::string& prefix) { return prefix.empty(); }))
+		{
+			bad += std::format("{}exploit.{} holds an empty prefix", bad.empty() ? "" : "; ", name);
+		}
+	}
 	if (config.exploit.probe_interval_seconds > config.exploit.pair_meet_timeout_seconds)
 	{
 		// HH-0779: a met pair waits for its lead's runner; past the meet timeout it parts before the probe could start
@@ -1570,6 +1589,12 @@ static bot_config from_json(const ordered_json& root)
 	{
 		// items.amount_sell sends up to 10 messages, each followed by settle_ms and a tick or two: it must finish inside probe_max_ms
 		bad += std::format("{}exploit.settle_ms times 10 is not under probe_max_ms", bad.empty() ? "" : "; ");
+	}
+	if (config.exploit.trade_step_ms * 2 + config.exploit.settle_ms >= config.exploit.reply_timeout_ms)
+	{
+		// A paired probe waits up to two trade steps (a partner's step goes unseen by the lead's silence clock) and settle_ms between two
+		// sends of the lead: the silence clock must not end it in between (HH-0780)
+		bad += std::format("{}exploit.trade_step_ms x 2 + settle_ms is not under reply_timeout_ms", bad.empty() ? "" : "; ");
 	}
 	if (config.exploit.dye_first_id > config.exploit.dye_last_id)
 	{

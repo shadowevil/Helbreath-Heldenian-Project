@@ -395,7 +395,12 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 	agent.brain->update_survival(session, fighting, now);
 	agent.brain->update_loadout(session, fighting, now);
 	agent.brain->update_hazards(session, now);
-	agent.brain->update_social(session, m_context.chat, social_spot(agent), fighting, agent.leaving, now, m_invites);
+	// A finder held by its pair or running a probe leaves its trades, party and chat alone (HH-0780): the trade driver would cancel or
+	// confirm a probe's trade window as its own
+	if (!agent.probes || !(agent.probes->in_flight() || pairing().holds(session.account())))
+	{
+		agent.brain->update_social(session, m_context.chat, social_spot(agent), fighting, agent.leaving, now, m_invites);
+	}
 	// A citizen's home is its town, whatever its number says (one that joined the other town before HH-0665 would be recalled from it)
 	if (const std::string side = session.character().side(); side != "none" && side != agent.home_town)
 	{
@@ -587,6 +592,12 @@ void bot_population::on_session_end(bot_agent& agent, bot_time now)
 		if (!agent.online_since_ms)
 		{
 			++m_abandoned;
+		}
+		else if (session.closed_at_once())
+		{
+			// A disconnect probe closed it where its probe stood (HH-0780): no logout, so no building to count, and nothing to warn about
+			think(thought_kind::plan, session.account(), std::format("its connection closed at once by a probe on {}, online {} s",
+				session.logout_map(), (now - *agent.online_since_ms) / 1000), hb::logger::level::log, hb::log_channel::sessions);
 		}
 		else
 		{
