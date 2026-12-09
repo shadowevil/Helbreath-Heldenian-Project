@@ -1012,6 +1012,8 @@ struct pvp_settings
 	double caution_weight = 1.0;           // (0..10)
 	double min_aggression = 0.25;          // below this a bot never starts a fight (0..1)
 	double crime_min_aggression = 0.85;    // with allow_crimes, a bot this aggressive accepts a crime (0..1)
+	int start_min_level = 80;              // below this level a bot never starts a fight; its focus is levelling (d-209) (1..400)
+	int start_full_level = 180;           // from here up its readiness to start one is whole; between, it ramps up (1..400)
 	double level_weight = 1.0;             // the exponents of the odds' factors (0..5)
 	double gear_weight = 0.7;
 	double hp_weight = 1.0;

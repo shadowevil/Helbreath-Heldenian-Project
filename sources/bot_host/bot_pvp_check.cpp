@@ -123,6 +123,24 @@ static void check_pvp_switches(check_list& checks)
 	checks.expect(answer_of(settings, 0.5, v::lawful, line, line) == pvp_answer::fight, "pvp switches: start_fights off still answers an attack");
 }
 
+static void check_pvp_level_gate(check_list& checks)
+{
+	const pvp_settings settings;
+	checks.expect(settings.start_min_level == 80 && settings.start_full_level == 180, "pvp level gate: defaults are 80 and 180");
+	checks.expect(pvp_level_readiness(settings, 40) == 0.0 && pvp_level_readiness(settings, 79) == 0.0,
+		"pvp level gate: below start_min_level readiness is 0 (never starts), at aggression 1 too");
+	const double at_80 = pvp_level_readiness(settings, 80);
+	const double at_130 = pvp_level_readiness(settings, 130);
+	checks.expect(at_80 > 0.0 && at_80 < at_130 && at_130 < pvp_level_readiness(settings, 179) && pvp_level_readiness(settings, 179) < 1.0,
+		"pvp level gate: from start_min_level the readiness climbs", std::format("80: {:.3f}, 130: {:.3f}", at_80, at_130));
+	checks.expect(pvp_level_readiness(settings, 180) == 1.0 && pvp_level_readiness(settings, 400) == 1.0, "pvp level gate: whole from start_full_level");
+	checks.expect(start_line(settings, 1.0, 0.0, 0.0) / pvp_level_readiness(settings, 130) > 1.5 * start_line(settings, 1.0, 0.0, 0.0) / pvp_level_readiness(settings, 180),
+		"pvp level gate: a level 130 bot needs more odds than a level 180 one");
+	pvp_settings odd = settings;
+	odd.start_full_level = 50;
+	checks.expect(pvp_level_readiness(odd, 80) == 1.0 && pvp_level_readiness(odd, 79) == 0.0, "pvp level gate: a full level under the minimum counts as the minimum");
+}
+
 static void check_pvp_odds(check_list& checks, const game_data& data)
 {
 	const pvp_settings settings;
@@ -346,6 +364,7 @@ void check_pvp(check_list& checks, const game_data& data, const bot_config& conf
 {
 	check_pvp_rules(checks);
 	check_pvp_switches(checks);
+	check_pvp_level_gate(checks);
 	check_pvp_odds(checks, data);
 	check_pvp_answers(checks);
 	check_pvp_grudges(checks, config, config_dir);

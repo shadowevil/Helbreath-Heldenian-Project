@@ -706,6 +706,8 @@ static void for_each_pvp_key(settings_type& s, visitor&& visit)
 	visit("caution_weight", s.caution_weight, 0.0, 10.0);
 	visit("min_aggression", s.min_aggression, 0.0, 1.0);
 	visit("crime_min_aggression", s.crime_min_aggression, 0.0, 1.0);
+	visit("start_min_level", s.start_min_level, 1, 400);
+	visit("start_full_level", s.start_full_level, 1, 400);
 	visit("level_weight", s.level_weight, 0.0, 5.0);
 	visit("gear_weight", s.gear_weight, 0.0, 5.0);
 	visit("hp_weight", s.hp_weight, 0.0, 5.0);

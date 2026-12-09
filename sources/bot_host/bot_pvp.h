@@ -77,6 +77,13 @@ bool verdict_accepted(const pvp_settings& settings, double aggression, pvp_verdi
 /// <tags>pvp, rules, disposition, switches</tags>
 bool may_start_fight(const pvp_settings& settings, double aggression, pvp_verdict::type verdict, bool target_is_bot, bool cooling);
 
+/// <summary>How ready a bot of this level is to start a fight (d-209: "PVP should only really happen when above level 80"): 0 below
+/// start_min_level (never), then (level - start_min_level + 1) / (start_full_level - start_min_level + 1), 1 from start_full_level up.</summary>
+/// <tags>pvp, rules, level, disposition</tags>
+/// <remarks>The start line is divided by it (start_line / readiness), so a half-ready bot needs twice the odds; self-defence (answering an
+/// attack, running) never reads it. A start_full_level under start_min_level counts as equal to it.</remarks>
+double pvp_level_readiness(const pvp_settings& settings, int level);
+
 /// <summary>One side of a fight as the odds read it.</summary>
 /// <tags>pvp, odds</tags>
 struct pvp_strength

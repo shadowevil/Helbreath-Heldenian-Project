@@ -920,6 +920,8 @@ std::unique_ptr<bot_task> bot_brain::start_fight(task_context& context, bot_task
 	// No fight it starts while it stands in a hostile unit's zone either (HH-0695): the step aside comes first
 	const bool fit = reached(now, m_pvp_after_ms) && !wants_rest(view_of(context.session, false), thresholds())
 		&& !in_hazard(m_hazards, context.session.navigation().position());
+	// Under start_min_level it starts none; above, its start line rises by its level readiness (d-209: its focus is levelling)
+	const double readiness = pvp_level_readiness(settings, context.session.character().level);
 	const auto shuns = [&](double grudge) { return grudge > 0.0 && grudge >= settings.grudge_avoid && traits.aggression < 0.5; };
 
 	const seen_entity* best = nullptr;
@@ -937,13 +939,13 @@ std::unique_ptr<bot_task> bot_brain::start_fight(task_context& context, bot_task
 		const auto cooldown = m_pvp_target_after.find(player->name);
 		const bool cooling = cooldown != m_pvp_target_after.end() && !reached(now, cooldown->second);
 		const bool by_hazard = in_hazard(m_hazards, player->tile, 1);   // no fight it starts inside a hostile unit's zone (HH-0695)
-		if (!fit || by_hazard || !may_start_fight(settings, traits.aggression, verdict_now(context, *player), bots.is_bot(player->name), cooling))
+		if (!fit || by_hazard || readiness <= 0.0 || !may_start_fight(settings, traits.aggression, verdict_now(context, *player), bots.is_bot(player->name), cooling))
 		{
 			if (shuns(grudge)) shunned = player;
 			continue;
 		}
 		const pvp_reading reading = read_odds(context, *player, now);
-		const double line = start_line(settings, traits.aggression, traits.caution, grudge);
+		const double line = start_line(settings, traits.aggression, traits.caution, grudge) / readiness;
 		weighed.push_back(player);
 		margins.push_back(reading.odds / line);
 		if (!best || reading.odds / line > best_reading.odds / best_line)

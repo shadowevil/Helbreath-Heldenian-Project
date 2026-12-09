@@ -67,6 +67,13 @@ bool may_start_fight(const pvp_settings& settings, double aggression, pvp_verdic
 		&& verdict_accepted(settings, aggression, verdict);
 }
 
+double pvp_level_readiness(const pvp_settings& settings, int level)
+{
+	if (level < settings.start_min_level) return 0.0;
+	const int span = std::max(settings.start_full_level, settings.start_min_level) - settings.start_min_level + 1;
+	return std::clamp(static_cast<double>(level - settings.start_min_level + 1) / span, 0.0, 1.0);
+}
+
 double gear_value(const game_data& data, const std::array<std::int16_t, 8>& gear)
 {
 	double total = 0.0;
