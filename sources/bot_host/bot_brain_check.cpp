@@ -5220,6 +5220,224 @@ static void check_map_danger(check_list& checks, const game_data& data, const bo
 		"deaths' kind danger by play since:{}", killer_trade, fading);
 }
 
+/// <summary>HH-0773 trade (live 06:17-06:48: 9 of 12 deaths helhounds on 2ndmiddle, levels 27-45): what each of three ways to keep bots off
+/// them closes and leaves open, at live HP. (a) the population's deaths of the band weigh as its own (the map, killer and death rules);
+/// (b) 2ndmiddle spots far from a door score lower by recent sightings (closes nothing); (c) the helhound counts in the map rule under
+/// travel.map_refused_below_level (40, the default built; 50 shown).</summary>
+static void check_helhound_trade(check_list& checks, const game_data& data, const bot_config& config, spot_catalogue& catalogue)
+{
+	const std::vector<hunting_spot>& all = catalogue.spots();
+	const travel_settings& travel = config.travel;
+	const world_data& world = data.world();
+	constexpr int helhound = 14;
+	struct live_bot
+	{
+		std::string_view town;
+		int level = 0;
+		int max_hp = 0;
+		bool mage = false;
+	};
+	struct by_map
+	{
+		int open = 0;
+		double best = 0.0;
+	};
+	const auto open_maps = [&](const std::vector<spot_rank>& ranks)
+	{
+		std::map<std::string, by_map> maps;
+		for (const spot_rank& rank : ranks)
+		{
+			if (!rank.eligible) continue;
+			by_map& entry = maps[all[rank.index].map];
+			++entry.open;
+			entry.best = std::max(entry.best, rank.estimate);
+		}
+		return maps;
+	};
+	const auto closes = [](const std::map<std::string, by_map>& before, const std::map<std::string, by_map>& after)
+	{
+		std::string text;
+		for (const auto& [map, entry] : before)
+		{
+			const auto kept = after.find(map);
+			const int left = kept != after.end() ? kept->second.open : 0;
+			if (left != entry.open) text += std::format(" {} {}/{}", map, left, entry.open);
+		}
+		return text.empty() ? std::string(" nothing") : text;
+	};
+	const auto best_other = [](const std::map<std::string, by_map>& maps)
+	{
+		std::string text;
+		std::vector<std::pair<double, std::string>> ranked;
+		for (const auto& [map, entry] : maps) ranked.emplace_back(entry.best, map);
+		std::sort(ranked.rbegin(), ranked.rend());
+		for (std::size_t i = 0; i < ranked.size() && i < 3; ++i) text += std::format(" {} {:.0f}/h", ranked[i].second, ranked[i].first);
+		return text;
+	};
+	// The pool's deaths in each band, 06:17-06:48 (bothost.log), at their tiles and kinds
+	const auto pool_deaths = [](int level) -> std::vector<death_record>
+	{
+		const auto at = [level](std::string_view map, int x, int y, int kind, double when)
+		{
+			return death_record{std::string(map), x, y, "x", level, when, kind, 0};
+		};
+		if (level < 30) return {at("2ndmiddle", 88, 85, 14, 100), at("2ndmiddle", 100, 73, 14, 120), at("2ndmiddle", 170, 37, 14, 140),
+			at("huntzone2", 106, 99, 16, 110), at("huntzone2", 99, 107, 16, 130)};
+		if (level < 40) return {at("2ndmiddle", 162, 176, 14, 100), at("2ndmiddle", 66, 88, 14, 110), at("2ndmiddle", 127, 79, 14, 120),
+			at("2ndmiddle", 181, 144, 14, 130), at("2ndmiddle", 192, 110, 12, 140)};
+		if (level < 50) return {at("2ndmiddle", 174, 79, 14, 100), at("2ndmiddle", 90, 156, 14, 110), at("2ndmiddle", 128, 103, 14, 120),
+			at("middleland", 419, 308, 36, 130), at("middleland", 74, 391, 18, 135), at("middled1x", 73, 91, 18, 140)};
+		return {};
+	};
+	// (b): 2ndmiddle spots whose centre is more than far_tiles from every door; their score x 1 / (1 + per_sighting x sightings)
+	constexpr int far_tiles = 15;
+	constexpr double per_sighting = 0.5;
+	constexpr int sightings = 3;
+	std::vector<tile_pos> doors;
+	for (const teleport_row& row : world.teleports_from("2ndmiddle"))
+	{
+		for (const tile_pos tile : world.door_tiles("2ndmiddle", row.dest_map)) doors.push_back(tile);
+	}
+	const auto door_tiles_off = [&](const hunting_spot& spot)
+	{
+		const tile_pos centre{spot.x + spot.width / 2, spot.y + spot.height / 2};
+		int nearest = 1 << 20;
+		for (const tile_pos door : doors) nearest = std::min(nearest, std::max(std::abs(door.x - centre.x), std::abs(door.y - centre.y)));
+		return nearest;
+	};
+	std::string spots_far;
+	int far_count = 0;
+	int near_count = 0;
+	for (const hunting_spot& spot : all)
+	{
+		if (spot.map != "2ndmiddle") continue;
+		const int off = door_tiles_off(spot);
+		(off > far_tiles ? far_count : near_count) += 1;
+		spots_far += std::format(" {},{}:{}", spot.x, spot.y, off);
+	}
+
+	// The baseline is the refusal off; (c) at its default level (40) and at 50
+	travel_settings off = travel;
+	off.map_refused_below_level = 0;
+	travel_settings at_50 = travel;
+	at_50.map_refused_below_level = 50;
+	std::string table;
+	for (const live_bot& bot : {live_bot{"aresden", 25, 148, false}, live_bot{"elvine", 27, 170, false}, live_bot{"aresden", 30, 207, false},
+		live_bot{"aresden", 35, 151, true}, live_bot{"elvine", 38, 158, true}, live_bot{"aresden", 44, 257, false}, live_bot{"aresden", 47, 270, false},
+		live_bot{"aresden", 55, 301, false}})
+	{
+		travel_input input = sweep_input(data, config, bot.town, bot.level, bot.mage);
+		input.me.max_hp = input.me.hp = bot.max_hp;
+		input.me.caution = 0.5;
+		const std::vector<spot_rank> plain = rank_spots(off, data, all, input);
+		const auto base = open_maps(plain);
+		const auto with_refusal = open_maps(rank_spots(travel, data, all, input));
+		const auto with_refusal_50 = open_maps(rank_spots(at_50, data, all, input));
+		// (a)
+		const std::vector<death_record> pooled = pool_deaths(bot.level);
+		input.deaths = &pooled;
+		input.play_seconds = 200.0;
+		const auto with_pool = open_maps(rank_spots(off, data, all, input));
+		input.deaths = nullptr;
+		// (b): the best score with and without the far-spot factor, and where it lies
+		double best_plain = 0.0;
+		double best_ranked = 0.0;
+		std::string pick_plain;
+		std::string pick_ranked;
+		for (const spot_rank& rank : plain)
+		{
+			if (!rank.eligible) continue;
+			const hunting_spot& spot = all[rank.index];
+			const double factor = spot.map == "2ndmiddle" && door_tiles_off(spot) > far_tiles ? 1.0 / (1.0 + per_sighting * sightings) : 1.0;
+			if (rank.score > best_plain)
+			{
+				best_plain = rank.score;
+				pick_plain = spot.key();
+			}
+			if (rank.score * factor > best_ranked)
+			{
+				best_ranked = rank.score * factor;
+				pick_ranked = spot.key();
+			}
+		}
+		const auto middle = base.find("2ndmiddle");
+		table += std::format(" {}{} {} ({} HP): 2ndmiddle {} open ({:.0f}/h); best{} | (a) closes{} | (b) top {} -> {} | (c) under 40 closes{}; "
+			"under 50 closes{}; then best{};", bot.mage ? "m" : "w", bot.level, bot.town, bot.max_hp, middle != base.end() ? middle->second.open : 0,
+			middle != base.end() ? middle->second.best : 0.0, best_other(base), closes(base, with_pool), pick_plain, pick_ranked,
+			closes(base, with_refusal), closes(base, with_refusal_50), best_other(with_refusal));
+	}
+
+	// The default (c): for every level 20-39 warrior and mage of either town or none, caution 0, 0.5 and 1, at the sweep's HP and 70% of it,
+	// the refusal closes 2ndmiddle and nothing else and leaves somewhere open; from level 40 (39 and 40 exactly) it changes nothing
+	bool only_2ndmiddle = true;
+	bool from_40_same = true;
+	std::string odd;
+	std::map<double, int> kept_open;     // under 40, by caution: 2ndmiddle open before and still open
+	std::map<double, int> open_before;   // under 40, by caution: 2ndmiddle open with the rule off
+	std::vector<int> levels;
+	for (int level = 20; level <= 59; level += 3) levels.push_back(level);
+	levels.insert(levels.end(), {39, 40});
+	for (const std::string_view town : {"aresden", "elvine", "traveller"})
+	{
+		for (const bool mage : {false, true})
+		{
+			for (const int level : levels)
+			{
+				for (const auto [hp_share_pct, caution] : {std::pair{0, 0.0}, std::pair{0, 0.5}, std::pair{0, 1.0}, std::pair{70, 0.0},
+					std::pair{70, 0.5}, std::pair{70, 1.0}})
+				{
+					// A traveller (no citizenship) lives in aresden and may hunt both farms: its ways to them may cross 2ndmiddle
+					const bool traveller = town == "traveller";
+					travel_input input = sweep_input(data, config, traveller ? "aresden" : town, level, mage);
+					if (traveller) input.location = "NONE";
+					if (hp_share_pct > 0) input.me.max_hp = input.me.hp = std::max(input.me.max_hp * hp_share_pct / 100, 1);   // a live bot has less
+					input.me.caution = caution;
+					const auto before = open_maps(rank_spots(off, data, all, input));
+					const auto after = open_maps(rank_spots(travel, data, all, input));
+					const std::string closed = closes(before, after);
+					const bool had_middle = before.contains("2ndmiddle");
+					// The map limit grows as caution falls (0.06 at 0): helhounds alone (4.1% of 2ndmiddle) may stay under it, and 2ndmiddle stays open
+					const bool shut = had_middle && closed == std::format(" 2ndmiddle 0/{}", before.at("2ndmiddle").open);
+					if (level < travel.map_refused_below_level && had_middle) ++open_before[caution];
+					if (level < travel.map_refused_below_level && had_middle && !shut && closed == " nothing") ++kept_open[caution];
+					const bool right = level < travel.map_refused_below_level ? (shut || closed == " nothing") && !after.empty() : closed == " nothing";
+					(level < travel.map_refused_below_level ? only_2ndmiddle : from_40_same) &= right;
+					if (!right) odd += std::format(" {}{} {} {} HP caution {:.1f}:{};", mage ? "m" : "w", level, town, input.me.max_hp, caution, closed);
+				}
+			}
+		}
+	}
+	// It proves the rule closes 2ndmiddle: open to some caution-0.5 bots with it off, and to none at caution 0.5 or 1 with it on
+	checks.expect(travel.map_refused_kinds == std::vector<std::string>{"helhound"} && travel.map_refused_below_level == 40 && only_2ndmiddle && from_40_same
+		&& open_before[0.5] > 0 && kept_open[0.5] == 0 && kept_open[1.0] == 0,
+		"helhound refusal (HH-0773): by default the helhound counts in the map rule under level 40, which for every level 20-39 warrior and mage "
+		"of either town or none (full and 70% HP, caution 0, 0.5 and 1) closes 2ndmiddle or nothing, never another map, with somewhere left "
+		"open; at caution 0.5 and 1 it shuts 2ndmiddle for every bot it was open to (some at 0.5); at 39 it applies, from 40 nothing changes",
+		std::format("{}; under 40, 2ndmiddle open with the rule off / still open with it on: caution 0 {}/{}, 0.5 {}/{}, 1 {}/{} (of {} each)",
+		odd.empty() ? std::string("as expected") : odd, open_before[0.0], kept_open[0.0], open_before[0.5], kept_open[0.5], open_before[1.0],
+		kept_open[1.0], 3 * 2 * 2 * 8));
+	// A refused kind's name that matches no npc is reported (startup warns of it once); repeats once, real names never
+	const std::vector<std::string> unknown = unknown_npc_kinds(data, {"helhound", "no_such_kind", "cyclops", "no_such_kind"});
+	checks.expect(unknown == std::vector<std::string>{"no_such_kind"} && unknown_npc_kinds(data, travel.map_refused_kinds).empty(),
+		"helhound refusal (HH-0773): a map_refused_kinds name that matches no npc is reported once, the default list matches",
+		std::format("{} unknown", unknown.size()));
+	std::string helhound_maps;
+	for (const auto& [name, info] : world.maps())
+	{
+		double total = 0.0;
+		double hounds = 0.0;
+		for (const mix_entry& entry : data.map_population(name))
+		{
+			total += entry.weight;
+			if (entry.npc_config_id == helhound) hounds += entry.weight;
+		}
+		if (hounds > 0.0) helhound_maps += std::format(" {} {:.1f}%", name, 100.0 * hounds / total);
+	}
+	hb::logger::log("brain-check NOTE helhound trade (HH-0773): maps with helhounds (share of the living):{}; 2ndmiddle spots' tiles to the nearest "
+		"door:{} ({} past {}, {} within); per bot (caution 0.5): {}", helhound_maps, spots_far, far_count, far_tiles, near_count, table);
+	checks.expect(!doors.empty() && far_count + near_count > 0, "helhound trade (HH-0773): the trade table has 2ndmiddle's doors and spots");
+}
+
 /// <summary>HH-0772 (d-167): travel.stay_bonus_fade_level and shared.bad_end_confidence_seconds are written with their defaults, read when
 /// tuned, and fail the load out of range.</summary>
 static void check_venture_config(check_list& checks, const std::filesystem::path& config_dir)
@@ -5271,6 +5489,18 @@ static void check_venture_config(check_list& checks, const std::filesystem::path
 		&& !load("{\"travel\": {\"death_route_share\": 2.1}}") && !load("{\"travel\": {\"death_route_share\": -0.1}}"),
 		"map danger config (HH-0783): a first run writes map_max_danger_share 0.04 and death_route_share 0.5, tuned values and 0 (off) are read; "
 		"a share outside 0..1 or a route share outside 0..2 fails the load");
+	// HH-0773's refusal keys: the kind list and its level
+	const auto refusal_tuned = load("{\"travel\": {\"map_refused_kinds\": [\"HelHound\", \"cyclops\"], \"map_refused_below_level\": 50}}");
+	const auto refusal_off = load("{\"travel\": {\"map_refused_kinds\": [], \"map_refused_below_level\": 0}}");
+	checks.expect(created && created->travel.map_refused_kinds == std::vector<std::string>{"helhound"} && created->travel.map_refused_below_level == 40
+		&& written.find("\"map_refused_kinds\"") != std::string::npos && written.find("\"map_refused_below_level\": 40") != std::string::npos
+		&& refusal_tuned && refusal_tuned->travel.map_refused_kinds == std::vector<std::string>{"helhound", "cyclops"}
+		&& refusal_tuned->travel.map_refused_below_level == 50 && refusal_off && refusal_off->travel.map_refused_kinds.empty()
+		&& refusal_off->travel.map_refused_below_level == 0 && !load("{\"travel\": {\"map_refused_below_level\": 201}}")
+		&& !load("{\"travel\": {\"map_refused_below_level\": -1}}"),
+		"map refusal config (HH-0773): a first run writes map_refused_kinds [helhound] and map_refused_below_level 40; a tuned list (HelHound read "
+		"as helhound) and level, "
+		"and an empty list with 0 (off), are read; a level outside 0..200 fails the load");
 	std::filesystem::remove(dir / "bots.json", ec);
 	std::filesystem::remove(dir, ec);
 }
@@ -6942,7 +7172,10 @@ static void check_spot_danger(check_list& checks, const game_data& data, const b
 	input.me.damage_per_swing = 6.0;
 	input.me.swing_ms = 700;
 	const std::size_t index = static_cast<std::size_t>(found - spots.begin());
-	const std::vector<spot_rank> ranks = rank_spots(config.travel, data, spots, input);
+	// The helhound refusal (HH-0773) shuts 2ndmiddle to this level-25 bot: the spot and bad-end rules are read with it off
+	travel_settings travel = config.travel;
+	travel.map_refused_below_level = 0;
+	const std::vector<spot_rank> ranks = rank_spots(travel, data, spots, input);
 	const spot_rank& rank = ranks[index];
 	std::string kinds;
 	for (const mix_entry& entry : found->mix)
@@ -6966,9 +7199,9 @@ static void check_spot_danger(check_list& checks, const game_data& data, const b
 	bad.bad_ends = 1.0;
 	std::vector<spot_stats> learned{bad};
 	input.learned = &learned;
-	const double once = rank_spots(config.travel, data, spots, input)[index].score;
+	const double once = rank_spots(travel, data, spots, input)[index].score;
 	learned[0].bad_ends = 2.0;
-	const double twice = rank_spots(config.travel, data, spots, input)[index].score;
+	const double twice = rank_spots(travel, data, spots, input)[index].score;
 	checks.expect(std::abs(once / rank.score - 0.5) < 1e-6 && std::abs(twice / rank.score - 1.0 / 3.0) < 1e-6,
 		"spot danger: one visit that ended badly halves a spot's score, two take it to a third (bad_end_weight 1)",
 		std::format("{:.0f} -> {:.0f} -> {:.0f}", rank.score, once, twice));
@@ -9683,6 +9916,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_shared_ranking(checks, *data, config, catalogue);
 		check_venture_out(checks, *data, config, catalogue);
 		check_map_danger(checks, *data, config, catalogue);
+		check_helhound_trade(checks, *data, config, catalogue);
 		check_route_dangers(checks, *data, config, catalogue, maps);
 		check_escape_doors(checks, *data, config, maps);
 		check_travel_learning(checks, *data, config, catalogue);

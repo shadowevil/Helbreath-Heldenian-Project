@@ -357,9 +357,11 @@ bool out_casts(const npc_info& npc, const fighter& me, const std::function<const
 double map_out_hit_share(const travel_settings& settings, const game_data& data, std::string_view map, const travel_input& input)
 {
 	const death_weighting rules = death_weighting_for(settings, std::max(input.me.level, 1));
+	const bool under_refusal = input.me.level < settings.map_refused_below_level;
 	return population_danger_share(data, data.map_population(map), [&](const npc_info& npc)
 	{
 		if (out_hits(npc, input.me)) return true;
+		if (under_refusal && std::ranges::find(settings.map_refused_kinds, npc.name) != settings.map_refused_kinds.end()) return true;   // HH-0773
 		if (settings.map_caster_rule && out_casts(npc, input.me, input.monster, input.by_spell)) return true;
 		return settings.map_killer_min_danger > 0.0 && input.deaths
 			&& kind_danger(*input.deaths, npc.id, input.play_seconds, rules) >= settings.map_killer_min_danger;
@@ -571,6 +573,17 @@ std::optional<escape_door> escape_door_from(const world_data& world, const trave
 		}
 	}
 	return best;
+}
+
+std::vector<std::string> unknown_npc_kinds(const game_data& data, const std::vector<std::string>& kinds)
+{
+	std::vector<std::string> unknown;
+	for (const std::string& kind : kinds)
+	{
+		const bool known = std::ranges::any_of(data.npcs(), [&kind](const auto& entry) { return entry.second.name == kind; });
+		if (!known && std::ranges::find(unknown, kind) == unknown.end()) unknown.push_back(kind);
+	}
+	return unknown;
 }
 
 double map_danger_limit(const travel_settings& settings, double caution)

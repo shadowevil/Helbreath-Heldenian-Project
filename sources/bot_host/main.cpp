@@ -386,6 +386,10 @@ static int run(int argc, char** argv)
 	const auto data = game_data::load(resolve_config_path(config_dir, config->world.world_db),
 		resolve_config_path(config_dir, config->world.formulas_dir));
 	if (!data) return 1;
+	for (const std::string& kind : unknown_npc_kinds(*data, config->travel.map_refused_kinds))
+	{
+		hb::logger::warn("travel.map_refused_kinds: \"{}\" is no npc's unique name (npc_configs); it refuses nothing", kind);
+	}
 	map_cache maps(resolve_config_path(config_dir, config->world.mapdata_dir));
 	path_finder finder;
 	// The spot catalogue is built here, before any session, so no bot's first hunt waits for it (HH-0669)

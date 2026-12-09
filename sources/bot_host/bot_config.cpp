@@ -394,6 +394,7 @@ static void for_each_travel_key(settings_type& s, visitor&& visit)
 	visit("map_max_danger_share", s.map_max_danger_share, 0.0, 1.0);
 	visit("map_caster_rule", s.map_caster_rule, false, true);
 	visit("map_killer_min_danger", s.map_killer_min_danger, 0.0, 2.0);
+	visit("map_refused_below_level", s.map_refused_below_level, 0, 200);
 	visit("dummy_max_level", s.dummy_max_level, 1, 50);
 	visit("spot_tie_share", s.spot_tie_share, 0.0, 0.5);
 	visit("death_map_kind_share", s.death_map_kind_share, 0.0, 2.0);
@@ -1089,6 +1090,7 @@ static ordered_json to_json(const bot_config& config)
 	for_each_magic_key(config.magic, [&magic](const char* name, const auto& field, auto, auto) { magic[name] = field; });
 	ordered_json travel = ordered_json::object();
 	travel["avoid_maps"] = config.travel.avoid_maps;
+	travel["map_refused_kinds"] = config.travel.map_refused_kinds;
 	for_each_travel_key(config.travel, [&travel](const char* name, const auto& field, auto, auto) { travel[name] = field; });
 	ordered_json pack = ordered_json::object();
 	for_each_pack_key(config.pack, [&pack](const char* name, const auto& field, auto, auto) { pack[name] = field; });
@@ -1482,6 +1484,8 @@ static bot_config from_json(const ordered_json& root)
 	const ordered_json travel = section("travel");
 	read_key(travel, "avoid_maps", config.travel.avoid_maps);
 	for (std::string& map : config.travel.avoid_maps) map = lowercase_map_name(map);
+	read_key(travel, "map_refused_kinds", config.travel.map_refused_kinds);
+	for (std::string& kind : config.travel.map_refused_kinds) kind = lowercase_map_name(kind);   // npc unique names are lowercase
 	for_each_travel_key(config.travel, [&travel, &bad](const char* name, auto& field, auto low, auto high)
 	{
 		read_key(travel, name, field);

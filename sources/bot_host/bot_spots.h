@@ -213,7 +213,8 @@ bool out_hits(const npc_info& npc, const fighter& me);
 bool out_casts(const npc_info& npc, const fighter& me, const std::function<const monster_stats*(int)>& monster, const spell_fit_fn& by_spell);
 
 /// <summary>The map rule's share (HH-0783, HH-0773) of map's living monsters that out-level the bot: out_hits, out_casts when
-/// travel.map_caster_rule, and a kind its own deaths weigh travel.map_killer_min_danger against (kind_danger), wherever it died.</summary>
+/// travel.map_caster_rule, a kind its own deaths weigh travel.map_killer_min_danger against (kind_danger), wherever it died, and under
+/// travel.map_refused_below_level a kind in travel.map_refused_kinds.</summary>
 /// <tags>spots, danger, maps</tags>
 double map_out_hit_share(const travel_settings& settings, const game_data& data, std::string_view map, const travel_input& input);
 
@@ -323,6 +324,10 @@ struct escape_door_ask
 /// there is none, when ask.map's own doors from home are unknown, or when ask.map is not shallower_than.</summary>
 /// <tags>spots, escape, doors</tags>
 std::optional<escape_door> escape_door_from(const world_data& world, const travel_settings& travel, const map_grid* grid, const escape_door_ask& ask);
+
+/// <summary>The names in kinds (travel.map_refused_kinds) that match no npc's unique name: startup warns of each once (HH-0773).</summary>
+/// <tags>spots, danger, config</tags>
+std::vector<std::string> unknown_npc_kinds(const game_data& data, const std::vector<std::string>& kinds);
 
 /// <summary>The map out-hit limit (HH-0783): map_max_danger_share x (danger_caution_base - caution), caution clamped to 0..1.</summary>
 /// <tags>spots, danger</tags>

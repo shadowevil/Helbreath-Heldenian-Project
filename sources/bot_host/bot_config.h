@@ -539,6 +539,12 @@ struct travel_settings
 	                                       // counts as out-hitting it on every map and on the maps a way passes, not only where it died (0..2;
 	                                       // 0 off). A fresh death is 0.5, so it takes two recent deaths by a kind: one fluke death to an orc
 	                                       // does not close every map orcs live on; two at once fall under 0.6 after about 1.5 h of play
+	std::vector<std::string> map_refused_kinds{"helhound"};   // HH-0773: under map_refused_below_level these kinds (npc_configs unique_name)
+	                                       // count as out-hitting in the map rule, on a map and on the maps a way passes. Live 06:17-06:48: 9 of
+	                                       // 12 deaths were helhounds on 2ndmiddle (levels 27-45), 7 of them under 40; the kill rarely comes on
+	                                       // the spot but in the flight after (casters keep the recall lock up). A list, read on its own
+	int map_refused_below_level = 40;      // the level map_refused_kinds count under (0..200; 0 off). 40 closes only 2ndmiddle for levels 20-39
+	                                       // (--brain-check prints the trade); 50 also closes dglv2 for a level 44-47 warrior
 	int dummy_max_level = 10;              // d-197 "Low levels only": past this level a spot of training dummies (barracks dummy, attack_dummy) is not
 	                                       // hunted while any spot of real monsters is open (1..50, the barracks' upper level limit, d-184); default
 	                                       // spot_gate_min_level's, the level a bot is taken to hunt real monsters well from
