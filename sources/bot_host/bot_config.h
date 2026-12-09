@@ -1282,6 +1282,28 @@ struct exploit_settings
 	int speed_swing_floor_ms = 496;       // the cheapest swing the server's attack allowance is sized for (action_state.h) (100..2000)
 	int teleport_quiet_ms = 4500;         // teleport.no_auth starts only this long after the bot's last TeleportApproved, past the
 	                                      // server's 4000 ms approval window (teleport_approval_window_ms) (4000..60000)
+	// HH-0779: partner pairing (bot_exploit_pairing.h) and the safe-zone probes (bot_exploit_probes_zone.h)
+	int pair_lobby_ms = 3000;             // a finder offered this recently counts as waiting for a partner; a paired bot not offered this long
+	                                      // (logging out, stuck) ends its pair (500..60000)
+	int pair_meet_timeout_seconds = 120;  // a pair whose lead's probe has not started this long after both reached its map parts (10..1800)
+	int pair_trip_timeout_seconds = 600;  // a pair not both on its map this long after it formed (a bot travelling from another map) parts,
+	                                      // journalled "precondition not met" (60..3600)
+	int pair_trip_failures = 3;           // a probe is not planned on a map again this run after this many pairs that had to travel there (or
+	                                      // were taken off it) parted before the probe ran, each journalled "precondition not met" (1..50)
+	int pair_cooldown_seconds = 60;       // after a pair parts, its bots wait this long before they pair again (0..3600)
+	int pair_walk_tries = 3;              // walks to the meet tile one bot may start before the pair parts (1..10)
+	int pair_max_walk_tiles = 60;         // a pair forms only with each meet tile within this many steps of a bot already on its map (5..400)
+	int zone_swings = 3;                  // swings of one safe-zone run: a swing that passes every guard may still miss its roll (1..10)
+	int zone_swing_interval_ms = 1200;    // between two swings of a run: above the honest swing time (624 ms) (700..10000). At or above
+	                                      // reply_timeout_ms the silence clock ends the run after its first swing, which is then judged
+	int zone_repeats = 3;                 // runs that must each show a hit before a safe-zone probe is proven: a transient proof
+	                                      // (mechanism.md proof rule 4) (1..20)
+	int zone_max_refused = 5;             // refused runs of one safe-zone variant on one map before no more pairs are sent there (1..1000)
+	bool zone_enemy_town = false;         // the safe-zone probes also meet in a town, the lead entering the enemy town. Off: shared maps only.
+	                                      // The server never recalls an enemy from the town map, refuses its doors and recalls, and a relog
+	                                      // puts it back there (teleport_handler.cpp, init_data.cpp): the lead stays until it dies
+	std::vector<std::string> zone_maps = {"middleland", "2ndmiddle"};   // the shared maps the safe-zone probes may meet on (a list,
+	                                      // read on its own); others (toh1, abaddon, procella...) shut low-level bots out or hold them
 };
 
 /// <summary>The whole of bots.json.</summary>

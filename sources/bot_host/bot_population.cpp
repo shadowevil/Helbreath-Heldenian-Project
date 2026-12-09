@@ -3,6 +3,7 @@
 #include "bot_population.h"
 #include "bot_clock.h"
 #include "bot_errands.h"
+#include "bot_exploit_pairing.h"
 #include "bot_exploit_probes_balance.h"
 #include "bot_game_data.h"
 #include "bot_log_channels.h"
@@ -145,6 +146,7 @@ bot_population::bot_population(const session_context& context, const std::filesy
 		assign(m_finders.aresden, finder_role::aresden);
 		assign(m_finders.elvine, finder_role::elvine);
 		assign(m_finders.traveller, finder_role::traveller);
+		pairing().configure(exploit, make_pair_planners(exploit, m_context.world), &m_context.world.world, &m_context.config.travel);   // HH-0779
 		hb::logger::log<hb::log_channel::sessions>("Exploit finders (HH-0757): {}; {}; probes start only where the server allows them", finder_split(),
 			exploit.keep_online ? "held online outside the wave" : "online with the wave");
 	}
@@ -180,6 +182,7 @@ bot_population::bot_population(const session_context& context, const std::filesy
 bot_population::~bot_population()
 {
 	reports().set_locator({});
+	pairing().reset();   // its bodies hold the agents' sessions
 }
 
 std::optional<report_where> bot_population::locate(std::string_view account) const
@@ -407,6 +410,7 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 		// waits on an answer (an errand's sale already on the wire would land in the probe's window) or a stat request is out (HH-0777)
 		const bool walking = session.navigation().status() == task_status::running;
 		const bool awaiting = agent.task && agent.task->awaiting_reply();
+		pair_finder(agent, session, fighting, awaiting, now);
 		if (agent.probes->in_flight() || probe_may_start(fighting, walking, awaiting, agent.brain->stat_request_out()))
 		{
 			run_probes(agent, session, now);
@@ -415,6 +419,7 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 		{
 			agent.probes->settle(now);
 		}
+		pairing().after_probe(session.account(), agent.probes->in_flight(), now);
 		// A persistent proof is confirmed by a relog: the finder leaves the proper way, and is back first as it is held online
 		if (agent.probes->wants_relog() && !agent.leaving)
 		{
@@ -457,8 +462,10 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 		agent.logout_assigned = false;
 		note_decision(agent);
 		if (agent.probes && m_probe_board) agent.probes->interrupt(session.account(), *m_probe_board, "an escape took over the task", now);
+		pairing().release(session.account(), "an escape took over the task", true, now);
 	}
-	else if (auto pvp = agent.brain->pvp_step(context, *agent.task, agent.leaving, m_invites, now))
+	// A paired finder starts no fight (HH-0779: an enemy-side partner is lawful prey, and its hit would read as the probe's); it still answers
+	else if (auto pvp = agent.brain->pvp_step(context, *agent.task, agent.leaving || pairing().holds(session.account()), m_invites, now))
 	{
 		// A player's fight (HH-0672): answered or started (a fight it starts only at a safe point), or run from; the task in hand is dropped
 		// as for an escape (a leaving bot's logout is chosen again afterwards)
@@ -469,6 +476,7 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 		agent.logout_assigned = false;
 		note_decision(agent);
 		if (agent.probes && m_probe_board) agent.probes->interrupt(session.account(), *m_probe_board, "a player's fight took over the task", now);
+		pairing().release(session.account(), "a player's fight took over the task", true, now);
 	}
 	else if (agent.brain->hazard_step_aside(session, *agent.task, now))
 	{
@@ -480,6 +488,7 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 		agent.task = hunt_task::defend(context);
 		note_decision(agent);
 		if (agent.probes && m_probe_board) agent.probes->interrupt(session.account(), *m_probe_board, "a hostile zone took over the task", now);
+		pairing().release(session.account(), "a hostile zone took over the task", true, now);
 	}
 	else if (agent.leaving && !agent.logout_assigned)
 	{
@@ -498,6 +507,7 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 	// read-back window, HH-0761). The escape, pvp and hazard switches above still run, and a hit ends the probe (inconclusive); a probe lasts
 	// at most exploit.probe_max_ms
 	if (agent.probes && agent.probes->in_flight()) return;
+	if (pairing().holds(session.account())) return;   // HH-0779: a paired finder stands where its pair put it (bot_exploit_pairing.h)
 	const task_result result = agent.task->update(context, now);
 	if (result == task_result::running) return;
 	if (result == task_result::failed)
@@ -652,6 +662,15 @@ void bot_population::clear_session(bot_agent& agent) noexcept
 	catch (...)
 	{
 		// Only the online flag of /bots is lost; clearing the session below must go on
+	}
+	try
+	{
+		// HH-0779: its pair lets go and its body (which holds the session) goes before the session does
+		if (agent.session) pairing().forget(agent.session->account(), now_ms());
+	}
+	catch (...)
+	{
+		// Only the log line of the parting is lost
 	}
 	agent.session.reset();
 	agent.task.reset();
@@ -829,6 +848,7 @@ void bot_population::check_finder(bot_agent& agent, const bot_session& session)
 
 	const finder_role role = agent.finder;
 	if (agent.probes && m_probe_board) agent.probes->abandon(session.account(), *m_probe_board);
+	pairing().release(session.account(), "the bot lost its finder role", false, now_ms());
 	assign_finder(agent, finder_role::none);
 	agent.finder_rejected = true;
 	const int next = next_finder(m_finders.order, role, [this](int number)
@@ -860,6 +880,19 @@ void bot_population::run_probes(bot_agent& agent, bot_session& session, bot_time
 	session_probe_link link(session);
 	balance_scans().tick(now);   // the balance probes' ready reads the runner's clock (HH-0776)
 	agent.probes->update(link, *m_probe_board, now);
+}
+
+void bot_population::pair_finder(bot_agent& agent, bot_session& session, bool fighting, bool awaiting, bot_time now)
+{
+	probe_pairing& pairs = pairing();
+	if (!pairs.enabled()) return;
+	const std::string& account = session.account();
+	const bool available = session.server_allows_probes() && !agent.leaving && !fighting && !awaiting && !agent.probes->awaiting_relog()
+		&& (pairs.holds(account) || !agent.probes->in_flight());
+	pairs.offer(pairs.body_for(session, agent.finder, now), available, now);
+	agent.probes->set_exclusive(pairs.exclusive_for(account));
+	// The meet walk replaced whatever its task was walking to: a bot let go takes a fresh task
+	if (pairs.take_released(account)) drop_task(agent, now);
 }
 
 std::string bot_population::finder_split() const

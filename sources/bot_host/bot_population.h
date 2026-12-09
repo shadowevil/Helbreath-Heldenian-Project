@@ -195,6 +195,10 @@ private:
 	/// <summary>A finder's probe tick (HH-0757): nothing unless the session's gate is open; an error line once per run when the server did not
 	/// allow probes.</summary>
 	void run_probes(bot_agent& agent, bot_session& session, bot_time now);
+	/// <summary>A finder's pairing tick (HH-0779, bot_exploit_pairing.h): offers it to the pairing (available only where the server allows
+	/// probes and while it neither fights, leaves, waits for an answer or a relog, nor runs a probe of its own), narrows its runner to its
+	/// pair's probe, and drops its task once its pair has let it go.</summary>
+	void pair_finder(bot_agent& agent, bot_session& session, bool fighting, bool awaiting, bot_time now);
 	/// <summary>The finders by role, for the log.</summary>
 	std::string finder_split() const;
 	bool may_log_in(bot_time now);

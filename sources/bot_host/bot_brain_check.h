@@ -85,6 +85,10 @@ void check_exploit_config(check_list& checks, const std::filesystem::path& confi
 /// <summary>HH-0778's checks (end of bot_brain_check.cpp): the P1d speed and movement probes' budget arithmetic and kick bound, each
 /// probe's requests as sent and its verdict from hand-built server replies (transient proofs over several runs), and their bots.json keys.</summary>
 void check_probes_speed(check_list& checks, const std::filesystem::path& config_dir);
+/// <summary>HH-0779's checks (end of bot_brain_check.cpp): the partner pairing (forming, meeting, holding, every release), the safe-zone
+/// edges and planner, the server guard mirror, the swing's encoding and the probes' oracle (precondition not met, refused, a transient hit,
+/// the safety checks before a swing), a plan on the real aresden and elvine when the game data loaded, and the HH-0779 bots.json keys.</summary>
+void check_probes_zone(check_list& checks, const game_data* data, const bot_config& config, const std::filesystem::path& config_dir);
 
 /// <summary>Loads the game data and checks it, the personalities, the build spends and the character parser on hand-built messages;
 /// one line per check. 0 when every check passed, 1 otherwise.</summary>

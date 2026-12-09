@@ -896,6 +896,19 @@ static void for_each_exploit_key(settings_type& s, visitor&& visit)
 	visit("teleport_step_tiles", s.teleport_step_tiles, 2, 30);
 	visit("speed_swing_floor_ms", s.speed_swing_floor_ms, 100, 2000);
 	visit("teleport_quiet_ms", s.teleport_quiet_ms, 4000, 60000);
+	// HH-0779: partner pairing and the safe-zone probes
+	visit("pair_lobby_ms", s.pair_lobby_ms, 500, 60000);
+	visit("pair_meet_timeout_seconds", s.pair_meet_timeout_seconds, 10, 1800);
+	visit("pair_trip_timeout_seconds", s.pair_trip_timeout_seconds, 60, 3600);
+	visit("pair_trip_failures", s.pair_trip_failures, 1, 50);
+	visit("pair_cooldown_seconds", s.pair_cooldown_seconds, 0, 3600);
+	visit("pair_walk_tries", s.pair_walk_tries, 1, 10);
+	visit("pair_max_walk_tiles", s.pair_max_walk_tiles, 5, 400);
+	visit("zone_swings", s.zone_swings, 1, 10);
+	visit("zone_swing_interval_ms", s.zone_swing_interval_ms, 700, 10000);
+	visit("zone_repeats", s.zone_repeats, 1, 20);
+	visit("zone_max_refused", s.zone_max_refused, 1, 1000);
+	visit("zone_enemy_town", s.zone_enemy_town, false, true);
 }
 
 /// <summary>The shared-learning keys with their ranges (d-167, HH-0699), in one place for writing, reading and checking. dir, a path, is
@@ -1076,6 +1089,7 @@ static ordered_json to_json(const bot_config& config)
 	ordered_json exploit = ordered_json::object();
 	for_each_exploit_key(config.exploit, [&exploit](const char* name, const auto& field, auto, auto) { exploit[name] = field; });
 	exploit["disabled_probes"] = config.exploit.disabled_probes;
+	exploit["zone_maps"] = config.exploit.zone_maps;   // HH-0779
 
 	return {
 		{"server", {
@@ -1536,6 +1550,13 @@ static bot_config from_json(const ordered_json& root)
 	}
 	const ordered_json exploit = read_section("exploit", config.exploit, [](auto& s, auto&& visit) { for_each_exploit_key(s, visit); });
 	read_key(exploit, "disabled_probes", config.exploit.disabled_probes);
+	read_key(exploit, "zone_maps", config.exploit.zone_maps);   // HH-0779
+	if (config.exploit.probe_interval_seconds > config.exploit.pair_meet_timeout_seconds)
+	{
+		// HH-0779: a met pair waits for its lead's runner; past the meet timeout it parts before the probe could start
+		hb::logger::warn("bots.json: exploit.probe_interval_seconds {} is above pair_meet_timeout_seconds {}; a met pair may part before its "
+			"probe starts", config.exploit.probe_interval_seconds, config.exploit.pair_meet_timeout_seconds);
+	}
 	if (config.exploit.probe_max_ms < config.exploit.reply_timeout_ms)
 	{
 		bad += std::format("{}exploit.probe_max_ms is under reply_timeout_ms", bad.empty() ? "" : "; ");
