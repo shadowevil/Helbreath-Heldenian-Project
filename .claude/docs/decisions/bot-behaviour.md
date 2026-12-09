@@ -20,6 +20,7 @@
 - d-198 Exploit bots are 40 of the 400, across Aresden, Traveler and Elvine; every way to break the game (updates d-174's counts). Before building or sizing exploit bots.
 - d-199 Exploit bots: 16 Aresden, 16 Elvine, 8 Traveler, all 40 always online; frame probes on the bot server; enemy-kill farming is an exploit. Before building exploit probes.
 - d-200 The bot servers keep one shared bot key: no separate key for exploit bots. Before changing bot secrets or admission.
+- d-202 Bots keep high-level rares (great sword, war axe, flameberge and up, or of similar value); early rares are used while useful, not hoarded. Before changing how bots judge, bank or sell attributed gear.
 
 ## d-159 Bots behave like real players
 
@@ -147,3 +148,10 @@
 - Quote: "No new key - same key" (asked whether game/server or game/bot_server should get its own bot_secret.key before exploit probes run).
 - Decided: game/server and game/bot_server keep the same bot secret. Probes stay fenced by the server key bots.allow_probes (off by default, set only on the bot server) and by the bot host refusing to probe a server that did not allow it (HH-0757 phase 0).
 - Recorded in: HH-0757.
+
+## d-202 Bots keep high-level rares, not early ones
+
+- Date: 2026-12-08.
+- Quote: "We would want to prioritize rares in a way that makes sense. Special items in the beginning are nice to have. But not necessary to keep. We would want to aim for higher level rares, great swords, war axes, flameburges and up - those we would keep - and those of similar value" (on bots banking every attributed drop).
+- Decided: a bot uses an early attributed item while it beats its gear, then sells it; it does not bank it. Attributed gear from the great sword, war axe and flameberge tier up, and items of similar value, is kept (worn, or banked for later). The tier line is a tunable bots.json value (d-167).
+- Recorded in: HH-0770.
