@@ -29,7 +29,7 @@ namespace item_ids = hb::shared::item;
 
 constexpr int roam_tile_tries = 40;
 constexpr int roam_crowd_tries = 30;       // of them, the tries that pass over a tile with a crowd round it (HH-0740); the rest take any
-constexpr bot_time crowd_sample_ms = 2000;   // the players about the spot are counted this often
+constexpr bot_time arrival_check_ms = 2000;  // the arrival at the spot is checked this often
 constexpr int centre_search_tiles = 4;     // a walk to the spot's centre takes a standable tile this near it
 constexpr int walk_away_slack = 3;               // walking away outside the spot looks this much past the distance it wants
 constexpr std::size_t walk_away_tries = 5;      // ... and tries this many of the tiles it found
@@ -465,6 +465,9 @@ void hunt_task::begin(task_context& context, bot_time now)
 		else if (m_phase == phase::starting) m_phase = phase::roam;   // a step still out: the walk out starts next tick, the start runs once
 		return;
 	}
+	// What it expects there now, before it looks (HH-0792): the arrival's look compares the present with it
+	m_expected = context.brain.expect_spot(context.session, m_spot, now);
+	m_present_looked = false;
 	if (context.session.navigation().map_name() != m_spot.map)
 	{
 		m_route.start(m_spot.map, enemy_town_of(character.location));
@@ -565,8 +568,6 @@ bool hunt_task::begin_visit(task_context& context, bot_time now)
 	m_visit_breaks = 0;
 	m_arrived = false;
 	m_recentre = false;
-	m_crowd_sum = 0.0;
-	m_crowd_samples = 0;
 	m_exit_door.reset();
 	m_next_exit_door_ms = now;   // the exit plan is made at arrival (HH-0791)
 	context.brain.note_visit_open(m_spot);
@@ -588,7 +589,6 @@ void hunt_task::close_visit(task_context& context, bot_time now, visit_end end)
 	const std::uint64_t gold_now = character.gold();
 	note_visit_rates(context.session.account(), character.level, m_spot.map, seconds / 60.0, exp,   // the spot's map: a fled bot is elsewhere
 		gold_now > m_visit_gold ? static_cast<double>(gold_now - m_visit_gold) : 0.0);
-	if (m_crowd_samples > 0) context.brain.note_spot_crowd(m_spot, m_crowd_sum / m_crowd_samples);
 	// A death is a whole bad end. A flight or a ring closed (or nearly) round it counts only when it cost HP, and break-offs only in
 	// numbers (HH-0730: any flight counted, and 92% of visits ended badly); a ring still ends the "went well" run (HH-0697)
 	const int max_hp = character.max_hp;
@@ -761,22 +761,32 @@ bool hunt_task::recall_before_ending(task_context& context, bot_time now)
 	return true;
 }
 
-void hunt_task::sample_crowd(task_context& context, bot_time now)
+void hunt_task::note_arrival(task_context& context, bot_time now)
 {
-	if (m_defend || !m_visit_since_ms || !reached(now, m_next_crowd_sample_ms)) return;
-	const hunt_settings& rules = context.config.hunt;
-	m_next_crowd_sample_ms = now + crowd_sample_ms;
+	if (m_defend || !m_visit_since_ms || !reached(now, m_next_arrival_check_ms)) return;
+	m_next_arrival_check_ms = now + arrival_check_ms;
 	const navigator& nav = context.session.navigation();
 	if (nav.map_name() != m_spot.map) return;
-	if (tiles_from_spot(m_spot, nav.position()) <= std::max(rules.leash_tiles, 1)) m_arrived = true;
-	if (!m_arrived) return;   // on the way: the players met there are no crowd of the spot
-	int players = 0;
-	for (const tile_pos tile : nav.view().player_tiles())
-	{
-		if (tiles_from_spot(m_spot, tile) <= rules.crowd_radius_tiles) ++players;
-	}
-	m_crowd_sum += players;
-	++m_crowd_samples;
+	if (tiles_from_spot(m_spot, nav.position()) <= std::max(context.config.hunt.leash_tiles, 1)) m_arrived = true;
+	if (m_arrived && !m_present_looked) look_at_present(context, now);
+}
+
+void hunt_task::look_at_present(task_context& context, bot_time now)
+{
+	m_present_looked = true;
+	const explore_settings& rules = context.config.explore;
+	const travel_settings& travel = context.config.travel;
+	const place_present present = context.brain.present_at_spot(context.session, m_spot, now);
+	const std::vector<surprise_finding> findings = surprises_of(m_expected, present, rules);
+	const int free_players = free_crowd_players(travel, crowd_tolerance(context.brain.knowledge().traits().sociability));
+	const bool replan = !m_leaving && crowd_replans(m_expected, present, free_players, travel.crowd_penalty, rules);
+	think(thought_kind::spot, context.session.account(), describe_present(m_spot.key(), m_expected, present, findings, replan),
+		findings.empty() ? hb::logger::level::debug : hb::logger::level::log);
+	if (!replan) return;
+	// Booked as a visit of its seconds and exp; the spot cools off, and once back the next choice expects this crowd, so it is not
+	// re-planned again
+	m_leaving = true;
+	context.brain.note_crowd_leave(m_spot, now);
 }
 
 bool hunt_task::walk_to_centre(task_context& context)
@@ -957,7 +967,7 @@ void hunt_task::pause(task_context& context, bot_time now)
 void hunt_task::update_roam(task_context& context, bot_time now)
 {
 	navigator& nav = context.session.navigation();
-	sample_crowd(context, now);
+	note_arrival(context, now);
 	if (wrapping_up(now))
 	{
 		// Wrapping up, it still turns on what hits it when it can beat it (HH-0701: a leaving mage walked 59 s with a chaser behind it)
@@ -1044,7 +1054,7 @@ void hunt_task::notice_chaser(task_context& context, bot_time now)
 
 void hunt_task::update_pause(task_context& context, bot_time now)
 {
-	sample_crowd(context, now);
+	note_arrival(context, now);
 	const bool held = m_defend && ringed();   // a ringed defence stays open (HH-0697 review)
 	if (wrapping_up(now) && !held)
 	{

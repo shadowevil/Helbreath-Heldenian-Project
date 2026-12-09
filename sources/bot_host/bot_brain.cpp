@@ -439,6 +439,56 @@ void bot_brain::update_hazards(bot_session& session, bot_time now)
 	nav.set_hazards(m_hazards);
 	// Every monster feeds the threat memory (HH-0788), the hostile-unit rule above leaving the monsters out
 	update_threats(character, nav.cast_frames_ms(), nav.view(), map, now);
+	m_places.look(map, self, sights_of(session, now), m_config.explore, now);
+}
+
+std::vector<place_sight> bot_brain::sights_of(const bot_session& session, bot_time now)
+{
+	const bot_character& character = session.character();
+	const navigator& nav = session.navigation();
+	const world_view& view = nav.view();
+	std::vector<place_sight> sights;
+	for (const seen_entity* npc : view.npcs())
+	{
+		const npc_info* info = npc->config_id >= 0 ? m_data.npc(npc->config_id) : nullptr;
+		if (!info || info->exp_max <= 0 || info->hp_max <= 0) continue;   // a monster, as the threat memory counts one
+		sights.push_back({npc->tile, false, judge_kind(character, nav.cast_frames_ms(), npc->config_id, now).lethal, false});
+	}
+	// Hostile: the 2.20 rules would let them hit it here (pvp_verdict_of, as player_attacker reads a caster), so a traveller is hostile
+	// to no one outside a fight zone unless they are criminals
+	const map_info* map = m_data.world().find_map(nav.map_name());
+	const pvp_fighter self = self_fighter(session);
+	for (const seen_entity* player : view.players())
+	{
+		const bool hostile = pvp_verdict_of(fighter_of(*player), self, map, in_own_party(session, *player)) != pvp_verdict::refused;
+		sights.push_back({player->tile, true, false, hostile});
+	}
+	return sights;
+}
+
+place_expectation bot_brain::expect_spot(const bot_session& session, const hunting_spot& spot, bot_time now)
+{
+	const bot_character& character = session.character();
+	const bot_time cast_frames_ms = session.navigation().cast_frames_ms();
+	const place_counts prior = spot_prior(spot, [&](int config_id) { return judge_kind(character, cast_frames_ms, config_id, now).lethal; });
+	return m_places.expect(spot.map, spot_area(spot, m_config.hunt.crowd_radius_tiles), prior, m_config.explore, now);
+}
+
+place_present bot_brain::present_at_spot(const bot_session& session, const hunting_spot& spot, bot_time now)
+{
+	const navigator& nav = session.navigation();
+	if (nav.map_name() != spot.map) return {};
+	return present_in(spot_area(spot, m_config.hunt.crowd_radius_tiles), nav.position(), sights_of(session, now));
+}
+
+void bot_brain::note_crowd_leave(const hunting_spot& spot, bot_time now)
+{
+	m_crowd_cool_offs.note_for(spot.key(), now, static_cast<bot_time>(m_config.explore.crowd_cool_off_seconds) * 1000);
+}
+
+double bot_brain::expected_players(const hunting_spot& spot, bot_time now) const
+{
+	return m_places.expect(spot.map, spot_area(spot, m_config.hunt.crowd_radius_tiles), {}, m_config.explore, now).counts.players;
 }
 
 void bot_brain::update_threats(const bot_character& character, bot_time cast_frames_ms, const world_view& view, std::string_view map, bot_time now)
@@ -1354,11 +1404,6 @@ void bot_brain::note_spot_visit(const hunting_spot& spot, double seconds, double
 	m_knowledge.save(m_knowledge_dir);
 }
 
-void bot_brain::note_spot_crowd(const hunting_spot& spot, double players)
-{
-	m_crowds[spot.key()] = crowd_record{players, unix_seconds()};
-}
-
 void bot_brain::note_box_in(std::string_view map, tile_pos tile)
 {
 	// Ringed in a defence by the spot it just left (HH-0697: three errand defences at elvbrk22 after a visit closed well): that spot pays
@@ -1427,9 +1472,9 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 	input.deaths = &m_knowledge.deaths();
 	input.play_seconds = m_knowledge.play_seconds();
 	input.last_spot = m_last_good_spot;
-	input.crowds = &m_crowds;
-	input.now_unix = unix_seconds();
-	input.crowd_tolerance = 0.7 + 0.6 * std::clamp(traits.sociability, 0.0, 1.0);
+	input.crowd_players = [this, now = now_ms()](const hunting_spot& spot) { return expected_players(spot, now); };
+	input.crowd_tolerance = crowd_tolerance(traits.sociability);
+	input.spot_cooling = [this, now = now_ms()](const hunting_spot& spot) { return m_crowd_cool_offs.cooling(spot.key(), now); };
 	input.map_cooling = [this, now = now_ms()](std::string_view map) { return m_exit_cool_offs.cooling(map, now); };
 	input.monster = [this](int config_id) { return m_knowledge.monster(config_id); };
 

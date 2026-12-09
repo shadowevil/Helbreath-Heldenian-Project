@@ -6,6 +6,7 @@
 #include "bot_clock.h"
 #include "bot_config.h"
 #include "bot_errands.h"
+#include "bot_explore.h"
 #include "bot_intelligence.h"
 #include "bot_knowledge.h"
 #include "bot_magic.h"
@@ -163,7 +164,7 @@ public:
 	/// <summary>Every tick in the game while alive (HH-0695), at most every hazard_refresh_ms: the danger zones of the hostile units in view
 	/// (hostile_unit, hazard_reach, closing_in), each read once while it stays in view (judged_radius: a slip reads it short), given to the
 	/// navigator (navigator::set_hazards). A unit newly seen is logged on debug. Every monster in view feeds the threat memory (HH-0788),
-	/// through update_threats.</summary>
+	/// through update_threats, and the view is a look for the place beliefs (HH-0792).</summary>
 	void update_hazards(bot_session& session, bot_time now);
 	/// <summary>Whether the bot, rested, would not fight the kind config_id (refuses_as_judged with its HP full): the kinds whose spawn
 	/// areas the route dangers round (HH-0773). Cached per kind, judged afresh every travel.route_shun_refresh_ms; nothing is refused
@@ -176,6 +177,17 @@ public:
 	/// <summary>The threat memory (HH-0788): the brain's, so it outlives the hunt, the escape and the map.</summary>
 	const threat_memory& threats() const { return m_threats; }
 	threat_memory& threats() { return m_threats; }
+	/// <summary>The place beliefs (HH-0792): what it believes is about each place now, from its looks; the brain's, so they outlive hunts.</summary>
+	const place_beliefs& places() const { return m_places; }
+	/// <summary>What it expects about spot now (HH-0792): its beliefs over the spot and hunt.crowd_radius_tiles round it, over the spot's
+	/// prior (spot_prior, its lethal kinds judged by judge_kind).</summary>
+	place_expectation expect_spot(const bot_session& session, const hunting_spot& spot, bot_time now);
+	/// <summary>What its view shows now of spot and hunt.crowd_radius_tiles round it (present_in).</summary>
+	place_present present_at_spot(const bot_session& session, const hunting_spot& spot, bot_time now);
+	/// <summary>The players it expects about spot (hunt.crowd_radius_tiles of it) now, from its looks alone: the spot's crowd (HH-0740).</summary>
+	double expected_players(const hunting_spot& spot, bot_time now) const;
+	/// <summary>A hunt left spot for the crowd it found (HH-0792): it is not chosen again for explore.crowd_cool_off_seconds.</summary>
+	void note_crowd_leave(const hunting_spot& spot, bot_time now);
 	/// <summary>Whether a task other than a hunt, a defence, an escape, a fight, a logout or a citizenship request should be dropped for a
 	/// defence that walks out of a hostile unit's zone (HH-0695): a zone presses it (pressing_hazard), at most once every
 	/// hazard.step_aside_cooldown_ms. Logged when it says yes.</summary>
@@ -271,9 +283,6 @@ public:
 	/// learn_visit) and the file saved. went_well: it found prey and lived (the next choice favours the spot, last_spot_bonus); bad_end:
 	/// it died (1) or fled at a cost (travel.bad_end_flight_share) there (bad_end_amount, bad_end_weight).</summary>
 	void note_spot_visit(const hunting_spot& spot, double seconds, double exp, int kills, int deaths, int potions, bool went_well, double bad_end);
-	/// <summary>The players it saw about the spot over a visit, averaged (HH-0740): the next spot choice divides the spot's score by
-	/// crowd_factor while the memory lasts. Kept for the run only, not in the brain file.</summary>
-	void note_spot_crowd(const hunting_spot& spot, double players);
 	/// <summary>A ring closed (or nearly) round it at tile with no visit open (a defence, HH-0697): on the map of the last closed visit
 	/// that counted no bad end, within travel.bad_end_seconds of its close and travel.spot_reach_tiles of the spot (tiles_from_spot), that
 	/// spot counts one now (charge_bad_end) and loses the last-spot bonus; else nothing.</summary>
@@ -478,7 +487,6 @@ private:
 	spot_view m_spot;
 	double m_hunt_danger = 0.0;                   // HH-0711: of m_spot, read when it was chosen
 	std::string m_last_good_spot;                 // the spot it last hunted well (hysteresis, travel.last_spot_bonus)
-	std::map<std::string, crowd_record, std::less<>> m_crowds;   // the crowd it saw at each spot it hunted (note_spot_crowd)
 	bot_time m_william_after_ms = 0;
 	/// <summary>The last visit that closed without a death, for a death on the way out (record_death, travel.bad_end_seconds).</summary>
 	struct closed_visit
@@ -525,7 +533,12 @@ private:
 	/// <summary>The verdict on the kind config_id for character (cast_frames_ms its cast frames), from the cache or judged now; all false
 	/// and not cached before the character is known.</summary>
 	kind_verdict judge_kind(const bot_character& character, bot_time cast_frames_ms, int config_id, bot_time now);
+	/// <summary>What view shows, for the place beliefs (HH-0792): each monster (exp and HP), lethal as judge_kind says, and each player,
+	/// hostile when of the other side or a criminal.</summary>
+	std::vector<place_sight> sights_of(const bot_session& session, bot_time now);
 	threat_memory m_threats;                      // HH-0788: kept across logins, escapes and maps
+	place_beliefs m_places;                       // HH-0792: kept across logins, hunts and maps
+	exit_cool_offs m_crowd_cool_offs;             // HH-0792: spots (by key) left for a crowd, not chosen again for a while
 	exit_cool_offs m_exit_cool_offs;              // HH-0791: maps left for a lethal mark closing, not chosen again for a while
 	std::map<int, kind_verdict> m_lethal_verdicts;   // judge_kind's cache, by kind
 	bot_time m_lethal_judged_ms = 0;              // when the cache was last cleared

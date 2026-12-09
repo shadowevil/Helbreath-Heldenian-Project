@@ -8593,20 +8593,19 @@ static void check_churn(check_list& checks)
 	checks.expect(players_near(crowd, {51, 51}, hunt.crowd_radius_tiles) == 4 && players_near(crowd, {51, 51}, hunt.crowd_radius_tiles) >= hunt.crowd_players
 		&& players_near(crowd, {80, 80}, hunt.crowd_radius_tiles) == 0 && players_near({}, {51, 51}, 6) == 0,
 		"churn: four players within crowd_radius_tiles of a tile reach crowd_players (4); a far tile and an empty view count none");
-	// The crowd's share of a spot's score: none within the free count, the whole penalty at twice it, fading with age, never past 1 / (1 + penalty)
-	const int memory = travel.crowd_memory_minutes * 60;
-	const double calm = crowd_factor(travel.crowd_spot_players, 0.0, travel.crowd_spot_players, travel.crowd_penalty, memory);
-	const double full = crowd_factor(travel.crowd_spot_players * 2, 0.0, travel.crowd_spot_players, travel.crowd_penalty, memory);
-	const double beyond = crowd_factor(travel.crowd_spot_players * 9, 0.0, travel.crowd_spot_players, travel.crowd_penalty, memory);
-	const double half_aged = crowd_factor(travel.crowd_spot_players * 2, memory / 2.0, travel.crowd_spot_players, travel.crowd_penalty, memory);
-	const double forgotten = crowd_factor(travel.crowd_spot_players * 2, memory + 1.0, travel.crowd_spot_players, travel.crowd_penalty, memory);
-	checks.expect(calm == 1.0 && std::abs(full - 1.0 / (1.0 + travel.crowd_penalty)) < 1e-9 && beyond == full && half_aged > full && half_aged < 1.0
-		&& forgotten == 1.0 && crowd_factor(40.0, 0.0, 6, 0.0, memory) == 1.0,
-		"churn: a crowd of up to crowd_spot_players costs a spot nothing, twice that the whole crowd_penalty and no more however many, the penalty "
-		"fades over crowd_memory_minutes, and a penalty of 0 is off");
+	// The crowd's share of a spot's score: none within the free count, the whole penalty at twice it, between them in proportion, never past
+	// 1 / (1 + penalty). Its fade is the players' belief weight (HH-0792, check_place_beliefs)
+	const double calm = crowd_factor(travel.crowd_spot_players, travel.crowd_spot_players, travel.crowd_penalty);
+	const double full = crowd_factor(travel.crowd_spot_players * 2, travel.crowd_spot_players, travel.crowd_penalty);
+	const double beyond = crowd_factor(travel.crowd_spot_players * 9, travel.crowd_spot_players, travel.crowd_penalty);
+	const double between = crowd_factor(travel.crowd_spot_players * 1.5, travel.crowd_spot_players, travel.crowd_penalty);
+	checks.expect(calm == 1.0 && std::abs(full - 1.0 / (1.0 + travel.crowd_penalty)) < 1e-9 && beyond == full && between > full && between < 1.0
+		&& crowd_factor(40.0, 6, 0.0) == 1.0,
+		"churn: a crowd of up to crowd_spot_players costs a spot nothing, twice that the whole crowd_penalty and no more however many, between "
+		"them a share of it, and a penalty of 0 is off");
 	// Against the last-spot hysteresis: a full crowd at the spot it hunted well drops it under an equal spot; a mild one (a fifth over the free
 	// count) does not; and the penalty is bounded, so a crowded spot is dearer and never shut
-	const double mild = crowd_factor(travel.crowd_spot_players * 1.2, 0.0, travel.crowd_spot_players, travel.crowd_penalty, memory);
+	const double mild = crowd_factor(travel.crowd_spot_players * 1.2, travel.crowd_spot_players, travel.crowd_penalty);
 	checks.expect(full * travel.last_spot_bonus < 1.0 && mild * travel.last_spot_bonus > 1.0 && full > 0.5,
 		"churn: with last_spot_bonus a full crowd drops the last spot under an equal spot, a mild crowd does not, and no crowd costs more than half");
 }
@@ -9412,7 +9411,7 @@ static void check_hunt_config(check_list& checks, const std::filesystem::path& c
 		"read; a walk under 6 tiles, 0 hits, a 1 s window, a slip of 0 hits or a 4 s grace fail the load");
 	// HH-0740: the leash, contest and crowd keys
 	const auto churn_tuned = load("{\"hunt\": {\"leash_tiles\": 20, \"leash_recentre_losses\": 3, \"contest_tiles\": 0, \"crowd_players\": 6, "
-		"\"crowd_radius_tiles\": 8}, \"travel\": {\"crowd_spot_players\": 10, \"crowd_penalty\": 1.0, \"crowd_memory_minutes\": 30}}");
+		"\"crowd_radius_tiles\": 8}, \"travel\": {\"crowd_spot_players\": 10, \"crowd_penalty\": 1.0}}");
 	const auto bad_leash = load("{\"hunt\": {\"leash_tiles\": 201}}");
 	const auto bad_losses = load("{\"hunt\": {\"leash_recentre_losses\": 0}}");
 	const auto bad_contest = load("{\"hunt\": {\"contest_tiles\": 13}}");
@@ -9423,16 +9422,30 @@ static void check_hunt_config(check_list& checks, const std::filesystem::path& c
 	checks.expect(missing && missing->hunt.contest_active_ms == 10000 && active_tuned && active_tuned->hunt.contest_active_ms == 4000
 		&& !bad_active_high && !bad_active_low, "hunt config (HH-0767): a missing contest_active_ms loads 10000, a tuned one is read, 300001 or -1 fail the load");
 	const auto bad_penalty = load("{\"travel\": {\"crowd_penalty\": 3.5}}");
-	const auto bad_memory = load("{\"travel\": {\"crowd_memory_minutes\": 0}}");
 	const bool churn_defaults = missing && missing->hunt.leash_tiles == 12 && missing->hunt.leash_recentre_losses == 2 && missing->hunt.contest_tiles == 6
 		&& missing->hunt.crowd_players == 4 && missing->hunt.crowd_radius_tiles == 6 && missing->travel.crowd_spot_players == 6
-		&& missing->travel.crowd_penalty == 0.6 && missing->travel.crowd_memory_minutes == 20;
+		&& missing->travel.crowd_penalty == 0.6;
 	checks.expect(churn_defaults && churn_tuned && churn_tuned->hunt.leash_tiles == 20 && churn_tuned->hunt.leash_recentre_losses == 3
 		&& churn_tuned->hunt.contest_tiles == 0 && churn_tuned->hunt.crowd_players == 6 && churn_tuned->hunt.crowd_radius_tiles == 8
-		&& churn_tuned->travel.crowd_spot_players == 10 && churn_tuned->travel.crowd_penalty == 1.0 && churn_tuned->travel.crowd_memory_minutes == 30
-		&& !bad_leash && !bad_losses && !bad_contest && !bad_crowd_players && !bad_penalty && !bad_memory, "hunt config (HH-0740): missing leash, "
-		"contest and crowd keys load 12 tiles, 2 losses, 6 tiles, 4 players in 6 tiles, 6 players, a 0.6 penalty for 20 min; tuned ones are read; "
-		"a leash of 201, 0 losses, a contest of 13, 0 crowd players, a penalty of 3.5 or a memory of 0 fail the load");
+		&& churn_tuned->travel.crowd_spot_players == 10 && churn_tuned->travel.crowd_penalty == 1.0
+		&& !bad_leash && !bad_losses && !bad_contest && !bad_crowd_players && !bad_penalty, "hunt config (HH-0740): missing leash, "
+		"contest and crowd keys load 12 tiles, 2 losses, 6 tiles, 4 players in 6 tiles, 6 players, a 0.6 penalty; tuned ones are read; "
+		"a leash of 201, 0 losses, a contest of 13, 0 crowd players or a penalty of 3.5 fail the load");
+	// HH-0792: the explore keys (d-167); the crowd's fade is now explore.player_half_life_seconds
+	const auto explore_tuned = load("{\"explore\": {\"cell_tiles\": 10, \"monster_half_life_seconds\": 120, \"player_half_life_seconds\": 900, "
+		"\"max_beliefs\": 64, \"crowd_cool_off_seconds\": 60, \"surprise_threshold\": 1.0, \"surprise_min_count\": 3, \"replan_value_share\": 0.3}}");
+	const auto bad_cell = load("{\"explore\": {\"cell_tiles\": 21}}");
+	const auto bad_half_life = load("{\"explore\": {\"player_half_life_seconds\": 9}}");
+	const auto bad_share = load("{\"explore\": {\"replan_value_share\": 1.5}}");
+	const auto bad_cool = load("{\"explore\": {\"crowd_cool_off_seconds\": 3601}}");
+	checks.expect(missing && missing->explore.cell_tiles == 5 && missing->explore.player_half_life_seconds == 600
+		&& missing->explore.monster_half_life_seconds == 300 && missing->explore.max_beliefs == 1024 && missing->explore.crowd_cool_off_seconds == 300
+		&& explore_tuned && explore_tuned->explore.cell_tiles == 10
+		&& explore_tuned->explore.monster_half_life_seconds == 120 && explore_tuned->explore.player_half_life_seconds == 900
+		&& explore_tuned->explore.max_beliefs == 64 && explore_tuned->explore.crowd_cool_off_seconds == 60 && explore_tuned->explore.surprise_threshold == 1.0
+		&& explore_tuned->explore.surprise_min_count == 3 && explore_tuned->explore.replan_value_share == 0.3 && !bad_cell && !bad_half_life && !bad_share
+		&& !bad_cool, "explore config (HH-0792): missing keys load cells of 5, half-lives of 300 s (monsters) and 600 s (players), 1024 beliefs "
+		"and a 300 s crowd cool-off; tuned ones are read; cells of 21, a half-life of 9 s, a re-plan share of 1.5 or a cool-off of 3601 s fail the load");
 	// HH-0729: the prey gate and death keys
 	const auto gate_tuned = load("{\"travel\": {\"spot_max_hit_share\": 0.4, \"spot_max_kill_risk\": 0.2, \"spot_gate_min_level\": 20, "
 		"\"spot_strong_kind_share\": 0.2, \"death_map_kind_share\": 1.0, \"death_map_share\": 0.2, \"death_level_band\": 5, \"death_old_level_share\": 0.5}}");
@@ -10519,6 +10532,193 @@ static void check_exit_cool_off(check_list& checks, const game_data& data, const
 	checks.expect(ok, "exit cool-off (HH-0791): 5 s after a contact-coming leave no spot on the map it left ranks (\"left for a lethal monster "
 		"lately\"), so the bot does not walk straight back; after exit_cool_off_seconds the same spot is eligible again; other maps never cool",
 		map);
+	// HH-0792: a spot left for a crowd is not ranked while it cools; the rest of its map still is
+	const std::string left_key = catalogue.spots()[eligible->index].key();
+	input.map_cooling = {};
+	input.spot_cooling = [&left_key](const hunting_spot& spot) { return spot.key() == left_key; };
+	const std::vector<spot_rank> crowd_left = rank_spots(config.travel, data, catalogue.spots(), input);
+	const bool others_rank = std::ranges::any_of(crowd_left, [&](const spot_rank& rank) { return rank.eligible; });
+	checks.expect(crowd_left[eligible->index].why_not == "left for a crowd lately" && !crowd_left[eligible->index].eligible && others_rank,
+		"crowd cool-off (HH-0792): the spot just left for a crowd is not chosen again at once (\"left for a crowd lately\"); other spots still rank",
+		left_key);
+}
+
+/// <summary>HH-0792 (IQ 6, d-205), all with the default explore keys: the place beliefs (age and fading weight over the prior, an empty look
+/// as evidence, partial looks, a walk away, forgetting and the cap), the spot crowd read from them, and the arrival's surprise and its one
+/// re-plan.</summary>
+static void check_place_beliefs(check_list& checks, const travel_settings& travel)
+{
+	const explore_settings rules;
+	const bot_time half_life_ms = static_cast<bot_time>(rules.monster_half_life_seconds) * 1000;
+	const bot_time player_half_ms = static_cast<bot_time>(rules.player_half_life_seconds) * 1000;
+	checks.expect(std::abs(belief_weight(1.0, 0, half_life_ms, rules.monster_half_life_seconds) - 0.5) < 1e-9
+		&& std::abs(belief_weight(1.0, 0, 2 * half_life_ms, rules.monster_half_life_seconds) - 0.25) < 1e-9
+		&& belief_weight(0.5, 1000, 1000, rules.monster_half_life_seconds) == 0.5 && belief_weight(0.0, 0, 0, 300) == 0.0,
+		"place beliefs: a look's weight is its coverage, halved every half-life");
+
+	// A look over a whole cell (tiles 100..104 lie inside the view from 102,102)
+	const int cells = rules.cell_tiles;
+	const tile_rect cell{100, 100, cells, cells};
+	const std::vector<place_sight> busy{{{100, 100}, false, false, false}, {{101, 103}, false, true, false}, {{104, 104}, false, false, false},
+		{{102, 101}, true, false, true}, {{103, 103}, true, false, false}, {{110, 110}, false, false, false}};
+	place_beliefs seen;
+	seen.look("farm", {102, 102}, busy, rules, 1000);
+	const place_belief* belief = seen.find("farm", 100 / cells, 100 / cells);
+	const place_expectation now_seen = seen.expect("farm", cell, {}, rules, 1000);
+	checks.expect(cells == 5 && belief && belief->coverage == 1.0 && std::abs(now_seen.counts.monsters - 3.0) < 1e-9 && std::abs(now_seen.counts.lethal - 1.0) < 1e-9
+		&& std::abs(now_seen.counts.players - 2.0) < 1e-9 && std::abs(now_seen.counts.hostile - 1.0) < 1e-9 && now_seen.monster_confidence == 1.0
+		&& now_seen.looked && now_seen.age_seconds == 0.0, "place beliefs: a look counts each cell's monsters (lethal ones), players (hostile ones) "
+		"by the part it shows; a sight in another cell is not this one's",
+		std::format("monsters {:.2f} lethal {:.2f} players {:.2f} hostile {:.2f}", now_seen.counts.monsters, now_seen.counts.lethal, now_seen.counts.players,
+			now_seen.counts.hostile));
+
+	// An empty look is evidence; with time the expectation fades back to the prior (d-205: the rough knowledge stays)
+	place_beliefs empty;
+	empty.look("farm", {102, 102}, {}, rules, 1000);
+	const place_counts prior{10.0, 0.0, 0.0, 0.0};
+	const double fresh = empty.expect("farm", cell, prior, rules, 1000).counts.monsters;
+	const double half = empty.expect("farm", cell, prior, rules, 1000 + half_life_ms).counts.monsters;
+	const double faded = empty.expect("farm", cell, prior, rules, 1000 + 10 * half_life_ms).counts.monsters;
+	const double unseen = place_beliefs{}.expect("farm", cell, prior, rules, 1000).counts.monsters;
+	checks.expect(fresh < 1e-9 && std::abs(half - 5.0) < 1e-6 && faded > 9.9 && unseen == 10.0 && !place_beliefs{}.expect("farm", cell, prior, rules, 1000).looked,
+		"place beliefs: an empty look over a spot whose prior is 10 monsters expects none, 5 a half-life later, the prior again after ten; "
+		"with no look the prior alone", std::format("fresh {:.2f} half {:.2f} faded {:.2f} unseen {:.2f}", fresh, half, faded, unseen));
+
+	// A partial look counts by its coverage, and looking again at the same part does not grow it: the view from 100,100 shows a fifth of
+	// the cells on its left edge (85..89 holds 89 alone)
+	place_beliefs partial;
+	const tile_pos edge{100, 100};
+	const tile_rect view = view_rect(edge);
+	const int edge_x = view.x / cells;
+	const tile_rect edge_cell{edge_x * cells, 100, cells, cells};
+	const double share = static_cast<double>(overlap_tiles(view, edge_cell)) / edge_cell.tiles();
+	partial.look("farm", edge, {}, rules, 1000);
+	partial.look("farm", edge, {}, rules, 1200);
+	const place_belief* part = partial.find("farm", edge_x, 100 / cells);
+	const double part_expect = partial.expect("farm", edge_cell, prior, rules, 1200).counts.monsters;
+	checks.expect(part && share > 0.0 && share < 1.0 && std::abs(part->coverage - share) < 1e-9 && std::abs(part_expect - 10.0 * (1.0 - share)) < 1e-6,
+		"place beliefs: a look showing part of a cell weighs that share, the prior holds the rest, and a second look at the same part adds no weight",
+		std::format("share {:.3f} coverage {:.3f} expect {:.2f}", share, part ? part->coverage : -1.0, part_expect));
+
+	// A walk away: two players seen in a whole cell stay believed as the cell shrinks to a thin strip at the view's edge (the strip, which
+	// shows neither, tells less than the whole look did and is passed over)
+	place_beliefs walk;
+	const std::vector<place_sight> pair{{{100, 101}, true, false, false}, {{101, 102}, true, false, false}};
+	bot_time walk_ms = 1000;
+	for (int x = 102; x <= 102 + view_rect({0, 0}).width; ++x, walk_ms += 200) walk.look("farm", {x, 102}, pair, rules, walk_ms);
+	const double walked = walk.expect("farm", cell, {}, rules, walk_ms).counts.players;
+	checks.expect(walked > 1.95, "place beliefs: walking away step by step from two players seen does not drain them (each thin strip of the "
+		"cell is passed over)", std::format("{:.3f} players after the walk", walked));
+
+	// Forgetting: past max_beliefs a belief faded to nothing goes first, then the least confident; the newest stay
+	place_beliefs capped;
+	explore_settings cap_rules = rules;
+	cap_rules.max_beliefs = 64;
+	capped.look("farm", {102, 102}, {}, cap_rules, 0);
+	const bot_time late = 20 * player_half_ms;
+	for (int i = 0; i < 40; ++i) capped.look(std::format("map{}", i), {102, 102}, {}, cap_rules, late + i);
+	checks.expect(!capped.find("farm", 20, 20) && capped.size() <= 64 && capped.find("map39", 20, 20),
+		"place beliefs: past max_beliefs a belief faded to nothing is forgotten, then the least confident go; the newest look stays",
+		std::format("kept {}", capped.size()));
+
+	// The spot crowd (HH-0740), default keys: 12 players about a 10 x 10 spot, seen from its middle, are its full crowd penalty; three
+	// player half-lives later the 1.5 expected cost nothing (crowd_memory_minutes is gone)
+	hunting_spot farm_spot;
+	farm_spot.map = "farm";
+	farm_spot.x = farm_spot.y = 100;
+	farm_spot.width = farm_spot.height = 10;
+	const tile_rect area = spot_area(farm_spot, hunt_settings{}.crowd_radius_tiles);
+	const tile_pos middle{105, 105};
+	std::vector<place_sight> crowd;
+	for (int i = 0; i < 12; ++i) crowd.push_back({{100 + i % 6, 100 + i / 6}, true, false, false});
+	const int free_players = free_crowd_players(travel, 1.0);
+	place_beliefs crowded;
+	const place_expectation before = crowded.expect("farm", area, {}, rules, 0);
+	crowded.look("farm", middle, crowd, rules, 0);
+	const place_expectation after = crowded.expect("farm", area, {}, rules, 0);
+	const double crowd_now = crowd_factor(after.counts.players, free_players, travel.crowd_penalty);
+	const double crowd_later = crowd_factor(crowded.expect("farm", area, {}, rules, 3 * player_half_ms).counts.players, free_players, travel.crowd_penalty);
+	checks.expect(free_players == travel.crowd_spot_players && std::abs(after.counts.players - 12.0) < 1e-9
+		&& std::abs(crowd_now - 1.0 / (1.0 + travel.crowd_penalty)) < 1e-9 && crowd_later == 1.0 && crowd_tolerance(0.0) < crowd_tolerance(1.0),
+		"place beliefs: 12 players seen about a spot are expected in full and cost its full crowd penalty; three player half-lives later the "
+		"1.5 expected cost nothing", std::format("expected {:.2f}, factor now {:.3f}, later {:.3f}", after.counts.players, crowd_now, crowd_later));
+
+	// No dithering, through look and expect: the hunt that chose with no look re-plans on the 12; the next, expecting them, does not
+	const place_present farmed_now = present_in(area, middle, crowd);
+	exit_cool_offs left;
+	left.note_for(farm_spot.key(), 0, static_cast<bot_time>(rules.crowd_cool_off_seconds) * 1000);
+	const bot_time cool_ms = static_cast<bot_time>(rules.crowd_cool_off_seconds) * 1000;
+	checks.expect(crowd_replans(before, farmed_now, free_players, travel.crowd_penalty, rules)
+		&& !crowd_replans(after, farmed_now, free_players, travel.crowd_penalty, rules) && left.cooling(farm_spot.key(), cool_ms - 1)
+		&& !left.cooling(farm_spot.key(), cool_ms), "surprise: a spot chosen with no look re-plans on finding 12 players; it cools off for "
+		"crowd_cool_off_seconds; and the next hunt there, expecting the 12 from that look, does not re-plan again",
+		std::format("coverage {:.2f}, expected before {:.2f}, after {:.2f}", farmed_now.coverage, before.counts.players, after.counts.players));
+
+	// The prior of a spot: a random cell's shares of its max_mobs, a spawn area's counts; lethal kinds as judged
+	hunting_spot random;
+	random.map = "farm";
+	random.random_cell = true;
+	random.max_mobs = 10;
+	random.mix = {{1, 0.5, false}, {2, 0.5, false}};
+	hunting_spot spawn;
+	spawn.map = "farm";
+	spawn.x = 10;
+	spawn.y = 10;
+	spawn.width = spawn.height = 5;
+	spawn.mix = {{3, 4.0, false}};
+	const place_counts random_prior = spot_prior(random, [](int id) { return id == 2; });
+	const place_counts spawn_prior = spot_prior(spawn, {});
+	const tile_rect spawn_area = spot_area(spawn, 6);
+	checks.expect(random_prior.monsters == 10.0 && random_prior.lethal == 5.0 && spawn_prior.monsters == 4.0 && spawn_prior.lethal == 0.0
+		&& spawn_area.x == 4 && spawn_area.y == 4 && spawn_area.width == 17 && spawn_area.height == 17,
+		"place beliefs: a random cell's prior is its max_mobs by share (lethal kinds counted), a spawn area's its counts; a spot's area grows by the radius");
+
+	// Surprise: expected 5 monsters and no players, from a look 6 min ago
+	place_expectation expected;
+	expected.counts.monsters = 5.0;
+	expected.monster_confidence = expected.player_confidence = 0.4;
+	expected.age_seconds = 360.0;
+	expected.looked = true;
+	const auto present_of = [](double monsters, double lethal, double players, double hostile, double coverage)
+	{
+		place_present present;
+		present.counts = {monsters, lethal, players, hostile};
+		present.coverage = coverage;
+		return present;
+	};
+	const place_present few = present_of(1.0, 0.0, 0.0, 0.0, 1.0);
+	const place_present close = present_of(4.0, 0.0, 0.0, 0.0, 1.0);
+	const place_present half_seen = present_of(2.5, 0.0, 0.0, 0.0, 0.5);
+	const place_present killer = present_of(5.0, 1.0, 0.0, 0.0, 1.0);
+	const place_present farmed = present_of(1.0, 0.0, 12.0, 2.0, 1.0);
+	const place_present couple = present_of(5.0, 0.0, 7.0, 0.0, 1.0);
+	const auto facts = [&](const place_present& present)
+	{
+		std::string list;
+		for (const surprise_finding& finding : surprises_of(expected, present, rules)) list += std::string(finding.fact) + " ";
+		return list;
+	};
+	const bool replans = crowd_replans(expected, farmed, free_players, travel.crowd_penalty, rules);
+	checks.expect(facts(few) == "monsters " && facts(close).empty() && facts(half_seen).empty() && facts(killer) == "lethal "
+		&& facts(farmed) == "monsters players " && facts(present_of(1.0, 0.0, 0.0, 0.0, 0.0)).empty(),
+		"surprise: 1 monster where 5 were expected is one; 4 is not (under surprise_min_count); half the area showing half is not; one unexpected "
+		"lethal monster is; a farmed spot differs on monsters and players; a look that shows none of the spot finds nothing",
+		std::format("few '{}' close '{}' killer '{}' farmed '{}'", facts(few), facts(close), facts(killer), facts(farmed)));
+	checks.expect(replans && !crowd_replans(expected, couple, free_players, travel.crowd_penalty, rules) && !crowd_replans(expected, killer, free_players, travel.crowd_penalty, rules),
+		"surprise: 12 players where none were expected re-plans; 7 (a mild crowd) does not; monsters alone never re-plan");
+	const std::string farmed_text = describe_present("farm 40,30", expected, farmed, surprises_of(expected, farmed, rules), replans);
+	const std::string killer_text = describe_present("2ndmiddle 20,70", expected, killer, surprises_of(expected, killer, rules), false);
+	const std::string calm_text = describe_present("farm 40,30", expected, close, {}, false);
+	place_expectation unknown;
+	unknown.counts.monsters = 8.0;
+	unknown.counts.lethal = 0.1;
+	const std::string fresh_text = describe_present("dglv2 60,40", unknown, few, surprises_of(unknown, few, rules), false);
+	checks.expect(farmed_text.find("12 players work it") != std::string::npos && farmed_text.ends_with("chooses again")
+		&& farmed_text.find("6 min ago") != std::string::npos && killer_text.ends_with("keeps its exit ready")
+		&& calm_text.find("as expected") != std::string::npos && fresh_text.find("rough knowledge") != std::string::npos
+		&& fresh_text.find("a lethal one possible") != std::string::npos && fresh_text.find("(1 lethal)") == std::string::npos,
+		"surprise: the thought reasons from the expectation and its age to what it sees and what it does; a tenth of a lethal monster reads "
+		"\"a lethal one possible\"", farmed_text + " | " + killer_text + " | " + fresh_text + " | " + calm_text);
 }
 
 /// <summary>d-167 (HH-0788): the risk keys are written with their defaults on a first run, read when tuned and range-checked.</summary>
@@ -10659,6 +10859,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_exit_discipline(checks, *data, config);
 		check_exit_cool_off(checks, *data, config, catalogue);
 	}
+	check_place_beliefs(checks, travel_settings{});
 	check_risk_config(checks, config_dir);
 	check_social_config(checks, config_dir);
 	check_magic_config(checks, config_dir);

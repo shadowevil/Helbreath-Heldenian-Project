@@ -562,10 +562,10 @@ bool contested_by_player(const std::vector<player_spot>& players, tile_pos monst
 /// <tags>planner, crowd</tags>
 int players_near(const std::vector<tile_pos>& players, tile_pos tile, int radius);
 
-/// <summary>The factor a spot's score takes for the crowd the bot saw there (HH-0740): 1 up to free_players players about it, falling to
-/// 1 / (1 + penalty) at twice as many, as the memory fades over memory_seconds. Bounded, so a crowded spot is dearer, never shut.</summary>
+/// <summary>The factor a spot's score takes for the players expected about it (HH-0740; HH-0792: its looks there, faded): 1 up to
+/// free_players, falling to 1 / (1 + penalty) at twice as many. Bounded, so a crowded spot is dearer, never shut.</summary>
 /// <tags>planner, spots, crowd</tags>
-double crowd_factor(double players, double age_seconds, int free_players, double penalty, int memory_seconds);
+double crowd_factor(double players, int free_players, double penalty);
 
 /// <summary>A kill credited to the bot: its own target, which it swung at and no player had.</summary>
 /// <tags>planner, loot, courtesy</tags>

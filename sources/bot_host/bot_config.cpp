@@ -380,7 +380,6 @@ static void for_each_travel_key(settings_type& s, visitor&& visit)
 	visit("log_plan_ranking", s.log_plan_ranking, false, true);
 	visit("crowd_spot_players", s.crowd_spot_players, 1, 100);
 	visit("crowd_penalty", s.crowd_penalty, 0.0, 3.0);
-	visit("crowd_memory_minutes", s.crowd_memory_minutes, 1, 240);
 	visit("max_danger_share", s.max_danger_share, 0.0, 1.0);
 	visit("danger_caution_base", s.danger_caution_base, 1.0, 3.0);
 	visit("no_potion_danger_factor", s.no_potion_danger_factor, 0.0, 1.0);
@@ -674,6 +673,21 @@ static void for_each_risk_key(settings_type& s, visitor&& visit)
 	visit("exit_sight_ms", s.exit_sight_ms, 200, 60000);
 	visit("exit_cool_off_seconds", s.exit_cool_off_seconds, 0, 3600);
 	visit("exit_door_seconds", s.exit_door_seconds, 1, 120);
+}
+
+/// <summary>The explore keys with their ranges (d-167, HH-0792), in one place for writing, reading and checking.</summary>
+/// <tags>bots.json, explore</tags>
+template <typename settings_type, typename visitor>
+static void for_each_explore_key(settings_type& s, visitor&& visit)
+{
+	visit("cell_tiles", s.cell_tiles, 2, 20);
+	visit("monster_half_life_seconds", s.monster_half_life_seconds, 10, 7200);
+	visit("player_half_life_seconds", s.player_half_life_seconds, 10, 7200);
+	visit("max_beliefs", s.max_beliefs, 64, 100000);
+	visit("crowd_cool_off_seconds", s.crowd_cool_off_seconds, 0, 3600);
+	visit("surprise_threshold", s.surprise_threshold, 0.1, 10.0);
+	visit("surprise_min_count", s.surprise_min_count, 1, 50);
+	visit("replan_value_share", s.replan_value_share, 0.01, 1.0);
 }
 
 /// <summary>The PvP keys with their ranges (d-167, HH-0672), in one place for writing, reading and checking.</summary>
@@ -1126,6 +1140,8 @@ static ordered_json to_json(const bot_config& config)
 	for_each_hazard_key(config.hazard, [&hazard](const char* name, const auto& field, auto, auto) { hazard[name] = field; });
 	ordered_json risk = ordered_json::object();
 	for_each_risk_key(config.risk, [&risk](const char* name, const auto& field, auto, auto) { risk[name] = field; });
+	ordered_json explore = ordered_json::object();
+	for_each_explore_key(config.explore, [&explore](const char* name, const auto& field, auto, auto) { explore[name] = field; });
 	ordered_json pvp = ordered_json::object();
 	for_each_pvp_key(config.pvp, [&pvp](const char* name, const auto& field, auto, auto) { pvp[name] = field; });
 	ordered_json chat = ordered_json::object();
@@ -1229,6 +1245,7 @@ static ordered_json to_json(const bot_config& config)
 		{"stats", stats},
 		{"hazard", hazard},
 		{"risk", risk},
+		{"explore", explore},
 		{"pvp", pvp},
 		{"chat", chat},
 		{"party", party},
@@ -1573,6 +1590,7 @@ static bot_config from_json(const ordered_json& root)
 	}
 	read_section("hazard", config.hazard, [](auto& s, auto&& visit) { for_each_hazard_key(s, visit); });
 	read_section("risk", config.risk, [](auto& s, auto&& visit) { for_each_risk_key(s, visit); });
+	read_section("explore", config.explore, [](auto& s, auto&& visit) { for_each_explore_key(s, visit); });
 	read_section("pvp", config.pvp, [](auto& s, auto&& visit) { for_each_pvp_key(s, visit); });
 	if (config.pvp.misjudge_mild > config.pvp.misjudge_gross) bad += std::format("{}pvp.misjudge_mild is above misjudge_gross", bad.empty() ? "" : "; ");
 	const chat_settings& c = config.chat;

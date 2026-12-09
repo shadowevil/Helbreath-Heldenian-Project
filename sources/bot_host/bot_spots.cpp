@@ -448,6 +448,16 @@ double blended_exp_per_hour(const travel_settings& settings, double prior, const
 	return (prior * weight / 3600.0 + exp) / (weight + seconds) * 3600.0;
 }
 
+double crowd_tolerance(double sociability)
+{
+	return 0.7 + 0.6 * std::clamp(sociability, 0.0, 1.0);
+}
+
+int free_crowd_players(const travel_settings& settings, double tolerance)
+{
+	return std::max(1, static_cast<int>(std::lround(settings.crowd_spot_players * std::max(tolerance, 0.1))));
+}
+
 double exploration_bonus(const travel_settings& settings, double curiosity, int total_visits, int visits)
 {
 	return std::clamp(curiosity, 0.0, 1.0) * settings.curiosity_weight
@@ -865,6 +875,11 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 			out.why_not = "left for a lethal monster lately";
 			continue;
 		}
+		if (input.spot_cooling && input.spot_cooling(spot))
+		{
+			out.why_not = "left for a crowd lately";
+			continue;
+		}
 		if (info && info->recall_impossible)
 		{
 			out.why_not = "no recall there";
@@ -963,15 +978,10 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 		if (!input.last_spot.empty() && spot.key() == input.last_spot) out.stay *= faded(settings.last_spot_bonus);
 		double score = std::pow(1.0 - out.danger_share, settings.danger_weight) * out.death_factor * (1.0 + out.explore)
 			/ (1.0 + out.route_cost * settings.door_penalty) * out.stay;
-		if (input.crowds)
+		if (input.crowd_players)
 		{
-			if (const auto crowd = input.crowds->find(spot.key()); crowd != input.crowds->end())
-			{
-				const int free_players = std::max(1, static_cast<int>(std::lround(settings.crowd_spot_players * std::max(input.crowd_tolerance, 0.1))));
-				out.crowd = crowd_factor(crowd->second.players, static_cast<double>(input.now_unix - crowd->second.seen_unix), free_players,
-					settings.crowd_penalty, settings.crowd_memory_minutes * 60);
-				score *= out.crowd;
-			}
+			out.crowd = crowd_factor(input.crowd_players(spot), free_crowd_players(settings, input.crowd_tolerance), settings.crowd_penalty);
+			score *= out.crowd;
 		}
 		out.own_score = own_estimate * score / (1.0 + out.bad_ends * settings.bad_end_weight);
 		out.score = out.estimate * score * out.pooled.danger * out.pooled.crowd

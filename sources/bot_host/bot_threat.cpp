@@ -335,8 +335,13 @@ bool reads_leaving_recall(bool risk_leave, int depth, const travel_settings& tra
 
 void exit_cool_offs::note(std::string_view map, bot_time now, const risk_settings& rules)
 {
-	std::erase_if(m_until, [&](const auto& entry) { return entry.first == map || reached(now, entry.second); });
-	m_until.emplace_back(std::string(map), now + static_cast<bot_time>(rules.exit_cool_off_seconds) * 1000);
+	note_for(map, now, static_cast<bot_time>(rules.exit_cool_off_seconds) * 1000);
+}
+
+void exit_cool_offs::note_for(std::string_view key, bot_time now, bot_time cool_ms)
+{
+	std::erase_if(m_until, [&](const auto& entry) { return entry.first == key || reached(now, entry.second); });
+	m_until.emplace_back(std::string(key), now + cool_ms);
 }
 
 bool exit_cool_offs::cooling(std::string_view map, bot_time now) const

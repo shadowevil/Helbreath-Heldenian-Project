@@ -496,13 +496,13 @@ struct travel_settings
 	double stay_bonus_floor_share = 0.2;   // HH-0772: the share of each bonus kept from stay_bonus_fade_level up, a little hysteresis (0..1)
 	bool log_plan_ranking = true;          // HH-0772: a debug line per hunt plan with the closed spots by reason and the best spots' score parts
 	                                       // (rank_breakdown); about 35 MB a day a log file at 400 bots, so off once the live measurement is done
-	// Crowds (HH-0740): the players it saw about a spot while it hunted there (hunt.crowd_radius_tiles), averaged over the visit
+	// Crowds (HH-0740): the players it expects about a spot now (hunt.crowd_radius_tiles of it), from its looks as they fade
+	// (explore.player_half_life_seconds, HH-0792)
 	int crowd_spot_players = 6;            // up to this many players about a spot are no crowd; twice as many is the full penalty (1..100)
 	double crowd_penalty = 0.6;            // a full crowd divides the spot's score by 1 + this (0..3; 0 off). With the default last_spot_bonus
 	                                       // (1.25) a full crowd at the spot it hunted well drops it under an equal spot (1.25 / 1.6 < 1); a
 	                                       // mild one (a fifth over crowd_spot_players) does not. From stay_bonus_fade_level the
 	                                       // bonus is 1.05 (stay_bonus_floor_share 0.2): a crowd costing over 5% drops the spot under an equal one
-	int crowd_memory_minutes = 20;         // the penalty fades to nothing over this long after the visit (1..240)
 	double max_danger_share = 0.3;         // a spot is skipped when more of the monsters about it than this x (danger_caution_base - caution)
 	double danger_caution_base = 1.5;      // ... are too strong for it: a bold bot (caution 0) takes 1.5 x the share, a careful one 0.5 x
 	double no_potion_danger_factor = 0.3;  // with no health potion the danger-share limit is this share of itself, and a slip does not widen
@@ -956,6 +956,30 @@ struct risk_settings
 	                                       // to none over as long again, and a mark the view should show but does not is dropped (200..60000)
 	int exit_cool_off_seconds = 300;       // a map left for a lethal mark closing is not chosen again for this long (0..3600)
 	int exit_door_seconds = 15;            // an exit door run that has not left the map by then is given up (1..120)
+};
+
+/// <summary>Exploration of the present (HH-0792, d-205, bot_explore.h): what a bot believes is about each place now, from its own looks,
+/// fading with age back to the rough prior (a spot's mix). Each key has its range; a value outside it fails the load with one line per
+/// bad key.</summary>
+/// <tags>bots.json, explore, belief, crowd, surprise</tags>
+/// <remarks>A place is a cell of cell_tiles square, small against the view (23 x 15), so a look shows most cells whole. A look counts the
+/// monsters, the lethal ones and the players in the part of each cell its view shows; its weight is that part's share of the cell,
+/// halved every half-life, and it replaces a belief only when it shows at least as much as that belief still weighs (a thin strip at the
+/// view's edge as the bot walks off does not drain it). A spot's crowd (travel.crowd_spot_players, crowd_penalty) is the players expected
+/// about it now. At a spot the bot compares what it expected when it chose with what it sees: a difference of surprise_min_count or more
+/// and surprise_threshold of the expectation is a thought; a crowd that costs the spot more than replan_value_share of the score it chose
+/// by sends it to choose again, once a hunt, and the spot is not chosen again for crowd_cool_off_seconds.</remarks>
+struct explore_settings
+{
+	int cell_tiles = 5;                      // a place's side in tiles (2..20)
+	int monster_half_life_seconds = 300;     // a look's weight on the monsters it showed halves this often (10..7200)
+	int player_half_life_seconds = 600;      // and on the players (10..7200): a crowd farming a spot stays a while
+	int max_beliefs = 1024;                  // places kept (about 100 bytes each); past it the forgotten and then the least confident go
+	                                         // (64..100000)
+	int crowd_cool_off_seconds = 300;        // a spot left for a crowd is not chosen again for this long (0..3600)
+	double surprise_threshold = 0.5;         // a difference of this share of the expectation (at least 1) is a surprise (0.1..10)
+	int surprise_min_count = 2;              // and of at least this many monsters or players; one lethal monster always is (1..50)
+	double replan_value_share = 0.2;         // a crowd that drops the spot's crowd factor by more than this share re-plans (0.01..1)
 };
 
 /// <summary>PvP (HH-0672, d-168: bots pick their fights as players do): when a bot starts a fight with a player, answers one or runs, and
@@ -1453,6 +1477,7 @@ struct bot_config
 	stats_settings stats;
 	hazard_settings hazard;
 	risk_settings risk;
+	explore_settings explore;
 	pvp_settings pvp;
 	chat_settings chat;
 	party_settings party;

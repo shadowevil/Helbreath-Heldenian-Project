@@ -40,6 +40,7 @@
     <ClCompile Include="bot_tasks_hunt_pit.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_tasks_survival.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_threat.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bot_explore.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_survival.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_pvp.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="bot_pvp_check.cpp"><Filter>Source Files</Filter></ClCompile>
@@ -113,6 +114,7 @@
     <ClInclude Include="bot_tasks_hunt.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_tasks_survival.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_threat.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="bot_explore.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_survival.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_pvp.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="bot_platform.h"><Filter>Source Files</Filter></ClInclude>

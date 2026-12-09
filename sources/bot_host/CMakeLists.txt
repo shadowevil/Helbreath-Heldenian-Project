@@ -72,6 +72,7 @@ set(BOT_HOST_SOURCES
     bot_tasks_hunt_pit.cpp
     bot_tasks_survival.cpp
     bot_threat.cpp
+    bot_explore.cpp
     bot_survival.cpp
     bot_pvp.cpp
     bot_pvp_check.cpp

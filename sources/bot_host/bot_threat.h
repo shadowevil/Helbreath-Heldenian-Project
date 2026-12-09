@@ -247,6 +247,8 @@ class exit_cool_offs
 public:
 	/// <summary>A contact-coming leave from map at now.</summary>
 	void note(std::string_view map, bot_time now, const risk_settings& rules);
+	/// <summary>Any key (HH-0792: a spot left for a crowd, by its key) cooling for cool_ms from now.</summary>
+	void note_for(std::string_view key, bot_time now, bot_time cool_ms);
 	/// <summary>Whether map is still cooling off at now.</summary>
 	bool cooling(std::string_view map, bot_time now) const;
 

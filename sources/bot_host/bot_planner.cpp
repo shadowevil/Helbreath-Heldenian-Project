@@ -510,12 +510,11 @@ int players_near(const std::vector<tile_pos>& players, tile_pos tile, int radius
 	return static_cast<int>(std::count_if(players.begin(), players.end(), [&](tile_pos player) { return tile_distance(player, tile) <= radius; }));
 }
 
-double crowd_factor(double players, double age_seconds, int free_players, double penalty, int memory_seconds)
+double crowd_factor(double players, int free_players, double penalty)
 {
-	if (penalty <= 0.0 || free_players <= 0 || memory_seconds <= 0) return 1.0;
+	if (penalty <= 0.0 || free_players <= 0) return 1.0;
 	const double share = std::clamp((players - free_players) / free_players, 0.0, 1.0);
-	const double fade = std::clamp(1.0 - std::max(age_seconds, 0.0) / memory_seconds, 0.0, 1.0);
-	return 1.0 / (1.0 + penalty * share * fade);
+	return 1.0 / (1.0 + penalty * share);
 }
 
 prey_check check_prey(const npc_info& npc, const monster_stats* learned, const fighter& me, int distance, int others_max_damage)

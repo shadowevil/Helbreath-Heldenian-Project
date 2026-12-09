@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "bot_explore.h"
 #include "bot_intelligence.h"
 #include "bot_magic.h"
 #include "bot_pack.h"
@@ -336,9 +337,13 @@ private:
 	/// found.</summary>
 	void roam(task_context& context, bot_time now, std::optional<tile_pos> away_from = std::nullopt, int min_from = 0,
 		const std::vector<tile_pos>& shun = {}, int clear_tiles = 0);
-	/// <summary>Counts the players about the spot (hunt.crowd_radius_tiles of its rectangle) every few seconds, for the visit's average
-	/// (HH-0740); marks the bot arrived once it is within the leash.</summary>
-	void sample_crowd(task_context& context, bot_time now);
+	/// <summary>Every few seconds of a visit: marks the bot arrived once it is within the leash (HH-0740), and on the hunt's first arrival
+	/// looks at the present (look_at_present).</summary>
+	void note_arrival(task_context& context, bot_time now);
+	/// <summary>HH-0792: what it sees about the spot against what it expected when the hunt began (surprises_of), as one thought that
+	/// reasons from one to the other (describe_present, debug when as expected); a crowd that costs the spot more than
+	/// explore.replan_value_share (crowd_replans) leaves it to choose again. Once a hunt: the next choice already expects that crowd.</summary>
+	void look_at_present(task_context& context, bot_time now);
 	/// <summary>Walks to a standable tile at or near the spot's centre (HH-0740); false when none could start.</summary>
 	bool walk_to_centre(task_context& context);
 	/// <summary>HH-0773: about once a second, gives the navigator the areas of the map it stands on that every walk rounds
@@ -678,9 +683,10 @@ private:
 	// Leash and crowd (HH-0740)
 	bool m_arrived = false;                            // within hunt.leash_tiles of the spot this visit: the leash holds from then on
 	bool m_recentre = false;                           // repeated losses out of sight: the next roam goes to the spot's centre
-	bot_time m_next_crowd_sample_ms = 0;
-	double m_crowd_sum = 0.0;                          // players seen about the spot, summed over the visit's samples
-	int m_crowd_samples = 0;
+	bot_time m_next_arrival_check_ms = 0;
+	// The present (HH-0792)
+	place_expectation m_expected;                      // what it expected about the spot when the hunt began
+	bool m_present_looked = false;                     // the arrival's look at the present is done (once a hunt)
 
 	// The target
 	std::uint16_t m_target = 0;

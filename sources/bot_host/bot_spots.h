@@ -95,13 +95,14 @@ using spell_fit_fn = std::function<std::optional<spell_fit>(const npc_info&)>;
 spell_fit_fn caster_fit(const magic_settings& magic, const game_data& data, const bot_character& character, const fighter& base, bot_time cast_cycle,
 	bot_time cast_frames_ms, int health_potions, bool caster);
 
-/// <summary>The players a bot saw about a spot while it hunted there (HH-0740): the visit's average, and when (unix seconds).</summary>
-/// <tags>spots, ranking, crowd</tags>
-struct crowd_record
-{
-	double players = 0.0;
-	std::int64_t seen_unix = 0;
-};
+/// <summary>How much a bot of this sociability minds a crowd: scales travel.crowd_spot_players, so a sociable bot minds one less and a
+/// crowd does not leave as one (0.7 for 0, 1.3 for 1).</summary>
+/// <tags>spots, crowd, personality</tags>
+double crowd_tolerance(double sociability);
+
+/// <summary>The players about a spot that are no crowd for a bot of this tolerance: travel.crowd_spot_players x tolerance, at least 1.</summary>
+/// <tags>spots, crowd</tags>
+int free_crowd_players(const travel_settings& settings, double tolerance);
 
 /// <summary>What the bot is and carries, as rank_spots needs it.</summary>
 /// <tags>spots, ranking</tags>
@@ -129,9 +130,10 @@ struct travel_input
 	std::string last_spot;            // the key of the spot it last hunted, if that hunt went well (hysteresis)
 	std::function<const monster_stats*(int)> monster;   // what it learned of a monster kind; may be empty
 	double danger_slack = 0.0;        // HH-0688: a slip's share (0..1) of the way from its danger-share limit to 1 it also takes; 0 normally
-	const std::map<std::string, crowd_record, std::less<>>* crowds = nullptr;   // HH-0740: spot key -> the crowd it saw there; may be null
-	std::int64_t now_unix = 0;        // for the crowds' age
-	double crowd_tolerance = 1.0;     // scales travel.crowd_spot_players: a sociable bot minds a crowd less, so a crowd does not leave as one
+	// HH-0740, HH-0792: the players it expects about a spot now (bot_brain::expected_players); empty: no crowd read
+	std::function<double(const hunting_spot& spot)> crowd_players;
+	double crowd_tolerance = 1.0;     // crowd_tolerance of its sociability
+	std::function<bool(const hunting_spot& spot)> spot_cooling;   // HH-0792: a spot left for a crowd lately; empty: none
 	const shared_reader* shared = nullptr;   // HH-0707: what its faction's pool says (exp rate, danger, crowd); null: nothing read
 	std::function<bool(std::string_view map)> map_cooling;   // HH-0791: a map left for a lethal mark lately (exit_cool_offs); empty: none
 };
