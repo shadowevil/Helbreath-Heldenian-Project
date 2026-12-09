@@ -148,8 +148,10 @@ public:
 	/// <summary>Starts going to (x, y) on map at pace, replacing any task. False (and failed) when the bot is not on that map or the tile
 	/// cannot be reached over the terrain; false, leaving any running task alone, when no path reached the tile lately
 	/// (goal_failed_recently), when it lies in a hostile unit's zone and the bot stands in none (HH-0695) or while a teleport is in flight. A wrong turn this walk
-	/// takes (HH-0688) never goes by a tile avoid marks.</summary>
-	bool walk_to(const std::string& map, int x, int y, travel_pace pace = travel_pace::travel, tile_filter avoid = {});
+	/// takes (HH-0688) never goes by a tile avoid marks. quiet_unreachable (HH-0774): a tile cut off over the terrain (a pocket the caller
+	/// merely found an item on) fails at debug level, not as a walk failure at warn level; every other failure is logged as ever.</summary>
+	bool walk_to(const std::string& map, int x, int y, travel_pace pace = travel_pace::travel, tile_filter avoid = {},
+		bool quiet_unreachable = false);
 
 	/// <summary>Starts going to the nearest door of the current map that leads to dest_map, then through it, by none of its doorway tiles
 	/// refused lately (refuse_goals) or inside a hostile unit's zone (HH-0695). False (and failed) when this map has no such reachable one;
@@ -243,6 +245,8 @@ public:
 
 	task_status status() const { return m_status; }
 	const std::string& failure() const { return m_failure; }
+	/// <summary>Whether the last failure was a walk_to(quiet_unreachable) goal cut off over the terrain (logged at debug level, HH-0774).</summary>
+	bool failure_quiet() const { return m_quiet_failure; }
 	/// <summary>The counts of the current (or last) task.</summary>
 	const motion_stats& task_stats() const { return m_task_stats; }
 	/// <summary>The counts of every task since the session started.</summary>
@@ -375,6 +379,8 @@ private:
 	std::string m_failure;
 	std::vector<tile_pos> m_goals;   // walk: one tile; door: the doorway's source tiles
 	tile_filter m_detour_avoid;      // walk: tiles a wrong turn never goes by (the caller's danger zones); cleared with each task
+	bool m_quiet_unreachable = false;   // walk: a goal cut off over the terrain is no warning (HH-0774); cleared with each task
+	bool m_quiet_failure = false;       // the failure was a quiet_unreachable walk's cut-off goal: logged at debug level
 	std::string m_dest_map;          // door only
 	std::uint32_t m_landing_region = 0;   // a door onto this map (go_through_map_door): the region it lands in; 0 for another map
 	door_phase m_door_phase = door_phase::walking;

@@ -5784,6 +5784,40 @@ static void check_region_doors(check_list& checks, const game_data& data, const 
 		"map's doors, books one in a pocket unreachable", walk_spot && behind_spot ? std::format("walk {}, doors {}, pocket {}", walk_spot->key(),
 			behind_spot->key(), pocket_spot.key()) : std::string("no dglv2 spot of each kind"));
 
+	// HH-0774: a loot walk to a tile cut off over the terrain fails quietly (debug level), a plain walk to it as a warning; the standing tile
+	// and a tile beside the bot are no more cut off for the caller's avoid filter (it only steers wrong turns)
+	std::optional<tile_pos> cut_off;
+	for (int y = pocket_spot.y; y < pocket_spot.y + pocket_spot.height && !cut_off; ++y)
+	{
+		for (int x = pocket_spot.x; x < pocket_spot.x + pocket_spot.width && !cut_off; ++x)
+		{
+			if (grid->walkable(x, y) && !grid->statically_reachable(arrival, {x, y})) cut_off = tile_pos{x, y};
+		}
+	}
+	if (cut_off)
+	{
+		const tile_filter everywhere = [](int, int) { return true; };
+		navigator loot_nav = make_nav();
+		place(loot_nav, arrival);
+		const bool loot_refused = !loot_nav.walk_to("dglv2", cut_off->x, cut_off->y, travel_pace::approach, everywhere, true);
+		const bool loot_quiet = loot_nav.status() == task_status::failed && loot_nav.failure_quiet();
+		navigator plain_nav = make_nav();
+		place(plain_nav, arrival);
+		const bool plain_refused = !plain_nav.walk_to("dglv2", cut_off->x, cut_off->y, travel_pace::approach);
+		const bool plain_loud = plain_nav.status() == task_status::failed && !plain_nav.failure_quiet();
+		navigator home_nav = make_nav();
+		place(home_nav, arrival);
+		const bool home_started = home_nav.walk_to("dglv2", arrival.x + 1, arrival.y, travel_pace::approach, everywhere, true);
+		checks.expect(loot_refused && loot_quiet && plain_refused && plain_loud && home_started,
+			"quiet walk (HH-0774): a loot walk to a tile cut off over the terrain fails quietly, a plain walk loudly, and a quiet walk to a reachable "
+			"neighbour starts whatever its avoid filter marks",
+			std::format("refused {}/{}, quiet {}, loud {}, started {}", loot_refused, plain_refused, loot_quiet, plain_loud, home_started));
+	}
+	else
+	{
+		checks.expect(false, "quiet walk (HH-0774): a walkable tile cut off from the arrival exists in the pocket spot", "none found");
+	}
+
 	// The route walker: a goal in the closed region from the door tile takes the door, then arrives; a trip to dglv3 from aresden's arrival
 	// starts a door onto dglv2 (no door of dglv3 is walkable from there), and one from elvine's arrival likewise
 	navigator walker_nav = make_nav();

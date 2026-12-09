@@ -3123,7 +3123,7 @@ void hunt_task::update_loot(task_context& context, bot_time now)
 		{
 			return in_danger(zones, map, {x, y}) || in_hazard(hazards, {x, y});
 		};
-		if (!nav.walk_to(nav.map_name(), tile->x, tile->y, travel_pace::approach, avoid))
+		if (!nav.walk_to(nav.map_name(), tile->x, tile->y, travel_pace::approach, avoid, true))
 		{
 			hb::logger::debug<hb::log_channel::brain>("{}: no path to loot at ({},{}); left", session.account(), tile->x, tile->y);
 			give_up_loot_tile(context, *tile, now);

@@ -166,7 +166,7 @@ void navigator::count(int motion_stats::* field)
 	++(m_total_stats.*field);
 }
 
-bool navigator::walk_to(const std::string& map, int x, int y, travel_pace pace, tile_filter avoid)
+bool navigator::walk_to(const std::string& map, int x, int y, travel_pace pace, tile_filter avoid, bool quiet_unreachable)
 {
 	// Refused quietly before the task starts, so a walk already running is left alone: the failure that put the goal here was
 	// logged, and a caller may ask again every tick
@@ -177,6 +177,7 @@ bool navigator::walk_to(const std::string& map, int x, int y, travel_pace pace, 
 	if (!start_task(task_kind::walk, pace)) return false;
 	m_goals = {{x, y}};
 	m_detour_avoid = std::move(avoid);
+	m_quiet_unreachable = quiet_unreachable;
 	if (!m_grid || goal_map != m_map_name)
 	{
 		finish(task_status::failed, std::format("the bot is on {}, not {}", m_map_name, map));
@@ -244,6 +245,7 @@ bool navigator::check_reachable()
 	std::erase_if(m_goals, unreachable);
 	if (!m_goals.empty()) return true;
 	if (m_kind == task_kind::walk) m_failed_goals.remember(m_map_name, first, m_task_started_ms);
+	m_quiet_failure = m_kind == task_kind::walk && m_quiet_unreachable;
 	finish(task_status::failed, std::format("no goal can be reached from ({},{}) over the terrain", m_pos.x, m_pos.y));
 	return false;
 }
@@ -424,6 +426,8 @@ bool navigator::start_task(task_kind kind, travel_pace pace)
 	m_failure.clear();
 	m_goals.clear();
 	m_detour_avoid = nullptr;
+	m_quiet_unreachable = false;
+	m_quiet_failure = false;
 	m_dest_map.clear();
 	m_landing_region = 0;
 	m_path.clear();
@@ -459,6 +463,10 @@ void navigator::finish(task_status status, const std::string& why)
 	if (status == task_status::done || why == cancelled_reason)   // a cancel is the owner's choice, not a fault
 	{
 		hb::logger::log<hb::log_channel::sessions>("{}", line);
+	}
+	else if (m_quiet_failure)
+	{
+		hb::logger::debug<hb::log_channel::sessions>("{}", line);
 	}
 	else
 	{
