@@ -1244,6 +1244,8 @@ struct exploit_settings
 	int pair_meet_timeout_seconds = 120;  // a pair whose lead's probe has not started this long after both reached its map parts (10..1800)
 	int pair_trip_timeout_seconds = 600;  // a pair not both on its map this long after it formed (a bot travelling from another map) parts,
 	                                      // journalled "precondition not met" (60..3600)
+	int pair_trip_failures = 3;           // a probe is not planned on a map again this run after this many pairs that had to travel there (or
+	                                      // were taken off it) parted before the probe ran, each journalled "precondition not met" (1..50)
 	int pair_cooldown_seconds = 60;       // after a pair parts, its bots wait this long before they pair again (0..3600)
 	int pair_walk_tries = 3;              // walks to the meet tile one bot may start before the pair parts (1..10)
 	int pair_max_walk_tiles = 60;         // a pair forms only with each meet tile within this many steps of a bot already on its map (5..400)
@@ -1252,6 +1254,7 @@ struct exploit_settings
 	                                      // reply_timeout_ms the silence clock ends the run after its first swing, which is then judged
 	int zone_repeats = 3;                 // runs that must each show a hit before a safe-zone probe is proven: a transient proof
 	                                      // (mechanism.md proof rule 4) (1..20)
+	int zone_max_refused = 5;             // refused runs of one safe-zone variant in one town before no more pairs are sent there (1..1000)
 };
 
 /// <summary>The whole of bots.json.</summary>

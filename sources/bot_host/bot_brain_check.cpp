@@ -8974,9 +8974,10 @@ void check_probes_zone(check_list& checks, const game_data* data, const bot_conf
 		}
 		(void)pairing().take_released("bot-a");
 		(void)pairing().take_released("bot-b");
-		checks.expect(step.done && step.verdict == probe_verdict::refused && encoded, "zone probes: with no earlier guard in the way the lead "
-			"swings zone_swings times (CommandMotion Attack, type 1, from its tile facing west at the partner's tile and id) and no damage is "
-			"refused at the safe-tile test", std::format("{} sent; {}", sent.size(), step.answer));
+		checks.expect(step.done && step.verdict == probe_verdict::refused && encoded && zone_board().refused(fixed.probe, "aresden") == 1,
+			"zone probes: with no earlier guard in the way the lead swings zone_swings times (CommandMotion Attack, type 1, from its tile facing "
+			"west at the partner's tile and id) and no damage is refused at the safe-tile test, counted for zone_max_refused",
+			std::format("{} sent; {}", sent.size(), step.answer));
 	}
 
 	// A hit (the partner's HP drop and a damage entry the lead saw, after the first swing): inconclusive until zone_repeats runs showed one
@@ -9157,7 +9158,9 @@ void check_probes_zone(check_list& checks, const game_data* data, const bot_conf
 			if (lead.role != finder_role::elvine) return std::nullopt;   // the elvine finder comes into aresden
 			return visit;
 		}});
-		pairing().configure(settings, enemy_planners);
+		exploit_settings once = settings;
+		once.pair_trip_failures = 1;
+		pairing().configure(once, enemy_planners);
 		zone_check_body invader("bot-c", 13);
 		invader.data.role = finder_role::elvine;
 		invader.data.location = "elvine";
@@ -9198,9 +9201,10 @@ void check_probes_zone(check_list& checks, const game_data* data, const bot_conf
 		pairing().offer(invader, true, clock += 10);
 		const bool not_again = !pairing().holds("bot-c");
 
-		// A trip that fails pair_walk_tries times
+		// With pair_trip_failures 2: a trip that fails pair_walk_tries times counts one; an escape on the way (the town's guards) the second
 		exploit_settings one_try = settings;
 		one_try.pair_walk_tries = 1;
+		one_try.pair_trip_failures = 2;
 		pairing().configure(one_try, enemy_planners);
 		invader.data.walking = true;
 		pairing().offer(home, true, clock += 10);
@@ -9209,15 +9213,24 @@ void check_probes_zone(check_list& checks, const game_data* data, const bot_conf
 		invader.data.walking = false;
 		invader.data.trip_failure = "no route to aresden";
 		pairing().offer(invader, true, clock += 10);
-		const bool trip_failed = repaired && !pairing().holds("bot-c") && pairing().cannot_reach(visit.probe, "aresden");
+		const bool first_counted = repaired && !pairing().holds("bot-c") && !pairing().cannot_reach(visit.probe, "aresden");
+		(void)pairing().take_released("bot-c");
+		(void)pairing().take_released("bot-d");
+		invader.data.walking = true;
+		invader.data.trip_failure.clear();
+		pairing().offer(home, true, clock += 10);
+		pairing().offer(invader, true, clock += 10);
+		const bool paired_again = pairing().holds("bot-c");
+		pairing().release("bot-c", "an escape took over the task", true, clock);
+		const bool trip_failed = first_counted && paired_again && pairing().cannot_reach(visit.probe, "aresden");
 		const bool same_map_only = !pair_mode_fits(pair_mode::same_side, home.data, invader.data)
 			&& pair_mode_fits(pair_mode::same_side, home.data, same.data) && !pair_mode_fits(pair_mode::enemy_side, home.data, same.data)
 			&& !pair_mode_fits(pair_mode::enemy_side, wanderer.data, invader.data);
 		for (const char* account : {"bot-c", "bot-d", "bot-e", "bot-f"}) pairing().forget(account, clock);
 		checks.expect(none && formed && travels && recalled && not_again && trip_failed && same_map_only, "zone pairing: enemy_side pairs an "
 			"aresden finder with an elvine one (never one side, never a traveller), the lead travelling from another map; a recall after it "
-			"arrived or a failed trip parts the pair as precondition not met and that probe is not planned on that map again; same_side keeps "
-			"one role on one map", std::format("{} {} {} {} {} {} {}", none, formed, travels, recalled, not_again, trip_failed, same_map_only));
+			"arrived, a failed trip or an escape on the way parts the pair as precondition not met, and after pair_trip_failures of them that "
+			"probe is not planned on that map again; same_side keeps one role on one map", std::format("{} {} {} {} {} {} {}", none, formed, travels, recalled, not_again, trip_failed, same_map_only));
 	}
 	pairing().reset();
 	zone_board().reset();
@@ -9235,8 +9248,8 @@ void check_probes_zone(check_list& checks, const game_data* data, const bot_conf
 			written.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 		}
 		bool keys_ok = created.has_value();
-		for (const char* key : {"pair_lobby_ms", "pair_meet_timeout_seconds", "pair_trip_timeout_seconds", "pair_cooldown_seconds", "pair_walk_tries",
-			"pair_max_walk_tiles", "zone_swings", "zone_swing_interval_ms", "zone_repeats"})
+		for (const char* key : {"pair_lobby_ms", "pair_meet_timeout_seconds", "pair_trip_timeout_seconds", "pair_trip_failures", "pair_cooldown_seconds",
+			"pair_walk_tries", "pair_max_walk_tiles", "zone_swings", "zone_swing_interval_ms", "zone_repeats", "zone_max_refused"})
 		{
 			keys_ok = keys_ok && written.find(std::format("\"{}\"", key)) != std::string::npos;
 		}
@@ -9250,7 +9263,8 @@ void check_probes_zone(check_list& checks, const game_data* data, const bot_conf
 		const auto tuned = load("{\"exploit\": {\"zone_swings\": 5, \"zone_repeats\": 1, \"pair_walk_tries\": 2}}");
 		const bool tuned_ok = tuned && tuned->exploit.zone_swings == 5 && tuned->exploit.zone_repeats == 1 && tuned->exploit.pair_walk_tries == 2;
 		const bool bad_refused = !load("{\"exploit\": {\"zone_swings\": 0}}") && !load("{\"exploit\": {\"zone_swing_interval_ms\": 600}}")
-			&& !load("{\"exploit\": {\"pair_lobby_ms\": 100}}") && !load("{\"exploit\": {\"pair_trip_timeout_seconds\": 30}}");
+			&& !load("{\"exploit\": {\"pair_lobby_ms\": 100}}") && !load("{\"exploit\": {\"pair_trip_timeout_seconds\": 30}}")
+			&& !load("{\"exploit\": {\"pair_trip_failures\": 0}}") && !load("{\"exploit\": {\"zone_max_refused\": 0}}");
 		std::filesystem::remove_all(dir, ec);
 		checks.expect(keys_ok && tuned_ok && bad_refused, "zone probes: the HH-0779 exploit keys are written with their defaults, read when "
 			"tuned, and a value out of range refuses the load (d-167)");
