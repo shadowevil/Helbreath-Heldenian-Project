@@ -869,6 +869,7 @@ static void for_each_exploit_key(settings_type& s, visitor&& visit)
 	// HH-0779: partner pairing and the safe-zone probes
 	visit("pair_lobby_ms", s.pair_lobby_ms, 500, 60000);
 	visit("pair_meet_timeout_seconds", s.pair_meet_timeout_seconds, 10, 1800);
+	visit("pair_trip_timeout_seconds", s.pair_trip_timeout_seconds, 60, 3600);
 	visit("pair_cooldown_seconds", s.pair_cooldown_seconds, 0, 3600);
 	visit("pair_walk_tries", s.pair_walk_tries, 1, 10);
 	visit("pair_max_walk_tiles", s.pair_max_walk_tiles, 5, 400);

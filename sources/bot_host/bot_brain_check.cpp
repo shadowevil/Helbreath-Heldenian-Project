@@ -8654,19 +8654,22 @@ void check_probes_zone(check_list& checks, const game_data* data, const bot_conf
 			const auto walkable = [grid](tile_pos tile) { return grid->walkable(tile.x, tile.y); };
 			const auto reachable = [grid](tile_pos from, tile_pos to) { return grid->statically_reachable(from, to); };
 			const std::vector<zone_edge> edges = zone_edges(*info, walkable);
-			pair_facts bot;
-			bot.role = role;
-			bot.map = town;
-			if (!edges.empty()) bot.position = edges.front().outside;
+			pair_facts partner;   // at home, beside an edge
+			partner.role = role;
+			partner.map = town;
+			if (!edges.empty()) partner.position = edges.front().outside;
+			pair_facts lead;      // of the other town, coming from middleland
+			lead.role = role == finder_role::aresden ? finder_role::elvine : finder_role::aresden;
+			lead.map = "middleland";
 			for (const zone_variant::type variant : {zone_variant::from_safe, zone_variant::into_safe})
 			{
-				const auto plan = zone_plan(variant, bot, bot, info, walkable, reachable, 1000, 0);
+				const auto plan = zone_plan(variant, lead, partner, info, walkable, reachable, 1000, 0);
 				every = every && plan.has_value();
 				found += std::format("{} {}: {}; ", town, zone_probe_id(variant), plan ? plan->where : "no plan");
 			}
 		}
 		checks.expect(every, "zone probes: the real aresden and elvine each give both variants a plan (a walkable, reachable edge of a no-attack "
-			"area)", found);
+			"area) for an enemy lead coming from middleland", found);
 	}
 
 	// The edges: a 3x3 area (x 10..12, y 10..12 as the server marks it) has 8 border tiles and 12 crossings; a whole-map row has none
@@ -8730,23 +8733,27 @@ void check_probes_zone(check_list& checks, const game_data* data, const bot_conf
 		enemy.map = "elvine";
 		enemy.map_location = "elvine";
 		const bool away_open = guard(attacker, target, enemy).empty();
+		pair_facts invader = attacker;   // an elvine citizen in aresden, at an aresden citizen with PK count 0 (the zone probes' pair)
+		invader.location = "elvine";
+		const bool enemy_open = guard(invader, target, plan).empty();
 		checks.expect(same_side && criminal_open && combat_off && hunter_attacker && hunter_target && traveller_attacker && attack_off && party
-			&& away_open, "zone probes: the guard mirror names the server line that stops a swing before the safe-tile test (same side in its "
-			"own town 2580, combat mode 1852, hunters 1851/2577, a traveller attacker 2587, attack off 1850, a party 2590) and is empty when the "
-			"safe-tile test decides (a criminal target, same side away from its town)");
+			&& away_open && enemy_open, "zone probes: the guard mirror names the server line that stops a swing before the safe-tile test (same "
+			"side in its own town 2580, combat mode 1852, hunters 1851/2577, a traveller attacker 2587, attack off 1850, a party 2590) and is "
+			"empty when the safe-tile test decides (a criminal target, same side away from its town, an enemy citizen at a PK-0 one in its town)");
 	}
 
-	// The planner: the pair's own town, the tiles across one edge, the variant's way round
+	// The planner: an enemy lead in the partner's town, the tiles across one edge, the variant's way round
 	{
 		map_info map;
 		map.location = "aresden";
 		map.no_attack.push_back({100, 100, 4, 4});
-		pair_facts lead;
-		lead.role = finder_role::aresden;
-		lead.map = "aresden";
-		lead.position = {96, 98};
-		pair_facts partner = lead;
+		pair_facts partner;
+		partner.role = finder_role::aresden;
+		partner.map = "aresden";
 		partner.position = {97, 99};
+		pair_facts lead = partner;
+		lead.role = finder_role::elvine;
+		lead.position = {96, 98};
 		const auto walkable = [](tile_pos) { return true; };
 		const auto reachable = [](tile_pos, tile_pos) { return true; };
 		const auto from = zone_plan(zone_variant::from_safe, lead, partner, &map, walkable, reachable, 60, 0);
@@ -8758,17 +8765,22 @@ void check_probes_zone(check_list& checks, const game_data* data, const bot_conf
 			&& in_no_attack(map, into->partner_tile) && adjacent(into->lead_tile, into->partner_tile);
 		pair_facts traveller = lead;
 		traveller.role = finder_role::traveller;
-		pair_facts elvine = partner;
-		elvine.role = finder_role::elvine;
-		pair_facts away = lead;
-		away.map = "elvine";
-		const bool refused = !zone_plan(zone_variant::from_safe, traveller, traveller, &map, walkable, reachable, 60, 0)
-			&& !zone_plan(zone_variant::from_safe, lead, elvine, &map, walkable, reachable, 60, 0)
-			&& !zone_plan(zone_variant::from_safe, away, away, &map, walkable, reachable, 60, 0)
+		pair_facts same = lead;
+		same.role = finder_role::aresden;
+		pair_facts away = lead;   // the enemy lead still on another map: it travels, so no distance applies to it
+		away.map = "middleland";
+		away.position = {5, 5};
+		const auto travelling = zone_plan(zone_variant::from_safe, away, partner, &map, walkable, [](tile_pos from, tile_pos)
+		{
+			return !(from == tile_pos{5, 5});
+		}, 60, 0);
+		const bool refused = !zone_plan(zone_variant::from_safe, traveller, partner, &map, walkable, reachable, 60, 0)
+			&& !zone_plan(zone_variant::from_safe, same, partner, &map, walkable, reachable, 60, 0)
 			&& !zone_plan(zone_variant::from_safe, lead, partner, &map, walkable, reachable, 1, 0)
 			&& !zone_plan(zone_variant::from_safe, lead, partner, nullptr, walkable, reachable, 60, 0);
-		checks.expect(from_ok && into_ok && refused, "zone probes: the planner puts the lead on the no-attack tile (from_safe) or just outside "
-			"(into_safe) with the partner across the edge; nothing for travellers, two sides, a map not their town, tiles out of reach or no map");
+		checks.expect(from_ok && into_ok && travelling && refused, "zone probes: the planner puts the enemy lead on the no-attack tile "
+			"(from_safe) or just outside (into_safe) of the partner's town with the partner across the edge, a lead on another map included; "
+			"nothing for travellers, one side, tiles out of reach of a bot on the map or no map");
 	}
 
 	exploit_settings settings;
@@ -8788,11 +8800,7 @@ void check_probes_zone(check_list& checks, const game_data* data, const bot_conf
 	fixed.where = "aresden no-attack area 0 (100,100 4x4), west edge";
 	fixed.map_location = "aresden";
 	std::vector<pair_planner> planners;
-	planners.push_back([&fixed](const pair_facts& lead, const pair_facts& partner) -> std::optional<meet_plan>
-	{
-		if (lead.role != partner.role) return std::nullopt;
-		return fixed;
-	});
+	planners.push_back({pair_mode::same_side, [&fixed](const pair_facts&, const pair_facts&) -> std::optional<meet_plan> { return fixed; }});
 	pairing().configure(settings, planners);
 	std::vector<std::unique_ptr<probe>> probes;
 	add_zone_probes(probes, settings);
@@ -9055,6 +9063,30 @@ void check_probes_zone(check_list& checks, const game_data* data, const bot_conf
 			std::format("{}; {}; {} ({} sent)", one_sign.answer, rejected.answer, into.answer, into_sent));
 	}
 
+	// The signs of a hit with the partner well off its tile are no hit across the edge: inconclusive, never counted
+	{
+		lead.seen = pair_look{};
+		meet();
+		const int hits_before = zone_board().hits(fixed.probe);
+		const probe_step off = run([&](bot_time since)
+		{
+			if (since == 300)
+			{
+				partner.data.position = {fixed.partner_tile.x - 3, fixed.partner_tile.y};
+				partner.data.last_hp_drop_ms = clock;
+				lead.seen.partner_hits += 1;
+				lead.seen.partner_damaged_ms = clock;
+			}
+		});
+		(void)pairing().take_released("bot-a");
+		(void)pairing().take_released("bot-b");
+		partner.data.position = fixed.partner_tile;
+		lead.seen = pair_look{};
+		checks.expect(off.verdict == probe_verdict::inconclusive && off.answer.find("off its tile") != std::string::npos
+			&& zone_board().hits(fixed.probe) == hits_before, "zone probes: the signs of a hit while a bot is off its tile (its own fight, a "
+			"walk) are inconclusive and not counted toward zone_repeats", off.answer);
+	}
+
 	// A bot offered, then taken by a probe of its own or an interrupt before a partner came, leaves the lobby: nobody pairs with it
 	{
 		pairing().offer(lead, true, clock += 10);
@@ -9114,6 +9146,79 @@ void check_probes_zone(check_list& checks, const game_data* data, const bot_conf
 		checks.expect(readable && !pairing().view("bot-a"), "zone pairing: a pair parted by an interrupt while the probe runs keeps the facts "
 			"for the probe until it ends; the interrupted bot's task is not dropped, the other's is");
 	}
+	// Enemy sides (the zone probes' mode): an aresden finder pairs with an elvine one wherever each stands, never two of one side nor a
+	// traveller; the lead travels from another map; a recall after it arrived, or a trip that fails, is "precondition not met", not again
+	{
+		meet_plan visit = fixed;
+		visit.probe = "zone.attack_into_safe";
+		std::vector<pair_planner> enemy_planners;
+		enemy_planners.push_back({pair_mode::enemy_side, [&visit](const pair_facts& lead, const pair_facts&) -> std::optional<meet_plan>
+		{
+			if (lead.role != finder_role::elvine) return std::nullopt;   // the elvine finder comes into aresden
+			return visit;
+		}});
+		pairing().configure(settings, enemy_planners);
+		zone_check_body invader("bot-c", 13);
+		invader.data.role = finder_role::elvine;
+		invader.data.location = "elvine";
+		invader.data.map = "middleland";
+		invader.data.position = {5, 5};
+		zone_check_body home("bot-d", 14);
+		home.data.position = {90, 90};
+		zone_check_body same("bot-e", 15);
+		same.data.position = {91, 91};
+		zone_check_body wanderer("bot-f", 16);
+		wanderer.data.role = finder_role::traveller;
+		wanderer.data.location = "NONE";
+		pairing().offer(home, true, clock += 10);
+		pairing().offer(same, true, clock += 10);
+		pairing().offer(wanderer, true, clock += 10);
+		const bool none = !pairing().holds("bot-d") && !pairing().holds("bot-e") && !pairing().holds("bot-f");
+		pairing().offer(invader, true, clock += 10);
+		const bool formed = pairing().holds("bot-c") && pairing().holds("bot-d") && pairing().exclusive_for("bot-c") == visit.probe
+			&& invader.walks == 1;
+		invader.data.walking = true;   // on its trip
+		for (int i = 0; i < 3; ++i)
+		{
+			pairing().offer(invader, true, clock += 10);
+			pairing().offer(home, true, clock);
+		}
+		const bool travels = pairing().holds("bot-c");
+		invader.data.map = "aresden";
+		invader.data.position = {80, 80};
+		pairing().offer(invader, true, clock += 10);
+		pairing().offer(home, true, clock);
+		invader.data.map = "elvine";   // a forced recall
+		pairing().offer(invader, true, clock += 10);
+		const bool recalled = !pairing().holds("bot-c") && !pairing().holds("bot-d") && pairing().cannot_reach(visit.probe, "aresden");
+		(void)pairing().take_released("bot-c");
+		(void)pairing().take_released("bot-d");
+		invader.data.map = "middleland";
+		pairing().offer(home, true, clock += 10);
+		pairing().offer(invader, true, clock += 10);
+		const bool not_again = !pairing().holds("bot-c");
+
+		// A trip that fails pair_walk_tries times
+		exploit_settings one_try = settings;
+		one_try.pair_walk_tries = 1;
+		pairing().configure(one_try, enemy_planners);
+		invader.data.walking = true;
+		pairing().offer(home, true, clock += 10);
+		pairing().offer(invader, true, clock += 10);
+		const bool repaired = pairing().holds("bot-c");
+		invader.data.walking = false;
+		invader.data.trip_failure = "no route to aresden";
+		pairing().offer(invader, true, clock += 10);
+		const bool trip_failed = repaired && !pairing().holds("bot-c") && pairing().cannot_reach(visit.probe, "aresden");
+		const bool same_map_only = !pair_mode_fits(pair_mode::same_side, home.data, invader.data)
+			&& pair_mode_fits(pair_mode::same_side, home.data, same.data) && !pair_mode_fits(pair_mode::enemy_side, home.data, same.data)
+			&& !pair_mode_fits(pair_mode::enemy_side, wanderer.data, invader.data);
+		for (const char* account : {"bot-c", "bot-d", "bot-e", "bot-f"}) pairing().forget(account, clock);
+		checks.expect(none && formed && travels && recalled && not_again && trip_failed && same_map_only, "zone pairing: enemy_side pairs an "
+			"aresden finder with an elvine one (never one side, never a traveller), the lead travelling from another map; a recall after it "
+			"arrived or a failed trip parts the pair as precondition not met and that probe is not planned on that map again; same_side keeps "
+			"one role on one map", std::format("{} {} {} {} {} {} {}", none, formed, travels, recalled, not_again, trip_failed, same_map_only));
+	}
 	pairing().reset();
 	zone_board().reset();
 
@@ -9130,8 +9235,8 @@ void check_probes_zone(check_list& checks, const game_data* data, const bot_conf
 			written.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 		}
 		bool keys_ok = created.has_value();
-		for (const char* key : {"pair_lobby_ms", "pair_meet_timeout_seconds", "pair_cooldown_seconds", "pair_walk_tries", "pair_max_walk_tiles",
-			"zone_swings", "zone_swing_interval_ms", "zone_repeats"})
+		for (const char* key : {"pair_lobby_ms", "pair_meet_timeout_seconds", "pair_trip_timeout_seconds", "pair_cooldown_seconds", "pair_walk_tries",
+			"pair_max_walk_tiles", "zone_swings", "zone_swing_interval_ms", "zone_repeats"})
 		{
 			keys_ok = keys_ok && written.find(std::format("\"{}\"", key)) != std::string::npos;
 		}
@@ -9145,7 +9250,7 @@ void check_probes_zone(check_list& checks, const game_data* data, const bot_conf
 		const auto tuned = load("{\"exploit\": {\"zone_swings\": 5, \"zone_repeats\": 1, \"pair_walk_tries\": 2}}");
 		const bool tuned_ok = tuned && tuned->exploit.zone_swings == 5 && tuned->exploit.zone_repeats == 1 && tuned->exploit.pair_walk_tries == 2;
 		const bool bad_refused = !load("{\"exploit\": {\"zone_swings\": 0}}") && !load("{\"exploit\": {\"zone_swing_interval_ms\": 600}}")
-			&& !load("{\"exploit\": {\"pair_lobby_ms\": 100}}");
+			&& !load("{\"exploit\": {\"pair_lobby_ms\": 100}}") && !load("{\"exploit\": {\"pair_trip_timeout_seconds\": 30}}");
 		std::filesystem::remove_all(dir, ec);
 		checks.expect(keys_ok && tuned_ok && bad_refused, "zone probes: the HH-0779 exploit keys are written with their defaults, read when "
 			"tuned, and a value out of range refuses the load (d-167)");

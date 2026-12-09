@@ -1241,10 +1241,12 @@ struct exploit_settings
 	// HH-0779: partner pairing (bot_exploit_pairing.h) and the safe-zone probes (bot_exploit_probes_zone.h)
 	int pair_lobby_ms = 3000;             // a finder offered this recently counts as waiting for a partner; a paired bot not offered this long
 	                                      // (logging out, stuck) ends its pair (500..60000)
-	int pair_meet_timeout_seconds = 120;  // a pair whose lead's probe has not started this long after it formed parts (10..1800)
+	int pair_meet_timeout_seconds = 120;  // a pair whose lead's probe has not started this long after both reached its map parts (10..1800)
+	int pair_trip_timeout_seconds = 600;  // a pair not both on its map this long after it formed (a bot travelling from another map) parts,
+	                                      // journalled "precondition not met" (60..3600)
 	int pair_cooldown_seconds = 60;       // after a pair parts, its bots wait this long before they pair again (0..3600)
 	int pair_walk_tries = 3;              // walks to the meet tile one bot may start before the pair parts (1..10)
-	int pair_max_walk_tiles = 60;         // a pair forms only with both meet tiles within this many steps of the bots (5..400)
+	int pair_max_walk_tiles = 60;         // a pair forms only with each meet tile within this many steps of a bot already on its map (5..400)
 	int zone_swings = 3;                  // swings of one safe-zone run: a swing that passes every guard may still miss its roll (1..10)
 	int zone_swing_interval_ms = 1200;    // between two swings of a run: above the honest swing time (624 ms) (700..10000). At or above
 	                                      // reply_timeout_ms the silence clock ends the run after its first swing, which is then judged

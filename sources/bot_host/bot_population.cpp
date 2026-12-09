@@ -145,7 +145,7 @@ bot_population::bot_population(const session_context& context, const std::filesy
 		assign(m_finders.aresden, finder_role::aresden);
 		assign(m_finders.elvine, finder_role::elvine);
 		assign(m_finders.traveller, finder_role::traveller);
-		pairing().configure(exploit, make_pair_planners(exploit, context.world));   // HH-0779: partner probes
+		pairing().configure(exploit, make_pair_planners(exploit, m_context.world), &m_context.world.world, &m_context.config.travel);   // HH-0779
 		hb::logger::log<hb::log_channel::sessions>("Exploit finders (HH-0757): {}; {}; probes start only where the server allows them", finder_split(),
 			exploit.keep_online ? "held online outside the wave" : "online with the wave");
 	}
@@ -455,7 +455,8 @@ void bot_population::run_agent(bot_agent& agent, bot_time now)
 		if (agent.probes && m_probe_board) agent.probes->interrupt(session.account(), *m_probe_board, "an escape took over the task", now);
 		pairing().release(session.account(), "an escape took over the task", true, now);
 	}
-	else if (auto pvp = agent.brain->pvp_step(context, *agent.task, agent.leaving, m_invites, now))
+	// A paired finder starts no fight (HH-0779: an enemy-side partner is lawful prey, and its hit would read as the probe's); it still answers
+	else if (auto pvp = agent.brain->pvp_step(context, *agent.task, agent.leaving || pairing().holds(session.account()), m_invites, now))
 	{
 		// A player's fight (HH-0672): answered or started (a fight it starts only at a safe point), or run from; the task in hand is dropped
 		// as for an escape (a leaving bot's logout is chosen again afterwards)
