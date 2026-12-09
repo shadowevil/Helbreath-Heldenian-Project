@@ -9734,6 +9734,87 @@ void check_probes_zone(check_list& checks, const game_data* data, const bot_conf
 		checks.expect(every, "zone probes: exploit.zone_maps lets only middleland and 2ndmiddle be shared maps by default (never a town; toh1 "
 			"only when listed), and middleland, aresden and elvine each give both variants a plan (a walkable, reachable edge of a no-attack "
 			"area) for an enemy lead travelling in", found);
+
+		// HH-0779 live: each town's doors land at its own end of middleland and 2ndmiddle, so a pair of two travellers has no edge within
+		// pair_max_walk_tiles of both arrivals (one would cross the map); with no distance on travellers (the old plan) it had one
+		std::string far_found;
+		const std::vector<tile_pos> are_2nd = zone_arrivals(data->world(), "2ndmiddle", finder_role::aresden);
+		const std::vector<tile_pos> elv_2nd = zone_arrivals(data->world(), "2ndmiddle", finder_role::elvine);
+		bool far_ok = are_2nd == std::vector<tile_pos>{{140, 225}} && elv_2nd == std::vector<tile_pos>{{126, 24}}
+			&& zone_arrivals(data->world(), "2ndmiddle", finder_role::traveller).empty();
+		far_found += std::format("2ndmiddle arrivals: aresden {}, elvine {}; ", are_2nd.size(), elv_2nd.size());
+		for (const std::string map : {"middleland", "2ndmiddle"})
+		{
+			const map_grid* grid = maps.get(map);
+			const map_info* info = data->world().find_map(map);
+			if (!grid || !info)
+			{
+				far_ok = false;
+				far_found += std::format("{}: no map; ", map);
+				continue;
+			}
+			const auto reachable = [grid](tile_pos from, tile_pos to) { return grid->statically_reachable(from, to); };
+			const std::vector<zone_edge> edges = zone_edges(*info, [grid](tile_pos tile) { return grid->walkable(tile.x, tile.y); });
+			pair_facts lead;
+			lead.role = finder_role::aresden;
+			lead.map = "arefarm";
+			pair_facts partner;
+			partner.role = finder_role::elvine;
+			partner.map = "elvfarm";
+			const std::vector<tile_pos> lead_arrivals = zone_arrivals(data->world(), map, lead.role);
+			const std::vector<tile_pos> partner_arrivals = zone_arrivals(data->world(), map, partner.role);
+			for (const zone_variant::type variant : {zone_variant::from_safe, zone_variant::into_safe})
+			{
+				const auto capped = zone_plan(variant, lead, partner, map, info, edges, reachable, defaults.pair_max_walk_tiles, 0, lead_arrivals,
+					partner_arrivals);
+				const auto uncapped = zone_plan(variant, lead, partner, map, info, edges, reachable, defaults.pair_max_walk_tiles, 0);
+				far_ok = far_ok && !lead_arrivals.empty() && !partner_arrivals.empty() && !capped && uncapped;
+				far_found += std::format("{} {}: {} arrivals {}/{}, {} without them; ", map, zone_probe_id(variant), capped ? capped->where : "no plan",
+					lead_arrivals.size(), partner_arrivals.size(), uncapped ? "a plan" : "no plan");
+			}
+		}
+		checks.expect(far_ok, "zone probes: each town's doors land at its own end of 2ndmiddle (aresden (140,225), elvine (126,24)) and "
+			"middleland, so an aresden and an elvine finder travelling in get no plan within exploit.pair_max_walk_tiles of both arrivals "
+			"(the live meets crossed the map and fled, HH-0779), though they did with no distance on a traveller", far_found);
+
+		// exploit.zone_enemy_town: no cap in the partner's town (zone_arrivals finds building exits there, not where a trip lands), so two
+		// travellers get the plan they got before HH-0779
+		bool town_uncapped = true;
+		std::string town_found;
+		for (const std::string map : {"aresden", "elvine"})
+		{
+			const map_grid* grid = maps.get(map);
+			const map_info* info = data->world().find_map(map);
+			if (!grid || !info)
+			{
+				town_uncapped = false;
+				town_found += std::format("{}: no map; ", map);
+				continue;
+			}
+			const auto reachable = [grid](tile_pos from, tile_pos to) { return grid->statically_reachable(from, to); };
+			const std::vector<zone_edge> edges = zone_edges(*info, [grid](tile_pos tile) { return grid->walkable(tile.x, tile.y); });
+			pair_facts partner;
+			partner.role = map == "aresden" ? finder_role::aresden : finder_role::elvine;
+			partner.map = "middleland";
+			pair_facts lead;
+			lead.role = partner.role == finder_role::aresden ? finder_role::elvine : finder_role::aresden;
+			lead.map = "middleland";
+			const std::vector<tile_pos> lead_arrivals = zone_plan_arrivals(data->world(), map, lead.role, true);
+			const std::vector<tile_pos> partner_arrivals = zone_plan_arrivals(data->world(), map, partner.role, true);
+			const bool shared_capped = !zone_plan_arrivals(data->world(), "2ndmiddle", lead.role, false).empty();
+			town_uncapped = town_uncapped && lead_arrivals.empty() && partner_arrivals.empty() && shared_capped;
+			for (const zone_variant::type variant : {zone_variant::from_safe, zone_variant::into_safe})
+			{
+				const auto capped = zone_plan(variant, lead, partner, map, info, edges, reachable, defaults.pair_max_walk_tiles, 0, lead_arrivals,
+					partner_arrivals);
+				const auto old = zone_plan(variant, lead, partner, map, info, edges, reachable, defaults.pair_max_walk_tiles, 0);
+				town_uncapped = town_uncapped && capped && old && capped->lead_tile == old->lead_tile && capped->partner_tile == old->partner_tile;
+				town_found += std::format("{} {}: arrivals {}/{}, {}; ", map, zone_probe_id(variant), lead_arrivals.size(), partner_arrivals.size(),
+					capped ? capped->where : "no plan");
+			}
+		}
+		checks.expect(town_uncapped, "zone probes: in the partner's town (exploit.zone_enemy_town) the planner caps no traveller's walk, so "
+			"two travellers get the plan they got before HH-0779; on a shared map it does", town_found);
 	}
 
 	// The edges: a 3x3 area (x 10..12, y 10..12 as the server marks it) has 8 border tiles and 12 crossings; a whole-map row has none
@@ -9850,6 +9931,29 @@ void check_probes_zone(check_list& checks, const game_data* data, const bot_conf
 		checks.expect(from_ok && into_ok && travelling && refused, "zone probes: the planner puts the enemy lead on the no-attack tile "
 			"(from_safe) or just outside (into_safe) with the partner across the edge, a lead on another map included; nothing for travellers, "
 			"one side, tiles out of reach of a bot on the map or no map");
+
+		// Arrival tiles (HH-0779): a travelling bot walks from where it lands, so an edge far from every arrival does not fit; with none
+		// known no distance applies; a bot already on the map still walks from where it stands
+		pair_facts lead_away = lead;
+		lead_away.map = "middleland";
+		pair_facts partner_away = partner;
+		partner_away.map = "elvine";
+		const std::vector<tile_pos> lands_close{{300, 300}, {98, 99}};   // not "near"/"far": windows.h defines both as macros
+		const std::vector<tile_pos> lands_away{{300, 300}};
+		const bool arrivals_near = plan(zone_variant::from_safe, lead_away, partner_away, &map, reachable, 60, 0).has_value()
+			&& zone_plan(zone_variant::from_safe, lead_away, partner_away, "aresden", &map, edges, reachable, 60, 0, lands_close, lands_close)
+				.has_value();
+		const bool arrivals_far = !zone_plan(zone_variant::from_safe, lead_away, partner_away, "aresden", &map, edges, reachable, 60, 0, lands_away,
+			lands_close) && !zone_plan(zone_variant::into_safe, lead_away, partner_away, "aresden", &map, edges, reachable, 60, 0, lands_close,
+			lands_away);
+		const bool arrivals_walled = !zone_plan(zone_variant::from_safe, lead_away, partner_away, "aresden", &map, edges,
+			[](tile_pos from, tile_pos) { return !(from == tile_pos{98, 99}); }, 60, 0, lands_close, lands_close);
+		const bool here_ignores = zone_plan(zone_variant::from_safe, lead, partner, "aresden", &map, edges, reachable, 60, 0, lands_away, lands_away)
+			.has_value();
+		checks.expect(arrivals_near && arrivals_far && arrivals_walled && here_ignores, "zone probes: a travelling bot's meet tile must lie "
+			"within pair_max_walk_tiles of one of its arrival tiles and be reachable from it (none known: no distance); a bot on the map walks "
+			"from where it stands, whatever its arrivals", std::format("near {}, far {}, walled {}, on the map {}", arrivals_near, arrivals_far,
+			arrivals_walled, here_ignores));
 	}
 
 	exploit_settings settings;

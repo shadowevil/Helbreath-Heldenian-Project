@@ -1292,7 +1292,8 @@ struct exploit_settings
 	                                      // were taken off it) parted before the probe ran, each journalled "precondition not met" (1..50)
 	int pair_cooldown_seconds = 60;       // after a pair parts, its bots wait this long before they pair again (0..3600)
 	int pair_walk_tries = 3;              // walks to the meet tile one bot may start before the pair parts (1..10)
-	int pair_max_walk_tiles = 60;         // a pair forms only with each meet tile within this many steps of a bot already on its map (5..400)
+	int pair_max_walk_tiles = 60;         // a pair forms only with each meet tile within this many steps of a bot already on its map, or (the
+	                                      // safe-zone probes, HH-0779) of where a travelling bot lands on it (5..400)
 	int zone_swings = 3;                  // swings of one safe-zone run: a swing that passes every guard may still miss its roll (1..10)
 	int zone_swing_interval_ms = 1200;    // between two swings of a run: above the honest swing time (624 ms) (700..10000). At or above
 	                                      // reply_timeout_ms the silence clock ends the run after its first swing, which is then judged
