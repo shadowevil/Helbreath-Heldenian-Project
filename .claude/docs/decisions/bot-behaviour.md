@@ -174,3 +174,11 @@
 - Then: "Keep rough knowledge" (answering: should bots drop the world-data knowledge and learn each map by visiting, or keep rough knowledge and add exploration?): bots keep coarse world-data priors; exploration is added on top, valuing what a bot has not yet seen or measured itself.
 - Then: "The idea is exploration isn't just about knowing - it's about what is there now - if they know the terrain and general pit area's what about the mobs that are wandering? What about potential PVP encounters? It creates organic thought patterns": exploration is mainly about the present. Terrain and spawn areas are known roughly, but what is there now (wandering monsters, other players and possible PvP) is not, and goes stale with time. Bots look before they commit (scout a spot or a route, check who is around), form expectations from what they last saw, and react when the present differs, so their thinking reads as organic.
 - Recorded in: HH-0786, HH-0792.
+
+## d-207 Aggressive bots may hunt remembered players
+
+- Date: 2026-12-09.
+- Asked: may an aggressive bot head toward an area because it remembers enemy players there, or only react to players in view?
+- Quote: "Yes, let it hunt".
+- Decided: a bot whose PvP choice (d-168) is aggressive may travel toward an area where it remembers enemy players, weighted by how fresh that memory is (d-205). Cautious bots still use the same memory to avoid such areas.
+- Recorded in: HH-0792 (IQ 6 step 6f).
