@@ -64,7 +64,8 @@ void action_state::note_precast(int magic_type, char map_index, short x, short y
 	m_precast = {magic_type, map_index, x, y};
 }
 
-action_state::release_claim action_state::take_precast(int magic_type, uint32_t now, char map_index, short x, short y)
+action_state::release_claim action_state::take_precast(int magic_type, uint32_t now, char map_index, short x, short y,
+	uint32_t allowance_ms)
 {
 	const pending_precast precast = m_precast;
 	m_precast = {}; // one release per precast, whatever the verdict
@@ -80,7 +81,7 @@ action_state::release_claim action_state::take_precast(int magic_type, uint32_t 
 	{
 		return release_claim::moved;
 	}
-	if (!within_budget(now, burst_allowance_ms))
+	if (!within_budget(now, allowance_ms))
 	{
 		return release_claim::too_early;
 	}

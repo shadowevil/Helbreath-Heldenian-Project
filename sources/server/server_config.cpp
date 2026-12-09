@@ -16,6 +16,7 @@
 #include "client.h"
 #include "item_manager.h"
 #include "login_server.h"
+#include "action/action_state.h"
 #include "action/health.h"
 #include "db/player_store.h"
 #include "unsaved_sessions.h"
@@ -145,6 +146,9 @@ namespace hb::server::config
 				"An item on the ground is deleted after lying this long; picking it up and dropping it again restarts its time (d-206)."),
 			integer_key("timing.online_cooldown_ms", 30000, 1000, ms_hour, "ms", live, "Least time between two /online lists, and the open list's auto-refresh."),
 			integer_key("timing.online_delta_quiet_ms", 2000, 0, ms_hour, "ms", live, "No join/leave updates this long before an open /online list's refresh is due; less than online_cooldown_ms."),
+			// the most is the motions' burst allowance, which bounds an honest debt (action_state.h)
+			integer_key("timing.spell_release_allowance_ms", 200, 0, hb::server::action::burst_allowance_ms, "ms", live,
+				"How far a spell release may come before its precast's charge (95% of the cast frames) has run out, for network jitter; the motions keep their own allowance (d-100)."),
 
 			text_key("combat.enemy_kill_mode", "deathmatch", live, "Enemy kill counting rule.", {"deathmatch", "classic"}),
 			integer_key("combat.enemy_kill_adjust", 1, 0, 1000, {}, live, "Enemy kill count adjustment."),
@@ -378,6 +382,7 @@ namespace hb::server::config
 		cfg.timing.ground_item_lifetime_ms = number("timing.ground_item_lifetime_ms");
 		cfg.timing.online_cooldown_ms = number("timing.online_cooldown_ms");
 		cfg.timing.online_delta_quiet_ms = number("timing.online_delta_quiet_ms");
+		cfg.timing.spell_release_allowance_ms = number("timing.spell_release_allowance_ms");
 		cfg.combat.enemy_kill_mode = text("combat.enemy_kill_mode");
 		cfg.combat.enemy_kill_adjust = number("combat.enemy_kill_adjust");
 		cfg.combat.slate_success_rate = number("combat.slate_success_rate");

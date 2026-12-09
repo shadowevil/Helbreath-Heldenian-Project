@@ -83,7 +83,7 @@ constexpr int illusion_movement = 4;
 class action_state
 {
 public:
-	/// <summary>True while the budget timeline is at most allowance_ms (burst_allowance_ms, or attack_burst_allowance_ms for a swing) ahead of now.</summary>
+	/// <summary>True while the budget timeline is at most allowance_ms (burst_allowance_ms, attack_burst_allowance_ms for a swing, or the spell release's own) ahead of now.</summary>
 	/// <tags>action budget, speed hack</tags>
 	[[nodiscard]] bool within_budget(uint32_t now, uint32_t allowance_ms) const;
 
@@ -133,13 +133,14 @@ public:
 		none_pending, // no precast, or a step, swing, release or later precast has used it up since
 		wrong_spell,  // the release names another spell than the precast showed
 		moved,        // the player is no longer on the precast's map and tile (a teleport)
-		too_early,    // the shared action budget is past its burst allowance (as it would refuse the next motion)
+		too_early,    // the shared action budget runs more than the release's allowance ahead of now
 	};
 
 	/// <summary>Uses up the pending precast for a release of magic_type made on map_index at (x, y).</summary>
-	/// <tags>magic, precast</tags>
-	/// <remarks>The release is bounded by the shared action budget, with the same burst allowance as the next motion, not by a floor of its own: the honest client sends it only once the cast lock has ended, so it passes for the reason the next motion does, and a lag stall that delivers precast and release together still fits the allowance. The client's targeting mode has no time limit, so neither has the precast.</remarks>
-	[[nodiscard]] release_claim take_precast(int magic_type, uint32_t now, char map_index, short x, short y);
+	/// <tags>magic, precast, speed hack</tags>
+	/// <remarks>The release is bounded by the shared action budget with its own, smaller allowance_ms (timing.spell_release_allowance_ms, HH-0469, d-100), not the motions' burst_allowance_ms: that one let a release come about 340 ms into a 1408 ms cast and shrank the window for damage to interrupt it by a second. The honest client sends the release only once its cast lock (the whole frame time, from the precast's send) has ended, so the gap the server sees is the frame time plus the difference of the two packets' delays; the charge is cost_percent of the frames, so the release passes with up to allowance_ms plus that 5% of jitter. A precast that carried debt (queued behind another action by a stall) carries it into the release's check too. The client's targeting mode has no time limit, so neither has the precast.</remarks>
+	[[nodiscard]] release_claim take_precast(int magic_type, uint32_t now, char map_index, short x, short y,
+		uint32_t allowance_ms);
 
 	/// <summary>Records that RequestTeleportAuth approved a tile teleport for the player on map_index at (x, y) (HH-0274).</summary>
 	/// <tags>teleport, approval</tags>

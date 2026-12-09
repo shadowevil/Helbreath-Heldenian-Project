@@ -35,7 +35,9 @@
 		// Least time between two /online lists, and the open list's auto-refresh. Unit: ms. Range: 1000 to 3600000. [live]
 		"online_cooldown_ms": 30000,
 		// No join/leave updates this long before an open /online list's refresh is due; less than online_cooldown_ms. Unit: ms. Range: 0 to 3600000. [live]
-		"online_delta_quiet_ms": 2000
+		"online_delta_quiet_ms": 2000,
+		// How far a spell release may come before its precast's charge (95% of the cast frames) has run out, for network jitter; the motions keep their own allowance (d-100). Unit: ms. Range: 0 to 1000. [live]
+		"spell_release_allowance_ms": 200
 	},
 	"combat": {
 		// Enemy kill counting rule. One of: "deathmatch", "classic". [live]

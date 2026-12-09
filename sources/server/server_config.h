@@ -131,6 +131,7 @@ namespace hb::server::config
 			int ground_item_lifetime_ms = 0;   // d-206: a ground item is deleted after lying this long
 			int online_cooldown_ms = 0;   // /online, everyone; also the open list's auto-refresh (HH-0676)
 			int online_delta_quiet_ms = 0;   // no join/leave deltas this long before a refresh is due
+			int spell_release_allowance_ms = 0;   // HH-0469 (d-100): the release's burst allowance (action_state::take_precast)
 		} timing;
 
 		struct

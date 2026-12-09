@@ -41,7 +41,7 @@ using hb::log_channel;
 namespace hb::server::client_common_handler
 {
 
-bool claim_spell_release(CClient* client, short magic_type)
+bool claim_spell_release(CClient* client, short magic_type, uint32_t allowance_ms)
 {
 	if (client == nullptr)
 	{
@@ -49,7 +49,7 @@ bool claim_spell_release(CClient* client, short magic_type)
 	}
 	using claim = hb::server::action::action_state::release_claim;
 	const claim verdict = client->m_action_state.take_precast(magic_type, GameClock::GetTimeMS(), client->m_map_index,
-		client->m_x, client->m_y);
+		client->m_x, client->m_y, allowance_ms);
 	if (verdict == claim::taken)
 	{
 		return true;
@@ -119,7 +119,8 @@ static void request_cast_magic(CGame& game, int client_h, char* data, std::size_
 	// The spell release: its own layout, read whole (a short one is refused and may delete the client)
 	const auto* cast = game.packet_or_refuse<hb::net::PacketRequestCastMagic>(client_h, data, msg_size);
 	if (cast == nullptr) return;
-	if (!hb::server::client_common_handler::claim_spell_release(game.m_client_list[client_h], cast->magic_type)) return;
+	const auto allowance_ms = static_cast<uint32_t>(game.m_loaded_server_config.values.timing.spell_release_allowance_ms);
+	if (!hb::server::client_common_handler::claim_spell_release(game.m_client_list[client_h], cast->magic_type, allowance_ms)) return;
 	game.m_magic_manager->player_magic_handler(client_h, cast->target_x, cast->target_y, cast->magic_type, false, 0,
 		cast->target_object_id);
 }
