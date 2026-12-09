@@ -11,6 +11,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace hb::bot_host
@@ -155,6 +156,26 @@ struct shop_entry
 	int made_plus = 0;
 };
 
+/// <summary>One monster kind at a spot and how many of it are about: the spot's own spawns, or kinds that reach it from around
+/// (HH-0669: a spawn area nearby, the map's random generator).</summary>
+/// <tags>planner, hunting spot, spawn</tags>
+struct mix_entry
+{
+	int npc_config_id = 0;
+	double weight = 0.0;      // monsters of the kind about the spot (random_mix: its share of the spawns)
+	bool roaming = false;     // reaches the spot from around it; not the spot's own spawn
+	bool operator==(const mix_entry&) const = default;
+};
+
+/// <summary>The kinds a map's random generator spawns at a generator level, by share of the spawns: a mirror of the server's
+/// process_random_spawns (entity_manager.cpp, the level switch and spawn_table), counted per master spawn (groups not counted). Empty
+/// for a level the server has no mix for.</summary>
+/// <tags>spots, spawn, random generator</tags>
+/// <remarks>Kept in code, not bots.json: it is the server's rule, not a behaviour (d-167). Change it with entity_manager.cpp. A result
+/// whose spawn_table row has no config (-1) spawns nothing and is left out; a dice face the switch misses falls to the table's default
+/// (orc, config 5), as the server does.</remarks>
+const std::vector<mix_entry>& random_mix(int generator_level);
+
 /// <summary>Everything the brain reads about the game, loaded once; never changed after load.</summary>
 /// <tags>game data, world.db, formulas, brain</tags>
 /// <remarks>The bot host reads world.db read-only and never writes it; the deployed copy is the one the server plays by (its seed may
@@ -197,6 +218,9 @@ public:
 	const std::vector<potion_info>& potions() const { return m_potions; }
 	const std::vector<paid_teleport>& paid_teleports() const { return m_paid_teleports; }
 	const std::vector<spot_generator>& spot_generators() const { return m_spot_generators; }
+	/// <summary>The monsters a map keeps alive, by kind (HH-0783), built at load: its spawn areas' max_mobs, and on a random-spawn map the
+	/// maximum_object - 30 less those that its generator fills by random_mix (spot_catalogue::build's count). Empty for a map with neither.</summary>
+	const std::vector<mix_entry>& map_population(std::string_view map) const;
 	const std::vector<map_npc>& map_npcs() const { return m_map_npcs; }
 	const std::map<int, std::vector<shop_entry>>& shops() const { return m_shops; }
 	const std::map<int, int>& npc_shops() const { return m_npc_shops; }
@@ -214,6 +238,8 @@ private:
 	bool read_item_names(sqlite3* db);
 	/// <summary>drop_entries into m_drop_chance (HH-0670).</summary>
 	bool read_drop_chances(sqlite3* db);
+	/// <summary>m_map_populations from the spawn areas and maps read before (HH-0783).</summary>
+	void build_map_populations();
 
 	world_data m_world;
 	hb::shared::formula_engine m_formulas;
@@ -229,6 +255,7 @@ private:
 	std::map<int, std::vector<shop_entry>> m_shops;   // shop_id -> stock in sort order
 	std::map<int, int> m_npc_shops;                   // npc_config_id -> shop_id
 	std::map<int, double> m_drop_chance;              // item_id -> best chance a kill drops it (drop_chance)
+	std::map<std::string, std::vector<mix_entry>, std::less<>> m_map_populations;   // map -> map_population
 };
 
 } // namespace hb::bot_host

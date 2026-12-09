@@ -28,6 +28,79 @@ static std::vector<int> int_columns(sqlite3_stmt* row, int first, int count)
 	return values;
 }
 
+/// <summary>The server's random mixes in npc config ids, by generator level (random_mix).</summary>
+static const std::map<int, std::vector<mix_entry>>& random_mixes()
+{
+	static const std::map<int, std::vector<mix_entry>> mixes{
+		{1, {{0, 19}, {3, 20}, {1, 45}, {2, 10}, {5, 6}}},
+		{2, {{0, 39}, {3, 40}, {4, 21}}},
+		{3, {{5, 9.5}, {8, 9.5}, {16, 5}, {10, 8.333}, {11, 8.333}, {9, 8.333}, {13, 7.143}, {12, 3.571}, {17, 3.571}, {30, 3.571},
+			{15, 3.571}, {35, 3.571}, {18, 10.4}, {22, 5.2}, {14, 5.2}, {23, 5.2}}},
+		{4, {{3, 24.5}, {4, 24.5}, {13, 15}, {12, 15}, {14, 10.5}, {18, 10.5}}},
+		{5, {{3, 29}, {5, 15}, {8, 15}, {10, 10}, {9, 10}, {13, 10}, {12, 7}, {14, 2}, {18, 2}}},
+		{6, {{10, 14.75}, {11, 14.75}, {17, 20.75}, {12, 20.75}, {13, 12}, {25, 6}, {15, 1.222}, {18, 1.222}, {22, 1.222}, {14, 1.222},
+			{30, 1.222}, {35, 1.222}, {23, 1.222}, {21, 1.222}, {5, 1.222}}},
+		{7, {{5, 19.6}, {11, 27.3}, {4, 9.8}, {17, 20.59}, {37, 0.16}, {21, 4}}},
+		{8, {{8, 34.5}, {10, 34.5}, {13, 12.5}, {12, 12.5}, {14, 6}}},
+		{9, {{8, 34.5}, {10, 34.5}, {13, 8.33}, {18, 11.33}, {22, 8.33}, {14, 2}, {28, 1}}},
+		{10, {{18, 23}, {10, 23}, {13, 23}, {22, 16.67}, {14, 12.33}, {28, 2}}},
+		{11, {{3, 29}, {5, 15}, {8, 15}, {10, 10}, {9, 12}, {4, 10}, {12, 7}, {13, 2}}},
+		{12, {{0, 16.33}, {3, 16.33}, {4, 16.33}, {10, 17.5}, {8, 17.5}, {13, 5.33}, {12, 5.33}, {15, 5.33}}},
+		{13, {{8, 14}, {14, 25}, {18, 20}, {22, 15}, {31, 20}, {20, 6}}},
+		{14, {{31, 29}, {19, 20}, {20, 20}, {24, 20}, {32, 11}}},
+		{15, {{31, 34}, {20, 15}, {28, 30}, {38, 21}}},
+		{16, {{9, 18.33}, {3, 13}, {4, 13}, {16, 10}, {10, 17.5}, {8, 17.5}, {13, 5.33}, {12, 5.33}}},
+		{17, {{20, 7.25}, {13, 7.25}, {1, 7.25}, {10, 7.25}, {16, 10}, {24, 30}, {19, 20}, {32, 11}}},
+		{18, {{25, 1}, {33, 10}, {43, 38}, {26, 30}, {29, 10}, {15, 11}}},
+		{19, {{33, 10}, {38, 10}, {25, 25}, {31, 25}, {20, 16}}},
+		{20, {{40, 1}, {39, 1}, {94, 5}, {38, 11}, {36, 15}, {33, 10}, {26, 10}, {35, 20}, {25, 21}, {20, 5}}},
+		{21, {{37, 93}, {46, 1}, {47, 1}, {41, 1}, {44, 1}, {45, 1}, {48, 2}}},
+	};
+	return mixes;
+}
+
+const std::vector<mix_entry>& random_mix(int generator_level)
+{
+	static const std::vector<mix_entry> none;
+	const auto& mixes = random_mixes();
+	const auto found = mixes.find(generator_level);
+	return found != mixes.end() ? found->second : none;
+}
+
+void game_data::build_map_populations()
+{
+	const auto add = [](std::vector<mix_entry>& population, int npc_config_id, double weight)
+	{
+		if (weight <= 0.0) return;
+		const auto known = std::find_if(population.begin(), population.end(), [npc_config_id](const mix_entry& entry) { return entry.npc_config_id == npc_config_id; });
+		if (known != population.end()) known->weight += weight;
+		else population.push_back({npc_config_id, weight});
+	};
+	std::map<std::string, int, std::less<>> generated;
+	for (const spot_generator& generator : m_spot_generators)
+	{
+		generated[generator.map] += std::max(generator.max_mobs, 0);
+		add(m_map_populations[generator.map], generator.npc_config_id, generator.max_mobs);
+	}
+	for (const auto& [name, info] : m_world.maps())
+	{
+		const std::vector<mix_entry>& mix = random_mix(info.random_level);
+		if (!info.random_mobs || mix.empty()) continue;
+		double total = 0.0;
+		for (const mix_entry& entry : mix) total += entry.weight;
+		const auto areas = generated.find(name);
+		const double alive = std::max(info.maximum_object - 30 - (areas != generated.end() ? areas->second : 0), 0);
+		for (const mix_entry& entry : mix) add(m_map_populations[name], entry.npc_config_id, alive * entry.weight / total);
+	}
+}
+
+const std::vector<mix_entry>& game_data::map_population(std::string_view map) const
+{
+	static const std::vector<mix_entry> none;
+	const auto found = m_map_populations.find(map);
+	return found != m_map_populations.end() ? found->second : none;
+}
+
 std::optional<game_data> game_data::load(const std::filesystem::path& world_db, const std::filesystem::path& formulas_dir)
 {
 	const sqlite_handle db = open_read_only(world_db);
@@ -38,6 +111,7 @@ std::optional<game_data> game_data::load(const std::filesystem::path& world_db, 
 	game_data data;
 	data.m_world = std::move(*world);
 	if (!data.read_tables(db.get()) || !data.read_formulas(formulas_dir)) return std::nullopt;
+	data.build_map_populations();
 
 	hb::logger::log("Read {}: {} maps, {} teleport rows, {} items, {} npc configs, {} spells, {} skills, {} potions, {} shops, {} paid teleports, "
 		"{} spawn spots, {} map npcs; formulas from {} (level table to {})", world_db.string(), data.m_world.map_count(),

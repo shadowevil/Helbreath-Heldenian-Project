@@ -5,6 +5,7 @@
 #pragma once
 
 #include "bot_clock.h"
+#include "bot_game_data.h"
 #include "bot_map.h"
 #include <cstddef>
 #include <cstdint>
@@ -635,17 +636,6 @@ void remember_failed_gold(std::vector<left_drop>& memory, tile_pos tile, int ite
 /// <summary>The weight the bag holds, in the items' thousandths of a stone.</summary>
 /// <tags>planner, weight</tags>
 long long carried_weight(const game_data& data, const bot_character& character);
-
-/// <summary>One monster kind at a spot and how many of it are about: the spot's own spawns, or kinds that reach it from around
-/// (HH-0669: a spawn area nearby, the map's random generator).</summary>
-/// <tags>planner, hunting spot, spawn</tags>
-struct mix_entry
-{
-	int npc_config_id = 0;
-	double weight = 0.0;      // monsters of the kind about the spot (random_mix: its share of the spawns)
-	bool roaming = false;     // reaches the spot from around it; not the spot's own spawn
-	bool operator==(const mix_entry&) const = default;
-};
 
 /// <summary>A place to hunt: one spawn area (map_spot_mob_generators) of one monster, or one cell of a map whose random generator
 /// spawns a mix anywhere on it (HH-0669, bot_spots.h).</summary>

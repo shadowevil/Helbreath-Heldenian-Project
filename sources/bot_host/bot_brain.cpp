@@ -1376,7 +1376,7 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 		std::vector<spot_rank> wider = rank_spots(travel, m_data, spots, bolder);
 		std::vector<double> scores;
 		scores.reserve(wider.size());
-		for (const spot_rank& rank : wider) scores.push_back(rank.eligible && rank.death_factor >= 1.0 ? rank.score : -1.0);
+		for (const spot_rank& rank : wider) scores.push_back(rank.eligible && rank.spot_death_factor >= 1.0 ? rank.score : -1.0);
 		if (const auto other = wit.worse_pick(scores, *choice, context.random))
 		{
 			wit.note(m_knowledge.account(), "spot", std::format("hunts {} (score {:.0f}, danger {:.0f}%) instead of {} ({:.0f})",

@@ -524,9 +524,10 @@ struct travel_settings
 	                                       // with nowhere open the ranking drops this rule rather than leave the bot no spot (as HH-0737)
 	double map_max_danger_share = 0.04;    // HH-0783: a spot is skipped when more of the living monsters on its map, or on a monster map the way
 	                                       // there passes, than this x (danger_caution_base - caution) out-hit it (out_hits: over spot_max_hit_share
-	                                       // of its max HP) (moved like max_danger_share for a slip; dropped with spot_strong_kind_share when it
-	                                       // leaves nowhere open; 0..1; 0 off). 2ndmiddle's helhounds, trolls and cyclops are 0.09 of it for a
-	                                       // 100-116 HP bot, 0.05 at 117-133, 0.03 at 134-160, 0 from 167 HP
+	                                       // of its max HP) (moved like max_danger_share for a slip; dropped before spot_strong_kind_share when
+	                                       // it leaves nowhere open; 0..1; 0 off). On 2ndmiddle the share is 0.095 for a 100-116 HP bot
+	                                       // (helhound 35, troll 40, cyclops 48), 0.054 at 117-133 (troll, cyclops), 0.027 at 134-159 (cyclops)
+	                                       // and 0 from 160 HP; golems (28) never count
 	int dummy_max_level = 10;              // d-197 "Low levels only": past this level a spot of training dummies (barracks dummy, attack_dummy) is not
 	                                       // hunted while any spot of real monsters is open (1..50, the barracks' upper level limit, d-184); default
 	                                       // spot_gate_min_level's, the level a bot is taken to hunt real monsters well from

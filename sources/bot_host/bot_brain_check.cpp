@@ -4913,7 +4913,14 @@ static void check_map_danger(check_list& checks, const game_data& data, const bo
 	};
 	const auto share_on = [&](const travel_input& input, std::string_view map)
 	{
-		return population_danger_share(data, map_population(data, map), [&](const npc_info& npc) { return out_hits(npc, input.me); });
+		return population_danger_share(data, data.map_population(map), [&](const npc_info& npc) { return out_hits(npc, input.me); });
+	};
+	// A bot at a level and the max HP a live bot had (the sweep's fighter has more)
+	struct live_bot
+	{
+		int level = 0;
+		int max_hp = 0;
+		bool mage = false;
 	};
 
 	// The out-hit shares the sweep's warrior and mage read, levels 10-60 (the limit is 0.04 x (1.5 - caution))
@@ -4927,22 +4934,15 @@ static void check_map_danger(check_list& checks, const game_data& data, const bo
 			for (const std::string_view map : {"2ndmiddle", "huntzone2", "middleland", "dglv2", "arefarm", "aresdend1", "areuni"}) table += std::format(" {:.2f}", share_on(input, map));
 		}
 	}
-	checks.expect(!map_population(data, "2ndmiddle").empty() && map_population(data, "nowhere").empty(),
+	checks.expect(!data.map_population("2ndmiddle").empty() && data.map_population("nowhere").empty(),
 		"map danger (HH-0783): 2ndmiddle's population is its spawn areas and random fill; out-hit share on 2ndmiddle, huntzone2, middleland, dglv2, arefarm, aresdend1, areuni", table);
 
 	// Level 15-20 at the HP the live dead had (bothost.log 2026-12-08: bot-000389 level 15 101 HP, bot-000370 level 19 99 HP, bot-000274
-	// level 17 133 HP; the sweep's fighter has more) and bot-000389's caution 0.24: no 2ndmiddle spot at slack 0, some spot open; a slip's
-	// full slack reopens them
-	struct young_bot
-	{
-		int level = 0;
-		int max_hp = 0;
-		bool mage = false;
-	};
+	// level 17 133 HP) and bot-000389's caution 0.24: no 2ndmiddle spot at slack 0, some spot open; a slip's full slack reopens them
 	bool young_closed = true;
 	bool young_slip = true;
 	std::string young;
-	for (const young_bot& bot : {young_bot{15, 101, false}, young_bot{19, 99, false}, young_bot{17, 133, false}, young_bot{15, 116, true}})
+	for (const live_bot& bot : {live_bot{15, 101, false}, live_bot{19, 99, false}, live_bot{17, 133, false}, live_bot{15, 116, true}})
 	{
 		travel_input input = sweep_input(data, config, "aresden", bot.level, bot.mage);
 		input.me.max_hp = input.me.hp = bot.max_hp;
@@ -4969,10 +4969,19 @@ static void check_map_danger(check_list& checks, const game_data& data, const bo
 	traveller.current_map = "arefarm";
 	const std::vector<spot_rank> transit = rank_spots(travel, data, all, traveller);
 	const bool via_2ndmiddle = passes && std::find(passes->begin(), passes->end(), "2ndmiddle") != passes->end();
-	const auto crossing = std::count_if(transit.begin(), transit.end(), [](const spot_rank& rank) { return rank.why_not == why_not_way_out_hits; });
-	checks.expect(via_2ndmiddle && open_on(transit, "elvfarm") == 0 && crossing > 0 && open_on(rank_spots(rule_off, data, all, traveller), "elvfarm") > 0,
-		"map danger (HH-0783): a level 17 traveller at arefarm whose way to elvfarm crosses 2ndmiddle has no elvfarm spot open (with the rule off it has)",
-		std::format("route {}; {} spots closed for the way", passes ? join_route(*passes) : std::string("none"), crossing));
+	const std::vector<spot_rank> transit_off = rank_spots(rule_off, data, all, traveller);
+	// Every elvfarm spot the rule off leaves open is closed for the way, not for its own map
+	int crossing = 0;
+	bool all_for_the_way = true;
+	for (std::size_t i = 0; i < transit.size() && i < transit_off.size(); ++i)
+	{
+		if (all[transit[i].index].map != "elvfarm" || !transit_off[i].eligible) continue;
+		++crossing;
+		all_for_the_way = all_for_the_way && transit[i].why_not == why_not_way_out_hits;
+	}
+	checks.expect(via_2ndmiddle && open_on(transit, "elvfarm") == 0 && crossing > 0 && all_for_the_way,
+		"map danger (HH-0783): a level 17 traveller at arefarm whose way to elvfarm crosses 2ndmiddle has each elvfarm spot the rule off leaves open closed "
+		"for the way (why_not_way_out_hits)", std::format("route {}; {} elvfarm spots open with the rule off", passes ? join_route(*passes) : std::string("none"), crossing));
 
 	// Level 40-59: 2ndmiddle's spots are the same with the rule on and off
 	bool kept = true;
@@ -4992,12 +5001,6 @@ static void check_map_danger(check_list& checks, const game_data& data, const bo
 
 	// At the HP the live bots had (bothost.log 2026-12-08: level 40-49 warriors 215 min, 257 p25, 270 median; level 30-39 mages 151 median;
 	// level 10-29 warriors 129 and 148 median): every map whose open spots the rule changes, open on/off
-	struct live_bot
-	{
-		int level = 0;
-		int max_hp = 0;
-		bool mage = false;
-	};
 	std::string changed;
 	for (const live_bot& bot : {live_bot{15, 129, false}, live_bot{25, 148, false}, live_bot{35, 151, true}, live_bot{44, 215, false}, live_bot{44, 257, false},
 		live_bot{47, 270, false}, live_bot{55, 301, false}})
@@ -5041,8 +5044,14 @@ static void check_map_danger(check_list& checks, const game_data& data, const bo
 	};
 	const double weight = std::exp(-200.0 / travel.death_memory_seconds) + std::exp(-100.0 / travel.death_memory_seconds);
 	const double expected = 1.0 / (1.0 + (travel.danger_factor_base + travel.danger_factor_per_caution * veteran.me.caution) * weight * travel.death_route_share);
-	checks.expect(open_on(remembered, "elvfarm") > 0 && std::abs(factor_on("elvfarm") - expected) < 1e-9 && factor_on("arefarm") == 1.0,
-		"map danger (HH-0783): two deaths on 2ndmiddle weigh death_route_share each on the elvfarm spots a traveller reaches across it, not on arefarm's",
+	// A spot slip tests the area and kind part alone (spot_death_factor): the route's deaths weigh the score, not the slip
+	const bool slip_part_whole = std::all_of(remembered.begin(), remembered.end(), [&](const spot_rank& rank)
+	{
+		return !rank.eligible || all[rank.index].map != "elvfarm" || rank.spot_death_factor == 1.0;
+	});
+	checks.expect(open_on(remembered, "elvfarm") > 0 && std::abs(factor_on("elvfarm") - expected) < 1e-9 && factor_on("arefarm") == 1.0 && slip_part_whole,
+		"map danger (HH-0783): two deaths on 2ndmiddle weigh death_route_share each on the elvfarm spots a traveller reaches across it, not on arefarm's; "
+		"their spot_death_factor, which a slip tests, stays 1",
 		std::format("{} elvfarm spots open, x{:.3f} (expected x{:.3f}), arefarm x{:.3f}", open_on(remembered, "elvfarm"), factor_on("elvfarm"), expected,
 			factor_on("arefarm")));
 }
