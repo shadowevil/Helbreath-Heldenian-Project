@@ -18,46 +18,6 @@
 namespace hb::bot_host
 {
 
-/// <summary>The server's random mixes in npc config ids (entity_manager.cpp process_random_spawns: each result's share of the d100 roll
-/// and its inner dice, through spawn_table to the config). Index: the generator level.</summary>
-static const std::map<int, std::vector<mix_entry>>& random_mixes()
-{
-	static const std::map<int, std::vector<mix_entry>> mixes{
-		{1, {{0, 19}, {3, 20}, {1, 45}, {2, 10}, {5, 6}}},
-		{2, {{0, 39}, {3, 40}, {4, 21}}},
-		{3, {{5, 9.5}, {8, 9.5}, {16, 5}, {10, 8.333}, {11, 8.333}, {9, 8.333}, {13, 7.143}, {12, 3.571}, {17, 3.571}, {30, 3.571},
-			{15, 3.571}, {35, 3.571}, {18, 10.4}, {22, 5.2}, {14, 5.2}, {23, 5.2}}},
-		{4, {{3, 24.5}, {4, 24.5}, {13, 15}, {12, 15}, {14, 10.5}, {18, 10.5}}},
-		{5, {{3, 29}, {5, 15}, {8, 15}, {10, 10}, {9, 10}, {13, 10}, {12, 7}, {14, 2}, {18, 2}}},
-		{6, {{10, 14.75}, {11, 14.75}, {17, 20.75}, {12, 20.75}, {13, 12}, {25, 6}, {15, 1.222}, {18, 1.222}, {22, 1.222}, {14, 1.222},
-			{30, 1.222}, {35, 1.222}, {23, 1.222}, {21, 1.222}, {5, 1.222}}},
-		{7, {{5, 19.6}, {11, 27.3}, {4, 9.8}, {17, 20.59}, {37, 0.16}, {21, 4}}},
-		{8, {{8, 34.5}, {10, 34.5}, {13, 12.5}, {12, 12.5}, {14, 6}}},
-		{9, {{8, 34.5}, {10, 34.5}, {13, 8.33}, {18, 11.33}, {22, 8.33}, {14, 2}, {28, 1}}},
-		{10, {{18, 23}, {10, 23}, {13, 23}, {22, 16.67}, {14, 12.33}, {28, 2}}},
-		{11, {{3, 29}, {5, 15}, {8, 15}, {10, 10}, {9, 12}, {4, 10}, {12, 7}, {13, 2}}},
-		{12, {{0, 16.33}, {3, 16.33}, {4, 16.33}, {10, 17.5}, {8, 17.5}, {13, 5.33}, {12, 5.33}, {15, 5.33}}},
-		{13, {{8, 14}, {14, 25}, {18, 20}, {22, 15}, {31, 20}, {20, 6}}},
-		{14, {{31, 29}, {19, 20}, {20, 20}, {24, 20}, {32, 11}}},
-		{15, {{31, 34}, {20, 15}, {28, 30}, {38, 21}}},
-		{16, {{9, 18.33}, {3, 13}, {4, 13}, {16, 10}, {10, 17.5}, {8, 17.5}, {13, 5.33}, {12, 5.33}}},
-		{17, {{20, 7.25}, {13, 7.25}, {1, 7.25}, {10, 7.25}, {16, 10}, {24, 30}, {19, 20}, {32, 11}}},
-		{18, {{25, 1}, {33, 10}, {43, 38}, {26, 30}, {29, 10}, {15, 11}}},
-		{19, {{33, 10}, {38, 10}, {25, 25}, {31, 25}, {20, 16}}},
-		{20, {{40, 1}, {39, 1}, {94, 5}, {38, 11}, {36, 15}, {33, 10}, {26, 10}, {35, 20}, {25, 21}, {20, 5}}},
-		{21, {{37, 93}, {46, 1}, {47, 1}, {41, 1}, {44, 1}, {45, 1}, {48, 2}}},
-	};
-	return mixes;
-}
-
-const std::vector<mix_entry>& random_mix(int generator_level)
-{
-	static const std::vector<mix_entry> none;
-	const auto& mixes = random_mixes();
-	const auto found = mixes.find(generator_level);
-	return found != mixes.end() ? found->second : none;
-}
-
 spot_catalogue::spot_catalogue(const game_data& data, map_cache& maps, const travel_settings& settings)
 	: m_data(data)
 	, m_maps(maps)
@@ -377,6 +337,27 @@ double strongest_refused_share(const game_data& data, const hunting_spot& spot, 
 	return total > 0.0 ? strongest / total : 0.0;
 }
 
+bool out_hits(const npc_info& npc, const fighter& me)
+{
+	const int max_hp = std::max(me.max_hp, 1);
+	if (is_dangerous(npc, me.level, max_hp) || npc.max_damage >= max_hp) return true;
+	return me.level >= me.gate_min_level && me.max_hit_share > 0.0 && npc.max_damage > me.max_hit_share * max_hp;
+}
+
+double population_danger_share(const game_data& data, const std::vector<mix_entry>& population, const std::function<bool(const npc_info&)>& too_strong_of)
+{
+	double total = 0.0;
+	double strong = 0.0;
+	for (const mix_entry& entry : population)
+	{
+		const npc_info* npc = data.npc(entry.npc_config_id);
+		if (!npc || npc->exp_max <= 0) continue;   // no monster
+		total += entry.weight;
+		if (too_strong_of(*npc)) strong += entry.weight;
+	}
+	return total > 0.0 ? strong / total : 0.0;
+}
+
 std::vector<int> dangerous_kinds(const game_data& data, const hunting_spot& spot, int level, int max_hp)
 {
 	std::vector<int> kinds;
@@ -604,19 +585,20 @@ std::string rank_breakdown(const travel_settings& settings, const std::vector<hu
 	{
 		const spot_rank& rank = ranks[i];
 		const double bad_end_divisor = 1.0 + (rank.bad_ends + rank.pooled.bad_ends) * settings.bad_end_weight;
-		text += std::format(" {}{} {:.0f} = exp/h {:.0f} x danger {:.2f} x deaths {:.2f} x curiosity {:.2f} x pool danger {:.2f} x crowd {:.2f}"
+		text += std::format(" {}{} {:.0f} = exp/h {:.0f} x danger {:.2f} (map {:.0f}%) x deaths {:.2f} x curiosity {:.2f} x pool danger {:.2f} x crowd {:.2f}"
 			" / bad ends {:.2f} (own {:.1f}, pool {:.1f}, evidence {:.2f} of {:.1f} h) / route {:.2f} x stay {:.2f};",
 			chosen && i == *chosen ? "chosen " : "", rank.index < spots.size() ? spots[rank.index].key() : std::string("?"), rank.score, rank.estimate,
-			std::pow(1.0 - rank.danger_share, settings.danger_weight), rank.death_factor, 1.0 + rank.explore, rank.pooled.danger,
+			std::pow(1.0 - rank.danger_share, settings.danger_weight), rank.map_danger * 100.0, rank.death_factor, 1.0 + rank.explore, rank.pooled.danger,
 			rank.crowd * rank.pooled.crowd, bad_end_divisor, rank.bad_ends, rank.pooled.bad_ends, rank.pooled.evidence, rank.pooled.map_seconds / 3600.0,
 			1.0 + rank.route_cost * settings.door_penalty, rank.stay);
 	}
 	return text;
 }
 
-/// <summary>rank_spots with the no-potion danger limit applied (potion_limit) or not, and the strongest-kind rule (strong_rule) or not.</summary>
+/// <summary>rank_spots with the no-potion danger limit applied (potion_limit) or not, the strongest-kind rule (strong_rule) or not, and the
+/// map rule (map_rule, HH-0783) or not.</summary>
 static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, const game_data& data, const std::vector<hunting_spot>& spots,
-	const travel_input& input, bool potion_limit, bool strong_rule)
+	const travel_input& input, bool potion_limit, bool strong_rule, bool map_rule)
 {
 	const world_data& world = data.world();
 	const int level = std::max(input.me.level, 1);
@@ -637,6 +619,20 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 	const auto faded = [stay_share](double bonus) { return 1.0 + (bonus - 1.0) * stay_share; };
 	int total_visits = 0;
 	for (const spot_stats& entry : learned) total_visits += entry.visits;
+	const death_weighting death_rules = death_weighting_for(settings, level);
+
+	// HH-0783: a map whose living monsters out-level it, as its destination or on the way (2ndmiddle's helhounds and trolls for a level 15-20
+	// bot); the same limit form as danger_cap
+	const double map_limit = settings.map_max_danger_share * (settings.danger_caution_base - caution);
+	const double map_cap = map_limit + std::clamp(input.danger_slack, 0.0, 1.0) * std::max(1.0 - map_limit, 0.0);
+	std::map<std::string, double, std::less<>> map_shares;
+	const auto map_share_of = [&](const std::string& map)
+	{
+		const auto known = map_shares.find(map);
+		if (known != map_shares.end()) return known->second;
+		const double share = population_danger_share(data, data.map_population(map), [&](const npc_info& npc) { return out_hits(npc, input.me); });
+		return map_shares.emplace(map, share).first->second;
+	};
 
 	// Routes, depths and danger zones per map: a catalogue has many spots on few maps
 	struct map_reach
@@ -647,6 +643,9 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 		const map_grid* grid = nullptr;   // set only when arrivals is known
 		std::vector<tile_pos> arrivals;   // where it would stand on the map: its position, or the last door's landing tiles
 		std::set<std::uint32_t> regions;  // the regions a walk and the map's doors onto itself lead to from arrivals (HH-0762)
+		double map_danger = 0.0;          // HH-0783: the share of the map's living monsters that out-hit it
+		double passed_danger = 0.0;       // and the largest of the maps the route passes through
+		double route_deaths = 0.0;        // its deaths on those maps, weighted, x death_route_share
 	};
 	std::map<std::string, map_reach, std::less<>> reach;
 	const auto reach_of = [&](const std::string& map) -> const map_reach&
@@ -681,15 +680,22 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 		// Doors from its town; with no route from there, the doors from where it stands (never 0 for an unknown depth)
 		entry.depth = doors_from(world, settings, input.home_town, map, level, enemy).value_or(route ? static_cast<int>(route->size()) : 0);
 		entry.zones = danger_zones(data, {map}, level, input.me.max_hp);
+		entry.map_danger = map_share_of(map);
+		for (std::size_t step = 0; route && step + 1 < route->size(); ++step)
+		{
+			const std::string& passed = (*route)[step];
+			entry.passed_danger = std::max(entry.passed_danger, map_share_of(passed));
+			if (!input.deaths) continue;
+			for (const death_record& death : *input.deaths)
+			{
+				if (death.map == passed) entry.route_deaths += leveled_death_weight(death, input.play_seconds, death_rules) * settings.death_route_share;
+			}
+		}
 		return reach.emplace(map, std::move(entry)).first->second;
 	};
 
 	std::vector<double> death_factors;
-	if (input.deaths)
-	{
-		const death_weighting rules = death_weighting_for(settings, level);
-		death_factors = spot_death_factors(spots, *input.deaths, input.play_seconds, caution, rules);
-	}
+	if (input.deaths) death_factors = spot_death_factors(spots, *input.deaths, input.play_seconds, caution, death_rules);
 
 	std::vector<spot_rank> ranks;
 	ranks.reserve(spots.size());
@@ -759,6 +765,12 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 			out.why_not = "monsters about it out-hit it or cost too much to kill";
 			continue;
 		}
+		out.map_danger = std::max(where.map_danger, where.passed_danger);
+		if (map_rule && settings.map_max_danger_share > 0.0 && out.map_danger > map_cap)
+		{
+			out.why_not = where.map_danger > map_cap ? why_not_map_out_hits : why_not_way_out_hits;
+			continue;
+		}
 		out.route_cost = *where.cost;
 		out.depth = where.depth;
 		if (const std::string_view deep = too_deep(settings, out.depth, input); !deep.empty())
@@ -784,7 +796,8 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 		out.learned_hours = measured ? measured->seconds / 3600.0 : 0.0;
 		out.visits = measured ? measured->visits : 0;
 		out.bad_ends = measured ? std::max(measured->bad_ends, 0.0) : 0.0;
-		out.death_factor = i < death_factors.size() ? death_factors[i] : 1.0;
+		out.spot_death_factor = i < death_factors.size() ? death_factors[i] : 1.0;
+		out.death_factor = out.spot_death_factor * danger_factor(where.route_deaths, caution, death_rules);
 		out.explore = exploration_bonus(settings, input.curiosity, total_visits, out.visits);
 		// HH-0772: the stay-put bonuses fade with level (travel.stay_bonus_fade_level)
 		if (spot.map == input.current_map) out.stay *= faded(settings.current_map_bonus);
@@ -850,9 +863,9 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 std::vector<spot_rank> rank_spots(const travel_settings& settings, const game_data& data, const std::vector<hunting_spot>& spots,
 	const travel_input& input)
 {
-	std::vector<spot_rank> ranks = rank_spots_at(settings, data, spots, input, true, true);
-	// Nowhere to hunt under the tight rules: a bot with no potion keeps to the normal danger limit (d-193), and one the strongest-kind rule
-	// leaves nowhere drops it (HH-0729): it still moves like a real player
+	std::vector<spot_rank> ranks = rank_spots_at(settings, data, spots, input, true, true, true);
+	// Nowhere to hunt under the tight rules: a bot with no potion keeps to the normal danger limit (d-193), one the map rule leaves nowhere
+	// drops it (HH-0783), then one the strongest-kind rule leaves nowhere drops that too (HH-0729): it still moves like a real player
 	const auto open = [](const std::vector<spot_rank>& list)
 	{
 		return std::any_of(list.begin(), list.end(), [](const spot_rank& rank) { return rank.eligible; });
@@ -861,15 +874,18 @@ std::vector<spot_rank> rank_spots(const travel_settings& settings, const game_da
 	const bool no_potions = input.health_potions <= 0;
 	if (no_potions)
 	{
-		std::vector<spot_rank> normal = rank_spots_at(settings, data, spots, input, false, true);
+		std::vector<spot_rank> normal = rank_spots_at(settings, data, spots, input, false, true, true);
 		if (open(normal)) return normal;
 	}
-	std::vector<spot_rank> loose = rank_spots_at(settings, data, spots, input, true, false);
-	if (open(loose)) return loose;
-	if (no_potions)
+	for (const bool strong_rule : {true, false})   // the map rule dropped, then the strongest-kind rule as well
 	{
-		loose = rank_spots_at(settings, data, spots, input, false, false);
+		std::vector<spot_rank> loose = rank_spots_at(settings, data, spots, input, true, strong_rule, false);
 		if (open(loose)) return loose;
+		if (no_potions)
+		{
+			loose = rank_spots_at(settings, data, spots, input, false, strong_rule, false);
+			if (open(loose)) return loose;
+		}
 	}
 	// Last resort (HH-0729): the gate itself shuts every spot (a weak bot): it hunts by the old rules rather than have nowhere to go
 	if (input.me.max_hit_share > 0.0 || input.me.max_kill_risk > 0.0)
@@ -888,8 +904,8 @@ std::vector<spot_rank> rank_spots(const travel_settings& settings, const game_da
 				return fit;
 			};
 		}
-		std::vector<spot_rank> old_rules = rank_spots_at(settings, data, spots, ungated, true, false);
-		if (!open(old_rules) && no_potions) old_rules = rank_spots_at(settings, data, spots, ungated, false, false);
+		std::vector<spot_rank> old_rules = rank_spots_at(settings, data, spots, ungated, true, false, false);
+		if (!open(old_rules) && no_potions) old_rules = rank_spots_at(settings, data, spots, ungated, false, false, false);
 		if (open(old_rules))
 		{
 			for (spot_rank& rank : old_rules) rank.gate_dropped = true;

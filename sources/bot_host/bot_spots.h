@@ -31,15 +31,6 @@ struct monster_stats;
 struct spot_stats;
 struct travel_settings;
 
-/// <summary>The kinds a map's random generator spawns at a generator level, by share of the spawns: a mirror of the server's
-/// process_random_spawns (entity_manager.cpp, the level switch and spawn_table), counted per master spawn (groups not counted). Empty
-/// for a level the server has no mix for.</summary>
-/// <tags>spots, spawn, random generator</tags>
-/// <remarks>Kept in code, not bots.json: it is the server's rule, not a behaviour (d-167). Change it with entity_manager.cpp. A result
-/// whose spawn_table row has no config (-1) spawns nothing and is left out; a dice face the switch misses falls to the table's default
-/// (orc, config 5), as the server does.</remarks>
-const std::vector<mix_entry>& random_mix(int generator_level);
-
 /// <summary>Every hunting spot in the world (HH-0669): each spawn area (map_spot_mob_generators; generators on one rectangle make one
 /// spot of their kinds) and each cell of a map with a random generator, on the maps the server loads. Built once, when first asked, from world.db and the .amd tile maps; shared by every bot.</summary>
 /// <tags>spots, catalogue</tags>
@@ -156,8 +147,10 @@ struct spot_rank
 	double learned_hours = 0.0;
 	int visits = 0;
 	double danger_share = 0.0;        // of the monsters about the spot, those too strong for it (dangerous_share)
+	double map_danger = 0.0;          // HH-0783: the largest out-hit share (out_hits) of its map and the maps the way there passes
 	double bad_ends = 0.0;            // its visits there that ended badly (faded)
-	double death_factor = 1.0;        // its deaths there and by its kinds (HH-0666)
+	double death_factor = 1.0;        // its deaths there and by its kinds (HH-0666), and on the maps the way passes (HH-0783)
+	double spot_death_factor = 1.0;   // the part of death_factor from its deaths there and by its kinds: what a spot slip tests (HH-0783)
 	double crowd = 1.0;               // the factor the crowd it saw there gave the score (HH-0740; 1: none)
 	double explore = 0.0;             // the curiosity bonus
 	double stay = 1.0;                // HH-0772: the stay-put bonuses it got (its map, home farm, last spot), faded by level
@@ -207,6 +200,15 @@ bool too_strong(const npc_info& npc, const fighter& me, const std::function<cons
 /// <tags>spots, danger</tags>
 double dangerous_share(const game_data& data, const hunting_spot& spot, const fighter& me, const std::function<const monster_stats*(int)>& monster,
 	const spell_fit_fn& by_spell = {});
+
+/// <summary>Whether a monster out-levels the fighter (HH-0783): is_dangerous, one hit could kill it, or from gate_min_level its best hit
+/// is over max_hit_share of its max HP (the prey gate's hit rule; a kind only costly to kill, such as a golem, is not counted).</summary>
+/// <tags>spots, danger, maps</tags>
+bool out_hits(const npc_info& npc, const fighter& me);
+
+/// <summary>The share of a population (game_data::map_population) whose kinds too_strong_of answers true for (monsters only, as dangerous_share).</summary>
+/// <tags>spots, danger, maps</tags>
+double population_danger_share(const game_data& data, const std::vector<mix_entry>& population, const std::function<bool(const npc_info&)>& too_strong_of);
 
 /// <summary>The kinds about a spot (its own and those that reach it) that would kill the fighter fast (is_dangerous): a hunt never takes
 /// them, wherever they wander.</summary>
@@ -297,8 +299,12 @@ std::optional<std::size_t> spot_avoided_by_pool(const std::vector<spot_rank>& ra
 /// dangerous share (dangerous_share, roaming monsters counted) passes max_danger_share x (danger_caution_base - caution) (that limit moved
 /// input.danger_slack of the way to 1 for a slip, HH-0688; the other rules stay absolute), a spot where one kind the prey gate refuses
 /// (apply_prey_gate: its best hit over spot_max_hit_share of max HP, or a kill costing over spot_max_kill_risk) is spot_strong_kind_share
-/// of the monsters about it (HH-0729; dropped, like the no-potion limit, when it leaves nowhere open), or a mix it would take nothing of. The
-/// score: the blended exp per hour, x (1 - dangerous share)^danger_weight, x its death factor, / (1 + bad_end_weight x its bad ends
+/// of the monsters about it (HH-0729; dropped, like the no-potion limit, when it leaves nowhere open), a spot whose map, or a monster map the
+/// way there passes, has more than map_max_danger_share x (danger_caution_base - caution) of its living monsters that out-hit it (HH-0783,
+/// game_data::map_population, out_hits; moved by input.danger_slack like the spot's limit, dropped first when it leaves nowhere open, before
+/// the strongest-kind rule), or a mix it would take nothing of. The
+/// score: the blended exp per hour, x (1 - dangerous share)^danger_weight, x its death factor (HH-0783: its deaths on the maps the way passes
+/// count death_route_share each), / (1 + bad_end_weight x its bad ends
 /// there), x (1 + curiosity bonus), / (1 + route cost x door_penalty), x the bonuses for the map it stands on, its home farm and the spot
 /// it just hunted well, each faded by level (stay_bonus_share, HH-0772). A caster (by_spell) with no spot open by its spells is ranked by its weapon instead (HH-0687, every rank marked
 /// by_weapon), so it always has somewhere to hunt.</summary>
@@ -354,6 +360,9 @@ spot_arrival arrival_at_spot(const world_data& world, const map_grid* grid, tile
 
 /// <summary>rank_spots's why_not for a spot no walk and no door of its map leads to from where the bot arrives (HH-0759, HH-0762).</summary>
 constexpr std::string_view why_not_region = "on a part of its map no walk or door leads to from where it arrives";
+/// <summary>rank_spots's why_not for a spot whose map, or a map on the way there, passes the map rule (HH-0783, out_hits).</summary>
+constexpr std::string_view why_not_map_out_hits = "too many of the monsters on its map out-hit it";
+constexpr std::string_view why_not_way_out_hits = "the way there crosses a map whose monsters out-hit it";
 
 /// <summary>The best eligible spot after a random stretch of +-curiosity/2 on each score (bots spread, d-159); nullopt when none is.
 /// Spots within tie_share (HH-0707) of the best stretched score are a tie, settled without a question: the lower route cost, then the

@@ -4902,6 +4902,168 @@ static void check_venture_out(check_list& checks, const game_data& data, const b
 		"reason and breaks the chosen and best other spots into their score parts", why.substr(0, 300));
 }
 
+/// <summary>HH-0783: a level 15-20 bot keeps off 2ndmiddle, whose helhounds, trolls and golems out-level it, as its destination and on the
+/// way to elvfarm, unless a slip widens the limit; a level 40-59 bot's 2ndmiddle spots are the same with the rule on or off (HH-0772 kept);
+/// its deaths on a map a route passes weigh on the spots beyond it.</summary>
+static void check_map_danger(check_list& checks, const game_data& data, const bot_config& config, spot_catalogue& catalogue)
+{
+	const std::vector<hunting_spot>& all = catalogue.spots();
+	const travel_settings travel;   // the code defaults: map_max_danger_share 0.04, death_route_share 0.5
+	travel_settings rule_off = travel;
+	rule_off.map_max_danger_share = 0.0;
+	const auto open_on = [&](const std::vector<spot_rank>& ranks, std::string_view map)
+	{
+		return std::count_if(ranks.begin(), ranks.end(), [&](const spot_rank& rank) { return rank.eligible && all[rank.index].map == map; });
+	};
+	const auto any_open = [](const std::vector<spot_rank>& ranks)
+	{
+		return std::any_of(ranks.begin(), ranks.end(), [](const spot_rank& rank) { return rank.eligible; });
+	};
+	const auto share_on = [&](const travel_input& input, std::string_view map)
+	{
+		return population_danger_share(data, data.map_population(map), [&](const npc_info& npc) { return out_hits(npc, input.me); });
+	};
+	// A bot at a level and the max HP a live bot had (the sweep's fighter has more)
+	struct live_bot
+	{
+		int level = 0;
+		int max_hp = 0;
+		bool mage = false;
+	};
+
+	// The out-hit shares the sweep's warrior and mage read, levels 10-60 (the limit is 0.04 x (1.5 - caution))
+	std::string table;
+	for (const bool mage : {false, true})
+	{
+		for (int level = 10; level <= 60; level += 5)
+		{
+			const travel_input input = sweep_input(data, config, "aresden", level, mage);
+			table += std::format(" {}{} ({} HP):", mage ? "m" : "w", level, input.me.max_hp);
+			for (const std::string_view map : {"2ndmiddle", "huntzone2", "middleland", "dglv2", "arefarm", "aresdend1", "areuni"}) table += std::format(" {:.2f}", share_on(input, map));
+		}
+	}
+	checks.expect(!data.map_population("2ndmiddle").empty() && data.map_population("nowhere").empty(),
+		"map danger (HH-0783): 2ndmiddle's population is its spawn areas and random fill; out-hit share on 2ndmiddle, huntzone2, middleland, dglv2, arefarm, aresdend1, areuni", table);
+
+	// Level 15-20 at the HP the live dead had (bothost.log 2026-12-08: bot-000389 level 15 101 HP, bot-000370 level 19 99 HP, bot-000274
+	// level 17 133 HP) and bot-000389's caution 0.24: no 2ndmiddle spot at slack 0, some spot open; a slip's full slack reopens them
+	bool young_closed = true;
+	bool young_slip = true;
+	std::string young;
+	for (const live_bot& bot : {live_bot{15, 101, false}, live_bot{19, 99, false}, live_bot{17, 133, false}, live_bot{15, 116, true}})
+	{
+		travel_input input = sweep_input(data, config, "aresden", bot.level, bot.mage);
+		input.me.max_hp = input.me.hp = bot.max_hp;
+		input.me.caution = 0.24;
+		input.current_map = "arefarm";
+		const std::vector<spot_rank> ranks = rank_spots(travel, data, all, input);
+		input.danger_slack = 1.0;
+		const std::vector<spot_rank> slipped = rank_spots(travel, data, all, input);
+		const auto closed = open_on(ranks, "2ndmiddle");
+		young_closed = young_closed && closed == 0 && any_open(ranks);
+		young_slip = young_slip && (bot.mage || open_on(slipped, "2ndmiddle") > 0);   // the mage's 2ndmiddle spots stay shut by their own danger share
+		young += std::format(" {}{} {} HP: share {:.3f}, {} open, {} with slack 1;", bot.mage ? "m" : "w", bot.level, bot.max_hp, share_on(input, "2ndmiddle"),
+			closed, open_on(slipped, "2ndmiddle"));
+	}
+	checks.expect(young_closed, "map danger (HH-0783): a level 15-20 Aresden warrior or mage at arefarm has no 2ndmiddle spot open and somewhere to hunt", young);
+	checks.expect(young_slip, "map danger (HH-0783): a slip's slack (d-182, danger_slack 1) reopens 2ndmiddle to the level 15-20 warriors: only a slip walks in", young);
+
+	// Transit: a level 17 traveller at arefarm whose way to elvfarm passes 2ndmiddle has no elvfarm spot open
+	const auto passes = find_map_route(data.world(), travel, "arefarm", "elvfarm", 17);
+	travel_input traveller = sweep_input(data, config, "aresden", 17, false);
+	traveller.me.max_hp = traveller.me.hp = 101;
+	traveller.me.caution = 0.24;
+	traveller.location = "NONE";
+	traveller.current_map = "arefarm";
+	const std::vector<spot_rank> transit = rank_spots(travel, data, all, traveller);
+	const bool via_2ndmiddle = passes && std::find(passes->begin(), passes->end(), "2ndmiddle") != passes->end();
+	const std::vector<spot_rank> transit_off = rank_spots(rule_off, data, all, traveller);
+	// Every elvfarm spot the rule off leaves open is closed for the way, not for its own map
+	int crossing = 0;
+	bool all_for_the_way = true;
+	for (std::size_t i = 0; i < transit.size() && i < transit_off.size(); ++i)
+	{
+		if (all[transit[i].index].map != "elvfarm" || !transit_off[i].eligible) continue;
+		++crossing;
+		all_for_the_way = all_for_the_way && transit[i].why_not == why_not_way_out_hits;
+	}
+	checks.expect(via_2ndmiddle && open_on(transit, "elvfarm") == 0 && crossing > 0 && all_for_the_way,
+		"map danger (HH-0783): a level 17 traveller at arefarm whose way to elvfarm crosses 2ndmiddle has each elvfarm spot the rule off leaves open closed "
+		"for the way (why_not_way_out_hits)", std::format("route {}; {} elvfarm spots open with the rule off", passes ? join_route(*passes) : std::string("none"), crossing));
+
+	// Level 40-59: 2ndmiddle's spots are the same with the rule on and off
+	bool kept = true;
+	std::string old;
+	for (const bool mage : {false, true})
+	{
+		for (const int level : {40, 45, 50, 55, 59})
+		{
+			const travel_input input = sweep_input(data, config, "aresden", level, mage);
+			const auto on = open_on(rank_spots(travel, data, all, input), "2ndmiddle");
+			const auto off = open_on(rank_spots(rule_off, data, all, input), "2ndmiddle");
+			kept = kept && on == off && (mage || on > 0);
+			old += std::format(" {}{}: {}/{};", mage ? "m" : "w", level, on, off);
+		}
+	}
+	checks.expect(kept, "map danger (HH-0783): a level 40-59 warrior or mage has the same 2ndmiddle spots open with the rule on and off (the HH-0772 gain kept)", old);
+
+	// At the HP the live bots had (bothost.log 2026-12-08: level 40-49 warriors 215 min, 257 p25, 270 median; level 30-39 mages 151 median;
+	// level 10-29 warriors 129 and 148 median): every map whose open spots the rule changes, open on/off
+	std::string changed;
+	for (const live_bot& bot : {live_bot{15, 129, false}, live_bot{25, 148, false}, live_bot{35, 151, true}, live_bot{44, 215, false}, live_bot{44, 257, false},
+		live_bot{47, 270, false}, live_bot{55, 301, false}})
+	{
+		travel_input input = sweep_input(data, config, "aresden", bot.level, bot.mage);
+		input.me.max_hp = input.me.hp = bot.max_hp;
+		const std::vector<spot_rank> on = rank_spots(travel, data, all, input);
+		const std::vector<spot_rank> off = rank_spots(rule_off, data, all, input);
+		std::map<std::string, std::pair<int, int>> counts;
+		for (std::size_t i = 0; i < on.size() && i < off.size(); ++i)
+		{
+			auto& [open_with, open_without] = counts[all[on[i].index].map];
+			open_with += on[i].eligible ? 1 : 0;
+			open_without += off[i].eligible ? 1 : 0;
+		}
+		changed += std::format(" {}{} {} HP:", bot.mage ? "m" : "w", bot.level, bot.max_hp);
+		for (const auto& [map, count] : counts)
+		{
+			if (count.first != count.second) changed += std::format(" {} {}/{}", map, count.first, count.second);
+		}
+		changed += ";";
+	}
+	hb::logger::log("brain-check NOTE map danger (HH-0783): maps whose open spots the rule changes at live HP (on/off):{}", changed);
+
+	// Own deaths on a passed map: a level 45 traveller's two deaths on 2ndmiddle weigh on the elvfarm spots beyond it, not on arefarm's
+	travel_input veteran = sweep_input(data, config, "aresden", 45, false);
+	veteran.location = "NONE";
+	veteran.current_map = "arefarm";
+	const std::vector<death_record> deaths{{"2ndmiddle", 125, 116, "npc.helhound.name", 45, 100.0, 14, 0}, {"2ndmiddle", 130, 150, "npc.troll.name", 45, 200.0, 17, 0}};
+	veteran.deaths = &deaths;
+	veteran.play_seconds = 300.0;
+	const std::vector<spot_rank> remembered = rank_spots(travel, data, all, veteran);
+	const auto factor_on = [&](std::string_view map)
+	{
+		double worst = 1.0;
+		for (const spot_rank& rank : remembered)
+		{
+			if (rank.eligible && all[rank.index].map == map) worst = std::min(worst, rank.death_factor);
+		}
+		return worst;
+	};
+	const double weight = std::exp(-200.0 / travel.death_memory_seconds) + std::exp(-100.0 / travel.death_memory_seconds);
+	const double expected = 1.0 / (1.0 + (travel.danger_factor_base + travel.danger_factor_per_caution * veteran.me.caution) * weight * travel.death_route_share);
+	// A spot slip tests the area and kind part alone (spot_death_factor): the route's deaths weigh the score, not the slip
+	const bool slip_part_whole = std::all_of(remembered.begin(), remembered.end(), [&](const spot_rank& rank)
+	{
+		return !rank.eligible || all[rank.index].map != "elvfarm" || rank.spot_death_factor == 1.0;
+	});
+	checks.expect(open_on(remembered, "elvfarm") > 0 && std::abs(factor_on("elvfarm") - expected) < 1e-9 && factor_on("arefarm") == 1.0 && slip_part_whole,
+		"map danger (HH-0783): two deaths on 2ndmiddle weigh death_route_share each on the elvfarm spots a traveller reaches across it, not on arefarm's; "
+		"their spot_death_factor, which a slip tests, stays 1",
+		std::format("{} elvfarm spots open, x{:.3f} (expected x{:.3f}), arefarm x{:.3f}", open_on(remembered, "elvfarm"), factor_on("elvfarm"), expected,
+			factor_on("arefarm")));
+}
+
 /// <summary>HH-0772 (d-167): travel.stay_bonus_fade_level and shared.bad_end_confidence_seconds are written with their defaults, read when
 /// tuned, and fail the load out of range.</summary>
 static void check_venture_config(check_list& checks, const std::filesystem::path& config_dir)
@@ -4943,6 +5105,16 @@ static void check_venture_config(check_list& checks, const std::filesystem::path
 		"venture config (HH-0772): a first run writes stay_bonus_fade_level 40, stay_bonus_floor_share 0.2, log_plan_ranking true and "
 		"bad_end_confidence_seconds 7200, tuned values are read (0 turns the shrink off); a fade level under 2 or over 1000, a floor share outside "
 		"0..1, or a confidence under 0 or over 360000 s, fails the load");
+	// HH-0783's keys
+	const auto map_tuned = load("{\"travel\": {\"map_max_danger_share\": 0.1, \"death_route_share\": 1.5}}");
+	const auto map_off = load("{\"travel\": {\"map_max_danger_share\": 0, \"death_route_share\": 0}}");
+	checks.expect(created && created->travel.map_max_danger_share == 0.04 && created->travel.death_route_share == 0.5
+		&& written.find("\"map_max_danger_share\": 0.04") != std::string::npos && written.find("\"death_route_share\": 0.5") != std::string::npos
+		&& map_tuned && map_tuned->travel.map_max_danger_share == 0.1 && map_tuned->travel.death_route_share == 1.5 && map_off
+		&& !load("{\"travel\": {\"map_max_danger_share\": 1.1}}") && !load("{\"travel\": {\"map_max_danger_share\": -0.1}}")
+		&& !load("{\"travel\": {\"death_route_share\": 2.1}}") && !load("{\"travel\": {\"death_route_share\": -0.1}}"),
+		"map danger config (HH-0783): a first run writes map_max_danger_share 0.04 and death_route_share 0.5, tuned values and 0 (off) are read; "
+		"a share outside 0..1 or a route share outside 0..2 fails the load");
 	std::filesystem::remove(dir / "bots.json", ec);
 	std::filesystem::remove(dir, ec);
 }
@@ -5934,13 +6106,15 @@ static void check_caster_sweep(check_list& checks, const game_data& data, const 
 			else if (wide[i].eligible)
 			{
 				++opened;
-				slack_ok = narrow[i].why_not == "too many of the monsters about it are too strong for it"
+				// HH-0783's map rule moves with the slip too
+				slack_ok = (narrow[i].why_not == "too many of the monsters about it are too strong for it"
+					|| narrow[i].why_not == why_not_map_out_hits || narrow[i].why_not == why_not_way_out_hits)
 					&& map_admits_level(data.world(), spots[wide[i].index].map, level);
 			}
 		}
 	}
 	checks.expect(slack_ok && weapon_mode > 0, "intelligence spot slip: the wider ranking keeps every open spot and its score, and opens only "
-		"spots the danger share closed, inside the level band; a caster keeps its mode, by spell or by its weapon (warrior and mage)", std::format("{} spot-levels opened, {} mage levels "
+		"spots the danger share or the map rule (HH-0783) closed, inside the level band; a caster keeps its mode, by spell or by its weapon (warrior and mage)", std::format("{} spot-levels opened, {} mage levels "
 			"ranked by weapon", opened, weapon_mode));
 
 	// With no health potion (HH-0737) the danger-share limit shrinks to no_potion_danger_factor of itself and a slip does not widen it: every
@@ -6106,12 +6280,15 @@ static void check_spot_choice(check_list& checks, const game_data& data, const b
 		factors[index]));
 	checks.expect(faded[index] > 0.6, "death memory: 15 h of play later the spot is mostly forgiven", std::format("factor {:.3f}", faded[index]));
 
-	// A citizen hunts off the other town's maps (the server force-recalls it there); a traveller keeps them
+	// A citizen hunts off the other town's maps (the server force-recalls it there); a traveller keeps them. The way to the other farm crosses
+	// 2ndmiddle, which HH-0783's map rule closes to a level 10 bot: the side rule is judged with that rule off
+	travel_settings side_rules = config.travel;
+	side_rules.map_max_danger_share = 0.0;
 	const auto open_on = [&](std::string_view town, std::string_view location, std::string_view map)
 	{
 		travel_input side = sweep_input(data, config, town, 10, false);
 		side.location = std::string(location);
-		const std::vector<spot_rank> judged = rank_spots(config.travel, data, spots, side);
+		const std::vector<spot_rank> judged = rank_spots(side_rules, data, spots, side);
 		return std::any_of(judged.begin(), judged.end(), [&](const spot_rank& rank) { return rank.eligible && spots[rank.index].map == map; });
 	};
 	checks.expect(!open_on("aresden", "aresden", "elvfarm") && open_on("aresden", "aresden", "arefarm") && !open_on("elvine", "elvine", "arefarm")
@@ -8748,6 +8925,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_dummy_spots(checks, *data, config, catalogue);
 		check_shared_ranking(checks, *data, config, catalogue);
 		check_venture_out(checks, *data, config, catalogue);
+		check_map_danger(checks, *data, config, catalogue);
 		check_travel_learning(checks, *data, config, catalogue);
 		check_william(checks, *data);
 		check_social(checks, *data, config);

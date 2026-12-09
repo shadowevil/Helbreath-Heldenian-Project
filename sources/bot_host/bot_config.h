@@ -522,6 +522,12 @@ struct travel_settings
 	int spot_gate_min_level = 10;          // the two limits above hold from this level up: a new bot hunts what it can (1..200)
 	double spot_strong_kind_share = 0.1;   // a spot is skipped when a kind the gate refuses is this share of the monsters about it (0..1; 0 off);
 	                                       // with nowhere open the ranking drops this rule rather than leave the bot no spot (as HH-0737)
+	double map_max_danger_share = 0.04;    // HH-0783: a spot is skipped when more of the living monsters on its map, or on a monster map the way
+	                                       // there passes, than this x (danger_caution_base - caution) out-hit it (out_hits: over spot_max_hit_share
+	                                       // of its max HP) (moved like max_danger_share for a slip; dropped before spot_strong_kind_share when
+	                                       // it leaves nowhere open; 0..1; 0 off). On 2ndmiddle the share is 0.095 for a 100-116 HP bot
+	                                       // (helhound 35, troll 40, cyclops 48), 0.054 at 117-133 (troll, cyclops), 0.027 at 134-159 (cyclops)
+	                                       // and 0 from 160 HP; golems (28) never count
 	int dummy_max_level = 10;              // d-197 "Low levels only": past this level a spot of training dummies (barracks dummy, attack_dummy) is not
 	                                       // hunted while any spot of real monsters is open (1..50, the barracks' upper level limit, d-184); default
 	                                       // spot_gate_min_level's, the level a bot is taken to hunt real monsters well from
@@ -531,6 +537,7 @@ struct travel_settings
 	double death_map_kind_share = 0.5;     // a death by a kind counts this much against every spot on the same map that has that kind about it, roaming
 	                                       // ones too (0..2; 0 off), so helhound deaths on 2ndmiddle weigh on its spots wherever they came
 	double death_map_share = 0.1;          // a death farther than death_reach_tiles counts this much against every spot of its map (0..1; 0 off)
+	double death_route_share = 0.5;        // HH-0783: a death on a map a route passes through counts this much against every spot beyond it (0..2; 0 off)
 	int death_level_band = 10;             // a death at a level this far under the bot's now counts death_old_level_share (0..200; 0 off)
 	double death_old_level_share = 0.3;    // ... of itself: it died as a weaker bot (0..1)
 	double death_memory_seconds = 10800.0; // a death weighs 1 when it happens and exp(-age / this) after, age in the bot's play seconds (60..864000)
