@@ -331,8 +331,8 @@ private:
 	/// <summary>Walks to a standable tile at or near the spot's centre (HH-0740); false when none could start.</summary>
 	bool walk_to_centre(task_context& context);
 	/// <summary>HH-0773: about once a second, gives the navigator the areas of the map it stands on that every walk rounds
-	/// (route_danger_zones): its refused kinds' spawn areas, its deaths by kinds that killed it, and where a monster it refuses was seen in
-	/// the last route_shun_sight_seconds.</summary>
+	/// (route_danger_zones): its refused kinds' spawn areas (bot_brain::refuses_rested), its deaths by kinds that killed it, and where each
+	/// lethal mark of the threat memory is predicted to be (HH-0788: threat_memory::predicted_lethal, kept risk.sight_memory_seconds).</summary>
 	void refresh_route_dangers(task_context& context, bot_time now);
 	/// <summary>Walks to a standable tile min_from..reach steps from away_from, out of every danger zone, clear_tiles from shun and none
 	/// that bounds refuses (a few tries); false when none could start. Only the walk away from hits passes bounds (m_walk_bounds,
@@ -625,14 +625,7 @@ private:
 	bool m_gate_dropped = false;       // no prey gate this visit (see the constructor)
 	std::vector<danger_zone> m_zones;
 	std::vector<int> m_zone_configs;   // the monsters of the zones: never targeted, wherever they wander
-	struct sighting
-	{
-		std::uint16_t id = 0;
-		tile_pos tile;
-		bot_time seen_ms = 0;
-	};
-	std::vector<sighting> m_sightings;     // refused monsters seen on m_sightings_map, the last place each stood (HH-0773)
-	std::string m_sightings_map;
+	std::string m_route_dangers_map;       // the map refresh_route_dangers last ran on: another map refreshes at once
 	bot_time m_route_dangers_ms = 0;       // when refresh_route_dangers last ran
 	std::string m_map;                 // the map the kills and loot below belong to
 	route_walker m_route;

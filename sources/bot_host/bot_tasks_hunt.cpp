@@ -148,27 +148,6 @@ static std::string item_name(const game_data& data, int item_id)
 	return item ? item->name : std::format("item {}", item_id);
 }
 
-/// <summary>Whether the bot would not fight npc (refuses_fight; HH-0773), judged by the fight it would have: a caster by its best spell for
-/// it with its weapon record set aside, as the scan's candidates are.</summary>
-static bool refuses_as_judged(const task_context& context, const npc_info& npc, const fighter& me, bool by_spell, bot_time cast_cycle, int potion_mp)
-{
-	fighter judged = me;
-	const monster_stats* learned = context.brain.knowledge().monster(npc.id);
-	monster_stats cast_record;
-	if (const auto by_cast = by_spell ? spell_fighter(context.config.magic, context.data, context.session.character(), npc, me, cast_cycle, potion_mp,
-		false) : std::nullopt)
-	{
-		judged = by_cast->me;
-		if (learned)
-		{
-			cast_record = *learned;
-			cast_record.swings_to_kill = 0.0;
-			learned = &cast_record;
-		}
-	}
-	return refuses_fight(npc, learned, judged);
-}
-
 hunt_task::hunt_task(task_context& context, hunting_spot spot, bot_time duration_ms, int depth, bool gate_dropped)
 	: m_depth(depth)
 	, m_spot(std::move(spot))
@@ -736,47 +715,17 @@ void hunt_task::refresh_route_dangers(task_context& context, bot_time now)
 	navigator& nav = session.navigation();
 	const std::string map = nav.map_name();
 	// Another map at once: arriving clears the navigator's areas, and the first walk from the door must have them
-	const bool new_map = map != m_sightings_map;
+	const bool new_map = map != m_route_dangers_map;
 	if (!rules.route_shun || (!new_map && !reached(now, m_route_dangers_ms + rules.route_shun_refresh_ms))) return;
-	m_route_dangers_ms = now;
-	if (new_map)
-	{
-		m_sightings.clear();
-		m_sightings_map = map;
-	}
-	// Judged rested, as the map rule judges a kind: what it would not fight at full HP
+	// On arrival again a hazard refresh later: by then bot_brain::update_hazards has fed the threat memory what stands in view here
+	m_route_dangers_ms = new_map ? now - rules.route_shun_refresh_ms + bot_brain::hazard_refresh_ms : now;
+	m_route_dangers_map = map;
+	// The kinds it would not fight rested, and where the threat memory's lethal marks are by now (HH-0788): kept through the escape
+	// that ends a hunt and a door's round trip, which the hunt's own list was not
 	const bot_character& character = session.character();
-	const weapon_arm arm = weapon_of(context.data, character);
-	fighter me;
-	me.level = character.level;
-	me.hp = me.max_hp = character.max_hp;
-	me.damage_per_swing = arm.damage;
-	me.swing_ms = arm.swing_ms + (swing_jitter_min_ms + swing_jitter_max_ms) / 2;
-	me.caution = context.brain.knowledge().traits().caution;
-	const magic_settings& magic = context.config.magic;
-	const bool by_spell = context.brain.casting(session, now);
-	const bot_time cast_cycle = landed_cast_cycle_ms(magic, cast_cycle_ms(magic, nav.cast_frames_ms()), context.brain.cast_interrupt_share());
-	const int potion_mp = by_spell ? mana_in_potions(context.data, character) : 0;
-	std::map<int, bool> verdicts;
-	const auto refused = [&](int config_id)
-	{
-		if (const auto known = verdicts.find(config_id); known != verdicts.end()) return known->second;
-		const npc_info* info = context.data.npc(config_id);
-		const bool verdict = info && refuses_as_judged(context, *info, me, by_spell, cast_cycle, potion_mp);
-		verdicts.emplace(config_id, verdict);
-		return verdict;
-	};
-	for (const seen_entity* npc : nav.view().npcs())
-	{
-		if (npc->config_id < 0 || !refused(npc->config_id)) continue;
-		const auto known = std::find_if(m_sightings.begin(), m_sightings.end(), [&](const sighting& seen) { return seen.id == npc->id; });
-		if (known != m_sightings.end()) *known = {npc->id, npc->tile, now};
-		else m_sightings.push_back({npc->id, npc->tile, now});
-	}
-	const bot_time memory_ms = static_cast<bot_time>(rules.route_shun_sight_seconds) * 1000;
-	std::erase_if(m_sightings, [&](const sighting& seen) { return reached(now, seen.seen_ms + memory_ms); });
-	std::vector<tile_pos> seen_tiles;
-	for (const sighting& seen : m_sightings) seen_tiles.push_back(seen.tile);
+	const auto refused = [&](int config_id) { return context.brain.refuses_rested(session, config_id, now); };
+	const std::vector<tile_pos> seen_tiles = context.brain.threats().predicted_lethal(map, now, context.config.risk.predict_max_steps,
+		m_gate_dropped);
 	const bot_knowledge& knowledge = context.brain.knowledge();
 	nav.set_route_dangers(route_danger_zones(rules, context.data, map, character.level, refused, &knowledge.deaths(), knowledge.play_seconds(), seen_tiles),
 		route_shun_rules{.expansions = static_cast<std::size_t>(rules.route_shun_expansions), .area_factor = rules.route_shun_area_factor,
@@ -1450,7 +1399,11 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		for (const seen_entity* npc : nav.view().npcs())
 		{
 			const npc_info* info = npc->config_id >= 0 ? context.data.npc(npc->config_id) : nullptr;
-			if (info && refuses_as_judged(context, *info, me, by_spell, cast_cycle, potion_mp)) detour_shun.push_back({npc->id, npc->tile});
+			if (info && refuses_as_judged(magic, context.data, character, *info, context.brain.knowledge().monster(info->id), me, by_spell, cast_cycle,
+				potion_mp))
+			{
+				detour_shun.push_back({npc->id, npc->tile});
+			}
 		}
 	}
 	const bool shunned_here = near_shunned(from, detour_shun, hunt_rules.detour_shun_tiles, own_id);
@@ -1612,6 +1565,23 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		{
 			++lost_skipped;   // prey it waits on, not a want of prey (a lost slime in its own spot's pen must not end the hunt)
 			continue;
+		}
+		// No prey a lethal monster would reach before the fight is over (HH-0788: the threat memory, its predicted walk); what hits it is
+		// still answered; with the prey gate dropped, kinds lethal by the gate alone are prey like any other
+		if (weighs_place)
+		{
+			if (const threat_mark* closing = context.brain.threats().closes_on_prey(nav.map_name(), npc->tile, npc->id, now,
+				check.score.seconds_to_kill, context.config.risk, m_gate_dropped))
+			{
+				if (reached(now, m_next_reject_log_ms))
+				{
+					m_next_reject_log_ms = now + pack_reject_log_ms;
+					hb::logger::debug<hb::log_channel::brain>("{}: will not take {} ({}): {} ({}) would reach it within the fight ({:.1f} s)",
+						session.account(), npc_name(context.data, npc->config_id), npc->id, npc_name(context.data, closing->config_id), closing->id,
+						check.score.seconds_to_kill);
+				}
+				continue;
+			}
 		}
 		if (detour && !hitter && (shunned_here || near_shunned(npc->tile, detour_shun, hunt_rules.detour_shun_tiles, npc->id)))
 		{

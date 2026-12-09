@@ -14,6 +14,7 @@
 #include "bot_social.h"
 #include "bot_spots.h"
 #include "bot_survival.h"
+#include "bot_threat.h"
 #include <cstdint>
 #include <deque>
 #include <filesystem>
@@ -161,8 +162,20 @@ public:
 	void update_loadout(bot_session& session, bool fighting, bot_time now);
 	/// <summary>Every tick in the game while alive (HH-0695), at most every hazard_refresh_ms: the danger zones of the hostile units in view
 	/// (hostile_unit, hazard_reach, closing_in), each read once while it stays in view (judged_radius: a slip reads it short), given to the
-	/// navigator (navigator::set_hazards). A unit newly seen is logged on debug.</summary>
+	/// navigator (navigator::set_hazards). A unit newly seen is logged on debug. Every monster in view feeds the threat memory (HH-0788),
+	/// through update_threats.</summary>
 	void update_hazards(bot_session& session, bot_time now);
+	/// <summary>Whether the bot, rested, would not fight the kind config_id (refuses_as_judged with its HP full): the kinds whose spawn
+	/// areas the route dangers round (HH-0773). Cached per kind, judged afresh every travel.route_shun_refresh_ms; nothing is refused
+	/// before the character is known.</summary>
+	bool refuses_rested(const bot_session& session, int config_id, bot_time now);
+	/// <summary>One refresh of the threat memory (HH-0788, from update_hazards): every monster in view on map fed to it, each kind judged
+	/// by judge_kind (lethal: refuses_rested, or it out-hits or out-casts the bot rested, the prey gate applied; gated when only the gate's
+	/// hit rule makes it lethal); nothing is lethal before the character is known.</summary>
+	void update_threats(const bot_character& character, bot_time cast_frames_ms, const world_view& view, std::string_view map, bot_time now);
+	/// <summary>The threat memory (HH-0788): the brain's, so it outlives the hunt, the escape and the map.</summary>
+	const threat_memory& threats() const { return m_threats; }
+	threat_memory& threats() { return m_threats; }
 	/// <summary>Whether a task other than a hunt, a defence, an escape, a fight, a logout or a citizenship request should be dropped for a
 	/// defence that walks out of a hostile unit's zone (HH-0695): a zone presses it (pressing_hazard), at most once every
 	/// hazard.step_aside_cooldown_ms. Logged when it says yes.</summary>
@@ -496,6 +509,19 @@ private:
 	std::vector<hazard_read> m_hazard_reads;
 	bot_time m_next_hazard_ms = 0;
 	bot_time m_step_aside_after_ms = 0;
+	/// <summary>How the bot judges one monster kind rested (judge_kind).</summary>
+	struct kind_verdict
+	{
+		bool refused = false;   // refuses_rested
+		bool lethal = false;    // a lethal mark (update_threats)
+		bool gated = false;     // lethal by the prey gate's hit rule alone
+	};
+	/// <summary>The verdict on the kind config_id for character (cast_frames_ms its cast frames), from the cache or judged now; all false
+	/// and not cached before the character is known.</summary>
+	kind_verdict judge_kind(const bot_character& character, bot_time cast_frames_ms, int config_id, bot_time now);
+	threat_memory m_threats;                      // HH-0788: kept across logins, escapes and maps
+	std::map<int, kind_verdict> m_lethal_verdicts;   // judge_kind's cache, by kind
+	bot_time m_lethal_judged_ms = 0;              // when the cache was last cleared
 };
 
 } // namespace hb::bot_host

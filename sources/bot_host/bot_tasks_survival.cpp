@@ -229,6 +229,10 @@ std::vector<leg_shun> survival_task::shunned_monsters(const task_context& contex
 		const int radius = std::min(info->target_search_range, cap);
 		if (chebyshev(npc->tile, nav.position()) > radius) shun.push_back({npc->tile, radius});
 	}
+	// Where the threat memory's lethal marks are by now (HH-0788): one out of view, and one in view walking on, shunned where it is going
+	const std::vector<leg_shun> remembered = lethal_leg_shuns(context.brain.threats(), nav.map_name(), context.data, nav.position(), cap,
+		[&nav](std::uint16_t id) { return nav.view().find(id) != nullptr; }, context.config.risk, now_ms());
+	shun.insert(shun.end(), remembered.begin(), remembered.end());
 	return shun;
 }
 

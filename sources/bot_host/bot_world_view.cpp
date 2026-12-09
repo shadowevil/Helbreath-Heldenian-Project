@@ -235,6 +235,7 @@ void world_view::apply_entry(const hb::net::entity_entry& entry, bot_time now)
 			break;
 		}
 		place(entry.object_id, pos, now, config_id);
+		note_heading(entry);
 		if (entry.has_body && entry.kind == hb::shared::entity_kind::player)
 		{
 			name_player(entry.object_id, read_fixed(entry.player_body.name), entry.player_body.appearance, entry.player_body.status);
@@ -273,6 +274,17 @@ void world_view::apply_entry(const hb::net::entity_entry& entry, bot_time now)
 	default:
 		break;
 	}
+}
+
+void world_view::note_heading(const hb::net::entity_entry& entry)
+{
+	// A move's or run's dir is the step it took (entity_manager.cpp sets m_dir to the step before it moves); every other op carries the
+	// facing only, which a standing monster keeps: a stop clears it, the rest leave it
+	const bool step = entry.op == hb::net::entity_op::move || entry.op == hb::net::entity_op::run;
+	if (!step && entry.op != hb::net::entity_op::stop) return;
+	const auto found = m_entities.find(entry.object_id);
+	if (found == m_entities.end()) return;
+	found->second.dir = step && entry.dir >= 1 && entry.dir <= hb::net::entity_meta::max_dir ? entry.dir : 0;
 }
 
 void world_view::on_damage(const hb::net::entity_entry& entry, bot_time now)

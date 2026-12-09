@@ -589,8 +589,8 @@ struct travel_settings
 	int route_shun_spawn_margin = 4;       // tiles round a refused kind's spawn area (refuses_fight, by its spells for a mage)
 	int route_shun_death_tiles = 10;       // tiles round where a kind killed it on this map, while its deaths by that kind weigh ...
 	double route_shun_killer_min_danger = 0.25;   // ... this much (kind_danger; a fresh death is 0.5; 0..2)
-	int route_shun_sight_tiles = 9;        // tiles round where a refused monster was seen (a lightning reaches 9 across, 7 down; 0 none) ...
-	int route_shun_sight_seconds = 90;     // ... for this long after it was last seen there
+	int route_shun_sight_tiles = 9;        // tiles round where a lethal monster the threat memory holds is predicted to be (a lightning
+	                                       // reaches 9 across, 7 down; 0 none); how long it is held is risk.sight_memory_seconds (HH-0788)
 	int route_shun_expansions = 20000;     // the search round them is cut off past this many tiles: the shortest way is walked instead ...
 	double route_shun_area_factor = 1.0;   // ... or past this x the longest way round it would take, squared (a short walk gives up soon)
 	int route_shun_fail_seconds = 60;      // a goal with no way round is walked the shortest way this long without a search, the areas unchanged
@@ -919,6 +919,21 @@ struct hazard_settings
 	// HH-0754, the misjudged zone (d-167): a slip reads a monster's zone reach_slip_mild tiles short (a bright bot) up to the most it can
 	// (a new player: down to the unit's attack range + 1, the zone's floor)
 	double reach_slip_mild = 1.0;          // (0..10)
+};
+
+/// <summary>Risk (HH-0786, d-167): the bot's threat memory (HH-0788, bot_threat.h) and, later, the other intelligence pillars. Each key
+/// has its range; a value outside it fails the load with one line per bad key.</summary>
+/// <tags>bots.json, risk, threat memory</tags>
+/// <remarks>The memory keeps every monster the bot saw, per map, for sight_memory_seconds after it was last seen, through escapes and
+/// doors alike; a hunt's walks round the lethal ones (travel.route_shun_sight_tiles), a flight leg shuns where they are predicted to be,
+/// and a hunt takes no prey a lethal one would reach before the fight ends plus contact_margin_seconds.</remarks>
+struct risk_settings
+{
+	int sight_memory_seconds = 120;        // a mark is kept this long after it was last seen (1..3600)
+	int predict_max_steps = 6;             // a mark out of sight is walked on along its heading at most this many steps (0..30)
+	double contact_margin_seconds = 4.0;   // no prey whose fight a lethal mark would reach within its time plus this (0..60)
+	int max_marks = 64;                    // the memory's cap; the harmless and the oldest go first (1..1000)
+	int standing_steps = 2;                // a mark that has not stepped for this many of its step times stands: no heading (1..20)
 };
 
 /// <summary>PvP (HH-0672, d-168: bots pick their fights as players do): when a bot starts a fight with a player, answers one or runs, and
@@ -1415,6 +1430,7 @@ struct bot_config
 	idle_settings idle;
 	stats_settings stats;
 	hazard_settings hazard;
+	risk_settings risk;
 	pvp_settings pvp;
 	chat_settings chat;
 	party_settings party;

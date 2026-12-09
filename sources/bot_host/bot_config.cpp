@@ -427,7 +427,6 @@ static void for_each_travel_key(settings_type& s, visitor&& visit)
 	visit("route_shun_death_tiles", s.route_shun_death_tiles, 0, 30);
 	visit("route_shun_killer_min_danger", s.route_shun_killer_min_danger, 0.0, 2.0);
 	visit("route_shun_sight_tiles", s.route_shun_sight_tiles, 0, 20);
-	visit("route_shun_sight_seconds", s.route_shun_sight_seconds, 0, 3600);
 	visit("route_shun_expansions", s.route_shun_expansions, 1000, 200000);
 	visit("route_shun_area_factor", s.route_shun_area_factor, 0.1, 10.0);
 	visit("route_shun_fail_seconds", s.route_shun_fail_seconds, 0, 3600);
@@ -654,6 +653,18 @@ static void for_each_hazard_key(settings_type& s, visitor&& visit)
 	visit("through_zone_refusal_ms", s.through_zone_refusal_ms, 1000, 600000);
 	visit("max_door_waits", s.max_door_waits, 1, 600);
 	visit("reach_slip_mild", s.reach_slip_mild, 0.0, 10.0);
+}
+
+/// <summary>The risk keys with their ranges (d-167, HH-0788), in one place for writing, reading and checking.</summary>
+/// <tags>bots.json, risk, threat memory</tags>
+template <typename settings_type, typename visitor>
+static void for_each_risk_key(settings_type& s, visitor&& visit)
+{
+	visit("sight_memory_seconds", s.sight_memory_seconds, 1, 3600);
+	visit("predict_max_steps", s.predict_max_steps, 0, 30);
+	visit("contact_margin_seconds", s.contact_margin_seconds, 0.0, 60.0);
+	visit("max_marks", s.max_marks, 1, 1000);
+	visit("standing_steps", s.standing_steps, 1, 20);
 }
 
 /// <summary>The PvP keys with their ranges (d-167, HH-0672), in one place for writing, reading and checking.</summary>
@@ -1104,6 +1115,8 @@ static ordered_json to_json(const bot_config& config)
 	for_each_stats_key(config.stats, [&stats](const char* name, const auto& field, auto, auto) { stats[name] = field; });
 	ordered_json hazard = ordered_json::object();
 	for_each_hazard_key(config.hazard, [&hazard](const char* name, const auto& field, auto, auto) { hazard[name] = field; });
+	ordered_json risk = ordered_json::object();
+	for_each_risk_key(config.risk, [&risk](const char* name, const auto& field, auto, auto) { risk[name] = field; });
 	ordered_json pvp = ordered_json::object();
 	for_each_pvp_key(config.pvp, [&pvp](const char* name, const auto& field, auto, auto) { pvp[name] = field; });
 	ordered_json chat = ordered_json::object();
@@ -1206,6 +1219,7 @@ static ordered_json to_json(const bot_config& config)
 		{"idle", idle},
 		{"stats", stats},
 		{"hazard", hazard},
+		{"risk", risk},
 		{"pvp", pvp},
 		{"chat", chat},
 		{"party", party},
@@ -1549,6 +1563,7 @@ static bot_config from_json(const ordered_json& root)
 		}
 	}
 	read_section("hazard", config.hazard, [](auto& s, auto&& visit) { for_each_hazard_key(s, visit); });
+	read_section("risk", config.risk, [](auto& s, auto&& visit) { for_each_risk_key(s, visit); });
 	read_section("pvp", config.pvp, [](auto& s, auto&& visit) { for_each_pvp_key(s, visit); });
 	if (config.pvp.misjudge_mild > config.pvp.misjudge_gross) bad += std::format("{}pvp.misjudge_mild is above misjudge_gross", bad.empty() ? "" : "; ");
 	const chat_settings& c = config.chat;

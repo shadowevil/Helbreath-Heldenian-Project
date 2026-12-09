@@ -181,7 +181,8 @@ private:
 	bool walk_away(task_context& context, tile_pos away_from, int min_from, const leg_bounds& bounds = {}, bool flight = false);
 	/// <summary>The monsters in view an escape's walk keeps clear of (HH-0738): each (bosses included) that looks for targets and stands
 	/// farther off than it looks (the ones already on it are what the leg runs from), its radius that range capped by
-	/// escape.leg_shun_max_tiles.</summary>
+	/// escape.leg_shun_max_tiles; and each lethal mark of the threat memory (HH-0788) where it is predicted to be, out of view or walking on
+	/// (predicted_tile, risk.predict_max_steps), by the same rule.</summary>
 	std::vector<leg_shun> shunned_monsters(const task_context& context) const;
 	/// <summary>Notes the attacker's tile its rest walks keep their distance from; on another map than the noted tiles the escape's start
 	/// is dropped (HH-0704 review).</summary>

@@ -396,6 +396,7 @@ void bot_brain::update_hazards(bot_session& session, bot_time now)
 	const bool criminal = character.pk_count > 0;
 	navigator& nav = session.navigation();
 	const tile_pos self = nav.position();
+	const std::string map = nav.map_name();
 	m_hazards.clear();
 	for (const seen_entity* npc : nav.view().npcs())
 	{
@@ -436,6 +437,65 @@ void bot_brain::update_hazards(bot_session& session, bot_time now)
 	}
 	std::erase_if(m_hazard_reads, [now](const hazard_read& known) { return known.seen_ms != now; });
 	nav.set_hazards(m_hazards);
+	// Every monster feeds the threat memory (HH-0788), the hostile-unit rule above leaving the monsters out
+	update_threats(character, nav.cast_frames_ms(), nav.view(), map, now);
+}
+
+void bot_brain::update_threats(const bot_character& character, bot_time cast_frames_ms, const world_view& view, std::string_view map, bot_time now)
+{
+	m_threats.feed(map, view, m_data, [&](int config_id)
+	{
+		const kind_verdict verdict = judge_kind(character, cast_frames_ms, config_id, now);
+		return threat_judgement{verdict.lethal, verdict.gated};
+	}, m_config.risk, now);
+}
+
+bool bot_brain::refuses_rested(const bot_session& session, int config_id, bot_time now)
+{
+	return judge_kind(session.character(), session.navigation().cast_frames_ms(), config_id, now).refused;
+}
+
+bot_brain::kind_verdict bot_brain::judge_kind(const bot_character& character, bot_time cast_frames_ms, int config_id, bot_time now)
+{
+	// Before its stats came (max HP 0) every kind would read lethal: nothing is judged, nor cached
+	if (!m_character_known || character.max_hp <= 0) return {};
+	if (reached(now, m_lethal_judged_ms + m_config.travel.route_shun_refresh_ms))
+	{
+		m_lethal_verdicts.clear();
+		m_lethal_judged_ms = now;
+	}
+	if (const auto known = m_lethal_verdicts.find(config_id); known != m_lethal_verdicts.end()) return known->second;
+	const npc_info* info = m_data.npc(config_id);
+	kind_verdict verdict;
+	if (info)
+	{
+		// Judged rested, as the map rule judges a kind: what it would not fight at full HP. The casting mode is the one the hunt last set
+		// (casting), read without moving it
+		const weapon_arm arm = weapon_of(m_data, character);
+		fighter me;
+		me.level = character.level;
+		me.hp = me.max_hp = character.max_hp;
+		me.damage_per_swing = arm.damage;
+		me.swing_ms = arm.swing_ms + (hunt_task::swing_jitter_min_ms + hunt_task::swing_jitter_max_ms) / 2;
+		me.caution = m_knowledge.traits().caution;
+		const magic_settings& magic = m_config.magic;
+		const bool by_spell = m_casting && reached(now, m_cast_backoff_until_ms) && is_caster(m_data, character, m_knowledge.build());
+		const bot_time cast_cycle = landed_cast_cycle_ms(magic, cast_cycle_ms(magic, cast_frames_ms), cast_interrupt_share());
+		const int potion_mp = by_spell ? mana_in_potions(m_data, character) : 0;
+		verdict.refused = refuses_as_judged(magic, m_data, character, *info, m_knowledge.monster(config_id), me, by_spell, cast_cycle, potion_mp);
+		// Lethal also when it out-hits the bot or out-casts it rested (the map rule's judges, HH-0783, HH-0773), its prey gate applied;
+		// gated when only the gate's hit rule makes it so, which a hunt with the gate dropped fights (bot_spots.cpp, set_prey_gate)
+		fighter gated = me;
+		apply_prey_gate(gated, m_config.travel);
+		const auto monster = [this](int kind) { return m_knowledge.monster(kind); };
+		const bool out_cast = out_casts(*info, gated, monster, caster_fit(magic, m_data, character, gated, cast_cycle, cast_frames_ms,
+			count_for(m_data, character, item_use::health), is_caster(m_data, character, m_knowledge.build())));
+		const bool lethal_ungated = verdict.refused || out_cast || out_hits(*info, me);
+		verdict.lethal = lethal_ungated || out_hits(*info, gated);
+		verdict.gated = verdict.lethal && !lethal_ungated;
+	}
+	m_lethal_verdicts.emplace(config_id, verdict);
+	return verdict;
 }
 
 bool bot_brain::hazard_step_aside(const bot_session& session, const bot_task& task, bot_time now)

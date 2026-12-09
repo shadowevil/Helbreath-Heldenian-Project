@@ -107,6 +107,8 @@ struct seen_entity
 	// An NPC's moves towards the bot (HH-0686): steps in a row that brought it nearer, and the last of them. A step away resets the run
 	int closing_steps = 0;
 	std::optional<bot_time> closing_ms;
+	std::uint8_t dir = 0;                        // the direction of its last move or run entry (1..8, hb::shared::direction; HH-0788); 0
+	                                             // unknown or standing (a stop entry): the threat memory then reads the tile delta
 	// A player's name and combat mode (HH-0670), from the map block's player struct and every entity body; empty until one came
 	std::string name;
 	bool combat_mode = false;                    // appearance.is_walking: the server refuses a party ask or a trade with such a player
@@ -247,6 +249,13 @@ public:
 
 	/// <summary>The death of this id, when one was seen in the last death_memory_ms.</summary>
 	const seen_death* death_of(std::uint16_t id) const;
+	/// <summary>The deaths of this object id the bot learnt of, a dying seen or a corpse come into view (seen_entity::life counts the
+	/// same): more than a mark's life means that monster is dead (HH-0788).</summary>
+	std::uint32_t lives_of(std::uint16_t id) const
+	{
+		const auto found = m_lives.find(id);
+		return found != m_lives.end() ? found->second : 0;
+	}
 
 	/// <summary>The stack on a tile as the bot knows it, the top last; nullptr when it knows of no item there.</summary>
 	const std::vector<ground_item>* items_at(tile_pos tile) const;
@@ -271,6 +280,8 @@ private:
 		const hb::shared::entity::PlayerStatus& status);
 	void apply_entry(const hb::net::entity_entry& entry, bot_time now);
 	void apply_own_entry(const hb::net::entity_entry& entry);
+	/// <summary>The heading of an entity in view (seen_entity::dir, HH-0788): a move's or run's dir, cleared by a stop.</summary>
+	void note_heading(const hb::net::entity_entry& entry);
 	/// <summary>A damage entry on an entity in view: its last damage time, hits and the damage they carried.</summary>
 	void on_damage(const hb::net::entity_entry& entry, bot_time now);
 	/// <summary>An attack entry: the swing's target tile, for player signs and attackers.</summary>

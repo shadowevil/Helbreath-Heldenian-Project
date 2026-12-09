@@ -9310,23 +9310,23 @@ static void check_hunt_config(check_list& checks, const std::filesystem::path& c
 		"travel config (HH-0773): map_caster_rule defaults to false and map_killer_min_danger to 0.6; true and 0 are read; a killer danger "
 		"past 2 or under 0 fails the load");
 	const auto route_tuned = load("{\"travel\": {\"route_shun\": false, \"route_shun_spawn_margin\": 6, \"route_shun_death_tiles\": 12, "
-		"\"route_shun_killer_min_danger\": 0.5, \"route_shun_sight_tiles\": 0, \"route_shun_sight_seconds\": 30, \"route_shun_expansions\": 5000, "
+		"\"route_shun_killer_min_danger\": 0.5, \"route_shun_sight_tiles\": 0, \"route_shun_expansions\": 5000, "
 		"\"route_shun_max_stretch\": 2.5, \"route_shun_slack_tiles\": 0, \"route_shun_refresh_ms\": 500, \"route_shun_area_factor\": 2.0, \"route_shun_fail_seconds\": 0}}");
 	const bool route_defaults = missing && missing->travel.route_shun && missing->travel.route_shun_spawn_margin == 4
 		&& missing->travel.route_shun_death_tiles == 10 && missing->travel.route_shun_killer_min_danger == 0.25 && missing->travel.route_shun_sight_tiles == 9
-		&& missing->travel.route_shun_sight_seconds == 90 && missing->travel.route_shun_expansions == 20000 && missing->travel.route_shun_max_stretch == 1.8
+		&& missing->travel.route_shun_expansions == 20000 && missing->travel.route_shun_max_stretch == 1.8
 		&& missing->travel.route_shun_slack_tiles == 20 && missing->travel.route_shun_refresh_ms == 1000
 		&& missing->travel.route_shun_area_factor == 1.0 && missing->travel.route_shun_fail_seconds == 60 && missing->travel.route_shun_drop_tiers
 		&& load("{\"travel\": {\"route_shun_drop_tiers\": false}}") && !load("{\"travel\": {\"route_shun_drop_tiers\": false}}")->travel.route_shun_drop_tiers;
 	const bool route_read = route_tuned && !route_tuned->travel.route_shun && route_tuned->travel.route_shun_spawn_margin == 6
 		&& route_tuned->travel.route_shun_death_tiles == 12 && route_tuned->travel.route_shun_killer_min_danger == 0.5
-		&& route_tuned->travel.route_shun_sight_tiles == 0 && route_tuned->travel.route_shun_sight_seconds == 30
+		&& route_tuned->travel.route_shun_sight_tiles == 0
 		&& route_tuned->travel.route_shun_expansions == 5000 && route_tuned->travel.route_shun_max_stretch == 2.5
 		&& route_tuned->travel.route_shun_slack_tiles == 0 && route_tuned->travel.route_shun_refresh_ms == 500
 		&& route_tuned->travel.route_shun_area_factor == 2.0 && route_tuned->travel.route_shun_fail_seconds == 0;
 	checks.expect(route_defaults && route_read && !load("{\"travel\": {\"route_shun_max_stretch\": 0.9}}")
 		&& !load("{\"travel\": {\"route_shun_expansions\": 999}}") && !load("{\"travel\": {\"route_shun_spawn_margin\": 31}}"),
-		"travel config (HH-0773): the route_shun keys default to on, margin 4, deaths 10 tiles at 0.25, sightings 9 tiles for 90 s, 20000 "
+		"travel config (HH-0773): the route_shun keys default to on, margin 4, deaths 10 tiles at 0.25, sightings 9 tiles, 20000 "
 		"expansions, a 1.8 stretch + 20 tiles, every 1000 ms, an area factor of 1, failures held 60 s; tuned ones are read; a stretch under 1, under 1000 expansions or a margin past 30 "
 		"fails the load");
 	// HH-0703: the hitter keys
@@ -9944,6 +9944,336 @@ static void check_probes_balance(check_list& checks, const bot_config& config, c
 /// <summary>The P3 single-bot probes (HH-0781, bot_exploit_probes_faction.h): each against an honest server and a broken one, and the keys.</summary>
 static void check_probes_faction(check_list& checks, const std::filesystem::path& config_dir);
 
+/// <summary>HH-0788, the threat memory (bot_threat.h): the step time loads; a mark walking at the bot gives a contact time and one walking
+/// away none; the hunt's prey rule and the gate-dropped hunt; the brain's feed keeps marks across maps and judges nothing lethal before the
+/// character is known, the same whatever its seed; a move's dir and the tile delta agree; it expires after risk.sight_memory_seconds; the
+/// cap drops the harmless first; the view's feed, a death or a corpse; the route zones and the flight legs' shuns it gives.</summary>
+static void check_threat_memory(check_list& checks, const game_data& data, const bot_config& config, const std::filesystem::path& config_dir)
+{
+	const npc_info* helhound = data.npc(14);
+	checks.expect(helhound && helhound->action_time == 900 && helhound->hit_ratio == 170 && threat_reach(*helhound) == spell_reach_tiles,
+		"threat memory (HH-0788): npc_configs action_time and hit_ratio load (the helhound steps every 900 ms, hit ratio 170) and a caster's "
+		"reach is its spell's 9 tiles");
+	if (!helhound) return;
+	const risk_settings rules;   // the defaults, whatever the run folder tunes
+	const bot_time step = helhound->action_time;
+	const int reach = threat_reach(*helhound);
+	const tile_pos self{100, 100};
+	const auto sight = [&](std::uint16_t id, tile_pos tile, std::uint8_t dir, bool lethal = true, std::uint32_t life = 0, bool gated = false)
+	{
+		return threat_sight{id, life, 14, tile, dir, 0, step, reach, {lethal, gated}};
+	};
+
+	// Walking at the bot (west, dir 7) from 15 tiles: in reach after 6 steps, 5.4 s; walking away (east, dir 3) and standing off: none
+	threat_memory coming;
+	coming.observe("2ndmiddle", sight(20001, {116, 100}, 0), 1000, rules);
+	coming.observe("2ndmiddle", sight(20001, {115, 100}, 7), 1900, rules);
+	const threat_mark* at_bot = coming.find("2ndmiddle", 20001);
+	threat_memory going;
+	going.observe("2ndmiddle", sight(20002, {114, 100}, 0), 1000, rules);
+	going.observe("2ndmiddle", sight(20002, {115, 100}, 3), 1900, rules);
+	const threat_mark* away = going.find("2ndmiddle", 20002);
+	threat_memory standing;
+	standing.observe("2ndmiddle", sight(20003, {115, 100}, 0), 1000, rules);
+	standing.observe("2ndmiddle", sight(20003, {105, 100}, 0), 1900, rules);
+	standing.observe("2ndmiddle", sight(20003, {105, 100}, 0), 1900 + rules.standing_steps * step + 1, rules);
+	const threat_mark* stood = standing.find("2ndmiddle", 20003);
+	const auto eta = at_bot ? contact_eta(*at_bot, self, 1900, step, reach, rules.predict_max_steps) : std::nullopt;
+	const bool etas = at_bot && eta && std::abs(*eta - 5.4) < 1e-9 && away && !contact_eta(*away, self, 1900, step, reach, rules.predict_max_steps)
+		&& stood && stood->heading == tile_pos{} && contact_eta(*stood, self, 1900 + 3 * step, step, reach, rules.predict_max_steps) == 0.0
+		&& !contact_eta(*stood, {80, 100}, 1900 + 3 * step, step, reach, rules.predict_max_steps)
+		&& !contact_eta(*at_bot, {100, 80}, 1900, step, reach, rules.predict_max_steps)
+		&& predicted_tile(*at_bot, 1900 + 3 * step, step, rules.predict_max_steps) == tile_pos{112, 100}
+		&& predicted_tile(*at_bot, 1900 + 100000, step, rules.predict_max_steps) == tile_pos{109, 100}
+		&& predicted_tile(*stood, 1900 + 100000, step, rules.predict_max_steps) == tile_pos{105, 100};
+	checks.expect(etas, "threat memory (HH-0788): a helhound walking at the bot from 15 tiles reaches its 9 tiles in 5.4 s; one walking away, "
+		"one standing off and one passing by give none; one that stood standing_steps step times loses its heading; a mark out of sight walks "
+		"on at most predict_max_steps", eta ? std::format("eta {:.2f} s", *eta) : std::string("no eta"));
+
+	// The scan's prey rule (hunt_task::scan, closes_on_prey): prey 10 tiles from the helhound is reached in one step (0.9 s): refused for
+	// any fight within the 4 s margin, taken past it; never for the mark itself or on another map. A mark lethal by the prey gate alone
+	// counts in a gated hunt and not in one that dropped the gate (its route zones likewise)
+	risk_settings no_margin = rules;
+	no_margin.contact_margin_seconds = 0.0;
+	threat_memory gated_only;
+	gated_only.observe("2ndmiddle", sight(20011, {116, 100}, 0, true, 0, true), 1000, rules);
+	gated_only.observe("2ndmiddle", sight(20011, {115, 100}, 7, true, 0, true), 1900, rules);
+	const bool prey_rule = coming.closes_on_prey("2ndmiddle", {105, 100}, 0, 1900, 0.0, rules, false) == at_bot
+		&& coming.closes_on_prey("2ndmiddle", {105, 100}, 0, 1900, 1.0, no_margin, false) == at_bot
+		&& !coming.closes_on_prey("2ndmiddle", {105, 100}, 0, 1900, 0.5, no_margin, false)
+		&& !coming.closes_on_prey("2ndmiddle", {105, 100}, 20001, 1900, 0.0, rules, false)
+		&& !coming.closes_on_prey("middleland", {105, 100}, 0, 1900, 0.0, rules, false)
+		&& coming.closes_on_prey("2ndmiddle", {105, 100}, 0, 1900, 0.0, rules, true) == at_bot;
+	const bool gate_rule = gated_only.closes_on_prey("2ndmiddle", {105, 100}, 0, 1900, 0.0, rules, false) != nullptr
+		&& !gated_only.closes_on_prey("2ndmiddle", {105, 100}, 0, 1900, 0.0, rules, true)
+		&& gated_only.predicted_lethal("2ndmiddle", 1900, rules.predict_max_steps, false).size() == 1
+		&& gated_only.predicted_lethal("2ndmiddle", 1900, rules.predict_max_steps, true).empty();
+	checks.expect(prey_rule && gate_rule, "threat memory (HH-0788): the hunt refuses prey a lethal mark would reach within the fight plus "
+		"contact_margin_seconds, not past it, never for the mark itself; with the prey gate dropped (bot_spots.cpp, set_prey_gate) a kind "
+		"lethal by the gate alone neither blocks prey nor rounds walks, a lethal one still does");
+
+	// The view's feed (threat_memory::feed): every monster in view is marked as judged, a town NPC (no exp) is not; a corpse come into view
+	// (it died out of sight) and a death seen drop their marks
+	constexpr std::uint16_t own_id = 7;
+	const auto creature = [](hb::net::entity_op::type op, std::uint16_t id, tile_pos at, std::uint8_t dir)
+	{
+		hb::net::entity_entry e;
+		e.op = op;
+		e.dir = dir;
+		e.kind = hb::shared::entity_kind::creature;
+		e.object_id = id;
+		e.pos = {static_cast<std::int16_t>(at.x), static_cast<std::int16_t>(at.y)};
+		return e;
+	};
+	const auto appear = [&](std::uint16_t id, tile_pos at, int config_id, bool dead = false)
+	{
+		hb::net::entity_entry e = creature(hb::net::entity_op::appear, id, at, 0);
+		e.has_body = true;
+		e.creature_body.config_id = static_cast<std::int16_t>(config_id);
+		e.creature_body.dead = dead ? 1 : 0;
+		return e;
+	};
+	const auto apply = [](world_view& view, const std::vector<hb::net::entity_entry>& entries)
+	{
+		std::vector<char> message;
+		hb::net::PacketHeader header{};
+		header.msg_id = hb::shared::net::MsgId::EntityUpdates;
+		header.msg_type = static_cast<std::uint16_t>(entries.size());
+		append(message, header);
+		for (const auto& e : entries)
+		{
+			hb::net::entity_entry_bytes bytes{};
+			const std::size_t used = hb::net::encode_entity_entry(e, bytes);
+			message.insert(message.end(), bytes.begin(), bytes.begin() + used);
+		}
+		view.apply_entity_updates(message.data(), message.size());
+	};
+	int town_npc = -1;
+	for (const auto& [id, npc] : data.npcs())
+	{
+		if (npc.exp_max <= 0 && npc.hp_max > 0)
+		{
+			town_npc = id;
+			break;
+		}
+	}
+	const auto hound_lethal = [](int config_id) { return threat_judgement{config_id == 14, false}; };
+	world_view fed_view;
+	fed_view.reset(own_id, self);
+	apply(fed_view, {appear(20021, {120, 100}, 14), appear(20022, {104, 100}, 0), appear(20023, {102, 102}, std::max(town_npc, 0))});
+	threat_memory fed;
+	fed.feed("2ndmiddle", fed_view, data, hound_lethal, rules, 1000);
+	const threat_mark* fed_hound = fed.find("2ndmiddle", 20021);
+	const threat_mark* fed_slime = fed.find("2ndmiddle", 20022);
+	const bool marked = town_npc >= 0 && fed_hound && fed_hound->lethal && fed_hound->config_id == 14 && fed_hound->step_ms == step
+		&& fed_slime && !fed_slime->lethal && !fed.find("2ndmiddle", 20023) && fed.marks().size() == 2;
+	apply(fed_view, {creature(hb::net::entity_op::leave, 20021, {120, 100}, 0)});
+	fed.feed("2ndmiddle", fed_view, data, hound_lethal, rules, 2000);
+	const bool out_of_sight_kept = fed.find("2ndmiddle", 20021) != nullptr;
+	apply(fed_view, {appear(20021, {125, 100}, 14, true), creature(hb::net::entity_op::dying, 20022, {104, 100}, 0)});
+	fed.feed("2ndmiddle", fed_view, data, hound_lethal, rules, 3000);
+	const bool dead_dropped = !fed.find("2ndmiddle", 20021) && !fed.find("2ndmiddle", 20022);
+	checks.expect(marked && out_of_sight_kept && dead_dropped, "threat memory (HH-0788): the feed marks every monster in view as judged "
+		"(the helhound lethal with its 900 ms step, a slime not) and no town NPC; a mark gone out of sight is kept; a corpse come into view (it "
+		"died out of sight) and a dying seen drop their marks", std::format("town npc {}", town_npc));
+
+	// The brain's memory across maps (bot_brain::update_threats, update_hazards' feed): fed on 2ndmiddle, then on middleland after a door
+	// (the world view is reset as the session resets it), then back: the 2ndmiddle marks are there. It is the brain's, which every task
+	// (the hunt, the escape that replaces it) reads; no task holds a copy (hunt_task's sightings are gone). Before the character is known
+	// nothing is lethal, and two brains with different seeds feed the same marks: no draw changes what is remembered
+	const std::filesystem::path brain_dir = config_dir / "brain-check-threat";
+	const std::filesystem::path other_dir = config_dir / "brain-check-threat-2";
+	std::error_code ec;
+	std::filesystem::remove_all(brain_dir, ec);
+	std::filesystem::remove_all(other_dir, ec);
+	bool brain_keeps = false;
+	bool same_marks = false;
+	std::string brain_detail;
+	{
+		bot_brain brain("brain-check-threat", 1, config, data, brain_dir);
+		bot_brain other("brain-check-threat-2", 2, config, data, other_dir);
+		bot_character unknown;
+		bot_character stats_in = unknown;
+		stats_in.level = 40;
+		stats_in.max_hp = 300;
+		world_view door_view;
+		const auto feed_both = [&](const bot_character& character, std::string_view map, bot_time now)
+		{
+			brain.update_threats(character, 1000, door_view, map, now);
+			other.update_threats(character, 1000, door_view, map, now);
+		};
+		door_view.reset(own_id, self);
+		apply(door_view, {appear(20031, {120, 100}, 14), appear(20032, {110, 100}, 0)});
+		feed_both(unknown, "2ndmiddle", 1000);
+		apply(door_view, {creature(hb::net::entity_op::move, 20031, {119, 100}, 7)});
+		feed_both(stats_in, "2ndmiddle", 1900);
+		door_view.reset(own_id, {50, 50});
+		apply(door_view, {appear(20033, {55, 50}, 0)});
+		feed_both(stats_in, "middleland", 30000);
+		door_view.reset(own_id, self);
+		feed_both(stats_in, "2ndmiddle", 60000);
+		const threat_mark* hound = std::as_const(brain).threats().find("2ndmiddle", 20031);
+		const bool none_lethal = std::ranges::none_of(std::as_const(brain).threats().marks(), [](const threat_mark& mark) { return mark.lethal; });
+		brain_keeps = hound && hound->heading == tile_pos{-1, 0} && hound->tile == tile_pos{119, 100} && none_lethal
+			&& std::as_const(brain).threats().find("2ndmiddle", 20032) && std::as_const(brain).threats().find("middleland", 20033)
+			&& std::as_const(brain).threats().marks().size() == 3;
+		brain_detail = std::format("{} marks, hound {}, heading {},{}, tile {},{}, none lethal {}", std::as_const(brain).threats().marks().size(),
+			hound != nullptr, hound ? hound->heading.x : 9, hound ? hound->heading.y : 9, hound ? hound->tile.x : 0, hound ? hound->tile.y : 0,
+			none_lethal);
+		for (const threat_mark& mark : std::as_const(brain).threats().marks()) brain_detail += std::format(" [{} {}]", mark.map, mark.id);
+		const auto& mine = std::as_const(brain).threats().marks();
+		const auto& theirs = std::as_const(other).threats().marks();
+		same_marks = mine.size() == theirs.size() && std::equal(mine.begin(), mine.end(), theirs.begin(), [](const threat_mark& a, const threat_mark& b)
+		{
+			return a.id == b.id && a.map == b.map && a.tile == b.tile && a.heading == b.heading && a.lethal == b.lethal && a.gated == b.gated
+				&& a.last_seen_ms == b.last_seen_ms;
+		});
+	}
+	std::filesystem::remove_all(brain_dir, ec);
+	std::filesystem::remove_all(other_dir, ec);
+	threat_memory trip;
+	trip.observe("2ndmiddle", sight(20004, {120, 130}, 0), 10000, rules);
+	const bot_time memory_ms = static_cast<bot_time>(rules.sight_memory_seconds) * 1000;
+	trip.forget(rules, 10000 + memory_ms - 1);
+	const bool not_yet = trip.find("2ndmiddle", 20004) != nullptr;
+	trip.forget(rules, 10000 + memory_ms);
+	const bool expired = !trip.find("2ndmiddle", 20004);
+	checks.expect(brain_keeps && same_marks && not_yet && expired, "threat memory (HH-0788): the brain's marks survive a door's round trip "
+		"(2ndmiddle -> middleland -> 2ndmiddle, the view reset each time), heading included; nothing is lethal before the character is known; "
+		"two brains with different seeds remember the same; a mark expires sight_memory_seconds after it was last seen, not before",
+		std::format("{}; same {}, expiry {} {}", brain_detail, same_marks, not_yet, expired));
+
+	// A move's dir and the tile delta agree: the world view keeps a move's dir, a stop clears it; the memory reads the same heading either way
+	constexpr std::uint16_t walker_id = 10031;
+	const tile_pos start{150, 127};
+	bool every_dir = true;
+	for (std::uint8_t dir = 1; dir <= 8; ++dir)
+	{
+		const tile_pos step_to{start.x + heading_of_dir(dir).x, start.y + heading_of_dir(dir).y};
+		every_dir = every_dir && heading_of_step(start, step_to) == heading_of_dir(dir) && heading_of_dir(dir) != tile_pos{};
+	}
+	world_view view;
+	view.reset(own_id, self);
+	apply(view, {creature(hb::net::entity_op::stop, walker_id, start, 5)});
+	const seen_entity* walker = view.find(walker_id);
+	const bool stop_no_dir = walker && walker->dir == 0;
+	const tile_pos east{start.x + 1, start.y};
+	apply(view, {creature(hb::net::entity_op::move, walker_id, east, 3)});
+	walker = view.find(walker_id);
+	const bool move_dir = walker && walker->dir == 3 && walker->tile == east && heading_of_dir(walker->dir) == heading_of_step(start, east);
+	threat_memory by_dir;
+	threat_memory by_delta;
+	by_dir.observe("aresden", sight(walker_id, start, 0), 1000, rules);
+	by_delta.observe("aresden", sight(walker_id, start, 0), 1000, rules);
+	by_dir.observe("aresden", sight(walker_id, east, walker ? walker->dir : 0), 1900, rules);
+	by_delta.observe("aresden", sight(walker_id, east, 0), 1900, rules);
+	const threat_mark* from_dir = by_dir.find("aresden", walker_id);
+	const threat_mark* from_delta = by_delta.find("aresden", walker_id);
+	apply(view, {creature(hb::net::entity_op::stop, walker_id, east, 3)});
+	walker = view.find(walker_id);
+	const bool stop_clears = walker && walker->dir == 0;
+	const bool agree = from_dir && from_delta && from_dir->heading == from_delta->heading && from_dir->heading == tile_pos{1, 0}
+		&& from_dir->previous == start;
+	checks.expect(every_dir && stop_no_dir && move_dir && stop_clears && agree, "threat memory (HH-0788): each of the 8 directions is the step "
+		"its tile delta takes; the world view keeps a move's dir (a stop's facing is no heading and clears it); a mark's heading from the dir "
+		"and from the tile delta agree");
+
+	// The cap drops the harmless first, then the oldest; a reused id is another monster
+	risk_settings capped = rules;
+	capped.max_marks = 2;
+	threat_memory full;
+	full.observe("2ndmiddle", sight(1, {10, 10}, 0, true), 1000, rules);
+	full.observe("2ndmiddle", sight(2, {20, 20}, 0, false), 2000, rules);
+	full.observe("2ndmiddle", sight(3, {30, 30}, 0, true), 3000, rules);
+	full.forget(capped, 3000);
+	const bool cap_ok = full.marks().size() == 2 && full.find("2ndmiddle", 1) && !full.find("2ndmiddle", 2) && full.find("2ndmiddle", 3);
+	full.observe("2ndmiddle", sight(3, {31, 30}, 0, false, 1), 4000, rules);
+	const threat_mark* reborn = full.find("2ndmiddle", 3);
+	const bool reused = reborn && reborn->life == 1 && !reborn->lethal && reborn->first_seen_ms == 4000 && full.marks().size() == 2;
+	checks.expect(cap_ok && reused, "threat memory (HH-0788): past max_marks the harmless mark goes before the lethal ones; an id seen with "
+		"another life is a new mark");
+
+	// The wider route zones (refresh_route_dangers): a lethal mark the bot would not refuse (it out-hits it) still gets a sighting zone
+	// route_shun_sight_tiles round where it is predicted to be; no spawn area for a kind not refused; a gated mark none in a gate-dropped hunt
+	travel_settings travel = config.travel;
+	travel.route_shun = true;
+	travel.route_shun_sight_tiles = 9;
+	travel.route_shun_killer_min_danger = 0.0;
+	const auto never_refused = [](int) { return false; };
+	const std::vector<tile_pos> predicted = coming.predicted_lethal("2ndmiddle", 1900 + 2 * step, rules.predict_max_steps, false);
+	const std::vector<danger_zone> zones = route_danger_zones(travel, data, "2ndmiddle", 40, never_refused, nullptr, 0.0, predicted);
+	const std::vector<danger_zone> gated_zones = route_danger_zones(travel, data, "2ndmiddle", 40, never_refused, nullptr, 0.0,
+		gated_only.predicted_lethal("2ndmiddle", 1900, rules.predict_max_steps, true));
+	const bool route_zones = predicted.size() == 1 && predicted[0] == tile_pos{113, 100} && zones.size() == 1
+		&& zones[0].kind == zone_kind::sighting && zones[0].x0 == 104 && zones[0].x1 == 122 && zones[0].y0 == 91 && zones[0].y1 == 109
+		&& gated_zones.empty();
+	checks.expect(route_zones, "threat memory (HH-0788): a lethal mark walking on gets a sighting zone of route_shun_sight_tiles round its "
+		"predicted tile (113,100 after 2 steps) though its kind is not refused, and no spawn area; a gated mark none with the gate dropped",
+		std::format("{} zones", zones.size()));
+
+	// The flight legs (survival_task::shunned_monsters, lethal_leg_shuns): a lethal mark out of view is shunned where it is predicted to be,
+	// its target search range (7) as radius; one in view standing is left to the view's count; none whose radius already holds the bot;
+	// a harmless mark never
+	threat_memory legs;
+	legs.observe("2ndmiddle", sight(40001, {131, 100}, 0), 1000, rules);
+	legs.observe("2ndmiddle", sight(40001, {130, 100}, 7), 1900, rules);           // walking west, out of view below
+	legs.observe("2ndmiddle", sight(40002, {100, 130}, 0), 1900, rules);           // standing, in view below
+	legs.observe("2ndmiddle", sight(40003, {104, 104}, 0), 1900, rules);           // within 7 of the bot
+	legs.observe("2ndmiddle", sight(40004, {60, 60}, 0, false), 1900, rules);      // harmless
+	const auto in_view = [](std::uint16_t id) { return id == 40002; };
+	const std::vector<leg_shun> shuns = lethal_leg_shuns(legs, "2ndmiddle", data, self, 9, in_view, rules, 1900 + 3 * step);
+	const bool legs_ok = shuns.size() == 1 && shuns[0].tile == tile_pos{127, 100} && shuns[0].radius == helhound->target_search_range
+		&& lethal_leg_shuns(legs, "middleland", data, self, 9, in_view, rules, 1900).empty()
+		&& lethal_leg_shuns(legs, "2ndmiddle", data, self, 3, in_view, rules, 1900 + 3 * step).at(0).radius == 3;
+	checks.expect(legs_ok, "threat memory (HH-0788): a flight leg shuns a lethal mark out of view where it is predicted to be (127,100 after "
+		"3 steps), radius its search range capped by leg_shun_max_tiles; not one standing in view (the view's own count), one already on "
+		"the bot, a harmless one or one on another map", std::format("{} shuns", shuns.size()));
+}
+
+/// <summary>d-167 (HH-0788): the risk keys are written with their defaults on a first run, read when tuned and range-checked.</summary>
+static void check_risk_config(check_list& checks, const std::filesystem::path& config_dir)
+{
+	const std::filesystem::path dir = config_dir / "brain-check-risk";
+	std::error_code ec;
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::create_directories(dir, ec);
+	const auto created = load_or_create_config(dir);
+	std::string written;
+	{
+		std::ifstream in(dir / "bots.json", std::ios::binary);
+		written.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+	}
+	const auto load = [&dir](std::string_view text)
+	{
+		{
+			std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
+			out << text << '\n';
+		}
+		return load_or_create_config(dir);
+	};
+	const auto tuned = load("{\"risk\": {\"sight_memory_seconds\": 300, \"predict_max_steps\": 10, \"contact_margin_seconds\": 2.5, \"max_marks\": 128, "
+		"\"standing_steps\": 3}}");
+	const auto old_key = load("{\"travel\": {\"route_shun_sight_seconds\": 90}}");
+	const bool bad = load("{\"risk\": {\"sight_memory_seconds\": 0}}") || load("{\"risk\": {\"sight_memory_seconds\": 3601}}")
+		|| load("{\"risk\": {\"predict_max_steps\": -1}}") || load("{\"risk\": {\"predict_max_steps\": 31}}")
+		|| load("{\"risk\": {\"contact_margin_seconds\": -0.1}}") || load("{\"risk\": {\"contact_margin_seconds\": 60.5}}")
+		|| load("{\"risk\": {\"max_marks\": 0}}") || load("{\"risk\": {\"max_marks\": 1001}}")
+		|| load("{\"risk\": {\"standing_steps\": 0}}") || load("{\"risk\": {\"standing_steps\": 21}}");
+	const risk_settings defaults;
+	const bool created_ok = created && created->risk.sight_memory_seconds == 120 && created->risk.predict_max_steps == 6
+		&& created->risk.contact_margin_seconds == 4.0 && created->risk.max_marks == 64 && created->risk.standing_steps == 2
+		&& defaults.sight_memory_seconds == 120 && written.find("\"standing_steps\"") != std::string::npos
+		&& written.find("\"risk\"") != std::string::npos && written.find("\"sight_memory_seconds\"") != std::string::npos
+		&& written.find("\"contact_margin_seconds\"") != std::string::npos && written.find("route_shun_sight_seconds") == std::string::npos;
+	const bool tuned_ok = tuned && tuned->risk.sight_memory_seconds == 300 && tuned->risk.predict_max_steps == 10
+		&& tuned->risk.contact_margin_seconds == 2.5 && tuned->risk.max_marks == 128 && tuned->risk.standing_steps == 3;
+	checks.expect(created_ok && tuned_ok && old_key && !bad, "risk config (HH-0788): a first run writes the risk keys (memory 120 s, 6 steps, "
+		"a 4 s margin, 64 marks, standing after 2 step times) and no route_shun_sight_seconds; tuned ones are read; an old file still holding "
+		"route_shun_sight_seconds loads; each is refused out of its range (1..3600 s, 0..30, 0..60 s, 1..1000, 1..20)");
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::remove(dir, ec);
+}
+
 int run_brain_check(const bot_config& config, const std::filesystem::path& config_dir)
 {
 	hb::logger::log("brain-check: loading the game data");
@@ -10011,7 +10341,9 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_cast_trace(checks, config_dir);
 		check_stamina_habits(checks, *data, config_dir);
 		check_criticals(checks, *data, config);
+		check_threat_memory(checks, *data, config, config_dir);
 	}
+	check_risk_config(checks, config_dir);
 	check_social_config(checks, config_dir);
 	check_magic_config(checks, config_dir);
 	check_travel_config(checks, config_dir);
