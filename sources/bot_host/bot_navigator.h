@@ -267,6 +267,8 @@ public:
 	void fail_without_first_step() { m_fail_without_first_step = true; }
 	/// <summary>Whether a step or teleport is still waiting on the server.</summary>
 	bool busy() const;
+	/// <summary>When the last TeleportApproved came, claimed or not; nullopt when none has.</summary>
+	std::optional<bot_time> teleport_approved_ms() const { return m_teleport_approved_ms; }
 	/// <summary>The steps still to take on the path of the running walk, or of a door's walk to its doorway; 0 with no such task (HH-0718:
 	/// how long a road is).</summary>
 	std::size_t steps_left() const;
@@ -419,6 +421,7 @@ private:
 	// A teleport asked for (auth sent) and not yet answered by init data, a refusal or a timeout; outlives a cancelled task
 	bool m_teleport_in_flight = false;
 	bot_time m_teleport_since_ms = 0;
+	std::optional<bot_time> m_teleport_approved_ms;
 	bot_time m_next_step_ms = 0;
 	bot_time m_last_action_ms = 0;
 };

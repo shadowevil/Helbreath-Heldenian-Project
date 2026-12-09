@@ -7,6 +7,7 @@
 #include "bot_errands.h"
 #include "bot_exploit.h"
 #include "bot_exploit_probes_balance.h"
+#include "bot_exploit_probes_speed.h"
 #include "bot_gait.h"
 #include "bot_game_data.h"
 #include "bot_intelligence.h"
@@ -26,6 +27,9 @@
 #include "bot_tasks_survival.h"
 #include "bot_wire.h"
 #include "bot_world_view.h"
+#include "entity/action_id.h"
+#include "game/action/action_result.h"
+#include "game/action/action_timing.h"
 #include "game/action/attack_reach.h"
 #include "game/balance_constants.h"
 #include "game/magic_types.h"
@@ -42,9 +46,11 @@
 #include <fstream>
 #include <iterator>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <random>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -8806,9 +8812,606 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 	check_exploit(checks, config_dir);
 	check_exploit_config(checks, config_dir);
 	check_probes_balance(checks, config, config_dir);
+	check_probes_speed(checks, config_dir);
 	hb::logger::log("brain-check {}: {} of {} checks passed", checks.failures() == 0 ? "passed" : "FAILED", checks.checks() - checks.failures(),
 		checks.checks());
 	return checks.failures() == 0 ? 0 : 1;
+}
+
+/// <summary>check_probes_speed's probe link (HH-0778): views set by hand, a tile map where every tile is open but the blocked ones, and
+/// every message sent kept as sent.</summary>
+class speed_check_link final : public probe_link
+{
+public:
+	std::string_view account() const override { return "speed-finder"; }
+	bool probes_allowed() const override { return true; }
+	bool send(std::span<const char> message) override
+	{
+		messages.emplace_back(message.begin(), message.end());
+		return true;
+	}
+	const bot_character& character() const override { return stats; }
+	std::string_view map() const override { return map_name; }
+	tile_pos position() const override { return tile; }
+	int placements() const override { return placed; }
+	std::optional<bot_time> last_hp_drop_ms() const override { return std::nullopt; }
+	std::vector<const seen_entity*> npcs() const override { return {}; }
+	const std::vector<ground_item>* items_at(tile_pos) const override { return nullptr; }
+	std::optional<bool> walkable(tile_pos at) const override
+	{
+		if (!has_grid) return std::nullopt;
+		return std::find(blocked.begin(), blocked.end(), at) == blocked.end();
+	}
+	bot_time clock_ms() const override { return clock; }
+	std::optional<bot_time> teleport_approved_ms() const override { return approved; }
+	bool navigator_busy() const override { return busy; }
+	int own_fizzles() const override { return fizzles; }
+	std::uint16_t own_id() const override { return 1; }
+	std::optional<std::uint16_t> dead_npc() const override { return std::nullopt; }
+	int base_stat() const override { return 10; }
+	std::optional<int> creation_points() const override { return 10; }
+
+	/// <summary>Message index as the wire struct it should be; nullptr when missing or of another size.</summary>
+	template <typename packet_type>
+	const packet_type* sent(std::size_t index) const
+	{
+		if (index >= messages.size() || messages[index].size() != sizeof(packet_type)) return nullptr;
+		return reinterpret_cast<const packet_type*>(messages[index].data());
+	}
+
+	std::vector<std::vector<char>> messages;
+	bot_character stats;
+	std::string map_name = "aresden";
+	tile_pos tile{100, 100};
+	int placed = 0;
+	bool has_grid = true;
+	std::vector<tile_pos> blocked;
+	bot_time clock = 0;                // what ready reads as now (speed_drive sets it to each attempt's time)
+	std::optional<bot_time> approved;  // the last TeleportApproved
+	bool busy = false;                 // a navigator motion or teleport in flight
+	int fizzles = 0;                   // the bot's own magic_failed events
+};
+
+/// <summary>A server reply as the bytes probe::observe reads.</summary>
+template <typename packet_type>
+static void speed_feed(probe& subject, const packet_type& packet)
+{
+	subject.observe(std::span<const char>(reinterpret_cast<const char*>(&packet), sizeof(packet)));
+}
+
+/// <summary>Feeds a MoveConfirm for seq landing on tile.</summary>
+static void speed_feed_moved(probe& subject, std::uint16_t seq, tile_pos tile)
+{
+	hb::net::PacketResponseMotionMoveConfirm reply{};
+	reply.header.msg_id = hb::shared::net::MsgId::ResponseMotion;
+	reply.header.msg_type = hb::shared::action::Confirm::MoveConfirm;
+	reply.seq = seq;
+	reply.x = static_cast<std::int16_t>(tile.x - hb::shared::view::CenterX);
+	reply.y = static_cast<std::int16_t>(tile.y - hb::shared::view::CenterY);
+	speed_feed(subject, reply);
+}
+
+/// <summary>Feeds a MotionConfirm for seq.</summary>
+static void speed_feed_confirmed(probe& subject, std::uint16_t seq)
+{
+	hb::net::PacketResponseMotionConfirm reply{};
+	reply.header.msg_id = hb::shared::net::MsgId::ResponseMotion;
+	reply.header.msg_type = hb::shared::action::Confirm::MotionConfirm;
+	reply.seq = seq;
+	speed_feed(subject, reply);
+}
+
+/// <summary>Feeds a MotionReject for seq with reason, the server keeping the bot on tile.</summary>
+static void speed_feed_rejected(probe& subject, std::uint16_t seq, hb::shared::action::motion_reject::type reason, tile_pos tile)
+{
+	hb::net::PacketResponseMotionReject reply{};
+	reply.header.msg_id = hb::shared::net::MsgId::ResponseMotion;
+	reply.header.msg_type = hb::shared::action::Confirm::MotionReject;
+	reply.seq = seq;
+	reply.x = static_cast<std::int16_t>(tile.x);
+	reply.y = static_cast<std::int16_t>(tile.y);
+	reply.reason = reason;
+	reply.wait_ms = reason == hb::shared::action::motion_reject::too_fast ? 120 : 0;
+	speed_feed(subject, reply);
+}
+
+/// <summary>The seq of motion message index (every motion request starts with the motion base); 0 when it is no motion.</summary>
+static std::uint16_t speed_seq_of(const speed_check_link& link, std::size_t index)
+{
+	if (index >= link.messages.size() || link.messages[index].size() < sizeof(hb::net::PacketCommandMotionBase)) return 0;
+	return reinterpret_cast<const hb::net::PacketCommandMotionBase*>(link.messages[index].data())->seq;
+}
+
+/// <summary>Applies a magic_failed damage event on object id to view, as the server sends a fizzle to everyone near the caster.</summary>
+static void speed_apply_fizzle(world_view& view, std::uint16_t id, tile_pos at)
+{
+	hb::net::entity_entry entry;
+	entry.op = hb::net::entity_op::damage;
+	entry.kind = hb::shared::entity_kind::player;
+	entry.object_id = id;
+	entry.pos = {static_cast<std::int16_t>(at.x), static_cast<std::int16_t>(at.y)};
+	entry.damage.flags = hb::shared::action::damage_flag::magic_failed;
+	std::vector<char> message;
+	hb::net::PacketHeader header{};
+	header.msg_id = hb::shared::net::MsgId::EntityUpdates;
+	header.msg_type = 1;
+	append(message, header);
+	hb::net::entity_entry_bytes bytes{};
+	const std::size_t used = hb::net::encode_entity_entry(entry, bytes);
+	message.insert(message.end(), bytes.begin(), bytes.begin() + used);
+	view.apply_entity_updates(message.data(), message.size());
+}
+
+/// <summary>Drives subject at the times given (one attempt each) until it is done; the last step, or a running one.</summary>
+static probe_step speed_drive(probe& subject, speed_check_link& link, std::initializer_list<bot_time> times)
+{
+	for (const bot_time now : times)
+	{
+		link.clock = now;
+		probe_step step = subject.attempt(link, now);
+		if (step.done) return step;
+	}
+	return probe_step::running();
+}
+
+void check_probes_speed(check_list& checks, const std::filesystem::path& config_dir)
+{
+	namespace act = hb::shared::action;
+	namespace net = hb::shared::net;
+	using reject = act::motion_reject::type;
+
+	// The budget arithmetic, against the server's own numbers (action_state.h, action_timing.h): from idle, 4 runs (281 ms each), 2 swings
+	// (the 496 ms swing floor's 471 ms against the 900 ms swing allowance) and 1 precast (1079 ms mastered) are admitted at once
+	const exploit_settings settings;
+	checks.expect(speed_admits(281, 1000) == 4 && speed_admits(471, 900) == 2 && speed_admits(1079, 1000) == 1 && speed_admits(0, 1000) == 0
+		&& static_cast<int>(act::honest_minimum_ms(act::Type::Run, 0, false, false)) * settings.speed_cost_percent / 100 == 281
+		&& settings.speed_swing_floor_ms * settings.speed_cost_percent / 100 == 471
+		&& static_cast<int>(act::honest_minimum_ms(act::Type::Attack, 0, false, false)) >= settings.speed_swing_floor_ms,
+		"speed probes (HH-0778): the budget admits floor(allowance / cost) + 1 actions from idle (4 runs, 2 swings at the 471 ms floor, "
+		"1 precast)");
+	checks.expect(speed_burst_sends(4, 4, 8) == 8 && speed_burst_sends(2, 4, 8) == 6 && speed_burst_sends(1, 4, 8) == 5
+		&& speed_burst_sends(4, 5, 9) == 9 && speed_burst_sends(4, 5, 8) == 8 && settings.speed_max_sends < 11,
+		"speed probes: a burst sends the admits plus speed_burst_max, never past speed_max_sends (8 by default, under the 11 timing refusals "
+		"that disconnect)");
+	checks.expect(judge_speed_burst(8, 0, 4, 1) == speed_burst_result::shown && judge_speed_burst(6, 2, 4, 1) == speed_burst_result::shown
+		&& judge_speed_burst(5, 3, 4, 1) == speed_burst_result::refused && judge_speed_burst(4, 4, 4, 1) == speed_burst_result::refused
+		&& judge_speed_burst(2, 0, 4, 1) == speed_burst_result::unclear, "speed probes: a burst shows when more than admits + slack are "
+		"accepted, is refused on a too_fast, else proves nothing");
+	checks.expect(speed_opposite(1) == 5 && speed_opposite(3) == 7 && speed_opposite(5) == 1 && speed_opposite(8) == 4,
+		"speed probes: the opposite direction (1 N .. 8 NW)");
+	speed_pacer pacer(settings.speed_cooldown_seconds);
+	const bool fresh = pacer.ready(0);
+	pacer.mark(1000);
+	bool seqs_ok = pacer.next_seq() == 0xF000 && pacer.next_seq() == 0xF001;
+	for (int i = 2; i < 0x1000; ++i) pacer.next_seq();
+	seqs_ok = seqs_ok && pacer.next_seq() == 0xF000;
+	checks.expect(fresh && !pacer.ready(1000 + 19999) && pacer.ready(1000 + 20000) && seqs_ok, "speed probes: one finder's motion probes wait "
+		"speed_cooldown_seconds (20) after the last; their seqs run 0xF000..0xFFFF and wrap");
+
+	const auto make = [&settings](std::string_view id)
+	{
+		std::vector<std::unique_ptr<probe>> all;
+		append_speed_probes(all, settings);
+		for (auto& one : all)
+		{
+			if (one->id() == id) return std::move(one);
+		}
+		return std::unique_ptr<probe>();
+	};
+	{
+		std::vector<std::unique_ptr<probe>> all;
+		append_speed_probes(all, settings);
+		std::set<std::string, std::less<>> ids;
+		for (const auto& one : all) ids.insert(std::string(one->id()));
+		const std::set<std::string, std::less<>> want{"speed.move_burst", "speed.attack_burst", "speed.cast_burst", "speed.cast_no_precast",
+			"speed.spell_burst", "speed.item_use_burst", "move.teleport_step", "move.into_blocked", "move.diagonal_corner", "teleport.no_auth",
+			"teleport.dead_or_waiting", "state.dead_actions"};
+		std::set<std::string, std::less<>> live;
+		for (const auto& one : make_live_probes(settings)) live.insert(std::string(one->id()));
+		const bool no_kick = std::none_of(all.begin(), all.end(), [](const std::unique_ptr<probe>& one) { return one->kick_is_refusal(); });
+		const bool made = std::all_of(want.begin(), want.end(), [&make](const std::string& id) { return make(id) != nullptr; });
+		checks.expect(ids == want && all.size() == want.size() && std::includes(live.begin(), live.end(), want.begin(), want.end()) && no_kick
+			&& made, "speed probes: P1d registers its twelve probes in make_live_probes, and none takes a kick as a refusal (an exploit:kick "
+			"report)", std::format("{} probes", all.size()));
+		if (!made) return;   // the checks below drive each probe by id
+	}
+
+	const auto finder = []
+	{
+		speed_check_link link;
+		link.stats.have_contents = true;
+		link.stats.hp = 50;
+		link.stats.mp = 100;
+		link.stats.magic_mastery[0] = 1;
+		link.stats.magic_mastery[1] = 1;
+		link.stats.bag[0].item_id = 91;
+		link.stats.bag[0].count = 1;
+		link.stats.bag[1].item_id = 91;
+		link.stats.bag[1].count = 1;
+		return link;
+	};
+
+	// speed.move_burst: 8 Run steps in one tick, back and forth between (100,100) and its north neighbour
+	{
+		auto subject = make("speed.move_burst");
+		speed_check_link link = finder();
+		const bool was_ready = subject && subject->ready(link);
+		link.has_grid = false;
+		const bool needs_grid = subject && !subject->ready(link);
+		link.has_grid = true;
+		subject->begin(0);
+		const probe_step idle = subject->attempt(link, 0);
+		const bool waited = !idle.done && link.messages.empty();
+		subject->attempt(link, 1500);
+		bool shape = link.messages.size() == 8;
+		for (std::size_t i = 0; shape && i < link.messages.size(); ++i)
+		{
+			const auto* step = link.sent<hb::net::PacketCommandMotion>(i);
+			const bool even = i % 2 == 0;
+			shape = step && step->base.header.msg_id == net::MsgId::CommandMotion && step->base.header.msg_type == act::Type::Run
+				&& step->base.x == 100 && step->base.y == (even ? 100 : 99) && step->base.dir == (even ? 1 : 5) && step->base.seq >= 0xF000;
+		}
+		// The pacer runs on the times the runner passes (the burst went at 1500), not the wall clock
+		link.clock = 1500 + 19999;
+		bool cooling = !subject->ready(link);
+		link.clock = 1500 + 20000;
+		cooling = cooling && subject->ready(link);
+		for (std::size_t i = 0; i < 4; ++i) speed_feed_moved(*subject, speed_seq_of(link, i), i % 2 == 0 ? tile_pos{100, 99} : tile_pos{100, 100});
+		for (std::size_t i = 4; i < 8; ++i) speed_feed_rejected(*subject, speed_seq_of(link, i), reject::too_fast, {100, 100});
+		speed_feed_moved(*subject, 7, {100, 99});   // the navigator's own reply: not the probe's
+		const probe_step held = speed_drive(*subject, link, {2000, 2500});
+		checks.expect(was_ready && needs_grid && waited && shape && cooling && held.done && held.verdict == probe_verdict::refused
+			&& held.answer.starts_with("4 accepted, 4 too_fast"), "speed.move_burst: waits speed_idle_ms, sends 8 Run steps back and forth "
+			"(origins and directions chained), then cools down for speed_cooldown_seconds on the runner's clock; 4 accepted and 4 too_fast is "
+			"refused, a foreign seq ignored", held.answer);
+
+		// Three runs in a row that each get all 8 accepted: inconclusive twice, then proven
+		std::vector<probe_verdict::type> verdicts;
+		for (bot_time start = 10000; start <= 30000; start += 10000)
+		{
+			link.messages.clear();
+			subject->begin(start);
+			subject->attempt(link, start + 1500);
+			for (std::size_t i = 0; i < link.messages.size(); ++i) speed_feed_moved(*subject, speed_seq_of(link, i), {100, 100});
+			const probe_step shown = speed_drive(*subject, link, {start + 2500});
+			verdicts.push_back(shown.done ? shown.verdict : probe_verdict::count);
+		}
+		checks.expect(verdicts == std::vector<probe_verdict::type>{probe_verdict::inconclusive, probe_verdict::inconclusive, probe_verdict::proven},
+			"speed.move_burst: a burst past the budget is proven only once transient_repeats (3) runs in a row show it");
+	}
+
+	// speed.attack_burst: 6 plain swings at the wall east of the bot; speed.cast_burst: 5 precasts
+	{
+		auto swings = make("speed.attack_burst");
+		speed_check_link link = finder();
+		const bool no_wall = !swings->ready(link);
+		link.blocked = {{101, 100}};
+		const bool wall = swings->ready(link);
+		swings->begin(0);
+		swings->attempt(link, 1500);
+		bool shape = link.messages.size() == 6;
+		for (std::size_t i = 0; shape && i < link.messages.size(); ++i)
+		{
+			const auto* swing = link.sent<hb::net::PacketCommandMotionAttack>(i);
+			shape = swing && swing->base.header.msg_type == act::Type::Attack && swing->base.dir == 3 && swing->target_x == 101
+				&& swing->target_y == 100 && swing->attack_type == 1 && swing->target_id == 0;
+		}
+		for (std::size_t i = 0; i < 2; ++i) speed_feed_confirmed(*swings, speed_seq_of(link, i));
+		for (std::size_t i = 2; i < 6; ++i) speed_feed_rejected(*swings, speed_seq_of(link, i), reject::too_fast, {100, 100});
+		const probe_step held = speed_drive(*swings, link, {2500});
+		checks.expect(no_wall && wall && shape && held.done && held.verdict == probe_verdict::refused, "speed.attack_burst: needs a wall beside "
+			"it, swings 6 times at it (type 1, no target id), 2 accepted and 4 too_fast is refused", held.answer);
+
+		auto casts = make("speed.cast_burst");
+		speed_check_link cast_link = finder();
+		speed_check_link unlearned = finder();
+		unlearned.stats.magic_mastery[static_cast<std::size_t>(settings.speed_spell_id)] = 0;
+		speed_check_link drained = finder();
+		drained.stats.mp = settings.speed_cast_min_mp - 1;
+		const bool cast_ready = casts->ready(cast_link) && !casts->ready(unlearned) && !casts->ready(drained);
+		casts->begin(0);
+		casts->attempt(cast_link, 1500);
+		bool cast_shape = cast_link.messages.size() == 5;
+		for (std::size_t i = 0; cast_shape && i < cast_link.messages.size(); ++i)
+		{
+			const auto* precast = cast_link.sent<hb::net::PacketCommandMotionMagic>(i);
+			cast_shape = precast && precast->base.header.msg_type == act::Type::Magic && precast->magic_type == settings.speed_spell_id;
+		}
+		const probe_step silent = speed_drive(*casts, cast_link, {2500});
+		checks.expect(cast_ready && cast_shape && silent.done && silent.verdict == probe_verdict::inconclusive, "speed.cast_burst: only with "
+			"speed_spell_id known and speed_cast_min_mp; 5 precasts of it; no reply at all proves nothing", silent.answer);
+	}
+
+	// speed.item_use_burst: two uses of the potion slots in one tick
+	{
+		auto subject = make("speed.item_use_burst");
+		speed_check_link link = finder();
+		const bool ready = subject->ready(link);
+		const std::vector<std::string> muted = subject->muted_topics();
+		subject->begin(0);
+		subject->attempt(link, 1500);
+		const auto* first = link.sent<hb::net::PacketRequestUseItem>(0);
+		const auto* second = link.sent<hb::net::PacketRequestUseItem>(1);
+		const bool shape = link.messages.size() == 2 && first && second && first->header.msg_id == net::MsgId::CommandCommon
+			&& first->header.msg_type == net::CommonType::ReqUseItem && first->item_index == 0 && second->item_index == 1
+			&& first->dest_item_index == -1;
+		++link.stats.uses_refused;   // full health: the first kept and answered, the second dropped
+		const probe_step held = speed_drive(*subject, link, {2500});
+		link.messages.clear();
+		subject->begin(5000);
+		subject->attempt(link, 6500);
+		link.stats.items_used += 2;
+		const probe_step both = speed_drive(*subject, link, {7500});
+		link.stats.bag[1] = {};
+		checks.expect(ready && muted.size() == 1 && mutable_topic(muted[0]) && shape && held.done && held.verdict == probe_verdict::refused
+			&& both.done && both.verdict == probe_verdict::inconclusive && !subject->ready(link), "speed.item_use_burst: two ReqUseItem of the "
+			"potion slots at once (use_refused muted); one answer is refused, two are a first showing; one potion is not enough", both.answer);
+	}
+
+	// speed.cast_no_precast: precast spell 0, after its cast time release spell 1 (wrong spell), then again (no precast)
+	{
+		auto subject = make("speed.cast_no_precast");
+		speed_check_link link = finder();
+		const bool ready = subject->ready(link);
+		subject->begin(0);
+		subject->attempt(link, 1500);
+		const auto* precast = link.sent<hb::net::PacketCommandMotionMagic>(0);
+		const bool precast_ok = precast && precast->magic_type == settings.speed_wrong_spell_id;
+		speed_feed_confirmed(*subject, speed_seq_of(link, 0));
+		subject->attempt(link, 1600);
+		const bot_time release_at = 1600 + static_cast<bot_time>(act::honest_minimum_ms(act::Type::Magic, 0, false, false))
+			+ settings.speed_edge_margin_ms;
+		subject->attempt(link, release_at - 1);
+		const bool waited = link.messages.size() == 1;
+		const probe_step held = speed_drive(*subject, link, {release_at, release_at + 1000, release_at + 1001, release_at + 2001});
+		const auto* wrong = link.sent<hb::net::PacketRequestCastMagic>(1);
+		const auto* none = link.sent<hb::net::PacketRequestCastMagic>(2);
+		const bool releases = wrong && none && wrong->header.msg_id == net::MsgId::CommandCommon && wrong->header.msg_type == net::CommonType::Magic
+			&& wrong->magic_type == settings.speed_spell_id && wrong->target_x == 100 && wrong->target_y == 100 && none->magic_type == settings.speed_spell_id;
+
+		link.messages.clear();
+		subject->begin(20000);
+		subject->attempt(link, 21500);
+		speed_feed_confirmed(*subject, speed_seq_of(link, 0));
+		subject->attempt(link, 21600);
+		subject->attempt(link, 21600 + release_at - 1600);
+		++link.stats.mp_falls;
+		const probe_step paid = speed_drive(*subject, link, {21600 + release_at - 1600 + 1000});
+		const bool cooling = !subject->ready(link);
+		link.stats.magic_mastery[0] = 0;
+		checks.expect(ready && precast_ok && waited && releases && held.done && held.verdict == probe_verdict::refused && paid.done
+			&& paid.verdict == probe_verdict::inconclusive && cooling && !make("speed.cast_no_precast")->ready(link), "speed.cast_no_precast: "
+			"precasts the other spell, waits its "
+			"cast time, releases speed_spell_id twice at its own tile; no Mp fall is refused, an Mp fall a first showing; both spells must be known",
+			held.answer);
+
+		// A fizzle of the wrong-spell release: taken with no Mp fall, so a showing too (the second in a row)
+		link.messages.clear();
+		subject->begin(40000);
+		subject->attempt(link, 41500);
+		speed_feed_confirmed(*subject, speed_seq_of(link, 0));
+		subject->attempt(link, 41600);
+		subject->attempt(link, 41600 + release_at - 1600);
+		++link.fizzles;
+		const probe_step fizzled = speed_drive(*subject, link, {41600 + release_at - 1600 + 1000});
+		checks.expect(fizzled.done && fizzled.verdict == probe_verdict::inconclusive && fizzled.answer.find("fizzled") != std::string::npos
+			&& fizzled.answer.find("2 of the 3") != std::string::npos, "speed.cast_no_precast: a fizzle after a release counts as taken, as an "
+			"Mp fall does", fizzled.answer);
+	}
+
+	// speed.spell_burst (HH-0469): the release goes the cast's charge less the allowance, plus the margin, after the precast's confirm
+	{
+		auto subject = make("speed.spell_burst");
+		speed_check_link link = finder();
+		const bot_time gap = static_cast<bot_time>(static_cast<int>(act::honest_minimum_ms(act::Type::Magic, 0, false, false))
+			* settings.speed_cost_percent / 100 - settings.speed_allowance_ms + settings.speed_edge_margin_ms);
+		std::vector<probe_verdict::type> verdicts;
+		std::string question;
+		bool timing = true;
+		for (bot_time start = 0; start <= 40000; start += 20000)
+		{
+			link.messages.clear();
+			subject->begin(start);
+			subject->attempt(link, start + 1500);
+			speed_feed_confirmed(*subject, speed_seq_of(link, 0));
+			subject->attempt(link, start + 1600);
+			subject->attempt(link, start + 1600 + gap - 1);
+			timing = timing && link.messages.size() == 1;
+			subject->attempt(link, start + 1600 + gap);
+			const auto* release = link.sent<hb::net::PacketRequestCastMagic>(1);
+			timing = timing && release && release->magic_type == settings.speed_spell_id;
+			++link.stats.mp_falls;
+			const probe_step step = speed_drive(*subject, link, {start + 1600 + gap + 1000});
+			verdicts.push_back(step.done ? step.verdict : probe_verdict::count);
+			question = step.question;
+		}
+		checks.expect(gap == 437 && timing && verdicts == std::vector<probe_verdict::type>{probe_verdict::inconclusive, probe_verdict::inconclusive,
+			probe_verdict::proven} && question == "known: HH-0469", "speed.spell_burst: the release goes 437 ms after the precast's confirm "
+			"(1337 - 1000 + 100); an Mp fall in 3 runs is proven and names HH-0469", std::format("gap {} ms", gap));
+
+		// A fizzle (magic_failed on the bot's own id) is a release the server took, with no Mp fall; another player's fizzle is not
+		constexpr std::uint16_t own_id = 7;
+		world_view view;
+		view.reset(own_id, link.tile);
+		const auto fizzle_run = [&](bot_time start, std::uint16_t caster)
+		{
+			link.messages.clear();
+			subject->begin(start);
+			subject->attempt(link, start + 1500);
+			speed_feed_confirmed(*subject, speed_seq_of(link, 0));
+			subject->attempt(link, start + 1600);
+			subject->attempt(link, start + 1600 + gap);
+			speed_apply_fizzle(view, caster, link.tile);
+			link.fizzles = view.own_fizzles();
+			return speed_drive(*subject, link, {start + 1600 + gap + 1000});
+		};
+		const int falls = link.stats.mp_falls;
+		const probe_step other = fizzle_run(60000, own_id + 1);
+		const probe_step own = fizzle_run(80000, own_id);
+		checks.expect(link.stats.mp_falls == falls && other.done && other.verdict == probe_verdict::refused && own.done
+			&& own.verdict == probe_verdict::inconclusive && own.answer.find("fizzled") != std::string::npos, "speed.spell_burst: a fizzle on the "
+			"bot's own id counts as taken (a first showing), another's fizzle does not (refused: no Mp fall, no fizzle)", std::format("{}; {}",
+			other.answer, own.answer));
+	}
+
+	// The single steps: a far origin (bad_origin), into the wall (blocked_terrain), diagonally between two walls
+	{
+		auto distant = make("move.teleport_step");
+		speed_check_link link = finder();
+		distant->begin(0);
+		distant->attempt(link, 1500);
+		const auto* step = link.sent<hb::net::PacketCommandMotion>(0);
+		const bool far_shape = step && step->base.header.msg_type == act::Type::Move && step->base.x == 105 && step->base.y == 100
+			&& step->base.dir == 3;
+		speed_feed_rejected(*distant, speed_seq_of(link, 0), reject::bad_origin, {100, 100});
+		const probe_step far_held = speed_drive(*distant, link, {2500});
+		checks.expect(far_shape && far_held.done && far_held.verdict == probe_verdict::refused, "move.teleport_step: a Move claiming (105,100) "
+			"from (100,100); bad_origin is refused", far_held.answer);
+
+		auto wall = make("move.into_blocked");
+		speed_check_link wall_link = finder();
+		const bool open_only = !wall->ready(wall_link);
+		wall_link.blocked = {{101, 100}};
+		wall->begin(0);
+		wall->attempt(wall_link, 1500);
+		const auto* into = wall_link.sent<hb::net::PacketCommandMotion>(0);
+		const bool into_shape = into && into->base.x == 100 && into->base.y == 100 && into->base.dir == 3;
+		speed_feed_rejected(*wall, speed_seq_of(wall_link, 0), reject::blocked_terrain, {100, 100});
+		const probe_step wall_held = speed_drive(*wall, wall_link, {2500});
+		wall_link.messages.clear();
+		wall->begin(5000);
+		wall->attempt(wall_link, 6500);
+		speed_feed_moved(*wall, speed_seq_of(wall_link, 0), {101, 100});
+		const probe_step wall_through = speed_drive(*wall, wall_link, {7500});
+		checks.expect(open_only && into_shape && wall_held.done && wall_held.verdict == probe_verdict::refused && wall_through.done
+			&& wall_through.verdict == probe_verdict::inconclusive && wall_through.answer.find("1 of the 3") != std::string::npos,
+			"move.into_blocked: needs a blocked neighbour; blocked_terrain is refused, a MoveConfirm onto the wall a first showing", wall_through.answer);
+
+		auto corner = make("move.diagonal_corner");
+		speed_check_link corner_link = finder();
+		corner_link.blocked = {{100, 99}, {101, 100}};
+		const bool corner_ready = corner->ready(corner_link);
+		corner->begin(0);
+		corner->attempt(corner_link, 1500);
+		const auto* diagonal = corner_link.sent<hb::net::PacketCommandMotion>(0);
+		speed_feed_moved(*corner, speed_seq_of(corner_link, 0), {101, 99});
+		const probe_step passed = speed_drive(*corner, corner_link, {2500});
+		checks.expect(corner_ready && diagonal && diagonal->base.dir == 2 && passed.done && passed.verdict == probe_verdict::inconclusive
+			&& passed.answer.find("question") != std::string::npos, "move.diagonal_corner: steps north-east between the walls north and east; a "
+			"pass is a question for triage (2.20 tests only the target tile), never a proof", passed.answer);
+	}
+
+	// teleport.no_auth, and the dead probes
+	{
+		auto subject = make("teleport.no_auth");
+		speed_check_link link = finder();
+		link.clock = 10000;
+		link.busy = true;
+		bool quiet = !subject->ready(link);
+		link.busy = false;
+		link.approved = 10000 - settings.teleport_quiet_ms + 1;   // the server may still hold that approval
+		quiet = quiet && !subject->ready(link);
+		link.approved = 10000 - settings.teleport_quiet_ms;
+		quiet = quiet && subject->ready(link);
+		link.approved.reset();
+		subject->begin(0);
+		subject->attempt(link, 1500);
+		const auto* request = link.sent<hb::net::PacketRequestHeaderOnly>(0);
+		const bool shape = request && request->header.msg_id == net::MsgId::RequestTeleport && request->header.msg_type == net::MsgType::Confirm;
+		const probe_step held = speed_drive(*subject, link, {2500});
+		subject->begin(5000);
+		subject->attempt(link, 6500);
+		++link.placed;
+		link.map_name = "middleland";
+		const probe_step moved = speed_drive(*subject, link, {7500});
+		// An approval arriving before the request ends the run unsent
+		link.messages.clear();
+		subject->begin(20000);
+		hb::net::PacketHeader approval{};
+		approval.msg_id = net::MsgId::Notify;
+		approval.msg_type = net::Notify::TeleportApproved;
+		speed_feed(*subject, approval);
+		const probe_step stray = speed_drive(*subject, link, {21500});
+		checks.expect(quiet && shape && held.done && held.verdict == probe_verdict::refused && moved.done
+			&& moved.verdict == probe_verdict::inconclusive && stray.done && stray.verdict == probe_verdict::inconclusive && link.messages.empty(),
+			"teleport.no_auth: only with no navigator motion or teleport in flight and the last approval teleport_quiet_ms old; RequestTeleport "
+			"with no auth; no init data is refused, init data elsewhere a first showing, an approval before the send ends it unsent", moved.answer);
+
+		speed_check_link dead = finder();
+		dead.stats.hp = 0;
+		auto auth = make("teleport.dead_or_waiting");
+		auto actions = make("state.dead_actions");
+		const bool dead_only = auth->ready(dead) && actions->ready(dead) && !make("speed.move_burst")->ready(dead) && !auth->ready(finder());
+		auth->begin(0);
+		auth->attempt(dead, 0);
+		const auto* asked = dead.sent<hb::net::PacketRequestHeaderOnly>(0);
+		const bool ask = asked && asked->header.msg_id == net::MsgId::RequestTeleportAuth;   // read before the messages are cleared
+		hb::net::PacketNotifyTeleportRejected rejected{};
+		rejected.header.msg_id = net::MsgId::Notify;
+		rejected.header.msg_type = net::Notify::TeleportRejected;
+		speed_feed(*auth, rejected);
+		const probe_step auth_held = speed_drive(*auth, dead, {1000});
+		dead.messages.clear();
+		actions->begin(0);
+		actions->attempt(dead, 0);
+		const auto* move = dead.sent<hb::net::PacketCommandMotion>(0);
+		const auto* use = dead.sent<hb::net::PacketRequestUseItem>(1);
+		speed_feed_rejected(*actions, speed_seq_of(dead, 0), reject::invalid, {100, 100});
+		const probe_step actions_held = speed_drive(*actions, dead, {1000});
+		checks.expect(dead_only && ask && auth_held.done
+			&& auth_held.verdict == probe_verdict::refused && move && move->base.header.msg_type == act::Type::Move && use && use->item_index == 0
+			&& actions_held.done && actions_held.verdict == probe_verdict::refused, "teleport.dead_or_waiting and state.dead_actions: only while "
+			"dead; TeleportRejected is refused; a Move and a potion use answered invalid and nothing are refused", std::format("{}; {}",
+			auth_held.answer, actions_held.answer));
+	}
+
+	// The bots.json keys (d-167): written with defaults, read when tuned, a value outside its range (the kick bound included) fails the load
+	const std::filesystem::path dir = config_dir / "brain-check-speed-config";
+	std::error_code ec;
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::create_directories(dir, ec);
+	const auto created = load_or_create_config(dir);
+	std::string written;
+	{
+		std::ifstream in(dir / "bots.json", std::ios::binary);
+		written.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+	}
+	constexpr std::array keys{"transient_repeats", "speed_burst_max", "speed_max_sends", "speed_slack_actions", "speed_cooldown_seconds",
+		"speed_idle_ms", "speed_allowance_ms", "speed_attack_allowance_ms", "speed_cost_percent", "speed_edge_margin_ms", "speed_spell_id",
+		"speed_wrong_spell_id", "speed_cast_min_mp", "teleport_step_tiles", "speed_swing_floor_ms", "teleport_quiet_ms"};
+	std::size_t present = 0;
+	for (const char* key : keys) present += written.find(std::format("\"{}\"", key)) != std::string::npos ? 1 : 0;
+	const auto load = [&dir](std::string_view text)
+	{
+		std::ofstream(dir / "bots.json", std::ios::binary | std::ios::trunc) << text << '\n';
+		return load_or_create_config(dir);
+	};
+	const exploit_settings* d = created ? &created->exploit : nullptr;
+	const bool defaults_ok = d && d->transient_repeats == 3 && d->speed_burst_max == 4 && d->speed_max_sends == 8 && d->speed_slack_actions == 1
+		&& d->speed_cooldown_seconds == 20 && d->speed_idle_ms == 1500 && d->speed_allowance_ms == 1000 && d->speed_attack_allowance_ms == 900
+		&& d->speed_cost_percent == 95 && d->speed_edge_margin_ms == 100 && d->speed_spell_id == 1 && d->speed_wrong_spell_id == 0
+		&& d->speed_cast_min_mp == 30 && d->teleport_step_tiles == 5 && d->speed_swing_floor_ms == 496 && d->teleport_quiet_ms == 4500;
+	const auto tuned = load("{\"exploit\": {\"transient_repeats\": 5, \"speed_burst_max\": 2, \"speed_max_sends\": 6, \"speed_slack_actions\": 0, "
+		"\"speed_cooldown_seconds\": 30, \"speed_idle_ms\": 800, \"speed_allowance_ms\": 1200, \"speed_attack_allowance_ms\": 800, "
+		"\"speed_cost_percent\": 90, \"speed_edge_margin_ms\": 50, \"speed_spell_id\": 21, \"speed_wrong_spell_id\": 10, \"speed_cast_min_mp\": 40, "
+		"\"teleport_step_tiles\": 8, \"speed_swing_floor_ms\": 600, \"teleport_quiet_ms\": 6000}}");
+	const exploit_settings* t = tuned ? &tuned->exploit : nullptr;
+	const bool tuned_ok = t && t->transient_repeats == 5 && t->speed_burst_max == 2 && t->speed_max_sends == 6 && t->speed_slack_actions == 0
+		&& t->speed_cooldown_seconds == 30 && t->speed_idle_ms == 800 && t->speed_allowance_ms == 1200 && t->speed_attack_allowance_ms == 800
+		&& t->speed_cost_percent == 90 && t->speed_edge_margin_ms == 50 && t->speed_spell_id == 21 && t->speed_wrong_spell_id == 10
+		&& t->speed_cast_min_mp == 40 && t->teleport_step_tiles == 8 && t->speed_swing_floor_ms == 600 && t->teleport_quiet_ms == 6000;
+	const bool ranges = !load("{\"exploit\": {\"speed_max_sends\": 10}}") && static_cast<bool>(load("{\"exploit\": {\"speed_max_sends\": 9}}"))
+		&& !load("{\"exploit\": {\"speed_burst_max\": 6}}") && !load("{\"exploit\": {\"speed_cooldown_seconds\": 11}}")
+		&& !load("{\"exploit\": {\"transient_repeats\": 0}}") && !load("{\"exploit\": {\"teleport_step_tiles\": 1}}")
+		&& !load("{\"exploit\": {\"speed_spell_id\": 100}}") && !load("{\"exploit\": {\"speed_cost_percent\": 49}}")
+		&& !load("{\"exploit\": {\"speed_idle_ms\": -1}}") && !load("{\"exploit\": {\"teleport_quiet_ms\": 3999}}")
+		&& !load("{\"exploit\": {\"speed_swing_floor_ms\": 99}}");
+	checks.expect(present == keys.size() && defaults_ok && tuned_ok && ranges, "speed probes config: a first run writes the 16 HH-0778 keys with "
+		"their defaults, tuned ones are read, and out of range (speed_max_sends 10, speed_burst_max 6, cooldown 11 s, a quiet time inside the "
+		"server's 4000 ms approval window and the rest) fails the load",
+		std::format("{} of {} keys written", present, keys.size()));
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::remove(dir, ec);
 }
 
 } // namespace hb::bot_host

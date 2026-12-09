@@ -877,6 +877,23 @@ static void for_each_exploit_key(settings_type& s, visitor&& visit)
 	visit("balance_min_monsters", s.balance_min_monsters, 3, 10000);
 	visit("hourly_exp_flag", s.hourly_exp_flag, 1000, 100000000);
 	visit("hourly_exp_window_minutes", s.hourly_exp_window_minutes, 30, 1440);
+	// HH-0778: the speed and movement probes
+	visit("transient_repeats", s.transient_repeats, 1, 20);
+	visit("speed_burst_max", s.speed_burst_max, 1, 5);
+	visit("speed_max_sends", s.speed_max_sends, 2, 9);
+	visit("speed_slack_actions", s.speed_slack_actions, 0, 3);
+	visit("speed_cooldown_seconds", s.speed_cooldown_seconds, 12, 3600);
+	visit("speed_idle_ms", s.speed_idle_ms, 0, 10000);
+	visit("speed_allowance_ms", s.speed_allowance_ms, 100, 5000);
+	visit("speed_attack_allowance_ms", s.speed_attack_allowance_ms, 100, 5000);
+	visit("speed_cost_percent", s.speed_cost_percent, 50, 100);
+	visit("speed_edge_margin_ms", s.speed_edge_margin_ms, 0, 2000);
+	visit("speed_spell_id", s.speed_spell_id, 0, 99);
+	visit("speed_wrong_spell_id", s.speed_wrong_spell_id, 0, 99);
+	visit("speed_cast_min_mp", s.speed_cast_min_mp, 0, 10000);
+	visit("teleport_step_tiles", s.teleport_step_tiles, 2, 30);
+	visit("speed_swing_floor_ms", s.speed_swing_floor_ms, 100, 2000);
+	visit("teleport_quiet_ms", s.teleport_quiet_ms, 4000, 60000);
 }
 
 /// <summary>The shared-learning keys with their ranges (d-167, HH-0699), in one place for writing, reading and checking. dir, a path, is
