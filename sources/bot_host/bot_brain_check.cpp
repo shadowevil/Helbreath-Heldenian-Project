@@ -4737,6 +4737,207 @@ static void check_dummy_spots(check_list& checks, const game_data& data, const b
 			at.size() > 1 && at[1].eligible ? "open" : "shut: ", at.size() > 1 ? at[1].why_not : std::string_view{}));
 }
 
+/// <summary>HH-0772: a level 50 bot standing in its town, on the town spot it last hunted well, leaves for a 2ndmiddle or middleland spot the
+/// pool measured at 3x the town spot's exp/h, where the old rules (whole stay bonuses, unshrunk pooled bad ends) kept it home; a level 5 bot keeps
+/// its town or farm; thin pooled bad ends shrink by the time on their map and thick ones do not, and deaths are not shrunk.</summary>
+static void check_venture_out(check_list& checks, const game_data& data, const bot_config& config, spot_catalogue& catalogue)
+{
+	const std::vector<hunting_spot>& all = catalogue.spots();
+	// The code defaults, not the loaded bots.json: the thresholds below are for stay_bonus_fade_level 40, stay_bonus_floor_share 0.2 and
+	// bad_end_confidence_seconds 7200
+	const travel_settings travel;
+	const shared_settings shared;
+	constexpr int level = 50;
+	travel_input input = sweep_input(data, config, "aresden", level, false);
+	const std::vector<spot_rank> plain = rank_spots(travel, data, all, input);
+	const auto best_on = [&](const auto& wanted) -> std::optional<std::size_t>
+	{
+		std::optional<std::size_t> best;
+		for (std::size_t i = 0; i < plain.size(); ++i)
+		{
+			if (plain[i].eligible && wanted(all[plain[i].index].map) && (!best || plain[i].score > plain[*best].score)) best = i;
+		}
+		return best;
+	};
+	const auto town = best_on([](const std::string& map) { return map == "aresden"; });
+	const auto outside = best_on([](const std::string& map) { return map == "2ndmiddle" || map == "middleland"; });
+	if (!town || !outside)
+	{
+		checks.expect(false, "venture out: a level 50 Aresden warrior has an Aresden spot and a 2ndmiddle or middleland spot open");
+		return;
+	}
+	const hunting_spot& home = all[plain[*town].index];
+	const hunting_spot& away = all[plain[*outside].index];
+	// The live pool's shape (2026-12-08, level 40-59): town 18k exp/h over many hours with few bad ends; 2ndmiddle and middleland 3x that from
+	// short visits, 2.4 bad ends in the spot's hour (their maps measured 8-14 an hour), 2 h on the whole map
+	constexpr double town_rate = 18000.0;
+	const auto pool_of = [&](const shared_settings& settings)
+	{
+		auto pool = std::make_unique<shared_pool>("aresden", settings);
+		for (const std::string_view bot : {"bot-000002", "bot-000003", "bot-000004"})
+		{
+			const std::string name(bot);
+			pool->add_visit(home.key(), level, build_kind::warrior, name, {2400.0, town_rate * 2400.0 / 3600.0, 40.0, 0.0, 0.8 / 3.0});
+			pool->add_visit("aresden 1,1", level, build_kind::warrior, name, {16.0 * 3600.0, 0.0, 0.0, 0.0, 0.0});
+			pool->add_visit(away.key(), level, build_kind::warrior, name, {1200.0, 3.0 * town_rate * 1200.0 / 3600.0, 40.0, 0.0, 0.8});
+			pool->add_visit(away.map + " 1,1", level, build_kind::warrior, name, {1200.0, 0.0, 0.0, 0.0, 0.0});
+		}
+		return pool;
+	};
+	const auto reader_of = [](const shared_pool& pool)
+	{
+		shared_reader reader;
+		reader.pool = &pool;
+		reader.bot = "bot-000001";
+		reader.number = 1;
+		reader.level = level;
+		reader.curiosity = 0.0;
+		reader.caution = 0.5;
+		return reader;
+	};
+	const std::vector<hunting_spot> pair{home, away};
+	input.last_spot = home.key();
+	std::mt19937 random(7);
+	const auto pool = pool_of(shared);
+	const shared_reader reader = reader_of(*pool);
+	input.shared = &reader;
+	const std::vector<spot_rank> now = rank_spots(travel, data, pair, input);
+	const auto picked = pick_spot(now, 0.0, random);
+	shared_settings unshrunk = shared;
+	unshrunk.bad_end_confidence_seconds = 0.0;
+	travel_settings whole_bonus = travel;
+	whole_bonus.stay_bonus_floor_share = 1.0;
+	const auto old_pool = pool_of(unshrunk);
+	const shared_reader old_reader = reader_of(*old_pool);
+	input.shared = &old_reader;
+	const std::vector<spot_rank> before = rank_spots(whole_bonus, data, pair, input);
+	const auto picked_before = pick_spot(before, 0.0, random);
+	const bool measured = now.size() == 2 && now[0].eligible && now[1].eligible && now[1].pooled.exp_rate > 2.9 * now[0].pooled.exp_rate;
+	const double floor_stay = (1.0 + (travel.current_map_bonus - 1.0) * 0.2) * (1.0 + (travel.last_spot_bonus - 1.0) * 0.2);
+	checks.expect(measured && picked == 1 && picked_before == 0 && std::abs(now[0].stay - floor_stay) < 1e-9 && before[0].stay > 1.8
+		&& now[1].pooled.evidence < 0.6 && now[0].pooled.evidence > 0.95,
+		"venture out (HH-0772): a level 50 warrior in Aresden on the town spot it hunted well leaves for a 2ndmiddle or middleland spot the pool "
+		"measured at 3x the exp/h (a fifth of each stay bonus at level 50, the 2 h map's bad ends at half weight); the old rules kept it home",
+		std::format("{} {:.0f} (exp/h {:.0f}, stay x{:.2f}) against {} {:.0f} (exp/h {:.0f}, pooled bad ends {:.2f}, evidence {:.2f}); before: {:.0f} against {:.0f}",
+			home.key(), now.empty() ? 0.0 : now[0].score, now.empty() ? 0.0 : now[0].estimate, now.empty() ? 0.0 : now[0].stay, away.key(),
+			now.size() < 2 ? 0.0 : now[1].score, now.size() < 2 ? 0.0 : now[1].estimate, now.size() < 2 ? 0.0 : now[1].pooled.bad_ends,
+			now.size() < 2 ? 0.0 : now[1].pooled.evidence, before.empty() ? 0.0 : before[0].score, before.size() < 2 ? 0.0 : before[1].score));
+
+	// Deadly stays deadly: two other bots' deaths at the away spot (not shrunk) keep the same level 50 bot home
+	const auto deadly = pool_of(shared);
+	for (const std::string_view bot : {"bot-000002", "bot-000003"}) deadly->add_death(away.map, away.x, away.y, -1, level, std::string(bot));
+	const shared_reader deadly_reader = reader_of(*deadly);
+	input.shared = &deadly_reader;
+	const std::vector<spot_rank> deaths_ranked = rank_spots(travel, data, pair, input);
+	checks.expect(deaths_ranked.size() == 2 && pick_spot(deaths_ranked, 0.0, random) == 0 && deaths_ranked[1].pooled.deaths >= 2.0,
+		"venture out (HH-0772): two other bots' deaths at that spot keep the level 50 warrior home: the retune leaves real danger standing",
+		deaths_ranked.size() < 2 ? std::string("no ranks") : std::format("{:.0f} against {:.0f} (pool danger x{:.2f})", deaths_ranked[0].score,
+			deaths_ranked[1].score, deaths_ranked[1].pooled.danger));
+
+	// A new bot keeps its town or its farm, with nearly all of each stay bonus
+	travel_input young = sweep_input(data, config, "aresden", 5, false);
+	young.last_spot = home.key();
+	const std::vector<spot_rank> young_ranks = rank_spots(travel, data, all, young);
+	const auto young_pick = pick_spot(young_ranks, 0.0, random);
+	const std::string young_map = young_pick ? all[young_ranks[*young_pick].index].map : std::string();
+	// Either map holds it by a stay bonus: the town spot by its map and last-spot bonuses (x1.79), a farm spot by the home farm's (x1.23)
+	checks.expect((young_map == "aresden" || young_map == "arefarm") && young_ranks[*young_pick].stay > 1.2
+		&& std::abs(stay_bonus_share(travel, 5) - (0.2 + 0.8 * 35.0 / 39.0)) < 1e-9 && stay_bonus_share(travel, 1) == 1.0
+		&& std::abs(stay_bonus_share(travel, 40) - 0.2) < 1e-12 && std::abs(stay_bonus_share(travel, 90) - 0.2) < 1e-12,
+		"venture out (HH-0772): a level 5 warrior keeps its town or farm, held there by a stay bonus at 92% of its weight (whole at level 1, "
+		"stay_bonus_floor_share 0.2 from stay_bonus_fade_level 40)", young_pick ? std::format("{} (stay x{:.2f})", all[young_ranks[*young_pick].index].key(), young_ranks[*young_pick].stay)
+		: std::string("no spot"));
+
+	// Thin pooled bad ends shrink by the time on their map, thick ones keep their weight; a death near the spot is not shrunk
+	hunting_spot spot{"huntzone1", 100, 100, 10, 10, 0, 1};
+	const auto evidence_pool = [&](const shared_settings& settings, double map_hours)
+	{
+		auto made = std::make_unique<shared_pool>("aresden", settings);
+		for (const std::string_view bot : {"bot-000002", "bot-000003", "bot-000004"})
+		{
+			made->add_visit(spot.key(), 25, build_kind::warrior, std::string(bot), {1200.0, 10000.0, 10.0, 0.0, 1.0});
+			made->add_visit("huntzone1 300,300", 25, build_kind::warrior, std::string(bot), {(map_hours - 1.0) / 3.0 * 3600.0, 0.0, 0.0, 0.0, 0.0});
+		}
+		made->add_death(spot.map, 102, 102, -1, 25, "bot-000002");
+		return made;
+	};
+	const auto read_of = [&](const shared_pool& made)
+	{
+		shared_reader by;
+		by.pool = &made;
+		by.bot = "bot-000001";
+		by.number = 1;
+		by.level = 25;
+		by.curiosity = 0.0;
+		by.caution = 0.5;
+		return read_shared_spot(by, spot, travel.spot_reach_tiles);
+	};
+	const shared_spot_read thin = read_of(*evidence_pool(shared, 2.0));
+	const shared_spot_read thick = read_of(*evidence_pool(shared, 100.0));
+	const shared_spot_read raw = read_of(*evidence_pool(unshrunk, 2.0));
+	const double confidence = shared.bad_end_confidence_seconds;
+	const auto close_to = [](double a, double b) { return std::abs(a - b) <= 1e-9 * std::max(1.0, std::abs(b)); };
+	checks.expect(raw.bad_ends > 0.0 && raw.evidence == 1.0 && close_to(thin.evidence, 7200.0 / (7200.0 + confidence))
+		&& close_to(thick.evidence, 360000.0 / (360000.0 + confidence)) && close_to(thin.bad_ends, raw.bad_ends * thin.evidence)
+		&& close_to(thick.bad_ends, raw.bad_ends * thick.evidence) && thick.evidence > 0.95 && thin.evidence < 0.6 && thin.danger == raw.danger
+		&& thick.danger == raw.danger && raw.danger < 1.0,
+		"venture out (HH-0772): 3 pooled bad ends with 2 h on their map count half (bad_end_confidence_seconds 7200), with 100 h 0.98, all with the key "
+		"at 0; the death near the spot weighs the same in all three",
+		std::format("raw {:.3f}, thin {:.3f} (x{:.2f}), thick {:.3f} (x{:.2f}), danger {:.2f}/{:.2f}/{:.2f}", raw.bad_ends, thin.bad_ends, thin.evidence,
+			thick.bad_ends, thick.evidence, raw.danger, thin.danger, thick.danger));
+
+	// The plan's debug line names the closed spots by reason and the chosen spot's score parts
+	const std::string why = rank_breakdown(travel, all, plain, *outside, 3);
+	checks.expect(why.starts_with("closed: ") && why.find("ranked: chosen " + away.key()) != std::string::npos && why.find(" / route ") != std::string::npos
+		&& why.find("outside the map's level band") != std::string::npos, "venture out (HH-0772): the plan's ranking line counts the closed spots by "
+		"reason and breaks the chosen and best other spots into their score parts", why.substr(0, 300));
+}
+
+/// <summary>HH-0772 (d-167): travel.stay_bonus_fade_level and shared.bad_end_confidence_seconds are written with their defaults, read when
+/// tuned, and fail the load out of range.</summary>
+static void check_venture_config(check_list& checks, const std::filesystem::path& config_dir)
+{
+	const std::filesystem::path dir = config_dir / "brain-check-venture";
+	std::error_code ec;
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::create_directories(dir, ec);
+	const auto created = load_or_create_config(dir);
+	std::string written;
+	{
+		std::ifstream in(dir / "bots.json", std::ios::binary);
+		written.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+	}
+	const auto load = [&dir](std::string_view text)
+	{
+		{
+			std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
+			out << text << '\n';
+		}
+		return load_or_create_config(dir);
+	};
+	const auto tuned = load("{\"travel\": {\"stay_bonus_fade_level\": 60, \"stay_bonus_floor_share\": 0.5, \"log_plan_ranking\": false}, "
+		"\"shared\": {\"bad_end_confidence_seconds\": 3600}}");
+	const auto off = load("{\"shared\": {\"bad_end_confidence_seconds\": 0}}");
+	const auto low_fade = load("{\"travel\": {\"stay_bonus_fade_level\": 1}}");
+	const auto high_fade = load("{\"travel\": {\"stay_bonus_fade_level\": 1001}}");
+	const auto low_floor = load("{\"travel\": {\"stay_bonus_floor_share\": -0.1}}");
+	const auto high_floor = load("{\"travel\": {\"stay_bonus_floor_share\": 1.1}}");
+	const auto negative = load("{\"shared\": {\"bad_end_confidence_seconds\": -1}}");
+	const auto huge = load("{\"shared\": {\"bad_end_confidence_seconds\": 360001}}");
+	const bool created_ok = created && created->travel.stay_bonus_fade_level == 40 && created->travel.stay_bonus_floor_share == 0.2
+		&& created->travel.log_plan_ranking && created->shared.bad_end_confidence_seconds == 7200.0
+		&& written.find("\"stay_bonus_fade_level\": 40") != std::string::npos && written.find("\"stay_bonus_floor_share\": 0.2") != std::string::npos
+		&& written.find("\"log_plan_ranking\": true") != std::string::npos && written.find("\"bad_end_confidence_seconds\": 7200") != std::string::npos;
+	checks.expect(created_ok && tuned && tuned->travel.stay_bonus_fade_level == 60 && tuned->travel.stay_bonus_floor_share == 0.5
+		&& !tuned->travel.log_plan_ranking && tuned->shared.bad_end_confidence_seconds == 3600.0 && off && off->shared.bad_end_confidence_seconds == 0.0
+		&& !low_fade && !high_fade && !low_floor && !high_floor && !negative && !huge,
+		"venture config (HH-0772): a first run writes stay_bonus_fade_level 40, stay_bonus_floor_share 0.2, log_plan_ranking true and "
+		"bad_end_confidence_seconds 7200, tuned values are read (0 turns the shrink off); a fade level under 2 or over 1000, a floor share outside "
+		"0..1, or a confidence under 0 or over 360000 s, fails the load");
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::remove(dir, ec);
+}
+
 static void check_caster_loadout(check_list& checks, const game_data& data, const bot_config& config)
 {
 	// HH-0687: what a caster holds, buys and ranks spots by
@@ -8014,6 +8215,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_region_doors(checks, *data, config, catalogue, maps);
 		check_dummy_spots(checks, *data, config, catalogue);
 		check_shared_ranking(checks, *data, config, catalogue);
+		check_venture_out(checks, *data, config, catalogue);
 		check_travel_learning(checks, *data, config, catalogue);
 		check_william(checks, *data);
 		check_social(checks, *data, config);
@@ -8063,6 +8265,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 	check_escape_config(checks, config_dir);
 	check_loot_config(checks, config_dir);
 	check_hazard_config(checks, config_dir);
+	check_venture_config(checks, config_dir);
 	check_pvp_config(checks, config_dir);
 	check_thoughts(checks, config_dir);
 	check_thought_config(checks, config_dir);

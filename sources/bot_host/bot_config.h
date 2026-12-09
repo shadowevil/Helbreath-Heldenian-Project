@@ -490,11 +490,18 @@ struct travel_settings
 	double current_map_bonus = 1.5;        // a player hunts where it stands before travelling
 	double home_farm_bonus = 1.25;
 	double last_spot_bonus = 1.25;         // hysteresis: the spot it just hunted well keeps this much more
+	int stay_bonus_fade_level = 40;        // HH-0772: the three bonuses above fade from whole at level 1 to stay_bonus_floor_share at this level
+	                                       // (2..1000). Measured 2026-12-08: level 40-59 bots hunted town and farm maps in 64% of plans while the
+	                                       // pool rated 2ndmiddle and middleland at 2-3x their exp/h; a new bot keeps its town (level 5: 92%)
+	double stay_bonus_floor_share = 0.2;   // HH-0772: the share of each bonus kept from stay_bonus_fade_level up, a little hysteresis (0..1)
+	bool log_plan_ranking = true;          // HH-0772: a debug line per hunt plan with the closed spots by reason and the best spots' score parts
+	                                       // (rank_breakdown); about 35 MB a day a log file at 400 bots, so off once the live measurement is done
 	// Crowds (HH-0740): the players it saw about a spot while it hunted there (hunt.crowd_radius_tiles), averaged over the visit
 	int crowd_spot_players = 6;            // up to this many players about a spot are no crowd; twice as many is the full penalty (1..100)
 	double crowd_penalty = 0.6;            // a full crowd divides the spot's score by 1 + this (0..3; 0 off). With the default last_spot_bonus
 	                                       // (1.25) a full crowd at the spot it hunted well drops it under an equal spot (1.25 / 1.6 < 1); a
-	                                       // mild one (a fifth over crowd_spot_players) does not
+	                                       // mild one (a fifth over crowd_spot_players) does not. From stay_bonus_fade_level the
+	                                       // bonus is 1.05 (stay_bonus_floor_share 0.2): a crowd costing over 5% drops the spot under an equal one
 	int crowd_memory_minutes = 20;         // the penalty fades to nothing over this long after the visit (1..240)
 	double max_danger_share = 0.3;         // a spot is skipped when more of the monsters about it than this x (danger_caution_base - caution)
 	double danger_caution_base = 1.5;      // ... are too strong for it: a bold bot (caution 0) takes 1.5 x the share, a careful one 0.5 x
@@ -1105,6 +1112,11 @@ struct shared_settings
 	double note_share = 0.1;               // (0..1)
 	double min_shared_seconds = 300.0;     // HH-0707: pooled time under this at a spot gives no exp rate (a 1.2 min visit is no 40k/h) (0..86400)
 	double shared_flight_weight = 0.25;    // a pooled flight counts this much of a bad end (0..1)
+	double bad_end_confidence_seconds = 7200.0;   // HH-0772: a spot's pooled bad ends count S / (S + this), S the pooled seconds on its whole map
+	                                       // for the reader's bands (0..360000; 0 off): a 2 h sample counts half, 100 h 0.98. The map's time, not
+	                                       // the spot's: a deadly spot is short-visited by nature, and its map's rate is the evidence. A visit
+	                                       // that ended in a death has that bad end shrunk like any other; the pooled deaths near the spot (the
+	                                       // danger factor) are not (a death count is its own evidence)
 	int wrong_band_max_shift = 4;          // a wrong-band slip reads a band up to this many away (1..20)
 };
 

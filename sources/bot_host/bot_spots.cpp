@@ -12,6 +12,7 @@
 #include "bot_survival.h"
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <map>
 
 namespace hb::bot_host
@@ -568,6 +569,51 @@ bool william_lands_in_reach(const william_trip& trip, const hunting_spot& spot, 
 	return !grid || spot_reachable_by_doors(world, *grid, trip.landing, spot);
 }
 
+double stay_bonus_share(const travel_settings& settings, int level)
+{
+	const int fade_level = std::max(settings.stay_bonus_fade_level, 2);
+	const double floor = std::clamp(settings.stay_bonus_floor_share, 0.0, 1.0);
+	const double left = std::clamp(static_cast<double>(fade_level - std::max(level, 1)) / (fade_level - 1), 0.0, 1.0);
+	return floor + (1.0 - floor) * left;
+}
+
+std::string rank_breakdown(const travel_settings& settings, const std::vector<hunting_spot>& spots, const std::vector<spot_rank>& ranks,
+	std::optional<std::size_t> chosen, int alternatives)
+{
+	std::map<std::string_view, int> closed;
+	std::vector<std::size_t> open;
+	for (std::size_t i = 0; i < ranks.size(); ++i)
+	{
+		if (ranks[i].eligible) open.push_back(i);
+		else ++closed[ranks[i].why_not.empty() ? std::string_view("?") : ranks[i].why_not];
+	}
+	std::vector<std::pair<std::string_view, int>> by_count(closed.begin(), closed.end());
+	std::stable_sort(by_count.begin(), by_count.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+	std::string text = "closed:";
+	for (const auto& [why, count] : by_count) text += std::format(" {} {};", count, why);
+	std::stable_sort(open.begin(), open.end(), [&](std::size_t a, std::size_t b) { return ranks[a].score > ranks[b].score; });
+	std::vector<std::size_t> shown;
+	if (chosen && *chosen < ranks.size()) shown.push_back(*chosen);
+	for (std::size_t i : open)
+	{
+		if (static_cast<int>(shown.size()) >= alternatives + (chosen ? 1 : 0)) break;
+		if (!chosen || i != *chosen) shown.push_back(i);
+	}
+	text += " ranked:";
+	for (std::size_t i : shown)
+	{
+		const spot_rank& rank = ranks[i];
+		const double bad_end_divisor = 1.0 + (rank.bad_ends + rank.pooled.bad_ends) * settings.bad_end_weight;
+		text += std::format(" {}{} {:.0f} = exp/h {:.0f} x danger {:.2f} x deaths {:.2f} x curiosity {:.2f} x pool danger {:.2f} x crowd {:.2f}"
+			" / bad ends {:.2f} (own {:.1f}, pool {:.1f}, evidence {:.2f} of {:.1f} h) / route {:.2f} x stay {:.2f};",
+			chosen && i == *chosen ? "chosen " : "", rank.index < spots.size() ? spots[rank.index].key() : std::string("?"), rank.score, rank.estimate,
+			std::pow(1.0 - rank.danger_share, settings.danger_weight), rank.death_factor, 1.0 + rank.explore, rank.pooled.danger,
+			rank.crowd * rank.pooled.crowd, bad_end_divisor, rank.bad_ends, rank.pooled.bad_ends, rank.pooled.evidence, rank.pooled.map_seconds / 3600.0,
+			1.0 + rank.route_cost * settings.door_penalty, rank.stay);
+	}
+	return text;
+}
+
 /// <summary>rank_spots with the no-potion danger limit applied (potion_limit) or not, and the strongest-kind rule (strong_rule) or not.</summary>
 static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, const game_data& data, const std::vector<hunting_spot>& spots,
 	const travel_input& input, bool potion_limit, bool strong_rule)
@@ -586,6 +632,9 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 	const std::vector<spot_stats>& learned = input.learned ? *input.learned : none;
 	const shared_reader* shared = input.shared && input.shared->pool ? input.shared : nullptr;
 	const edge_cost_fn edges = shared ? shared_edge_costs(*shared->pool) : edge_cost_fn{};   // HH-0708: what its faction learned of the doors
+	const std::map<std::string, double, std::less<>> map_seconds = shared ? shared_map_seconds(*shared) : std::map<std::string, double, std::less<>>{};
+	const double stay_share = stay_bonus_share(settings, level);
+	const auto faded = [stay_share](double bonus) { return 1.0 + (bonus - 1.0) * stay_share; };
 	int total_visits = 0;
 	for (const spot_stats& entry : learned) total_visits += entry.visits;
 
@@ -728,7 +777,8 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 		out.estimate = own_estimate;
 		if (shared)
 		{
-			out.pooled = read_shared_spot(*shared, spot, settings.spot_reach_tiles);
+			const auto on_map = map_seconds.find(spot.map);
+			out.pooled = read_shared_spot(*shared, spot, settings.spot_reach_tiles, on_map != map_seconds.end() ? on_map->second : 0.0);
 			out.estimate = blended_exp_per_hour(settings, blend_shared_prior(out.prior, out.pooled, settings.prior_weight_seconds), measured);
 		}
 		out.learned_hours = measured ? measured->seconds / 3600.0 : 0.0;
@@ -736,11 +786,12 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 		out.bad_ends = measured ? std::max(measured->bad_ends, 0.0) : 0.0;
 		out.death_factor = i < death_factors.size() ? death_factors[i] : 1.0;
 		out.explore = exploration_bonus(settings, input.curiosity, total_visits, out.visits);
+		// HH-0772: the stay-put bonuses fade with level (travel.stay_bonus_fade_level)
+		if (spot.map == input.current_map) out.stay *= faded(settings.current_map_bonus);
+		if (!farm.empty() && spot.map == farm) out.stay *= faded(settings.home_farm_bonus);
+		if (!input.last_spot.empty() && spot.key() == input.last_spot) out.stay *= faded(settings.last_spot_bonus);
 		double score = std::pow(1.0 - out.danger_share, settings.danger_weight) * out.death_factor * (1.0 + out.explore)
-			/ (1.0 + out.route_cost * settings.door_penalty);
-		if (spot.map == input.current_map) score *= settings.current_map_bonus;
-		if (!farm.empty() && spot.map == farm) score *= settings.home_farm_bonus;
-		if (!input.last_spot.empty() && spot.key() == input.last_spot) score *= settings.last_spot_bonus;
+			/ (1.0 + out.route_cost * settings.door_penalty) * out.stay;
 		if (input.crowds)
 		{
 			if (const auto crowd = input.crowds->find(spot.key()); crowd != input.crowds->end())

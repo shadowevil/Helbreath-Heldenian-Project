@@ -1178,7 +1178,7 @@ void check_shared_config(check_list& checks, const std::filesystem::path& config
 		"caution_danger_weight", "shared_death_scale", "shared_bad_end_weight", "hazard_spot_factor", "hazard_map_cost", "crowd_weight",
 		"crowd_free", "leg_seconds_per_cost", "leg_prior_samples", "leg_window_samples", "leg_death_cost", "failed_leg_seconds",
 		"max_leg_seconds", "max_spot_records", "max_deaths", "max_hazards", "max_box_ins", "max_legs", "note_share", "min_shared_seconds",
-		"shared_flight_weight", "wrong_band_max_shift"};
+		"shared_flight_weight", "bad_end_confidence_seconds", "wrong_band_max_shift"};
 	std::size_t present = 0;
 	std::size_t written_keys = 0;
 	try
@@ -1213,7 +1213,7 @@ void check_shared_config(check_list& checks, const std::filesystem::path& config
 		&& s->hazard_memory_minutes == 10.0 && s->max_reporters == 4 && s->max_legs == 50 && s->note_share == 0.2;
 	checks.expect(created_ok && tuned_ok && !fast_save && !stale_under_save && !no_reporters && !no_dir && !heavy_weight && !many_reporters
 		&& !many_spots && !many_deaths && !far_band && !wide_tie && tie_off && tie_off->travel.spot_tie_share == 0.0,
-		"shared config: a first run writes all 40 shared keys with their defaults, tuned keys are read; a save "
+		"shared config: a first run writes all 41 shared keys with their defaults, tuned keys are read; a save "
 		"under 10 s, a lock staleness under twice save_seconds, 0 or 9 reporters, 3501 spot records, 3001 deaths, an empty dir or a min_weight "
 		"over 0.5 fails the load", std::format("{} of {} keys written", present, keys.size()));
 	std::filesystem::remove(dir / "bots.json", ec);

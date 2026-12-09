@@ -160,6 +160,7 @@ struct spot_rank
 	double death_factor = 1.0;        // its deaths there and by its kinds (HH-0666)
 	double crowd = 1.0;               // the factor the crowd it saw there gave the score (HH-0740; 1: none)
 	double explore = 0.0;             // the curiosity bonus
+	double stay = 1.0;                // HH-0772: the stay-put bonuses it got (its map, home farm, last spot), faded by level
 	int route_cost = 0;               // find_map_route's cost from where it stands
 	int depth = 0;                    // doors from its town
 	double score = 0.0;               // before the random stretch
@@ -299,11 +300,24 @@ std::optional<std::size_t> spot_avoided_by_pool(const std::vector<spot_rank>& ra
 /// of the monsters about it (HH-0729; dropped, like the no-potion limit, when it leaves nowhere open), or a mix it would take nothing of. The
 /// score: the blended exp per hour, x (1 - dangerous share)^danger_weight, x its death factor, / (1 + bad_end_weight x its bad ends
 /// there), x (1 + curiosity bonus), / (1 + route cost x door_penalty), x the bonuses for the map it stands on, its home farm and the spot
-/// it just hunted well. A caster (by_spell) with no spot open by its spells is ranked by its weapon instead (HH-0687, every rank marked
+/// it just hunted well, each faded by level (stay_bonus_share, HH-0772). A caster (by_spell) with no spot open by its spells is ranked by its weapon instead (HH-0687, every rank marked
 /// by_weapon), so it always has somewhere to hunt.</summary>
 /// <tags>spots, ranking</tags>
 std::vector<spot_rank> rank_spots(const travel_settings& settings, const game_data& data, const std::vector<hunting_spot>& spots,
 	const travel_input& input);
+
+/// <summary>How much of each stay-put bonus (current_map_bonus, home_farm_bonus, last_spot_bonus) a bot of this level gets (HH-0772): 1 at
+/// level 1, falling evenly to travel.stay_bonus_floor_share at travel.stay_bonus_fade_level and after. A bonus b counts 1 + (b - 1) x this
+/// share.</summary>
+/// <tags>spots, ranking</tags>
+double stay_bonus_share(const travel_settings& settings, int level);
+
+/// <summary>A ranking's why, for the plan's debug line (HH-0772): the closed spots counted by why_not (most first), then the chosen spot and
+/// the alternatives best other open spots, each with its score parts: exp/h, danger, deaths, curiosity, pooled danger, crowd, the bad-end
+/// divisor (own, pooled, the pool's evidence and its map hours), the route divisor and the stay bonuses.</summary>
+/// <tags>spots, ranking, logging</tags>
+std::string rank_breakdown(const travel_settings& settings, const std::vector<hunting_spot>& spots, const std::vector<spot_rank>& ranks,
+	std::optional<std::size_t> chosen, int alternatives);
 
 /// <summary>The walkable ones of a few tiles spread over the spot (5 x 5): the tiles the reachability tests and a route's goal use.</summary>
 /// <tags>spots, reachability, regions</tags>

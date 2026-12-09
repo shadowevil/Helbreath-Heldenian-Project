@@ -409,7 +409,9 @@ struct shared_spot_read
 	double effective_seconds = 0.0;   // the time the pooled rate counts as in the blend: min(seconds x trust, max_shared_seconds)
 	double deaths = 0.0;           // others' deaths near the spot, faded and band weighted
 	double hazards = 0.0;          // hostile units reported within their zone of the spot, faded
-	double bad_ends = 0.0;         // pooled bad ends and flights, as bad ends, x the danger trust and shared_bad_end_weight
+	double bad_ends = 0.0;         // pooled bad ends and flights, as bad ends, x the danger trust, shared_bad_end_weight and evidence
+	double map_seconds = 0.0;      // HH-0772: others' pooled time on the spot's whole map, the reader's bands (shared_map_seconds)
+	double evidence = 1.0;         // HH-0772: the share of the pooled bad ends counted (bad_end_evidence of map_seconds)
 	double danger = 1.0;           // the score's danger factor
 	int others = 0;                // other bots hunting it now
 	double crowd = 1.0;            // the score's crowd factor
@@ -423,7 +425,20 @@ struct shared_spot_read
 /// <remarks>Accepted approximations: pooled flights have no reporter entry, so the reader's own cannot be taken out (they weigh shared_flight_weight of a
 /// bad end); a death feeds both the near-spot danger factor and the pooled bad ends, by the plan's design; an own entry folded into others
 /// (more than max_reporters reporters) cannot be subtracted.</remarks>
-shared_spot_read read_shared_spot(const shared_reader& reader, const hunting_spot& spot, int reach_tiles);
+/// <remarks>HH-0772: the pooled bad ends count bad_end_evidence of the pooled seconds on the spot's map. map_seconds is that time when the
+/// caller has it (rank_spots reads shared_map_seconds once a ranking); nullopt computes it for this one read.</remarks>
+shared_spot_read read_shared_spot(const shared_reader& reader, const hunting_spot& spot, int reach_tiles,
+	std::optional<double> map_seconds = std::nullopt);
+
+/// <summary>Others' pooled seconds per map for a reader (HH-0772): every spot record of its build in its band and the bands either side
+/// (neighbour_band_weight), faded to now, its own reporter entry taken out, summed by the map of the spot's key.</summary>
+/// <tags>shared learning, spot, ranking</tags>
+std::map<std::string, double, std::less<>> shared_map_seconds(const shared_reader& reader);
+
+/// <summary>The share of a spot's pooled bad ends counted (HH-0772): S / (S + shared.bad_end_confidence_seconds), S the pooled seconds on its
+/// map; 1 when the key is 0. A thin sample shrinks, a well-measured map keeps nearly all of its weight.</summary>
+/// <tags>shared learning, spot, ranking, bad end</tags>
+double bad_end_evidence(const shared_settings& settings, double map_seconds);
 
 /// <summary>The prior with the pooled rate blended in: (prior x P + rate x S) / (P + S), P = prior_weight_seconds and S the read's
 /// effective_seconds. The prior unchanged when S is 0.</summary>

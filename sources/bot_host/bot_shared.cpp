@@ -1411,7 +1411,74 @@ shared_reader shared_reporter::reader(double curiosity, double caution) const
 	return out;
 }
 
-shared_spot_read read_shared_spot(const shared_reader& reader, const hunting_spot& spot, int reach_tiles)
+/// <summary>The reader's band, a wrong-band slip's shift counted.</summary>
+static int reader_band(const shared_pool& pool, const shared_reader& reader)
+{
+	return std::max(pool.band_of(reader.level) + (reader.mistakes.wrong_band ? reader.mistakes.band_shift : 0), 0);
+}
+
+/// <summary>What a band's records count for a reader of own_band: its own band whole, a neighbour neighbour_band_weight, others nothing.</summary>
+static double band_share_of(const shared_settings& settings, int own_band, int band)
+{
+	const int gap = std::abs(band - own_band);
+	return gap == 0 ? 1.0 : gap == 1 ? settings.neighbour_band_weight : 0.0;
+}
+
+/// <summary>Others' part of one spot record, faded to now (others_part).</summary>
+struct others_sums
+{
+	double seconds = 0.0;
+	double exp = 0.0;
+	double bad_ends = 0.0;
+};
+
+/// <summary>A spot record's time, exp and bad ends faded to now with the reader's own reporter entry taken out (never under 0); the other
+/// reporters' names go into names when it is given (folded ones as one empty name).</summary>
+static others_sums others_part(const shared_pool& pool, const spot_lore& lore, std::string_view bot, std::set<std::string>* names)
+{
+	const double fade = pool.weight(lore.clock, pool.spot_memory());
+	others_sums sums{lore.seconds * fade, lore.exp * fade, lore.bad_ends * fade};
+	for (const spot_reporter& entry : lore.reporters)
+	{
+		const double entry_fade = pool.weight(entry.clock, pool.spot_memory());
+		if (entry.bot == bot)
+		{
+			sums.seconds -= entry.seconds * entry_fade;
+			sums.exp -= entry.exp * entry_fade;
+			sums.bad_ends -= entry.bad_ends * entry_fade;
+		}
+		else if (names && entry.seconds * entry_fade > 0.0)
+		{
+			names->insert(entry.bot);
+		}
+	}
+	if (names && lore.others.seconds > 0.0) names->insert(std::string());
+	return {std::max(sums.seconds, 0.0), std::max(sums.exp, 0.0), std::max(sums.bad_ends, 0.0)};
+}
+
+std::map<std::string, double, std::less<>> shared_map_seconds(const shared_reader& reader)
+{
+	std::map<std::string, double, std::less<>> seconds;
+	if (!reader.pool) return seconds;
+	const shared_pool& pool = *reader.pool;
+	const int own_band = reader_band(pool, reader);
+	for (const auto& [id, lore] : pool.spots())
+	{
+		const double share = band_share_of(pool.settings(), own_band, lore.band);
+		if (share <= 0.0 || lore.build != reader.build) continue;
+		seconds[lore.key.substr(0, lore.key.find(' '))] += share * others_part(pool, lore, reader.bot, nullptr).seconds;
+	}
+	return seconds;
+}
+
+double bad_end_evidence(const shared_settings& settings, double map_seconds)
+{
+	if (settings.bad_end_confidence_seconds <= 0.0) return 1.0;
+	const double seconds = std::max(map_seconds, 0.0);
+	return seconds / (seconds + settings.bad_end_confidence_seconds);
+}
+
+shared_spot_read read_shared_spot(const shared_reader& reader, const hunting_spot& spot, int reach_tiles, std::optional<double> map_seconds)
 {
 	shared_spot_read read;
 	if (!reader.pool) return read;
@@ -1419,12 +1486,8 @@ shared_spot_read read_shared_spot(const shared_reader& reader, const hunting_spo
 	const shared_settings& settings = pool.settings();
 	const shared_mistakes& slip = reader.mistakes;
 	const std::string key = spot.key();
-	const int own_band = std::max(pool.band_of(reader.level) + (slip.wrong_band ? slip.band_shift : 0), 0);
-	const auto band_share = [&](int band)
-	{
-		const int gap = std::abs(band - own_band);
-		return gap == 0 ? 1.0 : gap == 1 ? settings.neighbour_band_weight : 0.0;
-	};
+	const int own_band = reader_band(pool, reader);
+	const auto band_share = [&](int band) { return band_share_of(settings, own_band, band); };
 
 	// What others measured there: the three bands, faded to now, the reader's own reporter entry taken out of each record
 	double seconds = 0.0;
@@ -1437,29 +1500,11 @@ shared_spot_read read_shared_spot(const shared_reader& reader, const hunting_spo
 		const double share = band_share(band);
 		const spot_lore* lore = share > 0.0 ? pool.find_spot(key, band, reader.build) : nullptr;
 		if (!lore) continue;
-		const double fade = pool.weight(lore->clock, pool.spot_memory());
-		double band_seconds = lore->seconds * fade;
-		double band_exp = lore->exp * fade;
-		double band_bad_ends = lore->bad_ends * fade;
-		for (const spot_reporter& entry : lore->reporters)
-		{
-			const double entry_fade = pool.weight(entry.clock, pool.spot_memory());
-			if (entry.bot == reader.bot)
-			{
-				band_seconds -= entry.seconds * entry_fade;
-				band_exp -= entry.exp * entry_fade;
-				band_bad_ends -= entry.bad_ends * entry_fade;
-			}
-			else if (entry.seconds * entry_fade > 0.0)
-			{
-				names.insert(entry.bot);
-			}
-		}
-		if (lore->others.seconds > 0.0) names.insert(std::string());
-		seconds += share * std::max(band_seconds, 0.0);
-		exp += share * std::max(band_exp, 0.0);
-		bad_ends += share * std::max(band_bad_ends, 0.0);
-		flights += share * lore->flights * fade;
+		const others_sums sums = others_part(pool, *lore, reader.bot, &names);
+		seconds += share * sums.seconds;
+		exp += share * sums.exp;
+		bad_ends += share * sums.bad_ends;
+		flights += share * lore->flights * pool.weight(lore->clock, pool.spot_memory());
 	}
 	read.seconds = seconds;
 	read.exp_rate = seconds > 0.0 ? exp / seconds * seconds_per_hour : 0.0;
@@ -1488,7 +1533,15 @@ shared_spot_read read_shared_spot(const shared_reader& reader, const hunting_spo
 			if (hazard.map == spot.map && tiles_from_spot(spot, {hazard.x, hazard.y}) <= hazard.radius) read.hazards += pool.weight(hazard.clock, pool.hazard_memory());
 		}
 	}
-	read.bad_ends = believes * settings.shared_bad_end_weight * (bad_ends + settings.shared_flight_weight * flights);
+	// HH-0772: bad ends shrink by the time behind them on the spot's map; a well-measured deadly map keeps its weight
+	read.map_seconds = map_seconds ? *map_seconds : [&]
+	{
+		const auto all = shared_map_seconds(reader);
+		const auto found = all.find(spot.map);
+		return found != all.end() ? found->second : 0.0;
+	}();
+	read.evidence = bad_end_evidence(settings, read.map_seconds);
+	read.bad_ends = read.evidence * believes * settings.shared_bad_end_weight * (bad_ends + settings.shared_flight_weight * flights);
 	read.danger = 1.0 / (1.0 + settings.shared_death_scale * believes * read.deaths) * (1.0 - settings.hazard_spot_factor * std::min(read.hazards, 1.0));
 
 	read.others = pool.occupants(key, reader.number);

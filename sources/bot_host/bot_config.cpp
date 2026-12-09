@@ -375,6 +375,9 @@ static void for_each_travel_key(settings_type& s, visitor&& visit)
 	visit("current_map_bonus", s.current_map_bonus, 1.0, 10.0);
 	visit("home_farm_bonus", s.home_farm_bonus, 1.0, 10.0);
 	visit("last_spot_bonus", s.last_spot_bonus, 1.0, 10.0);
+	visit("stay_bonus_fade_level", s.stay_bonus_fade_level, 2, 1000);
+	visit("stay_bonus_floor_share", s.stay_bonus_floor_share, 0.0, 1.0);
+	visit("log_plan_ranking", s.log_plan_ranking, false, true);
 	visit("crowd_spot_players", s.crowd_spot_players, 1, 100);
 	visit("crowd_penalty", s.crowd_penalty, 0.0, 3.0);
 	visit("crowd_memory_minutes", s.crowd_memory_minutes, 1, 240);
@@ -903,6 +906,7 @@ static void for_each_shared_key(settings_type& s, visitor&& visit)
 	visit("note_share", s.note_share, 0.0, 1.0);
 	visit("min_shared_seconds", s.min_shared_seconds, 0.0, 86400.0);
 	visit("shared_flight_weight", s.shared_flight_weight, 0.0, 1.0);
+	visit("bad_end_confidence_seconds", s.bad_end_confidence_seconds, 0.0, 360000.0);
 	visit("wrong_band_max_shift", s.wrong_band_max_shift, 1, 20);
 }
 

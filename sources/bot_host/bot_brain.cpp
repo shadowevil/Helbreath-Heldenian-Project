@@ -1442,6 +1442,12 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 	const std::string why = std::format("exp/h {:.0f} (prior {:.0f}, measured {:.2f} h in {} visits), danger {:.0f}%, deaths x{:.2f}, bad ends {:.1f}, "
 		"curiosity +{:.2f}, route {}, depth {}; {} of {} spots open", rank.estimate, rank.prior, rank.learned_hours, rank.visits,
 		rank.danger_share * 100.0, rank.death_factor, rank.bad_ends, rank.explore, rank.route_cost, rank.depth, eligible, spots.size());
+	// HH-0772: which rules closed the spots and what the best others scored, part by part (built only when travel.log_plan_ranking is on)
+	if (travel.log_plan_ranking)
+	{
+		hb::logger::debug<hb::log_channel::brain>("{} plan ranking (level {}, on {}): {}", m_knowledge.account(), level, nav.map_name(),
+			rank_breakdown(travel, spots, ranks, *choice, 3));
+	}
 
 	// William's teleport when it saves the walk (HH-0669)
 	if (spot.map != nav.map_name() && reached(now_ms(), m_william_after_ms))
