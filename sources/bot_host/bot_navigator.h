@@ -194,10 +194,13 @@ public:
 	/// <summary>Stops the running task (failed, "cancelled"); a step or teleport already sent is still answered, and busy() says so.</summary>
 	void cancel();
 
-	/// <summary>Swings once (CommandMotion Attack, attack_type 1, the plain swing) at the NPC or player target_id standing on target,
-	/// from the bot's tile and facing it; a running walk is cancelled first. The next motion waits at least interval_ms, never less than
-	/// the bare swing time (calc::swing_time(0), 624 ms). Sent only when nothing is in flight and the last motion's time has passed.</summary>
-	motion_result attack(std::uint16_t target_id, tile_pos target, bot_time interval_ms);
+	/// <summary>Swings once (CommandMotion Attack with attack_type: 1, the plain swing, unless a critical's type is passed, HH-0771) at the
+	/// NPC or player target_id standing on target, from the bot's tile and facing it; a running walk is cancelled first. The next motion
+	/// waits at least interval_ms, never less than the bare swing time (calc::swing_time(0), 624 ms). Sent only when nothing is in flight
+	/// and the last motion's time has passed.</summary>
+	/// <remarks>A critical the server will not allow (no charge, mastery under 100, another weapon class) becomes a plain swing there and
+	/// costs nothing (combat_manager.cpp check_attack_type); the swing time does not depend on the type.</remarks>
+	motion_result attack(std::uint16_t target_id, tile_pos target, bot_time interval_ms, int attack_type = 1);
 
 	/// <summary>Picks up the top item of the bot's own tile (CommandMotion GetItem) facing as it last moved; a running walk is
 	/// cancelled first. The next motion waits at least interval_ms, never less than the GetItem animation (4 frames of 75 ms).</summary>

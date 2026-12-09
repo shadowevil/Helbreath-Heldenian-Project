@@ -515,6 +515,13 @@ static void for_each_hunt_key(settings_type& s, visitor&& visit)
 	visit("unkillable_zero_damage_attacks", s.unkillable_zero_damage_attacks, 0, 100);
 	visit("min_damage_over_regen", s.min_damage_over_regen, 0.0, 10.0);
 	visit("regen_check_seconds", s.regen_check_seconds, 1, 120);
+	visit("critical_strikes", s.critical_strikes, false, true);
+	visit("critical_reserve", s.critical_reserve, 0, 20);
+	visit("critical_kill_seconds", s.critical_kill_seconds, 0.0, 600.0);
+	visit("critical_hp", s.critical_hp, 0, 100000);
+	visit("critical_risk", s.critical_risk, 0.0, 1.0);
+	visit("critical_easy_swings", s.critical_easy_swings, 0, 50);
+	visit("critical_emergency_hp_share", s.critical_emergency_hp_share, 0.0, 1.0);
 }
 
 /// <summary>The escape keys with their ranges (d-167, HH-0693), in one place for writing, reading and checking.</summary>

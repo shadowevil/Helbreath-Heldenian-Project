@@ -99,6 +99,9 @@ struct bot_character
 	bool have_items = false;             // PlayerItemListContents came
 	int gender = 0;                      // 1 male, 2 female (init data player_type 1-3, 4-6), as items' gender_requirement; 0 unknown
 	int max_bank_items = 0;              // the server's bank size (contents); the client checks it before a deposit
+	/// <summary>Critical strikes left (HH-0771): the contents' count (a byte), then every SuperAttackLeft notify (the server's own count,
+	/// sent after the init data, a spent critical, a level-up and each refill up to level / 10, connection_monitor.cpp).</summary>
+	int super_attack_left = 0;
 
 	/// <summary>The last shop list the server sent (0x0FA31501): the keeper's npc config id and its stock in season, (item id, +N).</summary>
 	int shop_npc = 0;
@@ -196,6 +199,8 @@ private:
 	void on_level_up_points(const char* data, std::size_t size);
 	void on_mastery_snapshot(const char* data, std::size_t size);
 	void on_skill(const char* data, std::size_t size);
+	/// <summary>SuperAttackLeft: the critical strikes left (notify_sender.cpp).</summary>
+	void on_super_attack_left(const char* data, std::size_t size);
 	void on_hunger(const char* data, std::size_t size);
 	void on_magic_learned(const char* data, std::size_t size);
 	void on_item_gained(const char* data, std::size_t size);

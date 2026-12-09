@@ -177,6 +177,7 @@ void character_parser::on_notify(std::uint16_t code, const char* data, std::size
 	case net::Notify::LevelUpPoints:          on_level_up_points(data, size); return;
 	case net::Notify::ForceMasteryRefresh:    on_mastery_snapshot(data, size); return;
 	case net::Notify::Skill:                  on_skill(data, size); return;
+	case net::Notify::SuperAttackLeft:        on_super_attack_left(data, size); return;
 	case net::Notify::Hunger:                 on_hunger(data, size); return;
 	case net::Notify::MagicStudySuccess:      on_magic_learned(data, size); return;
 	case net::Notify::ItemObtained:           on_item_gained(data, size); return;
@@ -234,6 +235,7 @@ void character_parser::on_character_contents(const char* data, std::size_t size)
 	m_character.max_stat_value = contents->max_stats;
 	m_character.max_level = contents->max_level;
 	m_character.max_bank_items = contents->max_bank_items;
+	m_character.super_attack_left = contents->super_attack_left;
 	m_character.have_contents = true;
 	update_maxima();
 }
@@ -427,6 +429,13 @@ void character_parser::on_skill(const char* data, std::size_t size)
 	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifySkill>(data, size);
 	if (!notify || notify->skill_index >= m_character.skill_mastery.size()) return malformed(net::MsgId::Notify, net::Notify::Skill, size);
 	m_character.skill_mastery[notify->skill_index] = static_cast<std::uint8_t>(std::min<int>(notify->skill_value, 255));
+}
+
+void character_parser::on_super_attack_left(const char* data, std::size_t size)
+{
+	const auto* notify = hb::net::PacketCast<hb::net::PacketNotifySuperAttackLeft>(data, size);
+	if (!notify) return malformed(net::MsgId::Notify, net::Notify::SuperAttackLeft, size);
+	m_character.super_attack_left = std::max<int>(notify->left, 0);
 }
 
 void character_parser::on_hunger(const char* data, std::size_t size)

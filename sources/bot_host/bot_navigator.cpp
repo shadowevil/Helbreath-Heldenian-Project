@@ -294,7 +294,7 @@ motion_result navigator::prepare_motion(bot_time now)
 	return m_status == task_status::running ? motion_result::busy : motion_result::sent;   // a door task is never cut short
 }
 
-motion_result navigator::attack(std::uint16_t target_id, tile_pos target, bot_time interval_ms)
+motion_result navigator::attack(std::uint16_t target_id, tile_pos target, bot_time interval_ms, int attack_type)
 {
 	const bot_time now = now_ms();
 	const motion_result ready = prepare_motion(now);
@@ -311,7 +311,7 @@ motion_result navigator::attack(std::uint16_t target_id, tile_pos target, bot_ti
 	request.base.time_ms = wire_ms(now);
 	request.target_x = static_cast<std::int16_t>(target.x);
 	request.target_y = static_cast<std::int16_t>(target.y);
-	request.attack_type = static_cast<std::int16_t>(action::attack_type::plain);
+	request.attack_type = static_cast<std::int16_t>(attack_type);
 	request.target_id = target_id;
 	m_send(&request, sizeof(request));
 

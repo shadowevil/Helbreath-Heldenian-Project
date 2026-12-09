@@ -14,6 +14,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <random>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -27,6 +28,90 @@ namespace hb::bot_host
 /// <tags>hunt, combat mode, party, trade</tags>
 bool sheathe_now(const hunt_settings& settings, double sociability, double caution, std::optional<bot_time> idle_since_ms, bot_time now,
 	const threat_count& threat, bool in_danger_zone);
+
+/// <summary>The critical strike a weapon makes (HH-0771): its attack type and the skill the server wants at 100 for it
+/// (combat_manager.cpp check_attack_type; the client's combat_system.cpp get_attack_type sends the same). attack_type 0 is none: a bow,
+/// which a bot never shoots.</summary>
+/// <tags>hunt, critical, weapon</tags>
+struct critical_arm
+{
+	int attack_type = 0;
+	int skill = -1;
+};
+
+/// <summary>critical_arm for a weapon class (items.weapon_class; 0 bare hands) and its item id (the StormBringer, 845, has its own type).</summary>
+/// <tags>hunt, critical, weapon</tags>
+critical_arm critical_arm_of(int weapon_class, int item_id);
+
+/// <summary>critical_arm for the weapon the character holds (equipped_weapon), else for bare hands.</summary>
+/// <tags>hunt, critical, weapon</tags>
+critical_arm critical_arm_of(const game_data& data, const bot_character& character);
+
+/// <summary>A fight as the critical rule reads it (HH-0771).</summary>
+/// <tags>hunt, critical</tags>
+struct critical_fight
+{
+	double expected_kill_s = 0.0;   // the pick's score_target seconds to kill (0 for a monster that is no prey)
+	double risk = 0.0;              // the pick's score_target risk: the share of its HP the fight was expected to cost
+	double hp_mid = 0.0;            // the monster's average HP (npc_configs)
+	double swings_left = 0.0;       // its HP left (the average less the damage seen) over the bot's expected damage a swing
+	bool boss = false;              // a monster that is no prey with HP (a boss): fought only when it hits the bot
+	bool emergency = false;         // defending, cornered or boxed in below hunt.critical_emergency_hp_share of its HP
+};
+
+/// <summary>Whether a swing should be a critical, and why (for the log).</summary>
+/// <tags>hunt, critical</tags>
+struct critical_verdict
+{
+	bool use = false;
+	bool judged = false;            // the gates (on, a critical for the weapon, skill 100, a charge) passed: the target was judged
+	std::string_view why;
+};
+
+/// <summary>The critical rule (HH-0771, hunt.critical_*). Gates first: critical_strikes on, a critical for the weapon, its skill at 100 or
+/// more, a charge left. Then never at a target its HP left falls to in critical_easy_swings; an emergency spends one, the reserve
+/// included; else none while the charges are at critical_reserve or below; then a boss, a monster of critical_hp or more, a pick
+/// expected to take critical_kill_seconds or more, or one expected to cost critical_risk of its HP or more gets one; anything else is easy
+/// prey. Each trigger at 0 is off.</summary>
+/// <tags>hunt, critical</tags>
+critical_verdict judge_critical(const hunt_settings& rules, const critical_arm& arm, const bot_character& character, int charges,
+	const critical_fight& fight);
+
+/// <summary>judge_critical with the character's own count (super_attack_left).</summary>
+/// <tags>hunt, critical</tags>
+critical_verdict judge_critical(const hunt_settings& rules, const critical_arm& arm, const bot_character& character, const critical_fight& fight);
+
+/// <summary>The charges as the hunt counts them (HH-0771): the server's count less the criticals sent since that count last changed, so a
+/// SuperAttackLeft answer that comes late cannot let a swing dip into the reserve. Any change of the server's count is its answer: the
+/// sent ones are forgotten and the count is taken whole.</summary>
+/// <tags>hunt, critical</tags>
+/// <remarks>A refill landing between a critical and its answer is taken as the answer, so for that one swing the count may read one high.</remarks>
+struct critical_ledger
+{
+	int seen = -1;                  // the server's count last read
+	int unanswered = 0;             // criticals sent since it changed
+
+	/// <summary>The charges left now, given the server's count.</summary>
+	int charges(int server_count);
+	/// <summary>A critical went out.</summary>
+	void sent() { ++unanswered; }
+};
+
+/// <summary>One target's critical slip (d-182), rolled once at its first judged decision.</summary>
+/// <tags>hunt, critical, intelligence</tags>
+struct critical_slip
+{
+	bool rolled = false;
+	bool forget = false;            // a hard target: it forgets its criticals at this one
+	int waste = 0;                  // easy prey: this many criticals spent on it (never into the reserve)
+};
+
+/// <summary>The verdict after the bot's intelligence (the one mistake curve, d-182): at its first judged decision on a target a slip either
+/// forgets the criticals a hard target should get, or wastes wits::count of its spare charges (above the reserve; none when it has none)
+/// on easy prey. The gates are never slipped, and intelligence 1 draws nothing. The slip is noted on the brain log (wits::note).</summary>
+/// <tags>hunt, critical, intelligence</tags>
+bool critical_after_slip(const critical_verdict& verdict, int spare, critical_slip& slip, const wits& wit, std::mt19937& random,
+	std::string_view account);
 
 /// <summary>The prey monsters in view as the pack rules read them (HH-0686): attacking, closing, and the HP each has left (HH-0697);
 /// the escape's break-out reads it too.</summary>
@@ -367,6 +452,9 @@ private:
 	/// <summary>Follows the target's damage entries: its own landed hits and the zero-damage run (a weapon's wear only for a swing). False
 	/// when the target was left (its hits do nothing, or no damage in dry_limit swings or casts: max_dry_swings, dry_cast_limit).</summary>
 	bool follow_target_hits(task_context& context, const seen_entity& target, const engagement& seen, int dry_limit, bot_time now);
+	/// <summary>The attack type of the next swing at the target (HH-0771): its weapon's critical when judge_critical, after the slip, says
+	/// so, else the plain swing; the reason is kept in m_critical_why for the log.</summary>
+	int next_attack_type(task_context& context, const seen_entity& target, const weapon_arm& arm, bot_time now);
 	/// <summary>Whether the target is in reach to fight from here: next to it for the weapon, in_cast_reach of the drawn distance by spell.</summary>
 	bool in_reach(tile_pos from, tile_pos target) const;
 	/// <summary>The fight by spell (see remarks): one step a tick.</summary>
@@ -567,6 +655,11 @@ private:
 	std::optional<tile_pos> m_walk_target_tile;   // where the target stood when the approach walk was planned
 	bot_time m_next_replan_ms = 0;
 	double m_expected_kill_s = 0.0;               // score_target's seconds to kill, for fight_overrun
+	double m_expected_risk = 0.0;                 // score_target's risk, for judge_critical (HH-0771)
+	critical_slip m_critical_slip;                // this target's critical slip (HH-0771)
+	critical_ledger m_critical_ledger;            // the charges less the criticals not yet answered (kept across targets)
+	std::string_view m_critical_why;              // why the last swing was a critical
+	int m_criticals = 0;                          // criticals at this target
 	std::optional<bot_time> m_first_swing_ms;
 	std::optional<bot_time> m_last_swing_ms;
 	int m_swings = 0;                             // swings and releases at the target

@@ -24,6 +24,7 @@
 #include "bot_tasks_survival.h"
 #include "bot_wire.h"
 #include "bot_world_view.h"
+#include "game/action/attack_reach.h"
 #include "game/balance_constants.h"
 #include "game/magic_types.h"
 #include "item/item_enums.h"
@@ -8167,6 +8168,231 @@ static void check_pack_config(check_list& checks, const std::filesystem::path& c
 	std::filesystem::remove(dir, ec);
 }
 
+static void check_criticals(check_list& checks, const game_data& data, const bot_config& config)
+{
+	// HH-0771: the charges from the contents and the notify
+	{
+		bot_character character;
+		character_parser parser(character, data, "brain-check");
+		hb::net::PacketResponsePlayerCharacterContents contents{};
+		contents.header.msg_id = net::MsgId::PlayerCharacterContents;
+		contents.level = 50;
+		contents.super_attack_left = 7;
+		const auto contents_bytes = packet_bytes(contents);
+		parser.apply(contents_bytes.data(), contents_bytes.size());
+		const int from_contents = character.super_attack_left;
+		auto left = notify<hb::net::PacketNotifySuperAttackLeft>(net::Notify::SuperAttackLeft);
+		left.left = 3;
+		auto bytes = packet_bytes(left);
+		parser.apply(bytes.data(), bytes.size());
+		const int from_notify = character.super_attack_left;
+		left.left = 9;
+		bytes = packet_bytes(left);
+		bytes.pop_back();
+		parser.apply(bytes.data(), bytes.size());
+		checks.expect(from_contents == 7 && from_notify == 3 && character.super_attack_left == 3, "critical: the charges come from the contents, "
+			"then each SuperAttackLeft notify; a short notify is ignored", std::format("{}, {}, {}", from_contents, from_notify, character.super_attack_left));
+	}
+
+	// The weapon's critical, as the server checks it
+	namespace type = hb::shared::action::attack_type;
+	namespace wc = hb::shared::item::weapon_class;
+	const auto arm_is = [](critical_arm arm, int attack_type, int skill) { return arm.attack_type == attack_type && arm.skill == skill; };
+	bot_character bare;
+	const bool fists_ok = arm_is(critical_arm_of(data, bare), type::open_hand_critical, 5);
+	bot_character armed;
+	armed.bag[0].item_id = 1;
+	armed.bag[0].count = 1;
+	armed.bag[0].durability = 100;
+	armed.bag[0].equipped = true;
+	const bool dagger_ok = data.item(1) && arm_is(critical_arm_of(data, armed), type::short_sword_critical, 7);
+	checks.expect(fists_ok && dagger_ok && arm_is(critical_arm_of(wc::short_sword, 0), type::short_sword_critical, 7)
+		&& arm_is(critical_arm_of(wc::long_sword, 0), type::long_sword_critical, 8)
+		&& arm_is(critical_arm_of(wc::long_sword, 845), type::storm_blade_critical, 8) && arm_is(critical_arm_of(wc::fencing, 0), type::fencing_critical, 9)
+		&& arm_is(critical_arm_of(wc::axe, 0), type::axe_critical, 10) && arm_is(critical_arm_of(wc::hammer, 0), type::hammer_critical, 14)
+		&& arm_is(critical_arm_of(wc::wand, 0), type::wand_critical, 21) && critical_arm_of(wc::bow, 0).attack_type == 0,
+		"critical: each weapon class has the server's critical type and skill (fists 20/5, the dagger 21/7, the StormBringer 30); a bow has none");
+
+	// The rule at the defaults (reserve 1, 20 s, 500 HP, risk 0.3, 3 easy swings, emergency below 0.4)
+	const hunt_settings rules;
+	const critical_arm sword = critical_arm_of(wc::long_sword, 0);
+	bot_character fighter;
+	fighter.skill_mastery[8] = 100;
+	fighter.super_attack_left = 4;
+	critical_fight hard;
+	hard.hp_mid = 550.0;
+	hard.swings_left = 40.0;
+	hard.expected_kill_s = 30.0;
+	hard.risk = 0.1;
+	critical_fight easy;
+	easy.hp_mid = 60.0;
+	easy.swings_left = 8.0;
+	easy.expected_kill_s = 6.0;
+	easy.risk = 0.05;
+	critical_fight finishing = hard;
+	finishing.swings_left = 2.0;
+	const bool hard_ok = judge_critical(rules, sword, fighter, hard).use;
+	const critical_verdict easy_verdict = judge_critical(rules, sword, fighter, easy);
+	const bool easy_ok = !easy_verdict.use && easy_verdict.judged && !judge_critical(rules, sword, fighter, finishing).use;
+	critical_fight long_fight = easy;
+	long_fight.expected_kill_s = 25.0;
+	critical_fight risky = easy;
+	risky.risk = 0.4;
+	critical_fight boss = easy;
+	boss.boss = true;
+	checks.expect(hard_ok && easy_ok && judge_critical(rules, sword, fighter, long_fight).use && judge_critical(rules, sword, fighter, risky).use
+		&& judge_critical(rules, sword, fighter, boss).use,
+		"critical: a hard target (550 HP, a long fight, a risky one, a boss) gets a critical; easy prey and a target it finishes in 3 swings do not");
+	hunt_settings triggers_off;
+	triggers_off.critical_hp = 0;
+	triggers_off.critical_kill_seconds = 0.0;
+	triggers_off.critical_risk = 0.0;
+	hunt_settings off;
+	off.critical_strikes = false;
+	checks.expect(!judge_critical(triggers_off, sword, fighter, hard).use && judge_critical(triggers_off, sword, fighter, boss).use
+		&& !judge_critical(off, sword, fighter, hard).use, "critical: each trigger at 0 is off (a boss still gets one); critical_strikes false turns them all off");
+
+	// The reserve: kept outside an emergency, spent in one
+	bot_character low = fighter;
+	low.super_attack_left = rules.critical_reserve;
+	critical_fight emergency = easy;
+	emergency.emergency = true;
+	const critical_verdict at_reserve = judge_critical(rules, sword, low, hard);
+	const bool reserve_kept = !at_reserve.use && at_reserve.why == "reserve kept";
+	low.super_attack_left = rules.critical_reserve + 1;
+	const bool above_reserve = judge_critical(rules, sword, low, hard).use;
+	low.super_attack_left = 1;
+	critical_fight emergency_finishing = emergency;
+	emergency_finishing.swings_left = 1.0;
+	checks.expect(reserve_kept && above_reserve && judge_critical(rules, sword, low, emergency).use && !judge_critical(rules, sword, low, emergency_finishing).use,
+		"critical: at the reserve a hard target gets none, above it one; an emergency spends the reserve, never on a target it finishes anyway");
+
+	// The ledger: a critical sent counts down before the server answers, so a late answer cannot spend the reserve; the answer replaces it
+	{
+		critical_ledger ledger;
+		const int at_start = ledger.charges(2);
+		ledger.sent();
+		const int unanswered = ledger.charges(2);   // the server has not answered: one is gone already
+		const bool held = !judge_critical(rules, sword, fighter, unanswered, hard).use;   // at the reserve (1)
+		const int answered = ledger.charges(1);     // the answer: the server's count, whole
+		ledger.sent();
+		ledger.sent();
+		const int floored = ledger.charges(1);
+		const int refilled = ledger.charges(4);
+		checks.expect(at_start == 2 && unanswered == 1 && held && answered == 1 && floored == 0 && refilled == 4,
+			"critical: a sent critical counts down before its answer (2 -> 1, the reserve held), the answer replaces the count, never below 0",
+			std::format("{}, {}, {}, {}, {}", at_start, unanswered, answered, floored, refilled));
+	}
+
+	// The gates: no critical without 100 skill, without a charge, or for a weapon that has none
+	bot_character unskilled = fighter;
+	unskilled.skill_mastery[8] = 99;
+	bot_character empty = fighter;
+	empty.super_attack_left = 0;
+	bot_character wrong_skill = fighter;
+	wrong_skill.skill_mastery[8] = 0;
+	wrong_skill.skill_mastery[7] = 100;
+	const critical_verdict no_skill = judge_critical(rules, sword, unskilled, emergency);
+	const critical_verdict no_charge = judge_critical(rules, sword, empty, emergency);
+	checks.expect(!no_skill.use && !no_skill.judged && !no_charge.use && !no_charge.judged && !judge_critical(rules, sword, wrong_skill, hard).use
+		&& !judge_critical(rules, critical_arm_of(wc::bow, 0), fighter, hard).use,
+		"critical: none with the weapon's skill under 100 (another skill at 100 does not count), none without a charge, none with a bow");
+
+	// Intelligence (d-182): 1 never slips nor draws; 0 sometimes forgets a hard target's and wastes on easy prey, never past the gates or the reserve
+	const intelligence_settings& curve = config.brain.intelligence;
+	{
+		const wits bright{1.0, curve};
+		std::mt19937 random(11u);
+		const std::mt19937 before = random;
+		bool steady = true;
+		for (int i = 0; i < 200; ++i)
+		{
+			critical_slip slip_hard;
+			critical_slip slip_easy;
+			steady = steady && critical_after_slip(judge_critical(rules, sword, fighter, hard), 3, slip_hard, bright, random, "brain-check")
+				&& !critical_after_slip(judge_critical(rules, sword, fighter, easy), 3, slip_easy, bright, random, "brain-check");
+		}
+		checks.expect(steady && random == before, "critical slip: intelligence 1 always spends at a hard target, never at easy prey, and draws nothing");
+	}
+	{
+		const wits novice{0.0, curve};
+		std::mt19937 random(12u);
+		int forgot = 0;
+		int wasted = 0;
+		bool gates_held = true;
+		bool reserve_held = true;
+		constexpr int targets = 2000;
+		for (int i = 0; i < targets; ++i)
+		{
+			critical_slip slip_hard;
+			if (!critical_after_slip(judge_critical(rules, sword, fighter, hard), 3, slip_hard, novice, random, "brain-check")) ++forgot;
+			critical_slip slip_easy;
+			int spent = 0;
+			for (int swing = 0; swing < 8; ++swing) spent += critical_after_slip(judge_critical(rules, sword, fighter, easy), 3, slip_easy, novice, random, "brain-check") ? 1 : 0;
+			wasted += spent > 0 ? 1 : 0;
+			reserve_held = reserve_held && spent <= 3;
+			critical_slip slip_reserve;
+			reserve_held = reserve_held && !critical_after_slip(judge_critical(rules, sword, fighter, easy), 0, slip_reserve, novice, random, "brain-check");
+			critical_slip slip_gate;
+			gates_held = gates_held && !critical_after_slip(judge_critical(rules, sword, unskilled, hard), 3, slip_gate, novice, random, "brain-check")
+				&& !critical_after_slip(judge_critical(rules, sword, empty, hard), 3, slip_gate, novice, random, "brain-check");
+		}
+		const bool slips_expected = mistake_chance(curve, 0.0) > 0.0;
+		checks.expect(gates_held && reserve_held && (!slips_expected || (forgot > 0 && wasted > 0 && forgot < targets && wasted < targets)),
+			"critical slip: intelligence 0 forgets some hard targets' criticals and wastes some on easy prey, never without skill or a charge, "
+			"never into the reserve", std::format("{} of {} forgot, {} wasted", forgot, targets, wasted));
+	}
+}
+
+static void check_critical_config(check_list& checks, const std::filesystem::path& config_dir)
+{
+	// d-167 (HH-0771): the critical keys are written with their defaults on a first run, read when tuned and range-checked
+	const std::filesystem::path dir = config_dir / "brain-check-critical";
+	std::error_code ec;
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::create_directories(dir, ec);
+	const auto created = load_or_create_config(dir);
+	std::string written;
+	{
+		std::ifstream in(dir / "bots.json", std::ios::binary);
+		written.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+	}
+	const auto load = [&dir](std::string_view text)
+	{
+		{
+			std::ofstream out(dir / "bots.json", std::ios::binary | std::ios::trunc);
+			out << text << '\n';
+		}
+		return load_or_create_config(dir);
+	};
+	const hunt_settings defaults;
+	bool keys_written = true;
+	for (const char* key : {"critical_strikes", "critical_reserve", "critical_kill_seconds", "critical_hp", "critical_risk", "critical_easy_swings",
+		"critical_emergency_hp_share"})
+	{
+		keys_written = keys_written && written.find(std::format("\"{}\"", key)) != std::string::npos;
+	}
+	const bool created_ok = created && created->hunt.critical_strikes == defaults.critical_strikes && created->hunt.critical_reserve == 1
+		&& created->hunt.critical_kill_seconds == 20.0 && created->hunt.critical_hp == 500 && created->hunt.critical_risk == 0.3
+		&& created->hunt.critical_easy_swings == 3 && created->hunt.critical_emergency_hp_share == 0.4;
+	const auto tuned = load("{\"hunt\": {\"critical_strikes\": false, \"critical_reserve\": 5, \"critical_kill_seconds\": 45.5, \"critical_hp\": 1500, "
+		"\"critical_risk\": 0.6, \"critical_easy_swings\": 10, \"critical_emergency_hp_share\": 0.25}}");
+	const bool tuned_ok = tuned && !tuned->hunt.critical_strikes && tuned->hunt.critical_reserve == 5 && tuned->hunt.critical_kill_seconds == 45.5
+		&& tuned->hunt.critical_hp == 1500 && tuned->hunt.critical_risk == 0.6 && tuned->hunt.critical_easy_swings == 10
+		&& tuned->hunt.critical_emergency_hp_share == 0.25;
+	const bool bad = load("{\"hunt\": {\"critical_reserve\": -1}}") || load("{\"hunt\": {\"critical_reserve\": 21}}")
+		|| load("{\"hunt\": {\"critical_kill_seconds\": -0.5}}") || load("{\"hunt\": {\"critical_kill_seconds\": 600.5}}")
+		|| load("{\"hunt\": {\"critical_hp\": -1}}") || load("{\"hunt\": {\"critical_hp\": 100001}}")
+		|| load("{\"hunt\": {\"critical_risk\": -0.1}}") || load("{\"hunt\": {\"critical_risk\": 1.1}}")
+		|| load("{\"hunt\": {\"critical_easy_swings\": -1}}") || load("{\"hunt\": {\"critical_easy_swings\": 51}}")
+		|| load("{\"hunt\": {\"critical_emergency_hp_share\": -0.1}}") || load("{\"hunt\": {\"critical_emergency_hp_share\": 1.1}}");
+	checks.expect(created_ok && keys_written && tuned_ok && !bad, "critical config (HH-0771): a first run writes the seven hunt.critical_* keys with "
+		"their defaults (on, reserve 1, 20 s, 500 HP, risk 0.3, 3 swings, 0.4), tuned values are read, and each is refused out of its range "
+		"(reserve 0..20, 0..600 s, 0..100000 HP, risk 0..1, 0..50 swings, share 0..1)");
+	std::filesystem::remove(dir / "bots.json", ec);
+	std::filesystem::remove(dir, ec);
+}
+
 int run_brain_check(const bot_config& config, const std::filesystem::path& config_dir)
 {
 	hb::logger::log("brain-check: loading the game data");
@@ -8229,6 +8455,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_hitters(checks, *data, config);
 		check_cast_trace(checks, config_dir);
 		check_stamina_habits(checks, *data, config_dir);
+		check_criticals(checks, *data, config);
 	}
 	check_social_config(checks, config_dir);
 	check_magic_config(checks, config_dir);
@@ -8265,6 +8492,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 	check_escape_config(checks, config_dir);
 	check_loot_config(checks, config_dir);
 	check_hazard_config(checks, config_dir);
+	check_critical_config(checks, config_dir);
 	check_venture_config(checks, config_dir);
 	check_pvp_config(checks, config_dir);
 	check_thoughts(checks, config_dir);

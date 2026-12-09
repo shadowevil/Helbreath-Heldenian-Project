@@ -699,6 +699,17 @@ struct hunt_settings
 	// out of casts does not turn to such hands: it leaves the target (0..10; 0 off). Bare hands do about 0.3 damage/s against 0.4 HP/s
 	double min_damage_over_regen = 1.5;
 	int regen_check_seconds = 10;         // a fight is measured against that regeneration after this long, and twice its expected time (1..120)
+	// HH-0771, critical strikes (see bot_tasks_hunt.h judge_critical): with its weapon's skill at 100 and a charge left, a hunt swing is a
+	// critical at a hard target (any one trigger below), never at prey its HP left lets it finish in critical_easy_swings, and never into the
+	// reserve outside an emergency. Charges refill one about every 13 s up to level / 10 (connection_monitor.cpp), so a bot holds few.
+	bool critical_strikes = true;         // off: every swing is plain
+	int critical_reserve = 1;             // charges kept for an emergency (0..20)
+	double critical_kill_seconds = 20.0;  // hard: the pick's expected time to kill is this long or more (0..600; 0 off)
+	int critical_hp = 500;                // hard: the monster's average HP is this much or more (0..100000; 0 off; a beholder 550)
+	double critical_risk = 0.3;           // dangerous: the fight was expected to cost this share of its HP or more (0..1; 0 off)
+	int critical_easy_swings = 3;         // no critical at a target its HP left would fall to in this many swings (0..50)
+	double critical_emergency_hp_share = 0.4; // emergency: defending or boxed in below this share of its HP, any target past the easy test
+	                                          // gets one, the reserve included (0..1; 0 off)
 };
 
 /// <summary>The escape (HH-0693): how long an NPC's swing at the bot's own tile, from any range, marks it as an attacker. That attacker

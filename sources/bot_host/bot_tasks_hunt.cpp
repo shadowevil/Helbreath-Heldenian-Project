@@ -12,6 +12,7 @@
 #include "bot_spots.h"
 #include "bot_survival.h"
 #include "bot_thoughts.h"
+#include "game/action/attack_reach.h"
 #include "game/action/cast_range.h"
 #include "item/item_enums.h"
 #include "log.h"
@@ -50,6 +51,89 @@ bool sheathe_now(const hunt_settings& settings, double sociability, double cauti
 	if (!settings.sheathe_between_fights || sociability < 1.0 - settings.sheathe_share || !idle_since_ms) return false;
 	if (threat.engaged() > 0 || in_danger_zone) return false;
 	return reached(now, *idle_since_ms + static_cast<bot_time>(settings.sheathe_idle_ms * (1.0 + caution)));
+}
+
+critical_arm critical_arm_of(int weapon_class, int item_id)
+{
+	namespace type = hb::shared::action::attack_type;
+	namespace wc = item_ids::weapon_class;
+	constexpr int storm_bringer_item = 845;   // fixed: the server's storm_bringer_id (combat_manager.cpp)
+	// fixed: the server's skill per class (check_attack_type): 5 open hand, 7 short sword, 8 long sword, 9 fencing, 10 axe, 14 hammer, 21 wand
+	switch (weapon_class)
+	{
+	case wc::none:        return {type::open_hand_critical, 5};
+	case wc::dagger:
+	case wc::short_sword: return {type::short_sword_critical, 7};
+	case wc::fencing:     return {type::fencing_critical, 9};
+	case wc::long_sword:  return {item_id == storm_bringer_item ? type::storm_blade_critical : type::long_sword_critical, 8};
+	case wc::axe:         return {type::axe_critical, 10};
+	case wc::hammer:      return {type::hammer_critical, 14};
+	case wc::wand:        return {type::wand_critical, 21};
+	default:              return {};   // a bow: a bot never shoots one
+	}
+}
+
+critical_arm critical_arm_of(const game_data& data, const bot_character& character)
+{
+	const int item_id = equipped_weapon(data, character);
+	const item_info* info = item_id != 0 ? data.item(item_id) : nullptr;
+	if (item_id != 0 && !info) return {};   // a weapon the data does not know: no guess at its class
+	return critical_arm_of(info ? info->weapon_class : item_ids::weapon_class::none, item_id);
+}
+
+critical_verdict judge_critical(const hunt_settings& rules, const critical_arm& arm, const bot_character& character, const critical_fight& fight)
+{
+	return judge_critical(rules, arm, character, character.super_attack_left, fight);
+}
+
+int critical_ledger::charges(int server_count)
+{
+	if (server_count != seen)
+	{
+		seen = server_count;
+		unanswered = 0;
+	}
+	return std::max(server_count - unanswered, 0);
+}
+
+critical_verdict judge_critical(const hunt_settings& rules, const critical_arm& arm, const bot_character& character, int charges,
+	const critical_fight& fight)
+{
+	if (!rules.critical_strikes) return {false, false, "off"};
+	if (arm.attack_type == 0 || arm.skill < 0 || arm.skill >= static_cast<int>(character.skill_mastery.size())) return {false, false, "no critical for the weapon"};
+	if (character.skill_mastery[static_cast<std::size_t>(arm.skill)] < 100) return {false, false, "weapon skill under 100"};
+	if (charges <= 0) return {false, false, "no charges"};
+	if (fight.swings_left <= rules.critical_easy_swings) return {false, true, "dies in a few swings anyway"};
+	if (fight.emergency) return {true, true, "emergency"};
+	if (charges <= rules.critical_reserve) return {false, true, "reserve kept"};
+	if (fight.boss) return {true, true, "boss"};
+	if (rules.critical_hp > 0 && fight.hp_mid >= rules.critical_hp) return {true, true, "hard: high HP"};
+	if (rules.critical_kill_seconds > 0.0 && fight.expected_kill_s >= rules.critical_kill_seconds) return {true, true, "hard: long to kill"};
+	if (rules.critical_risk > 0.0 && fight.risk >= rules.critical_risk) return {true, true, "dangerous"};
+	return {false, true, "easy prey"};
+}
+
+bool critical_after_slip(const critical_verdict& verdict, int spare, critical_slip& slip, const wits& wit, std::mt19937& random,
+	std::string_view account)
+{
+	if (!verdict.judged) return false;
+	if (!std::exchange(slip.rolled, true) && wit.slips(random))
+	{
+		if (verdict.use)
+		{
+			slip.forget = true;
+			wit.note(account, "critical", std::format("forgets its criticals at a target that wants them ({})", verdict.why));
+		}
+		else if (spare > 0)
+		{
+			slip.waste = wit.count(random, spare);
+			wit.note(account, "critical", std::format("wastes {} critical(s) on a target that needs none ({})", slip.waste, verdict.why));
+		}
+	}
+	if (verdict.use) return !slip.forget;
+	if (slip.waste <= 0 || spare <= 0) return false;
+	--slip.waste;
+	return true;
 }
 
 std::string npc_name(const game_data& data, int config_id)
@@ -1538,6 +1622,9 @@ bool hunt_task::scan(task_context& context, bot_time now)
 	m_target_since_ms = now;
 	m_walk_target_tile.reset();
 	m_expected_kill_s = best_score.seconds_to_kill;
+	m_expected_risk = best_score.risk;
+	m_critical_slip = {};
+	m_criticals = 0;
 	m_first_swing_ms.reset();
 	m_last_swing_ms.reset();
 	m_swings = 0;
@@ -1906,7 +1993,17 @@ void hunt_task::update_fight(task_context& context, bot_time now)
 	if (!nav.motion_ready(now) || !follow_target_hits(context, *target, seen, max_dry_swings, now)) return;
 	const weapon_arm arm = weapon_of(context.data, session.character());
 	const bot_time interval = arm.swing_ms + random_between(context.random, swing_jitter_min_ms, swing_jitter_max_ms);
-	if (nav.attack(m_target, target->tile, interval) != motion_result::sent) return;
+	const int attack_type = next_attack_type(context, *target, arm, now);
+	if (nav.attack(m_target, target->tile, interval, attack_type) != motion_result::sent) return;
+	if (attack_type != hb::shared::action::attack_type::plain)
+	{
+		// Counted down here until the server's SuperAttackLeft answer replaces the count
+		const int before = m_critical_ledger.charges(session.character().super_attack_left);
+		m_critical_ledger.sent();
+		++m_criticals;
+		hb::logger::log<hb::log_channel::brain>("{}: uses a critical strike on {} ({}) ({}), {} charges left (was {}), {} at this target",
+			session.account(), npc_name(context.data, m_target_config), m_target, m_critical_why, before - 1, before, m_criticals);
+	}
 	if (!m_first_swing_ms)
 	{
 		m_first_swing_ms = now;
@@ -1916,6 +2013,35 @@ void hunt_task::update_fight(task_context& context, bot_time now)
 	++m_swings;
 	hb::logger::debug<hb::log_channel::brain>("{}: swing {} at {} ({}) on ({},{}), next in {} ms", session.account(), m_swings,
 		npc_name(context.data, m_target_config), m_target, target->tile.x, target->tile.y, interval);
+}
+
+int hunt_task::next_attack_type(task_context& context, const seen_entity& target, const weapon_arm& arm, bot_time now)
+{
+	const hunt_settings& rules = context.config.hunt;
+	bot_session& session = context.session;
+	const bot_character& me = session.character();
+	critical_fight fight;
+	fight.expected_kill_s = m_expected_kill_s;
+	fight.risk = m_expected_risk;
+	if (const npc_info* info = context.data.npc(m_target_config))
+	{
+		fight.hp_mid = (info->hp_min + info->hp_max) / 2.0;
+		fight.boss = !is_prey(*info) && info->hp_max > 0 && info->exp_max > 0;   // an exp-giving monster that is no prey: a boss (is_prey)
+	}
+	fight.swings_left = std::max(fight.hp_mid - target.damage_taken, 0.0) / std::max(arm.damage * prior_hit_chance, 0.1);
+	// Boxed in as the box-in rules read it (pack.box_in_free_sides); no grid, no sides to count
+	const navigator& nav = session.navigation();
+	const bool boxed = nav.grid() != nullptr && nav.free_sides(now) <= context.config.pack.box_in_free_sides;
+	fight.emergency = (m_defend || m_cornered || boxed) && rules.critical_emergency_hp_share > 0.0 && me.max_hp > 0
+		&& session.hp() < rules.critical_emergency_hp_share * me.max_hp;
+	const critical_arm crit = critical_arm_of(context.data, me);
+	const int charges = m_critical_ledger.charges(me.super_attack_left);
+	const critical_verdict verdict = judge_critical(rules, crit, me, charges, fight);
+	m_critical_why = verdict.why;
+	const bool use = critical_after_slip(verdict, charges - rules.critical_reserve, m_critical_slip, context.brain.mind(), context.random,
+		session.account());
+	if (use && !verdict.use) m_critical_why = "a slip";
+	return use ? crit.attack_type : hb::shared::action::attack_type::plain;
 }
 
 void hunt_task::update_back_off(task_context& context, bot_time now)
