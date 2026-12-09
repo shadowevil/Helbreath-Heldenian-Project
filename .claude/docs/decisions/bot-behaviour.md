@@ -21,7 +21,7 @@
 - d-199 Exploit bots: 16 Aresden, 16 Elvine, 8 Traveler, all 40 always online; frame probes on the bot server; enemy-kill farming is an exploit. Before building exploit probes.
 - d-200 The bot servers keep one shared bot key: no separate key for exploit bots. Before changing bot secrets or admission.
 - d-202 Bots keep high-level rares (great sword, war axe, flameberge and up, or of similar value); early rares are used while useful, not hoarded. Before changing how bots judge, bank or sell attributed gear.
-- d-203 Bot tuning runs in three passes on the bot server: every bot at intelligence 1.0, then 0.5, then 0.0, tuning at each, so a high, mid and new-player version all play well. Before tuning bot behaviour or changing the intelligence range.
+- d-203 Bot tuning starts with every bot at intelligence 1.0; after that pass, fixed thirds at 1.0, 0.5 and 0.0 run together, so a high, mid and new-player version all play well. Before tuning bot behaviour or changing the intelligence range.
 
 ## d-159 Bots behave like real players
 
@@ -162,4 +162,5 @@
 - Date: 2026-12-08.
 - Quote: "Keep working through the bot tickets - and keep improving them. I would say set every bot to 1.0, tweak everything then set everyone to 0.5 tweak as needed. then 0.0 and tweak as needed - that way we always have a high intelligence version, mid and noob".
 - Decided: the side bot server runs every bot at one intelligence (`brain.personality.intelligence` [x, x] in game/bot_server's bots.json) in three passes: 1.0 first, tuning everything until it plays well; then 0.5, tuning as needed; then 0.0, tuning as needed. Fixes made in a later pass must not break an earlier one. The shipped default range (d-182) is unchanged by this.
+- Then: "Your recommendation is fine" (on running fixed thirds instead of switching everyone): after the 1.0 pass, the bot server runs a third of the bots at 1.0, a third at 0.5 and a third at 0.0 at the same time, so a fix for one level shows its effect on the others in the same window.
 - Recorded in: HH-0773.
