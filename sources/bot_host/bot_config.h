@@ -1238,6 +1238,14 @@ struct exploit_settings
 	int purchase_item_id = 91;            // what the amount probes ask the shop for: an item the shop keeper stocks (health potion)
 	int unstocked_item_id = 1;            // what shop.unstocked_buy asks the shop keeper for: an item only the blacksmith stocks (dagger)
 	int shop_keeper_config = 56;          // the shop keeper's npc config (shop 1: potions, food, scrolls)
+	// The P1b balance probes (HH-0776, bot_exploit_probes_balance.h)
+	int balance_scan_minutes = 60;        // shop.price_loop, balance.loot_value and balance.hourly_exp run once a finder may probe, then this
+	                                      // often, one finder for the host (5..1440)
+	double balance_outlier_ratio = 4.0;   // balance.loot_value reports a monster whose loot per kill is above this many times what its tier
+	                                      // (HP x damage) predicts (1.5..100)
+	int balance_min_monsters = 10;        // monsters with loot before balance.loot_value judges any (3..10000)
+	int hourly_exp_flag = 300000;         // balance.hourly_exp reports a bot over this much exp an hour (2.20's check) (1000..100000000)
+	int hourly_exp_window_minutes = 60;   // the window a bot's exp is judged over (10..1440)
 };
 
 /// <summary>The whole of bots.json.</summary>

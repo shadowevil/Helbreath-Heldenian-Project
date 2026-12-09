@@ -22,6 +22,7 @@
 #include "bot_clock.h"
 #include "bot_credentials.h"
 #include "bot_exploit.h"
+#include "bot_exploit_probes_balance.h"
 #include "bot_game_data.h"
 #include "bot_knowledge.h"
 #include "bot_log_channels.h"
@@ -367,6 +368,7 @@ static int run(int argc, char** argv)
 	{
 		journal().configure(reports_dir, static_cast<std::uintmax_t>(config->exploit.journal_max_mb) * 1024 * 1024, config->exploit.journal_keep,
 			unix_ms_now());
+		balance_scans().configure(resolve_config_path(config_dir, config->world.world_db), config->exploit, now_ms());   // P1b (HH-0776)
 	}
 
 	const int number = parsed->bot_number.value_or(config->accounts.start);

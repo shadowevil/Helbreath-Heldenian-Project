@@ -866,6 +866,12 @@ static void for_each_exploit_key(settings_type& s, visitor&& visit)
 	visit("purchase_item_id", s.purchase_item_id, 1, 30000);
 	visit("unstocked_item_id", s.unstocked_item_id, 1, 30000);
 	visit("shop_keeper_config", s.shop_keeper_config, 1, 30000);
+	// The P1b balance probes (HH-0776)
+	visit("balance_scan_minutes", s.balance_scan_minutes, 5, 1440);
+	visit("balance_outlier_ratio", s.balance_outlier_ratio, 1.5, 100.0);
+	visit("balance_min_monsters", s.balance_min_monsters, 3, 10000);
+	visit("hourly_exp_flag", s.hourly_exp_flag, 1000, 100000000);
+	visit("hourly_exp_window_minutes", s.hourly_exp_window_minutes, 10, 1440);
 }
 
 /// <summary>The shared-learning keys with their ranges (d-167, HH-0699), in one place for writing, reading and checking. dir, a path, is
