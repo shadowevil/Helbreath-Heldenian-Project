@@ -4990,6 +4990,38 @@ static void check_map_danger(check_list& checks, const game_data& data, const bo
 	}
 	checks.expect(kept, "map danger (HH-0783): a level 40-59 warrior or mage has the same 2ndmiddle spots open with the rule on and off (the HH-0772 gain kept)", old);
 
+	// At the HP the live bots had (bothost.log 2026-12-08: level 40-49 warriors 215 min, 257 p25, 270 median; level 30-39 mages 151 median;
+	// level 10-29 warriors 129 and 148 median): every map whose open spots the rule changes, open on/off
+	struct live_bot
+	{
+		int level = 0;
+		int max_hp = 0;
+		bool mage = false;
+	};
+	std::string changed;
+	for (const live_bot& bot : {live_bot{15, 129, false}, live_bot{25, 148, false}, live_bot{35, 151, true}, live_bot{44, 215, false}, live_bot{44, 257, false},
+		live_bot{47, 270, false}, live_bot{55, 301, false}})
+	{
+		travel_input input = sweep_input(data, config, "aresden", bot.level, bot.mage);
+		input.me.max_hp = input.me.hp = bot.max_hp;
+		const std::vector<spot_rank> on = rank_spots(travel, data, all, input);
+		const std::vector<spot_rank> off = rank_spots(rule_off, data, all, input);
+		std::map<std::string, std::pair<int, int>> counts;
+		for (std::size_t i = 0; i < on.size() && i < off.size(); ++i)
+		{
+			auto& [open_with, open_without] = counts[all[on[i].index].map];
+			open_with += on[i].eligible ? 1 : 0;
+			open_without += off[i].eligible ? 1 : 0;
+		}
+		changed += std::format(" {}{} {} HP:", bot.mage ? "m" : "w", bot.level, bot.max_hp);
+		for (const auto& [map, count] : counts)
+		{
+			if (count.first != count.second) changed += std::format(" {} {}/{}", map, count.first, count.second);
+		}
+		changed += ";";
+	}
+	hb::logger::log("brain-check NOTE map danger (HH-0783): maps whose open spots the rule changes at live HP (on/off):{}", changed);
+
 	// Own deaths on a passed map: a level 45 traveller's two deaths on 2ndmiddle weigh on the elvfarm spots beyond it, not on arefarm's
 	travel_input veteran = sweep_input(data, config, "aresden", 45, false);
 	veteran.location = "NONE";
