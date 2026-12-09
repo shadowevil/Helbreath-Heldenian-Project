@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Bot digest: read the bot host's live feeds, dedupe them into patterns, report a short digest.
 
-Commands: collect [--watch N], report [--since-last] [--minutes N], ack <id> [--ticket HH-NNNN], ack --list.
+Commands: collect [--watch N], report [--since-last] [--minutes N], score [--log PATH] [--since HH:MM], ack <id> [--ticket HH-NNNN], ack --list.
 Read-only against the bot host (HTTP GET and log reads); writes only under .claude/metrics/bot_digest/.
 All console output is ASCII. See README.md next to this file.
 """
@@ -1045,6 +1045,284 @@ def cmd_ack(args):
 	return 0
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# score: the bot intelligence scorecard (HH-0787). Reads one bot host stdout log, prints measured components and a
+# 0-10 score. The score is a weighted sum of component scores, each 0-10; every constant below is tunable.
+#
+# Calibration (2026-12-09): the run in .claude/scratch/pm/side/bothost.log (07:23-08:32, ~400 bots) was judged "about
+# 6" by hand; with the honest measures (escape judged by its own over-line, exp per bot-hour) it scores 5.6, and the
+# score is not forced to 6. Half that run's death rate (5.6) with a 95% escape rate scores 7.8, about 8.
+# ---------------------------------------------------------------------------------------------------------------
+SCORE_WEIGHT_DEATHS = 0.45     # survival is the main sign of intelligence: deaths per 100 bot-hours
+SCORE_WEIGHT_ESCAPE = 0.35     # when in trouble, does the bot get out alive
+SCORE_WEIGHT_EXP = 0.20        # does it still earn: visit exp per BOT-hour vs a per-band target (a bot that hides or idles lowers it)
+DEATHS_BEST = 0.0              # deaths per 100 bot-hours that earns 10/10
+DEATHS_WORST = 18.5            # deaths per 100 bot-hours that earns 0/10 (linear between)
+ESCAPE_BEST = 1.0              # escape success rate that earns 10/10
+ESCAPE_WORST = 0.5             # escape success rate that earns 0/10 (linear between)
+ESCAPE_WINDOW_S = 30           # episode merge window, and the fallback death window when an escape has no over-line
+EXP_TARGET_BY_BAND = {0: 2000, 1: 4000, 2: 8600, 3: 11400, 4: 14800, 5: 21500, 6: 26000, 7: 26000, 8: 26000, 9: 26000}   # exp per bot-hour (idle hours included); ~1.3x the 2026-12-09 run
+EXP_RATIO_FULL = 1.0           # exp/h at EXP_RATIO_FULL x target earns 10/10 (linear from 0)
+SCORE_MIN_BOT_HOURS = 5.0      # below this the rates are noise; the score is still printed but flagged
+
+RE_BOT = re.compile(r"bot-(\d+)")
+RE_DIED = re.compile(r"bot-(\d+): died on (\S+) \(\d+,\d+\) at level (\d+) to (.+?) \(npc config")
+RE_OVER = re.compile(r"bot-(\d+): escape over after (\d+) s: (.*?)(?: \(|$)")
+RE_VISIT = re.compile(r"bot-(\d+): spot \S+ [\d,]+ visit: ([\d.]+) min, (\d+) exp")
+
+
+def score_clock(line, state):
+	"""Seconds since the log's first midnight for a '[HH:MM:SS.mmm]' line prefix, or None; handles one-day rollovers."""
+	try:
+		sec = int(line[1:3]) * 3600 + int(line[4:6]) * 60 + int(line[7:9])
+	except ValueError:
+		return None
+	if state["last"] is not None and sec + state["day"] < state["last"] - 43200:
+		state["day"] += 86400
+	sec += state["day"]
+	state["last"] = sec
+	return sec
+
+
+def score_linear(value, worst, best):
+	"""0-10 for value on the worst..best line (either direction), clamped."""
+	if best == worst:
+		return 0.0
+	return 10.0 * max(0.0, min(1.0, (value - worst) / (best - worst)))
+
+
+def score_collect(path, since_s):
+	"""Stream the log once; return the measured numbers (see keys below). since_s None = whole log."""
+	clock = {"last": None, "day": 0}
+	level = {}          # bot -> current level
+	online = {}         # bot -> time it was first seen in the game
+	last_t = {}         # bot -> time up to which its online hours are already booked
+	hours = {}          # band -> bot-seconds
+	deaths = []         # (t, bot, level, kind)
+	starts = {}         # bot -> [t of an escape/door-run start]
+	overs = {}          # bot -> [(t, died)] of its "escape over" lines
+	orphan_deaths = 0   # deaths of bots with no in-game line: no bot-hours, so kept out of the rate
+	visits = {}         # band -> [exp, hours]
+	counts = {"mana": 0, "nopath": 0, "noroute": 0}
+	first_t = end_t = None
+
+	def accrue(bot, t):
+		lo = max(last_t[bot], since_s or 0)
+		if t > lo:
+			band = (level[bot] - 1) // 10 if bot in level else -1
+			hours[band] = hours.get(band, 0.0) + (t - lo)
+		last_t[bot] = max(last_t[bot], t)
+
+	with open(path, "r", encoding="utf-8", errors="replace") as handle:
+		for line in handle:
+			if line[:1] != "[" or "bot-" not in line:
+				continue
+			t = score_clock(line, clock)
+			if t is None:
+				continue
+			end_t = t
+			first_t = t if first_t is None else first_t
+			live = since_s is None or t >= since_s
+			if " plan: " in line:
+				cut = line.rfind("(level ")
+				m = RE_BOT.search(line)
+				if cut > 0 and m:
+					bot = int(m.group(1))
+					if bot in online:
+						accrue(bot, t)
+					try:
+						level[bot] = int(line[cut + 7:].split(",", 1)[0])
+					except ValueError:
+						pass
+			elif "' is in the game on " in line:
+				bot = int(RE_BOT.search(line).group(1))
+				if bot not in online:
+					online[bot] = t
+					last_t[bot] = t
+			elif "died on" in line:
+				m = RE_DIED.search(line)
+				if m and live:
+					bot, lv = int(m.group(1)), int(m.group(3))
+					name = m.group(4)
+					kind = name[4:-5] if name.startswith("npc.") and name.endswith(".name") else "named/player (config -1)"
+					if bot in online:
+						accrue(bot, t)
+						level[bot] = lv
+						deaths.append((t, bot, lv, kind))
+					else:
+						orphan_deaths += 1
+			elif ": escapes on " in line or "runs for the door" in line:
+				m = RE_BOT.search(line)
+				if m and live:
+					starts.setdefault(int(m.group(1)), []).append(t)
+			elif "escape over after" in line:
+				m = RE_OVER.search(line)
+				if m and live:
+					overs.setdefault(int(m.group(1)), []).append((t, "died" in m.group(3)))
+			elif "visit: " in line and ": spot " in line:
+				m = RE_VISIT.search(line)
+				if m and live:
+					bot = int(m.group(1))
+					band = (level[bot] - 1) // 10 if bot in level else -1
+					cell = visits.setdefault(band, [0, 0.0])
+					cell[0] += int(m.group(3))
+					cell[1] += float(m.group(2)) / 60.0
+			elif "waits for it between fights" in line:
+				counts["mana"] += 1 if live else 0
+			elif "no path from" in line:
+				counts["nopath"] += 1 if live else 0
+			elif "no way round the route dangers" in line:
+				counts["noroute"] += 1 if live else 0
+	for bot in online:
+		accrue(bot, end_t)
+	# Escape episodes: a start of one bot within ESCAPE_WINDOW_S of the episode's FIRST start joins that episode.
+	# Outcome: the bot's own first "escape over" line after the episode's first start (before the next episode's)
+	# says whether it died; with no such line, a death within ESCAPE_WINDOW_S of the episode's LAST start counts.
+	episodes = failed = by_over = by_death = 0
+	death_times = {}
+	for t, bot, lv, kind in deaths:
+		death_times.setdefault(bot, []).append(t)
+	for bot, times in starts.items():
+		eps = []        # [first start, last start]
+		for t in sorted(times):
+			if eps and t - eps[-1][0] <= ESCAPE_WINDOW_S:
+				eps[-1][1] = t
+			else:
+				eps.append([t, t])
+		for i, (first, last) in enumerate(eps):
+			limit = eps[i + 1][0] if i + 1 < len(eps) else None
+			over = next((o for o in overs.get(bot, ()) if o[0] >= first and (limit is None or o[0] < limit)), None)
+			episodes += 1
+			if over is not None:
+				by_over += 1
+				failed += 1 if over[1] else 0
+			else:
+				by_death += 1
+				failed += 1 if any(last <= d <= last + ESCAPE_WINDOW_S for d in death_times.get(bot, ())) else 0
+	return {"first_t": first_t, "end_t": end_t, "hours": hours, "deaths": deaths, "episodes": episodes, "failed": failed,
+		"by_over": by_over, "by_death": by_death, "orphan_deaths": orphan_deaths, "visits": visits, "counts": counts, "bots": len(online)}
+
+
+def score_resolve_since(path, text):
+	"""Turn a 'HH:MM' time of day into the log's absolute seconds (same clock as score_clock), or raise ValueError.
+	A time before the log's start means the whole log, unless the log crosses midnight and the time falls after it."""
+	m = re.fullmatch(r"([01]?\d|2[0-3]):([0-5]\d)", text.strip())
+	if not m:
+		raise ValueError("--since wants HH:MM (00:00-23:59), got '%s'" % asc(text))
+	tod = int(m.group(1)) * 3600 + int(m.group(2)) * 60
+	with open(path, "rb") as handle:
+		head = handle.read(4096).decode("utf-8", errors="replace").splitlines()
+		handle.seek(0, os.SEEK_END)
+		handle.seek(max(0, handle.tell() - 65536))
+		tail = handle.read().decode("utf-8", errors="replace").splitlines()
+	stamps = [score_clock(l, {"last": None, "day": 0}) for l in head if l[:1] == "["]
+	stamps = [s for s in stamps if s is not None]
+	ends = [score_clock(l, {"last": None, "day": 0}) for l in tail if l[:1] == "["]
+	ends = [s for s in ends if s is not None]
+	if not stamps or not ends:
+		raise ValueError("the log has no timestamped lines")
+	first, last = stamps[0], ends[-1]
+	if last < first:
+		last += 86400
+	for cand in (tod, tod + 86400):
+		if first <= cand <= last:
+			return cand
+	if tod < first:
+		return 0
+	raise ValueError("--since %s is after the end of the log (%s)" % (text, hhmm(last)))
+
+
+def band_name(band):
+	return "?" if band < 0 else "%d-%d" % (band * 10 + 1, band * 10 + 10)
+
+
+def hhmm(sec):
+	return "%02d:%02d" % ((sec // 3600) % 24, (sec // 60) % 60)
+
+
+def cmd_score(args):
+	path = args.log or os.path.join(ROOT, ".claude", "scratch", "pm", "side", "bothost.log")
+	if not os.path.exists(path):
+		print("score: no log at %s" % asc(path))
+		return 1
+	since_s = None
+	if args.since:
+		try:
+			since_s = score_resolve_since(path, args.since)
+		except ValueError as err:
+			print("score: %s" % asc(str(err)))
+			return 2
+	data = score_collect(path, since_s)
+	hours = data["hours"]
+	total_h = sum(hours.values()) / 3600.0
+	deaths = data["deaths"]
+	n_deaths = len(deaths)
+	if total_h <= 0:
+		print("score: no bot-hours in the log (no 'is in the game' lines)")
+		return 1
+	rate = n_deaths * 100.0 / total_h
+	print("bot digest score: %s  window %s-%s  %d bots seen" % (asc(os.path.basename(path)), hhmm(since_s if since_s is not None else data["first_t"]), hhmm(data["end_t"]), data["bots"]))
+	print("bot-hours: %.1f   deaths: %d   deaths per 100 bot-hours: %.2f" % (total_h, n_deaths, rate))
+	print("note: the log has no session-end line (logout, disconnect, closed), so each bot counts as online from its first 'is in the game' line to the log's end; a bot that dropped out is overcounted")
+	if data["orphan_deaths"]:
+		print("note: %d more deaths are of bots with no in-game line in this log; they are left out of the rate" % data["orphan_deaths"])
+	print("deaths per 100 bot-hours by level band (deaths / bot-hours -> rate):")
+	by_band = {}
+	for t, bot, lv, kind in deaths:
+		by_band[(lv - 1) // 10] = by_band.get((lv - 1) // 10, 0) + 1
+	for band in sorted(set(hours) | set(by_band)):
+		bh = hours.get(band, 0.0) / 3600.0
+		d = by_band.get(band, 0)
+		rate_txt = "%.2f" % (d * 100.0 / bh) if bh >= 1.0 else "n/a (under 1 bot-hour)"
+		print("  L%-7s %3d deaths / %7.1f bot-h -> %s" % (band_name(band), d, bh, rate_txt))
+	kinds = {}
+	for t, bot, lv, kind in deaths:
+		kinds[kind] = kinds.get(kind, 0) + 1
+	top = sorted(kinds.items(), key=lambda kv: -kv[1])
+	if top:
+		top3 = sum(c for _, c in top[:3])
+		print("top killers: " + ", ".join("%s %d (%.0f%%)" % (asc(k), c, c * 100.0 / n_deaths) for k, c in top[:5]) + "; top 3 = %.0f%% of deaths" % (top3 * 100.0 / n_deaths))
+	eps, failed = data["episodes"], data["failed"]
+	esc_rate = (eps - failed) / eps if eps else None
+	if eps:
+		print("escapes: %d escape/door-run episodes, %d ended in a death -> success %.1f%% (judged by the escape's own over-line for %d, by a death within %d s of the last start for %d)"
+			% (eps, failed, esc_rate * 100.0, data["by_over"], ESCAPE_WINDOW_S, data["by_death"]))
+	else:
+		print("escapes: none in the window (escape term left out of the score)")
+	print("exp/h by band (visit exp / ALL bot-hours of the band, so hiding lowers it; visit share and target):")
+	ratios = []
+	for band in sorted(data["visits"]):
+		exp, vh = data["visits"][band]
+		bh = hours.get(band, 0.0) / 3600.0
+		if bh < 1.0:
+			continue
+		eph = exp / bh
+		target = EXP_TARGET_BY_BAND.get(band)
+		note = ""
+		if target:
+			ratios.append((min(eph / (target * EXP_RATIO_FULL), 1.0), bh))
+			note = "  target %d" % target
+		print("  L%-7s %8.0f exp/bot-h over %6.1f bot-h, visiting %3.0f%% of it%s" % (band_name(band), eph, bh, min(vh / bh, 9.99) * 100.0, note))
+	c = data["counts"]
+	print("stuck/idle: the log has no stuck or idle duration marker; counted events: %d mana waits, %d walks with no path, %d route-danger refusals (%.1f/%.1f/%.1f per 100 bot-h); time lost is not measurable"
+		% (c["mana"], c["nopath"], c["noroute"], c["mana"] * 100.0 / total_h, c["nopath"] * 100.0 / total_h, c["noroute"] * 100.0 / total_h))
+	s_deaths = score_linear(rate, DEATHS_WORST, DEATHS_BEST)
+	s_escape = score_linear(esc_rate, ESCAPE_WORST, ESCAPE_BEST) if esc_rate is not None else None
+	wsum = sum(w for _, w in ratios)
+	s_exp = 10.0 * sum(r * w for r, w in ratios) / wsum if wsum else None
+	parts = [("deaths", s_deaths, SCORE_WEIGHT_DEATHS, "%.2f per 100 bot-h; 10 at %.1f, 0 at %.1f" % (rate, DEATHS_BEST, DEATHS_WORST)),
+		("escape", s_escape, SCORE_WEIGHT_ESCAPE, ("%.1f%%" % (esc_rate * 100.0) if esc_rate is not None else "no data, left out") + "; 10 at %.0f%%, 0 at %.0f%%" % (ESCAPE_BEST * 100, ESCAPE_WORST * 100)),
+		("exp/h", s_exp, SCORE_WEIGHT_EXP, "bot-hour-weighted share of the per-band target, capped at 1" if s_exp is not None else "no data, left out")]
+	used = sum(w for _, s, w, _ in parts if s is not None)
+	score = sum(s * w for _, s, w, _ in parts if s is not None) / used
+	print("score components (0-10 x weight, weights re-scaled over the terms present):")
+	for name, s, w, note in parts:
+		print("  %-7s %s  (%s)" % (name, "%.2f x %.2f" % (s, w / used) if s is not None else "left out", note))
+	flag = "  (under %.0f bot-hours: noise)" % SCORE_MIN_BOT_HOURS if total_h < SCORE_MIN_BOT_HOURS else ""
+	print("SCORE: %.1f / 10%s" % (score, flag))
+	return 0
+
+
 def main():
 	parser = argparse.ArgumentParser(description="Bot digest: collect, dedupe and report the bot host's live feeds.")
 	sub = parser.add_subparsers(dest="cmd", required=True)
@@ -1054,6 +1332,9 @@ def main():
 	report = sub.add_parser("report", help="write a digest file and print the compact summary")
 	report.add_argument("--since-last", action="store_true", help="window starts at the previous report")
 	report.add_argument("--minutes", type=int, default=10, help="window length without --since-last (default 10, max 90)")
+	score = sub.add_parser("score", help="bot intelligence scorecard from a bot host stdout log (0-10, components printed)")
+	score.add_argument("--log", help="log to read (default .claude/scratch/pm/side/bothost.log)")
+	score.add_argument("--since", metavar="HH:MM", help="count only from this time of day")
 	ack = sub.add_parser("ack", help="mark a pattern as known")
 	ack.add_argument("pattern", nargs="?")
 	ack.add_argument("--ticket")
@@ -1063,7 +1344,7 @@ def main():
 	parser.add_argument("--reports-dir", help="bot host reports folder (testing; default game/bot_server/bots/reports)")
 	args = parser.parse_args()
 	set_dirs(args.out_dir, args.reports_dir)
-	return {"collect": cmd_collect, "report": cmd_report, "ack": cmd_ack}[args.cmd](args)
+	return {"collect": cmd_collect, "report": cmd_report, "ack": cmd_ack, "score": cmd_score}[args.cmd](args)
 
 
 if __name__ == "__main__":
