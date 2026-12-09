@@ -10142,6 +10142,27 @@ static void check_threat_memory(check_list& checks, const game_data& data, const
 		"(the helhound lethal with its 900 ms step, a slime not) and no town NPC; a mark gone out of sight is kept; a corpse come into view (it "
 		"died out of sight) and a dying seen drop their marks", std::format("town npc {}", town_npc));
 
+	// Should be visible but is not (HH-0791 review): a standing helhound 8 tiles off that is gone from the view is dropped once the bot has
+	// been on the map exit_sight_ms (it left or died unseen); one that walked out east is kept (its predicted tile is past the view's
+	// edge), and right after a map change nothing is dropped while the view fills
+	world_view gone_view;
+	gone_view.reset(own_id, self);
+	apply(gone_view, {appear(20041, {108, 100}, 14), appear(20042, {111, 100}, 14)});
+	threat_memory gone;
+	gone.feed("2ndmiddle", gone_view, data, hound_lethal, rules, 1000);
+	apply(gone_view, {creature(hb::net::entity_op::move, 20042, {112, 100}, 3)});
+	gone.feed("2ndmiddle", gone_view, data, hound_lethal, rules, 1900);
+	apply(gone_view, {creature(hb::net::entity_op::leave, 20041, {108, 100}, 0), creature(hb::net::entity_op::leave, 20042, {112, 100}, 0)});
+	threat_memory early = gone;
+	early.feed("middleland", gone_view, data, hound_lethal, rules, 2000);   // a door away and back: 2ndmiddle's feeds begin again
+	early.feed("2ndmiddle", gone_view, data, hound_lethal, rules, 1000 + rules.exit_sight_ms + 1000);
+	gone.feed("2ndmiddle", gone_view, data, hound_lethal, rules, 1000 + rules.exit_sight_ms + 1000);
+	const bool absent_ok = !gone.find("2ndmiddle", 20041) && gone.find("2ndmiddle", 20042) && early.find("2ndmiddle", 20041)
+		&& in_sight({111, 107}, self) && !in_sight({112, 100}, self) && !in_sight({100, 108}, self);
+	checks.expect(absent_ok, "threat memory (HH-0791): a mark the view should show (strictly inside hb::shared::view's range) but does not is "
+		"dropped once the bot has been on the map exit_sight_ms; one whose predicted tile is past the view's edge is kept; nothing goes on "
+		"another map's first feeds");
+
 	// The brain's memory across maps (bot_brain::update_threats, update_hazards' feed): fed on 2ndmiddle, then on middleland after a door
 	// (the world view is reset as the session resets it), then back: the 2ndmiddle marks are there. It is the brain's, which every task
 	// (the hunt, the escape that replaces it) reads; no task holds a copy (hunt_task's sightings are gone). Before the character is known
@@ -10295,6 +10316,211 @@ static void check_threat_memory(check_list& checks, const game_data& data, const
 		"the bot, a harmless one or one on another map", std::format("{} shuns", shuns.size()));
 }
 
+/// <summary>HH-0791, exit discipline (bot_threat.h): a helhound closing at 11 tiles with the lock down reads the recall before it is in
+/// reach; with no scroll a door 20 tiles off is run for now; the lock up makes the door the quicker; one walking away keeps the bot; a hurt
+/// bot leaves when the run out would cost more than its reserve; a farm with no lethal mark never leaves in an hour of refreshes.</summary>
+static void check_exit_discipline(check_list& checks, const game_data& data, const bot_config& config)
+{
+	const npc_info* helhound = data.npc(14);
+	checks.expect(helhound != nullptr, "exit discipline (HH-0791): the helhound (npc 14) loads");
+	if (!helhound) return;
+	const risk_settings rules;   // the defaults, whatever the run folder tunes
+	const bot_time step = helhound->action_time;
+	const int reach = threat_reach(*helhound);
+	const tile_pos self{100, 100};
+	const bot_time run_step = config.movement.run_step_interval_ms;
+	const auto sight = [&](std::uint16_t id, tile_pos tile, std::uint8_t dir, bool lethal = true, bool gated = false)
+	{
+		return threat_sight{id, 0, 14, tile, dir, 0, step, reach, {lethal, gated}};
+	};
+	const double rate = mark_damage_rate(*helhound, nullptr, rules.learned_hit_samples);
+	const auto rate_of = [rate](const threat_mark&) { return rate; };
+	const auto threats_of = [&](const threat_memory& memory, std::optional<tile_pos> exit_tile, bot_time now, bool gate_dropped = false)
+	{
+		return exit_threats(memory, "2ndmiddle", self, exit_tile, now, rules, gate_dropped, rate_of);
+	};
+	const auto options = [&](bool scroll, bot_time lock_left, std::optional<int> door)
+	{
+		return exit_options{scroll, lock_left, rules.recall_read_ms, door, run_step, rules.exit_door_max_tiles};
+	};
+
+	// Closing from 11 tiles (west, dir 7): in its 9 tiles after 2 steps, 1.8 s. The lock down and a scroll held: the recall (1.5 s) is
+	// the plan, and it is read now, before the mark is in reach; a supply leave one door deep reads none, a risk leave does
+	threat_memory closing;
+	closing.observe("2ndmiddle", sight(30001, {112, 100}, 0), 1000, rules);
+	closing.observe("2ndmiddle", sight(30001, {111, 100}, 7), 1900, rules);
+	const exit_plan by_recall = plan_exit(options(true, 0, 25));
+	const std::vector<exit_threat> coming = threats_of(closing, std::nullopt, 1900);
+	const exit_verdict recall_now = exit_check(300, coming, by_recall, rules);
+	travel_settings one_deep = config.travel;
+	one_deep.deep_free_doors = 1;
+	one_deep.deep_recall_on_leave = true;
+	const bool recall_ok = by_recall.way == exit_way::recall && std::abs(by_recall.exit_seconds - rules.recall_read_ms / 1000.0) < 1e-9
+		&& coming.size() == 1 && std::abs(coming[0].eta - 1.8) < 1e-9 && recall_now.leave && recall_now.why == "contact coming"
+		&& recall_now.mark == 30001 && by_recall.exit_seconds < coming[0].eta
+		&& reads_leaving_recall(true, 1, one_deep) && !reads_leaving_recall(false, 1, one_deep) && reads_leaving_recall(false, 2, one_deep);
+	checks.expect(recall_ok, "exit discipline (HH-0791): a helhound closing at 11 tiles with the lock down: the plan is the recall (the read, "
+		"1.5 s) and the bot leaves now (contact coming), the read done before the mark's 1.8 s to reach it; a risk leave reads at any depth, "
+		"a supply leave only past deep_free_doors", std::format("plan {} {:.2f} s, {} threats, eta {:.2f}, leave {} ({})", exit_way_name(by_recall.way),
+		by_recall.exit_seconds, coming.size(), coming.empty() ? -1.0 : coming[0].eta, recall_now.leave, recall_now.why));
+
+	// No scroll, a door 20 tiles off: the door (20 run steps) is the plan and it leaves now; with a scroll but 8 s of lock left the door
+	// is the quicker too; with neither it walks
+	const exit_plan by_door = plan_exit(options(false, 0, 20));
+	const exit_verdict door_now = exit_check(300, threats_of(closing, tile_pos{100, 120}, 1900), by_door, rules);
+	const exit_plan locked = plan_exit(options(true, 8000, 20));
+	const exit_plan walk = plan_exit(options(false, 0, std::nullopt));
+	const bool door_ok = by_door.way == exit_way::door && by_door.door_tiles == 20 && std::abs(by_door.exit_seconds - 20 * run_step / 1000.0) < 1e-9
+		&& door_now.leave && door_now.why == "contact coming" && locked.way == exit_way::door && walk.way == exit_way::walk
+		&& std::abs(walk.exit_seconds - rules.exit_door_max_tiles * run_step / 1000.0) < 1e-9;
+	checks.expect(door_ok, "exit discipline (HH-0791): the same mark with no scroll and a door 20 tiles off: the bot leaves for the door now; "
+		"with 8 s of recall lock left the door is the quicker; with neither the plan is a walk", std::format("door {:.2f} s, leave {}, locked {}",
+		by_door.exit_seconds, door_now.leave, exit_way_name(locked.way)));
+
+	// Walking away (east, dir 3): no threat, it stays; a full-HP bot with no marks stays whatever the plan
+	threat_memory going;
+	going.observe("2ndmiddle", sight(30002, {110, 100}, 0), 1000, rules);
+	going.observe("2ndmiddle", sight(30002, {111, 100}, 3), 1900, rules);
+	const std::vector<exit_threat> away = threats_of(going, std::nullopt, 1900);
+	const bool stays = away.empty() && !exit_check(300, away, by_recall, rules).leave && !exit_check(300, {}, by_recall, rules).leave
+		&& !exit_check(300, {}, by_door, rules).leave && !exit_check(300, {}, walk, rules).leave;
+	checks.expect(stays, "exit discipline (HH-0791): a mark walking away keeps the bot at its spot; a full-HP bot with no marks never leaves, "
+		"by any plan");
+
+	// A helhound in reach now (eta 0) and the walk out (no scroll, no door): no "contact coming" for a walk, but a bot whose HP is under the
+	// reserve x the run's damage leaves (exit unsafe); one with HP over it stays. Learned hits replace the npc_configs average from
+	// learned_hit_samples kills
+	threat_memory on_it;
+	on_it.observe("2ndmiddle", sight(30003, {105, 100}, 0), 1000, rules);
+	const std::vector<exit_threat> in_reach = threats_of(on_it, std::nullopt, 1000);
+	const double run_damage = rate * walk.exit_seconds;
+	const int hurt = static_cast<int>(rules.exit_hp_reserve * run_damage) - 1;
+	const int sound = static_cast<int>(rules.exit_hp_reserve * run_damage) + 1;
+	const exit_verdict unsafe = exit_check(hurt, in_reach, walk, rules);
+	monster_stats learned{.config_id = 14, .damage_per_hit = 50.0, .swings_to_kill = 0.0, .samples = rules.learned_hit_samples};
+	monster_stats young = learned;
+	young.samples = rules.learned_hit_samples - 1;
+	const bool unsafe_ok = in_reach.size() == 1 && in_reach[0].eta == 0.0 && unsafe.leave && unsafe.why == "exit unsafe"
+		&& std::abs(unsafe.run_damage - run_damage) < 1e-6 && !exit_check(sound, in_reach, walk, rules).leave && rate > 0.0
+		&& std::abs(mark_damage_rate(*helhound, &learned, rules.learned_hit_samples) - 50.0 * monster_hit_chance * 1000.0 / step) < 1e-9
+		&& mark_damage_rate(*helhound, &young, rules.learned_hit_samples) == rate;
+	checks.expect(unsafe_ok, "exit discipline (HH-0791): a helhound in reach and only a walk out: under exit_hp_reserve x the run's damage the "
+		"bot leaves (exit unsafe), over it it stays (a walk is no faster than staying); a learned hit replaces the npc_configs average from "
+		"learned_hit_samples kills", std::format("rate {:.2f} HP/s, run damage {:.1f}, hurt {} sound {}", rate, run_damage, hurt, sound));
+
+	// A farm (no lethal mark): an hour of exit checks every exit_refresh_ms, harmless monsters walking at the bot, standing on it and in
+	// reach, and a kind lethal by the prey gate alone in a hunt that dropped the gate: no leave, so its visits an hour are unchanged
+	threat_memory farm;
+	int leaves = 0;
+	int checked = 0;
+	for (bot_time now = 0; now < 3600 * 1000; now += rules.exit_refresh_ms)
+	{
+		const int offset = static_cast<int>((now / rules.exit_refresh_ms) % 16);
+		farm.observe("2ndmiddle", sight(50001, {116 - offset, 100}, 7, false), now, rules);       // harmless, closing
+		farm.observe("2ndmiddle", sight(50002, {101, 100}, 0, false), now, rules);                // harmless, next to it
+		farm.observe("2ndmiddle", sight(50003, {100, 116 - offset}, 1, true, true), now, rules);  // gated only, closing
+		for (const exit_plan& plan : {by_recall, by_door, walk})
+		{
+			++checked;
+			if (exit_check(300, threats_of(farm, std::nullopt, now, true), plan, rules).leave) ++leaves;
+		}
+	}
+	checks.expect(leaves == 0 && checked > 0, "exit discipline (HH-0791): a farm with no lethal mark (harmless monsters closing and next to it, "
+		"a gated kind with the gate dropped) never leaves in an hour of exit checks by any plan: its visits an hour are unchanged",
+		std::format("{} leaves in {} checks", leaves, checked));
+
+	// A stale mark (review): a helhound that stood in reach and went out of view predicts eta 0 for its whole memory. Seen within
+	// exit_sight_ms it counts in full; past that its weight fades (no contact-coming leave, its run damage halved half way); past twice
+	// that it counts for nothing, so a full-HP bot by recall never leaves on it and a hurt one by walk no longer either
+	const bot_time sight_ms = rules.exit_sight_ms;
+	const std::vector<exit_threat> fading = threats_of(on_it, std::nullopt, 1000 + sight_ms + sight_ms / 2);
+	const std::vector<exit_threat> stale = threats_of(on_it, std::nullopt, 1000 + 2 * sight_ms);
+	const bool stale_ok = in_reach.size() == 1 && in_reach[0].confidence == 1.0 && exit_check(300, in_reach, by_recall, rules).leave
+		&& fading.size() == 1 && std::abs(fading[0].confidence - 0.5) < 1e-9 && std::abs(fading[0].damage_rate - rate / 2.0) < 1e-9
+		&& !exit_check(300, fading, by_recall, rules).leave && stale.empty() && !exit_check(300, stale, by_recall, rules).leave
+		&& !exit_check(hurt, stale, walk, rules).leave;
+	checks.expect(stale_ok, "exit discipline (HH-0791): a mark in reach seen now makes the bot leave; out of sight past exit_sight_ms its "
+		"weight fades (half way: half its damage, no contact-coming leave), and past twice that it counts for nothing: no phantom leave",
+		std::format("fading {}, stale {}", fading.size(), stale.size()));
+
+	// A map with lethal marks: an hour at the hazard refresh, a helhound walking at the bot from 20 tiles every 10 min (seen only within
+	// the view), and one seen once far off long ago. The bot leaves once a walk-in, before its reach, and after the cool-off it comes back
+	// for a new visit: 6 leaves and 7 visits an hour, against thousands of checks
+	threat_memory hounds;
+	exit_cool_offs sim_cools;
+	hounds.observe("2ndmiddle", sight(60999, {100, 140}, 0), 0, rules);   // far off, never again
+	int sim_leaves = 0;
+	int sim_visits = 1;
+	int sim_checks = 0;
+	bool at_spot = true;
+	bool before_contact = true;
+	for (bot_time now = 0; now < 3600 * 1000; now += bot_brain::hazard_refresh_ms)
+	{
+		if (!at_spot)
+		{
+			if (sim_cools.cooling("2ndmiddle", now)) continue;
+			at_spot = true;   // back for a new visit
+			++sim_visits;
+		}
+		const bot_time into = now % 600000;
+		const int walked = static_cast<int>(into / step);
+		const tile_pos hound{120 - walked, 100};
+		if (walked <= 18 && in_sight(hound, self))
+		{
+			hounds.observe("2ndmiddle", sight(static_cast<std::uint16_t>(61000 + now / 600000), hound, walked > 0 ? 7 : 0), now, rules);
+		}
+		hounds.forget(rules, now);
+		++sim_checks;
+		const std::vector<exit_threat> seen = threats_of(hounds, std::nullopt, now);
+		const exit_verdict verdict = exit_check(300, seen, by_recall, rules);
+		if (!verdict.leave) continue;
+		++sim_leaves;
+		const auto decided = std::ranges::find(seen, verdict.mark, &exit_threat::id);
+		before_contact = before_contact && decided != seen.end() && decided->eta > by_recall.exit_seconds;
+		sim_cools.note("2ndmiddle", now, rules);
+		at_spot = false;
+	}
+	checks.expect(sim_leaves == 6 && sim_visits == 7 && before_contact && sim_checks > 1000, "exit discipline (HH-0791): an hour "
+		"on a map with a helhound walking in every 10 min: one leave a walk-in, each before its reach, and back after the cool-off (6 leaves, "
+		"7 visits an hour, not none and not every check); the one seen once far off never counts", std::format("{} leaves, {} visits, {} checks, "
+		"before contact {}", sim_leaves, sim_visits, sim_checks, before_contact));
+}
+
+/// <summary>HH-0791 (review): a map left for a lethal mark closing is no spot choice again until risk.exit_cool_off_seconds have passed,
+/// so a door leave does not walk straight back (ping-pong); after that its spots rank as before.</summary>
+static void check_exit_cool_off(check_list& checks, const game_data& data, const bot_config& config, spot_catalogue& catalogue)
+{
+	const risk_settings rules;
+	travel_input input = sweep_input(data, config, "aresden", 40, false);
+	const std::vector<spot_rank> before = rank_spots(config.travel, data, catalogue.spots(), input);
+	const auto eligible = std::ranges::find_if(before, [](const spot_rank& rank) { return rank.eligible; });
+	checks.expect(eligible != before.end(), "exit cool-off (HH-0791): a level 40 warrior has a spot to choose");
+	if (eligible == before.end()) return;
+	const std::string map = catalogue.spots()[eligible->index].map;
+	exit_cool_offs cools;
+	cools.note(map, 10000, rules);   // left for "contact coming" at 10 s, then the round trip through a door
+	const bot_time back_ms = 10000 + static_cast<bot_time>(rules.exit_cool_off_seconds) * 1000;
+	const auto rank_at = [&](bot_time now)
+	{
+		input.map_cooling = [&cools, now](std::string_view name) { return cools.cooling(name, now); };
+		return rank_spots(config.travel, data, catalogue.spots(), input);
+	};
+	const std::vector<spot_rank> right_back = rank_at(10000 + 5000);
+	const std::vector<spot_rank> later = rank_at(back_ms);
+	const auto on_map = [&](const std::vector<spot_rank>& ranks, bool any_eligible)
+	{
+		return std::ranges::any_of(ranks, [&](const spot_rank& rank)
+		{
+			return catalogue.spots()[rank.index].map == map && (any_eligible ? rank.eligible : rank.why_not == "left for a lethal monster lately");
+		});
+	};
+	const bool ok = cools.cooling(map, back_ms - 1) && !cools.cooling(map, back_ms) && !cools.cooling("middleland", 15000)
+		&& on_map(right_back, false) && !on_map(right_back, true) && on_map(later, true) && later[eligible->index].eligible;
+	checks.expect(ok, "exit cool-off (HH-0791): 5 s after a contact-coming leave no spot on the map it left ranks (\"left for a lethal monster "
+		"lately\"), so the bot does not walk straight back; after exit_cool_off_seconds the same spot is eligible again; other maps never cool",
+		map);
+}
+
 /// <summary>d-167 (HH-0788): the risk keys are written with their defaults on a first run, read when tuned and range-checked.</summary>
 static void check_risk_config(check_list& checks, const std::filesystem::path& config_dir)
 {
@@ -10335,6 +10561,29 @@ static void check_risk_config(check_list& checks, const std::filesystem::path& c
 	checks.expect(created_ok && tuned_ok && old_key && !bad, "risk config (HH-0788): a first run writes the risk keys (memory 120 s, 6 steps, "
 		"a 4 s margin, 64 marks, standing after 2 step times) and no route_shun_sight_seconds; tuned ones are read; an old file still holding "
 		"route_shun_sight_seconds loads; each is refused out of its range (1..3600 s, 0..30, 0..60 s, 1..1000, 1..20)");
+	// HH-0791, the exit discipline's keys
+	const auto exit_tuned = load("{\"risk\": {\"exit_hp_reserve\": 2.5, \"exit_refresh_ms\": 1000, \"exit_door_max_tiles\": 40, \"recall_read_ms\": 2000, "
+		"\"learned_hit_samples\": 5, \"exit_sight_ms\": 1500, \"exit_cool_off_seconds\": 600, \"exit_door_seconds\": 20}}");
+	const bool review_bad = load("{\"risk\": {\"exit_sight_ms\": 199}}") || load("{\"risk\": {\"exit_sight_ms\": 60001}}")
+		|| load("{\"risk\": {\"exit_cool_off_seconds\": -1}}") || load("{\"risk\": {\"exit_cool_off_seconds\": 3601}}")
+		|| load("{\"risk\": {\"exit_door_seconds\": 0}}") || load("{\"risk\": {\"exit_door_seconds\": 121}}");
+	const bool exit_bad = load("{\"risk\": {\"exit_hp_reserve\": 0.9}}") || load("{\"risk\": {\"exit_hp_reserve\": 10.5}}")
+		|| load("{\"risk\": {\"exit_refresh_ms\": 249}}") || load("{\"risk\": {\"exit_refresh_ms\": 60001}}")
+		|| load("{\"risk\": {\"exit_door_max_tiles\": -1}}") || load("{\"risk\": {\"exit_door_max_tiles\": 201}}")
+		|| load("{\"risk\": {\"recall_read_ms\": -1}}") || load("{\"risk\": {\"recall_read_ms\": 10001}}")
+		|| load("{\"risk\": {\"learned_hit_samples\": 0}}") || load("{\"risk\": {\"learned_hit_samples\": 101}}");
+	const bool exit_created = created && created->risk.exit_hp_reserve == 1.5 && created->risk.exit_refresh_ms == 3000
+		&& created->risk.exit_door_max_tiles == 30 && created->risk.recall_read_ms == 1500 && created->risk.learned_hit_samples == 3
+		&& created->risk.exit_sight_ms == 1000 && created->risk.exit_cool_off_seconds == 300 && created->risk.exit_door_seconds == 15
+		&& written.find("\"exit_hp_reserve\"") != std::string::npos && written.find("\"learned_hit_samples\"") != std::string::npos
+		&& written.find("\"exit_cool_off_seconds\"") != std::string::npos;
+	const bool exit_read = exit_tuned && exit_tuned->risk.exit_hp_reserve == 2.5 && exit_tuned->risk.exit_refresh_ms == 1000
+		&& exit_tuned->risk.exit_door_max_tiles == 40 && exit_tuned->risk.recall_read_ms == 2000 && exit_tuned->risk.learned_hit_samples == 5
+		&& exit_tuned->risk.exit_sight_ms == 1500 && exit_tuned->risk.exit_cool_off_seconds == 600 && exit_tuned->risk.exit_door_seconds == 20;
+	checks.expect(exit_created && exit_read && !exit_bad && !review_bad, "risk config (HH-0791): a first run writes the exit keys (reserve 1.5, "
+		"refresh 3000 ms, doors within 30 tiles, a 1500 ms read, learned hits from 3 kills, sight 1000 ms, a 300 s cool-off, a 15 s door run); "
+		"tuned ones are read; each is refused out of its range (1..10, 250..60000 ms, 0..200, 0..10000 ms, 1..100, 200..60000 ms, 0..3600 s, "
+		"1..120 s)");
 	std::filesystem::remove(dir / "bots.json", ec);
 	std::filesystem::remove(dir, ec);
 }
@@ -10407,6 +10656,8 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_stamina_habits(checks, *data, config_dir);
 		check_criticals(checks, *data, config);
 		check_threat_memory(checks, *data, config, config_dir);
+		check_exit_discipline(checks, *data, config);
+		check_exit_cool_off(checks, *data, config, catalogue);
 	}
 	check_risk_config(checks, config_dir);
 	check_social_config(checks, config_dir);

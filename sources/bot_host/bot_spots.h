@@ -133,6 +133,7 @@ struct travel_input
 	std::int64_t now_unix = 0;        // for the crowds' age
 	double crowd_tolerance = 1.0;     // scales travel.crowd_spot_players: a sociable bot minds a crowd less, so a crowd does not leave as one
 	const shared_reader* shared = nullptr;   // HH-0707: what its faction's pool says (exp rate, danger, crowd); null: nothing read
+	std::function<bool(std::string_view map)> map_cooling;   // HH-0791: a map left for a lethal mark lately (exit_cool_offs); empty: none
 };
 
 /// <summary>One spot as rank_spots judged it.</summary>

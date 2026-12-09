@@ -239,6 +239,7 @@ task_result hunt_task::update(task_context& context, bot_time now)
 	if (m_caster.active()) on_cast(context, m_caster.update(session, context.config.magic, context.random, now), now);
 	feed_cast_trace(context, now);
 	refresh_route_dangers(context, now);   // on the way and at the spot alike (HH-0773)
+	check_leave(context, now);             // in any phase (HH-0791): a lethal mark closing waits for no pause
 	// Whatever took the phase from a pit (a retreat, a hazard or box-in walk, a death, a door, a drop) ended it: one exit for all (HH-0748)
 	if (m_pit.active && m_phase != phase::pit) end_pit(context, now, "another rule took over", true);
 	// A heal stands still to its release; a pit's held cast is re-aimed by update_pit
@@ -566,6 +567,8 @@ bool hunt_task::begin_visit(task_context& context, bot_time now)
 	m_recentre = false;
 	m_crowd_sum = 0.0;
 	m_crowd_samples = 0;
+	m_exit_door.reset();
+	m_next_exit_door_ms = now;   // the exit plan is made at arrival (HH-0791)
 	context.brain.note_visit_open(m_spot);
 	return true;
 }
@@ -605,7 +608,9 @@ void hunt_task::abandon(task_context& context, bot_time now, bool losing_fight)
 
 void hunt_task::check_leave(task_context& context, bot_time now)
 {
-	if (m_defend || m_leaving || !reached(now, m_next_drain_check_ms)) return;
+	// A wrap-up for supplies or the clock still turns into a risk leave: a lethal mark closing waits for no walk out
+	if (m_defend || m_risk_leave || check_exit(context, now) || m_leaving) return;
+	if ((m_phase != phase::roam && m_phase != phase::pause) || !reached(now, m_next_drain_check_ms)) return;
 	const travel_settings& travel = context.config.travel;
 	m_next_drain_check_ms = now + static_cast<bot_time>(travel.drain_check_seconds) * 1000;
 	const bot_session& session = context.session;
@@ -625,6 +630,99 @@ void hunt_task::check_leave(task_context& context, bot_time now)
 	think(thought_kind::spot, session.account(), std::format("leaves {} ({} doors deep): {}", m_spot.key(), m_depth, why));
 }
 
+std::optional<escape_door> hunt_task::exit_door(const task_context& context) const
+{
+	const bot_session& session = context.session;
+	const navigator& nav = session.navigation();
+	return context.brain.refuge_door(context, {nav.map_name(), nav.position(), session.level(), context.home_town,
+		enemy_town_of(session.character().location), context.config.risk.exit_door_max_tiles});
+}
+
+exit_plan hunt_task::current_exit(const task_context& context, bot_time now) const
+{
+	const risk_settings& rules = context.config.risk;
+	const bot_time lock_left = context.brain.survival().recall_lock_left(now);
+	exit_options options;
+	// A scroll the ending would read: one lock too long to wait out (leaving_recall_step) is no recall now
+	options.recall = !m_recall_tried && context.brain.can_recall(context.session) && lock_left <= context.config.escape.recall_lock_wait_max_ms;
+	options.lock_left_ms = lock_left;
+	options.read_ms = rules.recall_read_ms;
+	if (m_exit_door) options.door_tiles = chebyshev(m_exit_door->tile, context.session.navigation().position());   // from where it stands now
+	options.run_step_ms = context.config.movement.run_step_interval_ms;
+	options.walk_tiles = rules.exit_door_max_tiles;
+	return plan_exit(options);
+}
+
+bool hunt_task::check_exit(task_context& context, bot_time now)
+{
+	const bot_session& session = context.session;
+	const navigator& nav = session.navigation();
+	const bool at_spot = m_visit_since_ms && m_phase != phase::travel && m_phase != phase::starting && m_phase != phase::ending
+		&& nav.map_name() == m_spot.map;
+	if (!at_spot) return false;
+	const risk_settings& rules = context.config.risk;
+	if (reached(now, m_next_exit_door_ms))
+	{
+		m_exit_door = exit_door(context);
+		m_next_exit_door_ms = now + rules.exit_refresh_ms;
+	}
+	const exit_plan plan = current_exit(context, now);
+	const bot_knowledge& knowledge = context.brain.knowledge();
+	const auto rate = [&](const threat_mark& mark)
+	{
+		const npc_info* info = context.data.npc(mark.config_id);
+		return info ? mark_damage_rate(*info, knowledge.monster(mark.config_id), rules.learned_hit_samples) : 0.0;
+	};
+	const std::optional<tile_pos> exit_tile = plan.way == exit_way::door && m_exit_door ? std::optional<tile_pos>(m_exit_door->tile) : std::nullopt;
+	const threat_memory& threats = context.brain.threats();
+	const exit_verdict verdict = exit_check(session.hp(), exit_threats(threats, m_spot.map, nav.position(), exit_tile, now, rules, m_gate_dropped,
+		rate), plan, rules);
+	if (!verdict.leave) return false;
+	m_leaving = true;
+	m_risk_leave = true;
+	m_exit_plan = plan;
+	close_visit(context, now, visit_end::fled);   // driven off by what would kill it: a flight, a bad end only when it cost HP
+	// The map is not chosen again at once: a door leave must not walk straight back into what it left (ping-pong)
+	if (verdict.why == "contact coming") context.brain.note_exit_cool_off(m_spot.map, now);
+	const threat_mark* mark = threats.find(m_spot.map, verdict.mark);
+	think(thought_kind::spot, session.account(), std::format("leaves {} by {} ({:.1f} s out): {}, {} ({}) at ({},{}), {} HP, margin {:.1f} s, "
+		"the run's damage {:.0f}", m_spot.key(), exit_way_name(plan.way), plan.exit_seconds, verdict.why,
+		mark ? npc_name(context.data, mark->config_id) : std::string("a mark"), verdict.mark, mark ? mark->tile.x : 0, mark ? mark->tile.y : 0,
+		session.hp(), verdict.margin, verdict.run_damage));
+	if (plan.way != exit_way::walk) m_phase = phase::ending;   // the scroll while the lock is down, or the door, now: no wrap-up walk
+	return true;
+}
+
+bool hunt_task::door_before_ending(task_context& context, bot_time now)
+{
+	bot_session& session = context.session;
+	navigator& nav = session.navigation();
+	if (!m_door_leave_from.empty())
+	{
+		// The run goes on until another map, its walk ends (refused, stalled or arrived without the teleport) or risk.exit_door_seconds
+		const bool on_way = nav.status() == task_status::running || nav.busy();
+		const bool in_time = !reached(now, m_door_leave_since_ms + static_cast<bot_time>(context.config.risk.exit_door_seconds) * 1000);
+		if (nav.map_name() == m_door_leave_from && on_way && in_time) return true;
+		if (nav.map_name() != m_door_leave_from) m_recall_tried = true;   // through: no scroll read on the far side
+		else if (!in_time)
+		{
+			hb::logger::log<hb::log_channel::brain>("{}: the run for the exit door off {} took {} s: given up", session.account(), m_door_leave_from,
+				context.config.risk.exit_door_seconds);
+		}
+		m_door_leave_from.clear();
+		return false;
+	}
+	if (!m_risk_leave || m_door_leave_tried || m_defend || nav.map_name() != m_spot.map) return false;   // a recall took it away already
+	m_door_leave_tried = true;
+	const auto door = exit_door(context);
+	if (!door || !nav.go_through_door(door->dest_map, travel_pace::flee)) return false;
+	m_door_leave_from = nav.map_name();
+	m_door_leave_since_ms = now;
+	think(thought_kind::escape, session.account(), std::format("runs for the door to {} at ({},{}), {} tiles off, from ({},{}) at {} HP to leave {}",
+		door->dest_map, door->tile.x, door->tile.y, door->tiles, nav.position().x, nav.position().y, session.hp(), m_spot.map));
+	return true;
+}
+
 bool hunt_task::recall_before_ending(task_context& context, bot_time now)
 {
 	bot_session& session = context.session;
@@ -635,7 +733,7 @@ bool hunt_task::recall_before_ending(task_context& context, bot_time now)
 			&& !reached(now, *m_recall_sent_ms + static_cast<bot_time>(context.config.travel.recall_wait_ms));
 	}
 	const travel_settings& travel = context.config.travel;
-	if (m_recall_tried || m_defend || !travel.deep_recall_on_leave || m_depth <= travel.deep_free_doors || !(m_stop_requested || m_leaving)) return false;
+	if (m_recall_tried || m_defend || !(m_stop_requested || m_leaving) || !reads_leaving_recall(m_risk_leave, m_depth, travel)) return false;
 	if (count_for(context.data, session.character(), item_use::recall) == 0) return false;
 	survival_guard& guard = context.brain.survival();
 	switch (leaving_recall_step(guard.recall_lock_left(now), context.config.escape.recall_lock_wait_max_ms))
@@ -859,7 +957,6 @@ void hunt_task::pause(task_context& context, bot_time now)
 void hunt_task::update_roam(task_context& context, bot_time now)
 {
 	navigator& nav = context.session.navigation();
-	check_leave(context, now);
 	sample_crowd(context, now);
 	if (wrapping_up(now))
 	{
@@ -947,7 +1044,6 @@ void hunt_task::notice_chaser(task_context& context, bot_time now)
 
 void hunt_task::update_pause(task_context& context, bot_time now)
 {
-	check_leave(context, now);
 	sample_crowd(context, now);
 	const bool held = m_defend && ringed();   // a ringed defence stays open (HH-0697 review)
 	if (wrapping_up(now) && !held)
@@ -3222,11 +3318,15 @@ task_result hunt_task::update_ending(task_context& context, bot_time now)
 	navigator& nav = session.navigation();
 	abandon_cast(context);
 	if (m_caster.active()) return task_result::running;   // a release out: its answer first
+	if (!m_door_leave_from.empty() && door_before_ending(context, now)) return task_result::running;   // the exit door's run (HH-0791)
 	if (nav.status() == task_status::running) nav.cancel();
 	if (nav.busy()) return task_result::running;
 	settle_pickups(context);
 	close_visit(context, now, visit_end::normal);
+	// A risk leave goes the planned way first (HH-0791): the door when it is the quicker, else the scroll; each the other's fallback
+	if (m_risk_leave && m_exit_plan.way == exit_way::door && door_before_ending(context, now)) return task_result::running;
 	if (recall_before_ending(context, now)) return task_result::running;
+	if (door_before_ending(context, now)) return task_result::running;
 	// Combat mode off again, as a player puts the weapon away (it also blocks party invites and trades); a toggle sent just before
 	// is waited out, up to ending_timeout_ms
 	if (!m_ending_since_ms) m_ending_since_ms = now;

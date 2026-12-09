@@ -44,6 +44,8 @@ bool is_training_dummy(const npc_info& npc);
 /// <summary>The share of its swings score_target takes as hits before it has learnt a monster (a spell's damage, which carries its own
 /// chances, is divided by it, HH-0668).</summary>
 constexpr double prior_hit_chance = 0.6;
+/// <summary>The share of a monster's swings the planner and the exit check (HH-0791) take as hits on the bot.</summary>
+constexpr double monster_hit_chance = 0.5;
 
 /// <summary>The bot as a fighter, as the target score needs it.</summary>
 /// <tags>planner, target score</tags>

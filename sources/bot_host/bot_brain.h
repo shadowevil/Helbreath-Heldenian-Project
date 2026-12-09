@@ -298,6 +298,12 @@ public:
 	void note_william(bool ok, std::string_view dest, std::string_view why);
 	/// <summary>Whether a hunt could recall out of a deep map: a recall scroll held (the spell is the escape task's, not counted).</summary>
 	bool can_recall(const bot_session& session) const;
+	/// <summary>The door ask names (escape_door_from) with the bot's map out-hit limit as too_dangerous (map_too_dangerous, HH-0783):
+	/// its fighter rested, its caution, prey gate, deaths and learned monsters. The escape's door run and the hunt's exit plan (HH-0791)
+	/// both ask here.</summary>
+	std::optional<escape_door> refuge_door(const task_context& context, escape_door_ask ask) const;
+	/// <summary>A hunt left map for a lethal mark closing (HH-0791): no spot on it is chosen for risk.exit_cool_off_seconds.</summary>
+	void note_exit_cool_off(std::string_view map, bot_time now) { m_exit_cool_offs.note(map, now, m_config.risk); }
 	/// <summary>The spot of the current (or last) hunt for the progress CSV: its key, the exp per hour the bot expects there now and what
 	/// it measured (hours, visits). Empty key before the first hunt.</summary>
 	struct spot_view
@@ -520,6 +526,7 @@ private:
 	/// and not cached before the character is known.</summary>
 	kind_verdict judge_kind(const bot_character& character, bot_time cast_frames_ms, int config_id, bot_time now);
 	threat_memory m_threats;                      // HH-0788: kept across logins, escapes and maps
+	exit_cool_offs m_exit_cool_offs;              // HH-0791: maps left for a lethal mark closing, not chosen again for a while
 	std::map<int, kind_verdict> m_lethal_verdicts;   // judge_kind's cache, by kind
 	bot_time m_lethal_judged_ms = 0;              // when the cache was last cleared
 };

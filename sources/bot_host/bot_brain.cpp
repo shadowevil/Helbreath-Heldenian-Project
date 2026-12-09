@@ -1310,6 +1310,24 @@ bool bot_brain::can_recall(const bot_session& session) const
 	return count_for(m_data, session.character(), item_use::recall) > 0;
 }
 
+std::optional<escape_door> bot_brain::refuge_door(const task_context& context, escape_door_ask ask) const
+{
+	const bot_character& character = context.session.character();
+	travel_input me;
+	const weapon_arm arm = weapon_of(m_data, character);
+	me.me.level = std::max(character.level, 1);
+	me.me.hp = me.me.max_hp = std::max(character.max_hp, 1);
+	me.me.damage_per_swing = arm.damage;
+	me.me.swing_ms = arm.swing_ms;
+	me.me.caution = m_knowledge.traits().caution;
+	apply_prey_gate(me.me, m_config.travel);
+	me.deaths = &m_knowledge.deaths();
+	me.play_seconds = m_knowledge.play_seconds();
+	me.monster = [this](int config_id) { return m_knowledge.monster(config_id); };
+	ask.too_dangerous = [&](std::string_view dest) { return map_too_dangerous(m_config.travel, m_data, dest, me); };
+	return escape_door_from(context.world.world, m_config.travel, context.world.maps.get(ask.map), ask);
+}
+
 void bot_brain::note_spot_visit(const hunting_spot& spot, double seconds, double exp, int kills, int deaths, int potions, bool went_well,
 	double bad_end)
 {
@@ -1412,6 +1430,7 @@ std::unique_ptr<bot_task> bot_brain::make_hunt(task_context& context, double wan
 	input.crowds = &m_crowds;
 	input.now_unix = unix_seconds();
 	input.crowd_tolerance = 0.7 + 0.6 * std::clamp(traits.sociability, 0.0, 1.0);
+	input.map_cooling = [this, now = now_ms()](std::string_view map) { return m_exit_cool_offs.cooling(map, now); };
 	input.monster = [this](int config_id) { return m_knowledge.monster(config_id); };
 
 	// A caster is judged by its spells against each kind at its full MP, not by its weapon (HH-0687)

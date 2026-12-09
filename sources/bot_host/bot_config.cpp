@@ -656,7 +656,7 @@ static void for_each_hazard_key(settings_type& s, visitor&& visit)
 	visit("reach_slip_mild", s.reach_slip_mild, 0.0, 10.0);
 }
 
-/// <summary>The risk keys with their ranges (d-167, HH-0788), in one place for writing, reading and checking.</summary>
+/// <summary>The risk keys with their ranges (d-167, HH-0788, HH-0791), in one place for writing, reading and checking.</summary>
 /// <tags>bots.json, risk, threat memory</tags>
 template <typename settings_type, typename visitor>
 static void for_each_risk_key(settings_type& s, visitor&& visit)
@@ -666,6 +666,14 @@ static void for_each_risk_key(settings_type& s, visitor&& visit)
 	visit("contact_margin_seconds", s.contact_margin_seconds, 0.0, 60.0);
 	visit("max_marks", s.max_marks, 1, 1000);
 	visit("standing_steps", s.standing_steps, 1, 20);
+	visit("exit_hp_reserve", s.exit_hp_reserve, 1.0, 10.0);
+	visit("exit_refresh_ms", s.exit_refresh_ms, 250, 60000);
+	visit("exit_door_max_tiles", s.exit_door_max_tiles, 0, 200);
+	visit("recall_read_ms", s.recall_read_ms, 0, 10000);
+	visit("learned_hit_samples", s.learned_hit_samples, 1, 100);
+	visit("exit_sight_ms", s.exit_sight_ms, 200, 60000);
+	visit("exit_cool_off_seconds", s.exit_cool_off_seconds, 0, 3600);
+	visit("exit_door_seconds", s.exit_door_seconds, 1, 120);
 }
 
 /// <summary>The PvP keys with their ranges (d-167, HH-0672), in one place for writing, reading and checking.</summary>

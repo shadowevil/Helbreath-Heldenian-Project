@@ -928,19 +928,34 @@ struct hazard_settings
 	double reach_slip_mild = 1.0;          // (0..10)
 };
 
-/// <summary>Risk (HH-0786, d-167): the bot's threat memory (HH-0788, bot_threat.h) and, later, the other intelligence pillars. Each key
-/// has its range; a value outside it fails the load with one line per bad key.</summary>
-/// <tags>bots.json, risk, threat memory</tags>
+/// <summary>Risk (HH-0786, d-167): the bot's threat memory (HH-0788, bot_threat.h), its exit discipline (HH-0791) and, later, the other
+/// intelligence pillars. Each key has its range; a value outside it fails the load with one line per bad key.</summary>
+/// <tags>bots.json, risk, threat memory, exit</tags>
 /// <remarks>The memory keeps every monster the bot saw, per map, for sight_memory_seconds after it was last seen, through escapes and
 /// doors alike; a hunt's walks round the lethal ones (travel.route_shun_sight_tiles), a flight leg shuns where they are predicted to be,
-/// and a hunt takes no prey a lethal one would reach before the fight ends plus contact_margin_seconds.</remarks>
+/// and a hunt takes no prey a lethal one would reach before the fight ends plus contact_margin_seconds. A hunt at its spot keeps an exit
+/// plan (a recall scroll, the nearest door within exit_door_max_tiles, or a walk; plan_exit) and leaves by it when a lethal mark would
+/// reach it within the exit's time plus contact_margin_seconds, or when its HP is under exit_hp_reserve x the damage the run out would
+/// take (exit_check). The run's time is movement.run_step_interval_ms a tile.</remarks>
 struct risk_settings
 {
 	int sight_memory_seconds = 120;        // a mark is kept this long after it was last seen (1..3600)
 	int predict_max_steps = 6;             // a mark out of sight is walked on along its heading at most this many steps (0..30)
-	double contact_margin_seconds = 4.0;   // no prey whose fight a lethal mark would reach within its time plus this (0..60)
+	double contact_margin_seconds = 4.0;   // no prey whose fight a lethal mark would reach within its time plus this; a hunt leaves when one
+	                                       // would reach it within its exit's time plus this (0..60)
 	int max_marks = 64;                    // the memory's cap; the harmless and the oldest go first (1..1000)
 	int standing_steps = 2;                // a mark that has not stepped for this many of its step times stands: no heading (1..20)
+	// HH-0791, exit discipline
+	double exit_hp_reserve = 1.5;          // a hunt leaves when its HP is under this x the damage its run to the exit would take (1..10)
+	int exit_refresh_ms = 3000;            // the exit plan's door is looked for again this often (250..60000)
+	int exit_door_max_tiles = 30;          // the farthest door an exit plan runs for; a walk out counts this many tiles (0..200)
+	int recall_read_ms = 1500;             // from the choice to the recall's teleport: the reaction, the read and the server's answer;
+	                                       // unverified (0..10000)
+	int learned_hit_samples = 3;           // a monster's damage a hit learned from this many kills replaces its npc_configs average (1..100)
+	int exit_sight_ms = 1000;              // a mark counts in full for an exit only when seen this recently (about a step); its weight then fades
+	                                       // to none over as long again, and a mark the view should show but does not is dropped (200..60000)
+	int exit_cool_off_seconds = 300;       // a map left for a lethal mark closing is not chosen again for this long (0..3600)
+	int exit_door_seconds = 15;            // an exit door run that has not left the map by then is given up (1..120)
 };
 
 /// <summary>PvP (HH-0672, d-168: bots pick their fights as players do): when a bot starts a fight with a player, answers one or runs, and

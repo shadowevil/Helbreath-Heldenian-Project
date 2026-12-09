@@ -860,6 +860,11 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 			out.why_not = "avoided map";
 			continue;
 		}
+		if (input.map_cooling && input.map_cooling(spot.map))
+		{
+			out.why_not = "left for a lethal monster lately";
+			continue;
+		}
 		if (info && info->recall_impossible)
 		{
 			out.why_not = "no recall there";

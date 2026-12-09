@@ -7,7 +7,9 @@
 #include "bot_pack.h"
 #include "bot_pit.h"
 #include "bot_planner.h"
+#include "bot_spots.h"
 #include "bot_tasks.h"
+#include "bot_threat.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -186,6 +188,15 @@ std::vector<tile_pos> area_veto_tiles(const navigator& nav, const std::vector<ar
 ///   (bot_spots drained, checked every drain_check_seconds), and when no tile of the spot can be walked to from where it arrived (that
 ///   visit counts unreachable_seconds with no exp). A leaving bot on a deep map reads a recall scroll before it ends
 ///   (deep_recall_on_leave), so its walk to a building starts in town.
+/// - Exit discipline (HH-0791, bots.json risk): at its spot it keeps an exit plan (plan_exit: a recall scroll, the nearest door within
+///   risk.exit_door_max_tiles, or a walk), its door looked for again every risk.exit_refresh_ms. Every tick of a visit, in any phase, the
+///   threat memory's lethal marks seen lately (risk.exit_sight_ms, fading after) are weighed (exit_check): one seen now that would reach
+///   it within the exit's time plus risk.contact_margin_seconds ("contact coming"), or HP under risk.exit_hp_reserve x the damage the run
+///   out would take ("exit unsafe"), is a risk leave. The visit closes as fled, and for a recall or a door the hunt goes to its end at
+///   once by the planned way: the door when it is the quicker (a run of at most risk.exit_door_seconds), else the scroll while the lock
+///   is down whatever its depth; each is the other's fallback (the escape's door run is the fallback for an escape that came anyway). A
+///   contact-coming leave cools the map off (risk.exit_cool_off_seconds, bot_brain::note_exit_cool_off): no spot on it is chosen again
+///   before then. Deterministic: no draw.
 /// - Packs (HH-0686, bot_pack.h, bots.json pack): it counts the attackers next to it and the monsters closing in. A scan values a
 ///   target by edge_factor of its neighbours (the edge of a group first) and passes over one whose pull would bring a pack it breaks
 ///   off from (pulls_pack, idle neighbours at idle_neighbour_weight) while another target would not (pack_values: in a dense spawn the
@@ -557,12 +568,23 @@ private:
 	};
 	/// <summary>The visit ends: its measurements go to the brain; nothing when none is open.</summary>
 	void close_visit(task_context& context, bot_time now, visit_end end);
-	/// <summary>Every drain_check_seconds while not fighting: the level band and the deep-map drain limits; when it should leave the hunt
-	/// wraps up (m_leaving, logged).</summary>
+	/// <summary>Each tick of a visit, in any phase but a defence's: the risk leave (check_exit); then, roaming or pausing, every
+	/// drain_check_seconds the level band and the deep-map drain limits. When it should leave the hunt wraps up (m_leaving, logged).</summary>
 	void check_leave(task_context& context, bot_time now);
-	/// <summary>The leave by recall scroll on a deep map (deep_recall_on_leave): reads it once and waits for the teleport; true while it
-	/// waits.</summary>
+	/// <summary>HH-0791: the exit plan (its door afresh every risk.exit_refresh_ms) weighed against the lethal marks (exit_check). A leave
+	/// closes the visit as fled and, by recall or door, goes to the end at once; true when it left.</summary>
+	bool check_exit(task_context& context, bot_time now);
+	/// <summary>The nearest door off this map within risk.exit_door_max_tiles that leads somewhere no worse (bot_brain::refuge_door).</summary>
+	std::optional<escape_door> exit_door(const task_context& context) const;
+	/// <summary>The exit plan now: the door last looked for, the scroll held and the recall lock as it stands.</summary>
+	exit_plan current_exit(const task_context& context, bot_time now) const;
+	/// <summary>The leave by recall scroll (reads_leaving_recall: a risk leave whatever the depth, else a deep map with
+	/// deep_recall_on_leave): reads it once and waits for the teleport; true while it waits. A risk leave whose plan is a door skips it.</summary>
 	bool recall_before_ending(task_context& context, bot_time now);
+	/// <summary>A risk leave's run through the nearest exit door, once: first when the plan is the door (the quicker), else the fallback
+	/// of a recall not read (none held, the lock too long). True while the run goes on: until another map, the walk ends, or
+	/// risk.exit_door_seconds.</summary>
+	bool door_before_ending(task_context& context, bot_time now);
 
 	/// <summary>A monster left alone: until when, and whether one hitting the bot may be fought before then.</summary>
 	struct ignore_entry
@@ -611,6 +633,15 @@ private:
 	std::optional<bot_time> m_recall_try_since_ms;      // the leaving recall's first try, which escape.recall_try_max_ms bounds
 	std::optional<bot_time> m_recall_sent_ms;
 	int m_recall_placements = 0;
+	// Exit discipline (HH-0791)
+	std::optional<escape_door> m_exit_door;             // the exit plan's door, looked for every risk.exit_refresh_ms
+	bot_time m_next_exit_door_ms = 0;
+	bool m_risk_leave = false;                          // check_exit's leave: the planned way first (the door when quicker, else the
+	                                                    // recall at any depth), the other its fallback
+	bot_time m_door_leave_since_ms = 0;                 // the exit door run's start (risk.exit_door_seconds)
+	exit_plan m_exit_plan;                              // the plan it left by
+	bool m_door_leave_tried = false;                    // the exit door run is started once
+	std::string m_door_leave_from;                      // the map that run left from, while it runs
 	std::map<std::uint16_t, fought_time> m_fought_ms;   // npc id -> time spent fighting it on earlier picks
 	std::map<int, std::pair<int, int>> m_damage_record; // npc config -> (killed, left because its hits did nothing), this hunt
 	bot_time m_too_fast_rest_until_ms = 0;              // no new target until then after the server refused swings as too fast

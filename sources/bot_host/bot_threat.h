@@ -1,5 +1,6 @@
 // bot_threat.h: the bot's threat memory (HH-0788, IQ 2 of HH-0786): every monster it saw, where it was heading and whether it would
-// kill the bot, kept per map through escapes and doors; and the pure predictions read from it.
+// kill the bot, kept per map through escapes and doors; the pure predictions read from it; and the exit discipline built on them
+// (HH-0791, IQ 5).
 
 #pragma once
 
@@ -12,6 +13,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace hb::bot_host
@@ -110,8 +112,9 @@ public:
 	/// it stood rules.standing_steps step times), or added; a mark of its id with another life is another monster and goes.</summary>
 	void observe(std::string_view map, const threat_sight& sight, bot_time now, const risk_settings& rules);
 	/// <summary>One refresh on map (bot_brain::update_hazards): every monster in view (exp and HP) observed as judge rules its kind; each
-	/// mark on map whose id the view learnt died since (world_view::lives_of: a dying seen, or a corpse come into view) dropped; then
-	/// forget.</summary>
+	/// mark on map whose id the view learnt died since (world_view::lives_of: a dying seen, or a corpse come into view) dropped; once the
+	/// bot has been on map rules.exit_sight_ms, each mark not in view whose predicted tile the view should show (in_sight) dropped too
+	/// (HH-0791: it left or died unseen); then forget.</summary>
 	void feed(std::string_view map, const world_view& view, const game_data& data, const std::function<threat_judgement(int config_id)>& judge,
 		const risk_settings& rules, bot_time now);
 	/// <summary>Drops the marks last seen rules.sight_memory_seconds ago or more, then the harmless and then the oldest past rules.max_marks.</summary>
@@ -133,7 +136,14 @@ public:
 
 private:
 	std::vector<threat_mark> m_marks;
+	std::string m_fed_map;            // the map the last feed was on
+	bot_time m_fed_since_ms = 0;      // when the feeds on it began (in_sight drops wait rules.exit_sight_ms for the view to fill)
 };
+
+/// <summary>Whether the view would show tile from self: strictly inside the client's view (hb::shared::view RangeX x RangeY), so a
+/// monster on its edge is not taken for one gone.</summary>
+/// <tags>threat memory, view</tags>
+bool in_sight(tile_pos tile, tile_pos self);
 
 /// <summary>What an escape's flight legs shun of the memory (HH-0788): each lethal mark on map with a target search range, where it is
 /// predicted to be (rules.predict_max_steps), its radius that range capped by cap, unless the bot is already within it; a mark in view
@@ -141,5 +151,107 @@ private:
 /// <tags>threat memory, escape</tags>
 std::vector<leg_shun> lethal_leg_shuns(const threat_memory& memory, std::string_view map, const game_data& data, tile_pos self, int cap,
 	const std::function<bool(std::uint16_t id)>& in_view, const risk_settings& rules, bot_time now);
+
+/// <summary>How a hunt leaves its spot (HH-0791, exit discipline).</summary>
+/// <tags>exit, risk</tags>
+enum class exit_way : std::uint8_t
+{
+	recall,   // a recall scroll
+	door,     // the nearest door that leads somewhere no worse (escape_door_from)
+	walk,     // neither: it walks out
+};
+
+/// <summary>The name of an exit way, for the logs.</summary>
+std::string_view exit_way_name(exit_way way);
+
+/// <summary>What plan_exit chooses from.</summary>
+/// <tags>exit, risk</tags>
+struct exit_options
+{
+	bool recall = false;                 // a recall scroll held
+	bot_time lock_left_ms = 0;           // the server's recall lock still up (survival_guard::recall_lock_left)
+	bot_time read_ms = 0;                // risk.recall_read_ms
+	std::optional<int> door_tiles;       // the nearest door's tiles; nullopt when there is none within risk.exit_door_max_tiles
+	bot_time run_step_ms = 0;            // movement.run_step_interval_ms
+	int walk_tiles = 0;                  // what a walk out counts (risk.exit_door_max_tiles)
+};
+
+/// <summary>A hunt's way off its spot (HH-0791): made at arrival, its door looked for again every risk.exit_refresh_ms, its time read
+/// afresh as the recall lock runs.</summary>
+/// <tags>exit, risk</tags>
+struct exit_plan
+{
+	exit_way way = exit_way::walk;
+	int door_tiles = 0;
+	double exit_seconds = 0.0;           // the time to safety
+};
+
+/// <summary>The quicker of the recall (the lock left plus the read) and the door (its tiles at the run's step); a walk out of walk_tiles
+/// when there is neither.</summary>
+/// <tags>exit, risk</tags>
+exit_plan plan_exit(const exit_options& options);
+
+/// <summary>One lethal mark as the exit check weighs it.</summary>
+/// <tags>exit, risk</tags>
+struct exit_threat
+{
+	std::uint16_t id = 0;
+	int config_id = -1;
+	double eta = 0.0;           // seconds until it is in reach of the bot (contact_eta); infinity when it is not coming
+	double eta_exit = 0.0;      // until it is in reach of the exit's tile (the bot's own for a recall or a walk)
+	double damage_rate = 0.0;   // HP a second once in reach (mark_damage_rate), x confidence
+	double confidence = 1.0;    // 1 seen within risk.exit_sight_ms, fading to 0 over as long again
+};
+
+/// <summary>What npc takes from the bot a second in reach: its average hit (learned's damage a hit once learned has samples kills or
+/// more, else its npc_configs min and max) x monster_hit_chance, once every action_time. A caster's spells are counted as its melee:
+/// npc_configs holds no spell damage (unverified for the helhound).</summary>
+/// <tags>exit, risk</tags>
+double mark_damage_rate(const npc_info& npc, const monster_stats* learned, int samples);
+
+/// <summary>The lethal marks on map coming in reach of self or of exit_tile (with gate_dropped not those lethal by the prey gate alone)
+/// and seen within twice rules.exit_sight_ms, each with its contact times, its confidence and damage_rate's answer x that confidence. No
+/// exit_tile: the bot's own. A mark out of sight longer counts for nothing: its prediction may hold it in reach long after it left.</summary>
+/// <tags>exit, risk</tags>
+std::vector<exit_threat> exit_threats(const threat_memory& memory, std::string_view map, tile_pos self, std::optional<tile_pos> exit_tile,
+	bot_time now, const risk_settings& rules, bool gate_dropped, const std::function<double(const threat_mark&)>& damage_rate);
+
+/// <summary>What the exit check says (exit_check).</summary>
+/// <tags>exit, risk</tags>
+struct exit_verdict
+{
+	bool leave = false;
+	std::string_view why;                 // "exit unsafe" or "contact coming"; empty when it stays
+	std::uint16_t mark = 0;               // the mark that decided it
+	double margin = 0.0;                  // exit_margin: the time to death against the marks in reach before the exit, minus its time
+	double run_damage = 0.0;              // the damage the run to the exit would take
+};
+
+/// <summary>HH-0791: whether a hunt with hp leaves by plan now. "exit unsafe": hp under rules.exit_hp_reserve x the damage the run would
+/// take (each threat's rate over the run's time left once it reaches the bot or the exit); "contact coming": a threat at full confidence
+/// would reach the bot within the exit's time plus rules.contact_margin_seconds, for a recall or a door only (a walk out is no faster than
+/// staying). Draws nothing.</summary>
+/// <tags>exit, risk</tags>
+exit_verdict exit_check(int hp, const std::vector<exit_threat>& threats, const exit_plan& plan, const risk_settings& rules);
+
+/// <summary>Whether a leaving hunt reads its recall scroll (HH-0791): a risk leave always, whatever its depth; any other only past
+/// travel.deep_free_doors with travel.deep_recall_on_leave.</summary>
+/// <tags>exit, risk, recall</tags>
+bool reads_leaving_recall(bool risk_leave, int depth, const travel_settings& travel);
+
+/// <summary>The maps a bot left for a lethal mark closing (HH-0791): none is chosen again for risk.exit_cool_off_seconds, so a door leave
+/// does not walk straight back into it. Owned by the brain; draws nothing.</summary>
+/// <tags>exit, risk, spots</tags>
+class exit_cool_offs
+{
+public:
+	/// <summary>A contact-coming leave from map at now.</summary>
+	void note(std::string_view map, bot_time now, const risk_settings& rules);
+	/// <summary>Whether map is still cooling off at now.</summary>
+	bool cooling(std::string_view map, bot_time now) const;
+
+private:
+	std::vector<std::pair<std::string, bot_time>> m_until;   // map -> when it may be chosen again
+};
 
 } // namespace hb::bot_host

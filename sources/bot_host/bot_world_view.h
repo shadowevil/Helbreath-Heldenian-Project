@@ -186,6 +186,8 @@ public:
 
 	/// <summary>The bot's tile when the navigator moves it without a prune (a refused step puts it where the server has it).</summary>
 	void set_self(tile_pos self) { m_self = self; }
+	/// <summary>The bot's tile as the view has it.</summary>
+	tile_pos self() const { return m_self; }
 
 	/// <summary>Applies a map-data block (init data or a MoveConfirm's new edge); entries are relative to origin. False when it does not parse whole.</summary>
 	bool apply_map_block(tile_pos origin, const char* data, std::size_t size);

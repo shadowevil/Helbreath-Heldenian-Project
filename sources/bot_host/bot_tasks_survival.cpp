@@ -652,22 +652,10 @@ bool survival_task::start_door_flight(task_context& context, bot_time now)
 	const std::string map = nav.map_name();
 	const tile_pos from = nav.position();
 	// The map out-hit limit as the spot ranking judges a map (HH-0783): no run onto a map of monsters too strong for it
-	travel_input me;
-	const weapon_arm arm = weapon_of(context.data, character);
-	me.me.level = std::max(character.level, 1);
-	me.me.hp = me.me.max_hp = std::max(character.max_hp, 1);
-	me.me.damage_per_swing = arm.damage;
-	me.me.swing_ms = arm.swing_ms;
-	me.me.caution = context.brain.knowledge().traits().caution;
-	apply_prey_gate(me.me, context.config.travel);
-	me.deaths = &context.brain.knowledge().deaths();
-	me.play_seconds = context.brain.knowledge().play_seconds();
-	me.monster = [&context](int config_id) { return context.brain.knowledge().monster(config_id); };
 	escape_door_ask ask{map, from, session.level(), context.home_town, enemy_town_of(character.location), escape.door_flight_max_tiles};
 	ask.ran_from = &m_door_ran_from;
 	if (!m_door_ran_from.empty()) ask.shallower_than = m_door_last_depth;   // one run an escape, unless from a shallower map
-	ask.too_dangerous = [&](std::string_view dest) { return map_too_dangerous(context.config.travel, context.data, dest, me); };
-	const auto door = escape_door_from(context.world.world, context.config.travel, context.world.maps.get(map), ask);
+	const auto door = context.brain.refuge_door(context, ask);
 	if (!door || !nav.go_through_door(door->dest_map, travel_pace::flee)) return false;
 	m_door_dest = door->dest_map;
 	m_door_ran_from.push_back(map);

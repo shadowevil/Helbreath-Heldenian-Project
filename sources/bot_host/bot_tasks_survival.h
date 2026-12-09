@@ -126,8 +126,10 @@ private:
 	bool flee_leg(task_context& context, bot_time now);
 	void update_flee(task_context& context, bot_time now);
 	/// <summary>HH-0773: when it cannot recall now (no scroll or spell, or the damage lock up), starts a run through the nearest door within
-	/// escape.door_flight_max_tiles that leads somewhere no worse (escape_door_from): never back to a map it ran from, nor past its map
-	/// out-hit limit, and after the first run only from a map shallower than the last run's. False when there is none or a run failed.</summary>
+	/// escape.door_flight_max_tiles that leads somewhere no worse (bot_brain::refuge_door): never back to a map it ran from, nor past its map
+	/// out-hit limit, and after the first run only from a map shallower than the last run's. False when there is none or a run failed.
+	/// The fallback of a hunt's planned exit (HH-0791: hunt_task leaves by recall or door before contact); it runs only for an escape that
+	/// came anyway.</summary>
 	bool start_door_flight(task_context& context, bot_time now);
 	/// <summary>Drives the run (judge_door_run): through the door it rests on the far side as after a haven walk; the recall turned due, it
 	/// recalls; a run that ended, outlasted escape.door_flight_seconds or took no step in escape.door_flight_stall_ms goes back to the flight legs.</summary>

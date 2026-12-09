@@ -8,7 +8,10 @@
 #include "bot_tasks.h"
 #include "bot_world_view.h"
 #include "game/direction_helpers.h"
+#include "net_constants.h"
 #include <algorithm>
+#include <cstdlib>
+#include <limits>
 
 namespace hb::bot_host
 {
@@ -145,7 +148,27 @@ void threat_memory::feed(std::string_view map, const world_view& view, const gam
 		if (info && info->exp_max > 0 && info->hp_max > 0) observe(map, sight_of(*npc, *info, judge(npc->config_id)), now, rules);
 	}
 	std::erase_if(m_marks, [&](const threat_mark& mark) { return mark.map == map && view.lives_of(mark.id) > mark.life; });
+	if (map != m_fed_map)
+	{
+		m_fed_map = std::string(map);
+		m_fed_since_ms = now;   // a new map's view fills over the first refreshes: nothing is missed before it has
+	}
+	else if (reached(now, m_fed_since_ms + rules.exit_sight_ms))
+	{
+		// Should be in view but is not: it left or died unseen (HH-0791), so its prediction holds no one
+		const tile_pos self = view.self();
+		std::erase_if(m_marks, [&](const threat_mark& mark)
+		{
+			return mark.map == map && !view.find(mark.id) && in_sight(predicted_tile(mark, now, mark.step_ms, rules.predict_max_steps), self);
+		});
+	}
 	forget(rules, now);
+}
+
+bool in_sight(tile_pos tile, tile_pos self)
+{
+	namespace view = hb::shared::view;
+	return std::abs(tile.x - self.x) < view::RangeX && std::abs(tile.y - self.y) < view::RangeY;
 }
 
 void threat_memory::forget(const risk_settings& rules, bot_time now)
@@ -210,6 +233,115 @@ std::vector<leg_shun> lethal_leg_shuns(const threat_memory& memory, std::string_
 		if (chebyshev(ahead, self) > radius) shun.push_back({ahead, radius});
 	}
 	return shun;
+}
+
+std::string_view exit_way_name(exit_way way)
+{
+	switch (way)
+	{
+	case exit_way::recall: return "recall";
+	case exit_way::door:   return "door";
+	case exit_way::walk:   return "walk";
+	}
+	return "walk";
+}
+
+exit_plan plan_exit(const exit_options& options)
+{
+	const double step_seconds = options.run_step_ms / 1000.0;
+	std::optional<exit_plan> best;
+	if (options.recall)
+	{
+		best = exit_plan{exit_way::recall, 0, (std::max<bot_time>(options.lock_left_ms, 0) + options.read_ms) / 1000.0};
+	}
+	if (options.door_tiles)
+	{
+		const exit_plan door{exit_way::door, *options.door_tiles, *options.door_tiles * step_seconds};
+		if (!best || door.exit_seconds < best->exit_seconds) best = door;
+	}
+	return best ? *best : exit_plan{exit_way::walk, 0, options.walk_tiles * step_seconds};
+}
+
+double mark_damage_rate(const npc_info& npc, const monster_stats* learned, int samples)
+{
+	const double hit = learned && learned->samples >= samples && learned->damage_per_hit > 0.0 ? learned->damage_per_hit
+		: (npc.min_damage + npc.max_damage) / 2.0;
+	return hit * monster_hit_chance * 1000.0 / std::max(npc.action_time, 1);
+}
+
+std::vector<exit_threat> exit_threats(const threat_memory& memory, std::string_view map, tile_pos self, std::optional<tile_pos> exit_tile,
+	bot_time now, const risk_settings& rules, bool gate_dropped, const std::function<double(const threat_mark&)>& damage_rate)
+{
+	constexpr double never = std::numeric_limits<double>::infinity();
+	const bot_time sight_ms = std::max(rules.exit_sight_ms, 1);
+	std::vector<exit_threat> threats;
+	for (const threat_mark& mark : memory.marks())
+	{
+		const bot_time age = std::max<bot_time>(now - mark.last_seen_ms, 0);
+		if (!counts(mark, gate_dropped) || mark.map != map || age >= 2 * sight_ms) continue;
+		const auto eta = contact_eta(mark, self, now, mark.step_ms, mark.reach, rules.predict_max_steps);
+		const auto eta_exit = exit_tile ? contact_eta(mark, *exit_tile, now, mark.step_ms, mark.reach, rules.predict_max_steps) : eta;
+		if (!eta && !eta_exit) continue;
+		const double confidence = age <= sight_ms ? 1.0 : 1.0 - static_cast<double>(age - sight_ms) / sight_ms;
+		threats.push_back({mark.id, mark.config_id, eta.value_or(never), eta_exit.value_or(never), damage_rate(mark) * confidence, confidence});
+	}
+	return threats;
+}
+
+exit_verdict exit_check(int hp, const std::vector<exit_threat>& threats, const exit_plan& plan, const risk_settings& rules)
+{
+	exit_verdict verdict;
+	double rate = 0.0;
+	double worst = 0.0;
+	for (const exit_threat& threat : threats)
+	{
+		// In reach of the bot or of where it runs before it is out
+		const double contact = std::min(threat.eta, threat.eta_exit);
+		if (contact >= plan.exit_seconds) continue;
+		rate += threat.damage_rate;
+		const double damage = threat.damage_rate * (plan.exit_seconds - contact);
+		verdict.run_damage += damage;
+		if (damage > worst)
+		{
+			worst = damage;
+			verdict.mark = threat.id;
+		}
+	}
+	verdict.margin = rate > 0.0 ? std::max(hp, 0) / rate - plan.exit_seconds : std::numeric_limits<double>::infinity();
+	if (verdict.run_damage > 0.0 && hp < rules.exit_hp_reserve * verdict.run_damage)
+	{
+		verdict.leave = true;
+		verdict.why = "exit unsafe";
+		return verdict;
+	}
+	if (plan.way == exit_way::walk) return verdict;
+	const double horizon = plan.exit_seconds + rules.contact_margin_seconds;
+	for (const exit_threat& threat : threats)
+	{
+		// Only a mark seen now: a faded prediction is no contact to run from
+		if (threat.confidence < 1.0 || threat.eta >= horizon) continue;
+		verdict.leave = true;
+		verdict.why = "contact coming";
+		verdict.mark = threat.id;
+		return verdict;
+	}
+	return verdict;
+}
+
+bool reads_leaving_recall(bool risk_leave, int depth, const travel_settings& travel)
+{
+	return risk_leave || (travel.deep_recall_on_leave && depth > travel.deep_free_doors);
+}
+
+void exit_cool_offs::note(std::string_view map, bot_time now, const risk_settings& rules)
+{
+	std::erase_if(m_until, [&](const auto& entry) { return entry.first == map || reached(now, entry.second); });
+	m_until.emplace_back(std::string(map), now + static_cast<bot_time>(rules.exit_cool_off_seconds) * 1000);
+}
+
+bool exit_cool_offs::cooling(std::string_view map, bot_time now) const
+{
+	return std::ranges::any_of(m_until, [&](const auto& entry) { return entry.first == map && !reached(now, entry.second); });
 }
 
 } // namespace hb::bot_host
