@@ -181,4 +181,13 @@
 - Asked: may an aggressive bot head toward an area because it remembers enemy players there, or only react to players in view?
 - Quote: "Yes, let it hunt".
 - Decided: a bot whose PvP choice (d-168) is aggressive may travel toward an area where it remembers enemy players, weighted by how fresh that memory is (d-205). Cautious bots still use the same memory to avoid such areas.
+- Then: "Aggression should be a slider that aims for a 25% floor and a 85% ceiling"; asked what the floor and ceiling bound, the user chose the hunt pull: bots keep their 5-95% aggression spread, and the pull toward remembered players scales smoothly with aggression from 25% of full strength (least aggressive) to 85% (most aggressive), so no bot ignores it and none fixates. Both ends are bots.json keys (d-167).
 - Recorded in: HH-0792 (IQ 6 step 6f).
+
+## d-208 Door peeks are allowed
+
+- Date: 2026-12-09.
+- Asked: may a bot step through a door, look around, and step back before committing?
+- Quote: "Yes door peeks are natural - so allowed".
+- Decided: bots may peek through a door (step through, look, step back) as part of exploring the present (d-205).
+- Recorded in: HH-0792 (IQ 6 step 6g).
