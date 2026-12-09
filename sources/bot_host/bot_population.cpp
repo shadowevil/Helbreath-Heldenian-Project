@@ -3,6 +3,7 @@
 #include "bot_population.h"
 #include "bot_clock.h"
 #include "bot_errands.h"
+#include "bot_exploit_probes_balance.h"
 #include "bot_game_data.h"
 #include "bot_log_channels.h"
 #include "bot_perf.h"
@@ -857,6 +858,7 @@ void bot_population::run_probes(bot_agent& agent, bot_session& session, bot_time
 		return;
 	}
 	session_probe_link link(session);
+	balance_scans().tick(now);   // the balance probes' ready reads the runner's clock (HH-0776)
 	agent.probes->update(link, *m_probe_board, now);
 }
 
@@ -935,6 +937,7 @@ void bot_population::write_progress_rows(bot_time now)
 		const bot_time online_ms = now - *agent->online_since_ms;
 		const std::uint64_t total = m_context.data.total_exp(character.level, character.exp);
 		const std::uint64_t earned = total > *start_exp ? total - *start_exp : 0;   // a death costs exp
+		balance_scans().note_exp(session.account(), *agent->online_since_ms, total, now);   // balance.hourly_exp (HH-0776); inert unless exploit.enabled
 		const double hours = static_cast<double>(online_ms) / 3600000.0;
 		const double exp_per_hour = hours > 0.0 ? static_cast<double>(earned) / hours : 0.0;
 		const hunt_counters& hunt = agent->brain->counters();

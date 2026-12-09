@@ -1246,6 +1246,14 @@ struct exploit_settings
 	int dye_last_id = 375;                // first at most last; 360..375 the plain dyes)
 	int levelup_stat_gain = 3;            // stat points per level (the server's character.levelup_stat_gain, never sent to clients): a
 	                                      // majestic reduction is a multiple of it (1..100). The base stat comes from ServerConfigUpdate
+	// The P1b balance probes (HH-0776, bot_exploit_probes_balance.h)
+	int balance_scan_minutes = 60;        // shop.price_loop, balance.loot_value and balance.hourly_exp run once a finder may probe, then this
+	                                      // often, one finder for the host (5..1440)
+	double balance_outlier_ratio = 4.0;   // balance.loot_value reports a monster whose loot per kill is above this many times what its tier
+	                                      // (HP x damage) predicts (1.5..100)
+	int balance_min_monsters = 10;        // monsters with loot before balance.loot_value judges any (3..10000)
+	int hourly_exp_flag = 300000;         // balance.hourly_exp reports a bot over this much exp an hour (2.20's check) (1000..100000000)
+	int hourly_exp_window_minutes = 60;   // the window a bot's exp is judged over (30..1440)
 };
 
 /// <summary>The whole of bots.json.</summary>
