@@ -18,6 +18,7 @@
 - d-088 Holiday shop items are on sale only in December. Before adding seasonal or event stock.
 - d-184 The barracks upper level limit stays 50, between 2.20's 40 and 3.82's 60. Before changing a barracks level limit.
 - d-204 A citizen in the enemy town is force-recalled as in 2.20; 3.82's own-town check that let visitors stay forever is dropped. Before changing the forced recall or war-location timer.
+- d-206 Every ground item has its own 5-minute timer, restarted when it is dropped again; then it is gone. Before changing ground items or drops.
 
 ## d-054 The 3.82 chat commands the server never registered stay out
 
@@ -133,3 +134,10 @@
 - Quote: "Restore 2.20" (answering: restore 2.20's recall for enemy-town visitors, or keep 3.82's behaviour?).
 - Decided: a citizen standing in the enemy's town counts down the forced-recall timer and is recalled when it runs out, as the official 2.20 server does (`Game.cpp:4000-4011`: the timer runs unless a crusade is on, or always while in a building). 3.82's check of the own-town flag, which never lets the timer run out for a visitor, is dropped.
 - Recorded in: HH-0785 (blocks HH-0779's enemy-town zone probes).
+
+## d-206 Ground items vanish after 5 minutes
+
+- Date: 2026-12-09.
+- Quote: "Awesome, then we need to add an individual ground item timer. Reset if picked up and dropped again. This would be a per-item timer. Every item should have a 5 minute timer, after 5 minutes it's gone."
+- Decided: every item on the ground has its own timer from the moment it lands. After 5 minutes it is removed. Picking it up and dropping it again starts a new timer. This is new: neither 2.20 nor 3.82 expires ground items (only the 12-per-tile cap), so it is a deliberate departure.
+- Recorded in: HH-0793.
