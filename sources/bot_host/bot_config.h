@@ -1258,6 +1258,8 @@ struct exploit_settings
 	bool zone_enemy_town = false;         // the safe-zone probes also meet in a town, the lead entering the enemy town. Off: shared maps only.
 	                                      // The server never recalls an enemy from the town map, refuses its doors and recalls, and a relog
 	                                      // puts it back there (teleport_handler.cpp, init_data.cpp): the lead stays until it dies
+	std::vector<std::string> zone_maps = {"middleland", "2ndmiddle"};   // the shared maps the safe-zone probes may meet on (a list,
+	                                      // read on its own); others (toh1, abaddon, procella...) shut low-level bots out or hold them
 };
 
 /// <summary>The whole of bots.json.</summary>

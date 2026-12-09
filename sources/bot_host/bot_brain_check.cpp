@@ -8639,8 +8639,22 @@ void check_probes_zone(check_list& checks, const game_data* data, const bot_conf
 	{
 		map_cache maps(resolve_config_path(config_dir, config.world.mapdata_dir));
 		std::string found;
+		// exploit.zone_maps: by default middleland (and 2ndmiddle when loaded) only; never a town; toh1 and the like only when listed
+		const exploit_settings defaults;
+		std::string shared;
+		bool only_listed = true;
+		for (const auto& [name, info] : data->world().maps())
+		{
+			if (!zone_shared_map(name, info, defaults.zone_maps)) continue;
+			shared += name + " ";
+			only_listed = only_listed && (name == "middleland" || name == "2ndmiddle");
+		}
 		const map_info* middle = data->world().find_map("middleland");
-		bool every = middle && zone_shared_map(*middle) && !zone_shared_map(*data->world().find_map("aresden"));
+		const map_info* toh = data->world().find_map("toh1");
+		bool every = only_listed && middle && zone_shared_map("middleland", *middle, defaults.zone_maps)
+			&& !zone_shared_map("aresden", *data->world().find_map("aresden"), {"aresden"}) && toh
+			&& !zone_shared_map("toh1", *toh, defaults.zone_maps) && zone_shared_map("toh1", *toh, {"toh1"}) == (toh->active && toh->attack_enabled);
+		found += "shared by default: " + shared + "; ";
 		for (const std::string map : {"middleland", "aresden", "elvine"})
 		{
 			const map_grid* grid = maps.get(map);
@@ -8667,8 +8681,9 @@ void check_probes_zone(check_list& checks, const game_data* data, const bot_conf
 				found += std::format("{} {}: {}; ", map, zone_probe_id(variant), plan ? plan->where : "no plan");
 			}
 		}
-		checks.expect(every, "zone probes: middleland is a shared map (aresden is not), and middleland, aresden and elvine each give both "
-			"variants a plan (a walkable, reachable edge of a no-attack area) for an enemy lead travelling in", found);
+		checks.expect(every, "zone probes: exploit.zone_maps lets only middleland and 2ndmiddle be shared maps by default (never a town; toh1 "
+			"only when listed), and middleland, aresden and elvine each give both variants a plan (a walkable, reachable edge of a no-attack "
+			"area) for an enemy lead travelling in", found);
 	}
 
 	// The edges: a 3x3 area (x 10..12, y 10..12 as the server marks it) has 8 border tiles and 12 crossings; a whole-map row has none
@@ -9287,12 +9302,13 @@ void check_probes_zone(check_list& checks, const game_data* data, const bot_conf
 		bool keys_ok = created.has_value();
 		for (const char* key : {"pair_lobby_ms", "pair_meet_timeout_seconds", "pair_trip_timeout_seconds", "pair_trip_failures",
 			"pair_cooldown_seconds", "pair_walk_tries", "pair_max_walk_tiles", "zone_swings", "zone_swing_interval_ms", "zone_repeats",
-			"zone_max_refused", "zone_enemy_town"})
+			"zone_max_refused", "zone_enemy_town", "zone_maps"})
 		{
 			keys_ok = keys_ok && written.find(std::format("\"{}\"", key)) != std::string::npos;
 		}
 		const exploit_settings defaults;
-		keys_ok = keys_ok && created->exploit.zone_swings == defaults.zone_swings && created->exploit.pair_meet_timeout_seconds == 120;
+		keys_ok = keys_ok && created->exploit.zone_swings == defaults.zone_swings && created->exploit.pair_meet_timeout_seconds == 120
+			&& created->exploit.zone_maps == std::vector<std::string>{"middleland", "2ndmiddle"};
 		const auto load = [&dir](std::string_view text)
 		{
 			std::ofstream(dir / "bots.json", std::ios::binary | std::ios::trunc) << text << '\n';
@@ -9300,12 +9316,16 @@ void check_probes_zone(check_list& checks, const game_data* data, const bot_conf
 		};
 		const auto tuned = load("{\"exploit\": {\"zone_swings\": 5, \"zone_repeats\": 1, \"pair_walk_tries\": 2}}");
 		const bool tuned_ok = tuned && tuned->exploit.zone_swings == 5 && tuned->exploit.zone_repeats == 1 && tuned->exploit.pair_walk_tries == 2;
+		const auto listed = load("{\"exploit\": {\"zone_maps\": [\"toh1\"]}}");
+		const bool listed_ok = listed && listed->exploit.zone_maps == std::vector<std::string>{"toh1"};
 		const bool bad_refused = !load("{\"exploit\": {\"zone_swings\": 0}}") && !load("{\"exploit\": {\"zone_swing_interval_ms\": 600}}")
 			&& !load("{\"exploit\": {\"pair_lobby_ms\": 100}}") && !load("{\"exploit\": {\"pair_trip_timeout_seconds\": 30}}")
 			&& !load("{\"exploit\": {\"pair_trip_failures\": 0}}") && !load("{\"exploit\": {\"zone_max_refused\": 0}}");
 		std::filesystem::remove_all(dir, ec);
 		checks.expect(keys_ok && tuned_ok && bad_refused, "zone probes: the HH-0779 exploit keys are written with their defaults, read when "
 			"tuned, and a value out of range refuses the load (d-167)");
+		checks.expect(listed_ok, "zone probes: exploit.zone_maps is written with its default [middleland, 2ndmiddle] and a tuned list "
+			"replaces it");
 	}
 }
 

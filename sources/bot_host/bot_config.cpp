@@ -1059,6 +1059,7 @@ static ordered_json to_json(const bot_config& config)
 	ordered_json exploit = ordered_json::object();
 	for_each_exploit_key(config.exploit, [&exploit](const char* name, const auto& field, auto, auto) { exploit[name] = field; });
 	exploit["disabled_probes"] = config.exploit.disabled_probes;
+	exploit["zone_maps"] = config.exploit.zone_maps;   // HH-0779
 
 	return {
 		{"server", {
@@ -1519,6 +1520,7 @@ static bot_config from_json(const ordered_json& root)
 	}
 	const ordered_json exploit = read_section("exploit", config.exploit, [](auto& s, auto&& visit) { for_each_exploit_key(s, visit); });
 	read_key(exploit, "disabled_probes", config.exploit.disabled_probes);
+	read_key(exploit, "zone_maps", config.exploit.zone_maps);   // HH-0779
 	if (config.exploit.probe_interval_seconds > config.exploit.pair_meet_timeout_seconds)
 	{
 		// HH-0779: a met pair waits for its lead's runner; past the meet timeout it parts before the probe could start
