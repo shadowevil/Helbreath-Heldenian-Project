@@ -543,8 +543,12 @@ struct travel_settings
 	                                       // count as out-hitting in the map rule, on a map and on the maps a way passes. Live 06:17-06:48: 9 of
 	                                       // 12 deaths were helhounds on 2ndmiddle (levels 27-45), 7 of them under 40; the kill rarely comes on
 	                                       // the spot but in the flight after (casters keep the recall lock up). A list, read on its own
-	int map_refused_below_level = 40;      // the level map_refused_kinds count under (0..200; 0 off). 40 closes only 2ndmiddle for levels 20-39
-	                                       // (--brain-check prints the trade); 50 also closes dglv2 for a level 44-47 warrior
+	int map_refused_below_level = 60;      // the level map_refused_kinds count under (0..200; 0 off). Under 40 it closes only 2ndmiddle; at 40-59
+	                                       // also dglv2 and dglv3, whose way in crosses aresdend1 or elvined1 (10.5% helhounds), and for some
+	                                       // level 52-58 bots those d1 maps (--brain-check prints the trade). Live 07:24-08:08 with 40: every
+	                                       // helhound death was at 40-52 (4 on 2ndmiddle, 3 on aresdend1/elvined1, 1 on huntzone3), and 2ndmiddle
+	                                       // paid levels 40-59 no more than their next best (40-49 32k/h against middleland 37k, 50-59 48k
+	                                       // gross, about 40k net of deaths, against aresden 42k); dglv2 made 29k/h for levels 45-49 (0.13 h)
 	int dummy_max_level = 10;              // d-197 "Low levels only": past this level a spot of training dummies (barracks dummy, attack_dummy) is not
 	                                       // hunted while any spot of real monsters is open (1..50, the barracks' upper level limit, d-184); default
 	                                       // spot_gate_min_level's, the level a bot is taken to hunt real monsters well from
