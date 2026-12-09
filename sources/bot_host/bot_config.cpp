@@ -392,6 +392,8 @@ static void for_each_travel_key(settings_type& s, visitor&& visit)
 	visit("spot_gate_min_level", s.spot_gate_min_level, 1, 200);
 	visit("spot_strong_kind_share", s.spot_strong_kind_share, 0.0, 1.0);
 	visit("map_max_danger_share", s.map_max_danger_share, 0.0, 1.0);
+	visit("map_caster_rule", s.map_caster_rule, false, true);
+	visit("map_killer_min_danger", s.map_killer_min_danger, 0.0, 2.0);
 	visit("dummy_max_level", s.dummy_max_level, 1, 50);
 	visit("spot_tie_share", s.spot_tie_share, 0.0, 0.5);
 	visit("death_map_kind_share", s.death_map_kind_share, 0.0, 2.0);
@@ -419,6 +421,18 @@ static void for_each_travel_key(settings_type& s, visitor&& visit)
 	visit("level_band_margin", s.level_band_margin, 0, 20);
 	visit("unreachable_seconds", s.unreachable_seconds, 0, 86400);
 	visit("route_flee_books_map", s.route_flee_books_map, false, true);
+	visit("route_shun", s.route_shun, false, true);
+	visit("route_shun_spawn_margin", s.route_shun_spawn_margin, 0, 30);
+	visit("route_shun_death_tiles", s.route_shun_death_tiles, 0, 30);
+	visit("route_shun_killer_min_danger", s.route_shun_killer_min_danger, 0.0, 2.0);
+	visit("route_shun_sight_tiles", s.route_shun_sight_tiles, 0, 20);
+	visit("route_shun_sight_seconds", s.route_shun_sight_seconds, 0, 3600);
+	visit("route_shun_expansions", s.route_shun_expansions, 1000, 200000);
+	visit("route_shun_area_factor", s.route_shun_area_factor, 0.1, 10.0);
+	visit("route_shun_fail_seconds", s.route_shun_fail_seconds, 0, 3600);
+	visit("route_shun_max_stretch", s.route_shun_max_stretch, 1.0, 5.0);
+	visit("route_shun_slack_tiles", s.route_shun_slack_tiles, 0, 200);
+	visit("route_shun_refresh_ms", s.route_shun_refresh_ms, 100, 10000);
 	visit("deep_free_doors", s.deep_free_doors, 0, 20);
 	visit("deep_fight_potions", s.deep_fight_potions, 0, 50);
 	visit("deep_potions_per_door", s.deep_potions_per_door, 0, 50);

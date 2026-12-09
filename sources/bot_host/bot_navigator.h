@@ -17,6 +17,7 @@
 #include <functional>
 #include <optional>
 #include <random>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -97,6 +98,43 @@ struct navigator_settings
 /// <tags>navigation, intelligence, mistakes</tags>
 std::optional<tile_pos> detour_waypoint(const map_grid& grid, tile_pos from, tile_pos goal, int length, const detour_shape& shape,
 	const tile_filter& avoid, std::mt19937& random);
+
+/// <summary>How far a walk goes round its route dangers (HH-0773, travel.route_shun_*).</summary>
+struct route_shun_rules
+{
+	std::size_t expansions = 20000;   // the search round them stops past this many tiles ...
+	double area_factor = 1.0;         // ... or past this x the longest way round taken, squared (a short walk gives up soon)
+	double max_stretch = 1.8;         // a way round longer than the shortest way x this ...
+	int slack_tiles = 20;             // ... plus this many tiles is not taken
+	bot_time fail_memory_ms = 60000;  // a goal with no way round is walked plain this long, the areas unchanged, without searching again
+};
+
+/// <summary>What plan_round made of a path (HH-0773).</summary>
+struct route_round
+{
+	bool crossed = false;                          // the path enters a zone that holds neither start nor a goal
+	std::optional<std::vector<tile_pos>> steps;    // the way round those zones; nullopt: none within the rules (walk plain)
+	std::vector<danger_zone> zones;                // the zones it rounds (zones_to_round)
+};
+
+/// <summary>The longest way round a walk takes when its shortest way is plain_steps long (x max_stretch + slack_tiles), and the search cap
+/// for it (expansions, or area_factor x that squared when less).</summary>
+/// <tags>navigation, danger, route</tags>
+double round_longest(std::size_t plain_steps, const route_shun_rules& rules);
+std::size_t round_cap(double longest, const route_shun_rules& rules);
+
+/// <summary>The zones on map a walk from start to goals goes round: every one holding neither start nor a goal (the zone the bot stands
+/// in, or must reach, is walked through; the others are still rounded).</summary>
+/// <tags>navigation, danger, route</tags>
+std::vector<danger_zone> zones_to_round(const std::vector<danger_zone>& zones, std::string_view map, tile_pos start, std::span<const tile_pos> goals);
+
+/// <summary>HH-0773: when plain (the shortest path from start to goals) enters a zone zones_to_round keeps, the way round them all: a
+/// search with them blocked too, at most rules.expansions tiles (fewer for a short walk: area_factor x the longest way taken, squared), and only when it is no longer than plain x max_stretch + slack_tiles.
+/// Crossed false when plain enters none (walk it); crossed with no steps when no way round is within the rules (walk plain, never
+/// stand still).</summary>
+/// <tags>navigation, danger, route</tags>
+route_round plan_round(path_finder& finder, const map_grid& grid, std::string_view map, tile_pos start, std::span<const tile_pos> goals,
+	const tile_filter& blocked, const std::vector<danger_zone>& zones, const std::vector<tile_pos>& plain, const route_shun_rules& rules);
 
 class spot_catalogue;
 
@@ -190,6 +228,14 @@ public:
 	/// hunt's own checks then walk it out).</summary>
 	void set_hazards(const std::vector<hazard_zone>& zones) { m_hazards.assign(zones.begin(), zones.end()); }
 	const std::vector<hazard_zone>& hazards() const { return m_hazards; }
+	/// <summary>HH-0773: the areas of the current map every walk plans round (plan_round), whatever task set them: a hunt's refused kinds'
+	/// spawn areas, its deaths and its sightings, so an escape's flight legs round them too. Kept until the next set or another map. A goal
+	/// with no way round is walked plain, and not searched round again for fail_memory_ms while the areas stay as they are; a way round is
+	/// planned again round the same zones until they change.</summary>
+	void set_route_dangers(std::vector<danger_zone> zones, const route_shun_rules& rules);
+	const std::vector<danger_zone>& route_dangers() const { return m_route_dangers; }
+	/// <summary>How many searches round the route dangers this navigator ran (plan_round and the replans round the same zones).</summary>
+	std::size_t round_searches() const { return m_round_searches; }
 	/// <summary>The bot's running habits.</summary>
 	const gait_profile& gait_habits() const { return m_gait.profile(); }
 
@@ -336,6 +382,10 @@ private:
 	void finish(task_status status, const std::string& why = {});
 	void step(bot_time now);
 	bool plan(bot_time now);
+	/// <summary>HH-0773: whether next lies in a zone this task rounds (worked out again only when the route dangers changed).</summary>
+	bool enters_round_zone(tile_pos next);
+	/// <summary>HH-0773: plain made a way round the route dangers when one is within the rules; remembers a goal with none.</summary>
+	void round_route_dangers(std::optional<std::vector<tile_pos>>& steps, const tile_filter& blocked, bot_time now);
 	/// <summary>A wrong turn (HH-0688): steps, the planned walk, replaced by a walk to a detour_waypoint and on from it to the goals;
 	/// left as it is when either leg finds no path.</summary>
 	void take_wrong_turn(std::vector<tile_pos>& steps, const tile_filter& blocked, std::size_t expansions);
@@ -390,6 +440,25 @@ private:
 	std::size_t m_path_next = 0;
 	std::vector<hazard_zone> m_hazards;   // the hostile units' zones (set_hazards); kept across tasks and maps until the next set
 	bool m_path_shuns_hazards = false;    // m_path was clear of m_hazards when planned: a unit stepping onto it calls for a new plan
+	std::vector<danger_zone> m_route_dangers;   // set_route_dangers; cleared on another map
+	route_shun_rules m_route_rules;
+	std::uint32_t m_route_version = 0;    // a fingerprint of m_route_dangers: changes with them
+	std::uint32_t m_failure_version = 0;  // and of the lasting ones alone (sightings left out): what a remembered failure is keyed by
+	std::size_t m_round_plain_steps = 0;  // the shortest way's length when the way round was planned ...
+	int m_round_steps_at = 0;             // ... and the steps confirmed then: a replan round the same zones keeps to the same stretch
+	bool m_round_failed = false;          // this task found no way round its route dangers: walk plain, search no more; cleared with each task
+	std::vector<danger_zone> m_round_zones;   // the zones this task rounds, worked out for m_round_version ...
+	std::optional<std::uint32_t> m_round_version;   // ... (nullopt: not yet this task)
+	bool m_path_rounded = false;          // m_path goes round m_round_zones: a replan searches round them alone while they stand
+	struct round_failure
+	{
+		std::string map;
+		tile_pos goal;
+		std::uint32_t version = 0;
+		bot_time until_ms = 0;
+	};
+	std::vector<round_failure> m_round_failures;   // goals with no way round, walked plain without a search till until_ms
+	std::size_t m_round_searches = 0;
 	bool m_failed_by_hazard = false;      // failed_by_hazard(); cleared with each task
 	bool m_fail_without_first_step = false;   // fail_without_first_step(); cleared with each task
 	bool m_steps_held = false;            // hold_steps(); cleared when the task ends or a new one starts

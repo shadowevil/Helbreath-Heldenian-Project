@@ -148,6 +148,27 @@ static std::string item_name(const game_data& data, int item_id)
 	return item ? item->name : std::format("item {}", item_id);
 }
 
+/// <summary>Whether the bot would not fight npc (refuses_fight; HH-0773), judged by the fight it would have: a caster by its best spell for
+/// it with its weapon record set aside, as the scan's candidates are.</summary>
+static bool refuses_as_judged(const task_context& context, const npc_info& npc, const fighter& me, bool by_spell, bot_time cast_cycle, int potion_mp)
+{
+	fighter judged = me;
+	const monster_stats* learned = context.brain.knowledge().monster(npc.id);
+	monster_stats cast_record;
+	if (const auto by_cast = by_spell ? spell_fighter(context.config.magic, context.data, context.session.character(), npc, me, cast_cycle, potion_mp,
+		false) : std::nullopt)
+	{
+		judged = by_cast->me;
+		if (learned)
+		{
+			cast_record = *learned;
+			cast_record.swings_to_kill = 0.0;
+			learned = &cast_record;
+		}
+	}
+	return refuses_fight(npc, learned, judged);
+}
+
 hunt_task::hunt_task(task_context& context, hunting_spot spot, bot_time duration_ms, int depth, bool gate_dropped)
 	: m_depth(depth)
 	, m_spot(std::move(spot))
@@ -238,6 +259,7 @@ task_result hunt_task::update(task_context& context, bot_time now)
 	}
 	if (m_caster.active()) on_cast(context, m_caster.update(session, context.config.magic, context.random, now), now);
 	feed_cast_trace(context, now);
+	refresh_route_dangers(context, now);   // on the way and at the spot alike (HH-0773)
 	// Whatever took the phase from a pit (a retreat, a hazard or box-in walk, a death, a door, a drop) ended it: one exit for all (HH-0748)
 	if (m_pit.active && m_phase != phase::pit) end_pit(context, now, "another rule took over", true);
 	// A heal stands still to its release; a pit's held cast is re-aimed by update_pit
@@ -707,6 +729,61 @@ bool hunt_task::walk_to_centre(task_context& context)
 	return false;
 }
 
+void hunt_task::refresh_route_dangers(task_context& context, bot_time now)
+{
+	const travel_settings& rules = context.config.travel;
+	bot_session& session = context.session;
+	navigator& nav = session.navigation();
+	const std::string map = nav.map_name();
+	// Another map at once: arriving clears the navigator's areas, and the first walk from the door must have them
+	const bool new_map = map != m_sightings_map;
+	if (!rules.route_shun || (!new_map && !reached(now, m_route_dangers_ms + rules.route_shun_refresh_ms))) return;
+	m_route_dangers_ms = now;
+	if (new_map)
+	{
+		m_sightings.clear();
+		m_sightings_map = map;
+	}
+	// Judged rested, as the map rule judges a kind: what it would not fight at full HP
+	const bot_character& character = session.character();
+	const weapon_arm arm = weapon_of(context.data, character);
+	fighter me;
+	me.level = character.level;
+	me.hp = me.max_hp = character.max_hp;
+	me.damage_per_swing = arm.damage;
+	me.swing_ms = arm.swing_ms + (swing_jitter_min_ms + swing_jitter_max_ms) / 2;
+	me.caution = context.brain.knowledge().traits().caution;
+	const magic_settings& magic = context.config.magic;
+	const bool by_spell = context.brain.casting(session, now);
+	const bot_time cast_cycle = landed_cast_cycle_ms(magic, cast_cycle_ms(magic, nav.cast_frames_ms()), context.brain.cast_interrupt_share());
+	const int potion_mp = by_spell ? mana_in_potions(context.data, character) : 0;
+	std::map<int, bool> verdicts;
+	const auto refused = [&](int config_id)
+	{
+		if (const auto known = verdicts.find(config_id); known != verdicts.end()) return known->second;
+		const npc_info* info = context.data.npc(config_id);
+		const bool verdict = info && refuses_as_judged(context, *info, me, by_spell, cast_cycle, potion_mp);
+		verdicts.emplace(config_id, verdict);
+		return verdict;
+	};
+	for (const seen_entity* npc : nav.view().npcs())
+	{
+		if (npc->config_id < 0 || !refused(npc->config_id)) continue;
+		const auto known = std::find_if(m_sightings.begin(), m_sightings.end(), [&](const sighting& seen) { return seen.id == npc->id; });
+		if (known != m_sightings.end()) *known = {npc->id, npc->tile, now};
+		else m_sightings.push_back({npc->id, npc->tile, now});
+	}
+	const bot_time memory_ms = static_cast<bot_time>(rules.route_shun_sight_seconds) * 1000;
+	std::erase_if(m_sightings, [&](const sighting& seen) { return reached(now, seen.seen_ms + memory_ms); });
+	std::vector<tile_pos> seen_tiles;
+	for (const sighting& seen : m_sightings) seen_tiles.push_back(seen.tile);
+	const bot_knowledge& knowledge = context.brain.knowledge();
+	nav.set_route_dangers(route_danger_zones(rules, context.data, map, character.level, refused, &knowledge.deaths(), knowledge.play_seconds(), seen_tiles),
+		route_shun_rules{.expansions = static_cast<std::size_t>(rules.route_shun_expansions), .area_factor = rules.route_shun_area_factor,
+			.max_stretch = rules.route_shun_max_stretch, .slack_tiles = rules.route_shun_slack_tiles,
+			.fail_memory_ms = static_cast<bot_time>(rules.route_shun_fail_seconds) * 1000});
+}
+
 void hunt_task::roam(task_context& context, bot_time now, std::optional<tile_pos> away_from, int min_from, const std::vector<tile_pos>& shun,
 	int clear_tiles)
 {
@@ -802,6 +879,9 @@ bool hunt_task::walk_away(task_context& context, tile_pos away_from, int min_fro
 				&& !attack_spell_refused_at(keep_out, tile) && standable(*grid, nav, from, tile);   // standable: no hazard tile
 		});
 	std::shuffle(tiles.begin(), tiles.end(), context.random);
+	// Tiles out of the route dangers first (HH-0773: a flight into 2ndmiddle's middle met more helhounds); the zone it stands in aside
+	const std::vector<danger_zone> round = zones_to_round(nav.route_dangers(), map, from, {});
+	std::stable_partition(tiles.begin(), tiles.end(), [&](tile_pos tile) { return !in_danger(round, map, tile); });
 	for (std::size_t attempt = 0; attempt < std::min<std::size_t>(tiles.size(), walk_away_tries); ++attempt)
 	{
 		if (nav.walk_to(map, tiles[attempt].x, tiles[attempt].y, pace)) return true;
@@ -1370,22 +1450,7 @@ bool hunt_task::scan(task_context& context, bot_time now)
 		for (const seen_entity* npc : nav.view().npcs())
 		{
 			const npc_info* info = npc->config_id >= 0 ? context.data.npc(npc->config_id) : nullptr;
-			if (!info) continue;
-			// Judged by the fight it would have: a caster by its best spell for it, the weapon record set aside (as the candidates below)
-			fighter judged = me;
-			const monster_stats* learned = context.brain.knowledge().monster(npc->config_id);
-			monster_stats cast_record;
-			if (const auto by_cast = by_spell ? spell_fighter(magic, context.data, character, *info, me, cast_cycle, potion_mp, false) : std::nullopt)
-			{
-				judged = by_cast->me;
-				if (learned)
-				{
-					cast_record = *learned;
-					cast_record.swings_to_kill = 0.0;
-					learned = &cast_record;
-				}
-			}
-			if (refuses_fight(*info, learned, judged)) detour_shun.push_back({npc->id, npc->tile});
+			if (info && refuses_as_judged(context, *info, me, by_spell, cast_cycle, potion_mp)) detour_shun.push_back({npc->id, npc->tile});
 		}
 	}
 	const bool shunned_here = near_shunned(from, detour_shun, hunt_rules.detour_shun_tiles, own_id);

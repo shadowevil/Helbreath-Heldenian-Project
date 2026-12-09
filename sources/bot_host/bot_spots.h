@@ -206,6 +206,26 @@ double dangerous_share(const game_data& data, const hunting_spot& spot, const fi
 /// <tags>spots, danger, maps</tags>
 bool out_hits(const npc_info& npc, const fighter& me);
 
+/// <summary>Whether a caster (magic_level > 0, prey) is one the fighter would not fight at full HP (HH-0773): judged as a hitter (no prey
+/// gate, no regen rule), by its spells when by_spell fits one. Its spells reach 9 tiles and keep the recall lock up, so out_hits' melee hit
+/// undercounts it (helhound 35, cyclops 48).</summary>
+/// <tags>spots, danger, maps</tags>
+bool out_casts(const npc_info& npc, const fighter& me, const std::function<const monster_stats*(int)>& monster, const spell_fit_fn& by_spell);
+
+/// <summary>The map rule's share (HH-0783, HH-0773) of map's living monsters that out-level the bot: out_hits, out_casts when
+/// travel.map_caster_rule, and a kind its own deaths weigh travel.map_killer_min_danger against (kind_danger), wherever it died.</summary>
+/// <tags>spots, danger, maps</tags>
+double map_out_hit_share(const travel_settings& settings, const game_data& data, std::string_view map, const travel_input& input);
+
+/// <summary>The areas of map a walk goes round (HH-0773, navigator::set_route_dangers): each spawn area of a kind refused answers true for
+/// (refuses_fight, by its spells for a mage) widened by route_shun_spawn_margin; route_shun_death_tiles round each death on map by a kind
+/// its deaths weigh route_shun_killer_min_danger against (kind_danger); route_shun_sight_tiles round each sighting (a refused monster
+/// seen lately). Each zone's npc_config_id is its kind (0 for a sighting). Empty when travel.route_shun is off.</summary>
+/// <tags>spots, danger, route</tags>
+std::vector<danger_zone> route_danger_zones(const travel_settings& settings, const game_data& data, std::string_view map, int level,
+	const std::function<bool(int config_id)>& refused, const std::vector<death_record>* deaths, double play_seconds,
+	const std::vector<tile_pos>& sightings);
+
 /// <summary>The share of a population (game_data::map_population) whose kinds too_strong_of answers true for (monsters only, as dangerous_share).</summary>
 /// <tags>spots, danger, maps</tags>
 double population_danger_share(const game_data& data, const std::vector<mix_entry>& population, const std::function<bool(const npc_info&)>& too_strong_of);

@@ -4913,9 +4913,15 @@ static void check_venture_out(check_list& checks, const game_data& data, const b
 static void check_map_danger(check_list& checks, const game_data& data, const bot_config& config, spot_catalogue& catalogue)
 {
 	const std::vector<hunting_spot>& all = catalogue.spots();
-	const travel_settings travel;   // the code defaults: map_max_danger_share 0.04, death_route_share 0.5
+	const travel_settings travel;   // the code defaults: map_max_danger_share 0.04, death_route_share 0.5, map_caster_rule off, map_killer_min_danger 0.6
 	travel_settings rule_off = travel;
 	rule_off.map_max_danger_share = 0.0;
+	// HH-0783 as it was (melee hits only): the checks of its own gains run on it, so a later rule does not rewrite them (HH-0773)
+	travel_settings melee_only = travel;
+	melee_only.map_caster_rule = false;
+	melee_only.map_killer_min_danger = 0.0;
+	travel_settings casters_on = travel;   // the caster rule is off by default: its trade is the Coordinator's call
+	casters_on.map_caster_rule = true;
 	const auto open_on = [&](const std::vector<spot_rank>& ranks, std::string_view map)
 	{
 		return std::count_if(ranks.begin(), ranks.end(), [&](const spot_rank& rank) { return rank.eligible && all[rank.index].map == map; });
@@ -4924,9 +4930,9 @@ static void check_map_danger(check_list& checks, const game_data& data, const bo
 	{
 		return std::any_of(ranks.begin(), ranks.end(), [](const spot_rank& rank) { return rank.eligible; });
 	};
-	const auto share_on = [&](const travel_input& input, std::string_view map)
+	const auto share_on = [&](const travel_input& input, std::string_view map, const travel_settings& settings)
 	{
-		return population_danger_share(data, data.map_population(map), [&](const npc_info& npc) { return out_hits(npc, input.me); });
+		return map_out_hit_share(settings, data, map, input);
 	};
 	// A bot at a level and the max HP a live bot had (the sweep's fighter has more)
 	struct live_bot
@@ -4944,11 +4950,14 @@ static void check_map_danger(check_list& checks, const game_data& data, const bo
 		{
 			const travel_input input = sweep_input(data, config, "aresden", level, mage);
 			table += std::format(" {}{} ({} HP):", mage ? "m" : "w", level, input.me.max_hp);
-			for (const std::string_view map : {"2ndmiddle", "huntzone2", "middleland", "dglv2", "arefarm", "aresdend1", "areuni"}) table += std::format(" {:.2f}", share_on(input, map));
+			for (const std::string_view map : {"2ndmiddle", "huntzone2", "middleland", "dglv2", "arefarm", "aresdend1", "areuni"})
+			{
+				table += std::format(" {:.2f}/{:.2f}", share_on(input, map, melee_only), share_on(input, map, casters_on));
+			}
 		}
 	}
 	checks.expect(!data.map_population("2ndmiddle").empty() && data.map_population("nowhere").empty(),
-		"map danger (HH-0783): 2ndmiddle's population is its spawn areas and random fill; out-hit share on 2ndmiddle, huntzone2, middleland, dglv2, arefarm, aresdend1, areuni", table);
+		"map danger (HH-0783): 2ndmiddle's population is its spawn areas and random fill; out-hit share (melee only / with the casters, HH-0773) on 2ndmiddle, huntzone2, middleland, dglv2, arefarm, aresdend1, areuni", table);
 
 	// Level 15-20 at the HP the live dead had (bothost.log 2026-12-08: bot-000389 level 15 101 HP, bot-000370 level 19 99 HP, bot-000274
 	// level 17 133 HP) and bot-000389's caution 0.24: no 2ndmiddle spot at slack 0, some spot open; a slip's full slack reopens them
@@ -4967,7 +4976,7 @@ static void check_map_danger(check_list& checks, const game_data& data, const bo
 		const auto closed = open_on(ranks, "2ndmiddle");
 		young_closed = young_closed && closed == 0 && any_open(ranks);
 		young_slip = young_slip && (bot.mage || open_on(slipped, "2ndmiddle") > 0);   // the mage's 2ndmiddle spots stay shut by their own danger share
-		young += std::format(" {}{} {} HP: share {:.3f}, {} open, {} with slack 1;", bot.mage ? "m" : "w", bot.level, bot.max_hp, share_on(input, "2ndmiddle"),
+		young += std::format(" {}{} {} HP: share {:.3f}, {} open, {} with slack 1;", bot.mage ? "m" : "w", bot.level, bot.max_hp, share_on(input, "2ndmiddle", travel),
 			closed, open_on(slipped, "2ndmiddle"));
 	}
 	checks.expect(young_closed, "map danger (HH-0783): a level 15-20 Aresden warrior or mage at arefarm has no 2ndmiddle spot open and somewhere to hunt", young);
@@ -4996,7 +5005,7 @@ static void check_map_danger(check_list& checks, const game_data& data, const bo
 		"map danger (HH-0783): a level 17 traveller at arefarm whose way to elvfarm crosses 2ndmiddle has each elvfarm spot the rule off leaves open closed "
 		"for the way (why_not_way_out_hits)", std::format("route {}; {} elvfarm spots open with the rule off", passes ? join_route(*passes) : std::string("none"), crossing));
 
-	// Level 40-59: 2ndmiddle's spots are the same with the rule on and off
+	// Level 40-59: 2ndmiddle's spots are the same with the melee rule on and off (HH-0773's caster rule closes them on purpose: checked below)
 	bool kept = true;
 	std::string old;
 	for (const bool mage : {false, true})
@@ -5004,13 +5013,13 @@ static void check_map_danger(check_list& checks, const game_data& data, const bo
 		for (const int level : {40, 45, 50, 55, 59})
 		{
 			const travel_input input = sweep_input(data, config, "aresden", level, mage);
-			const auto on = open_on(rank_spots(travel, data, all, input), "2ndmiddle");
+			const auto on = open_on(rank_spots(melee_only, data, all, input), "2ndmiddle");
 			const auto off = open_on(rank_spots(rule_off, data, all, input), "2ndmiddle");
 			kept = kept && on == off && (mage || on > 0);
 			old += std::format(" {}{}: {}/{};", mage ? "m" : "w", level, on, off);
 		}
 	}
-	checks.expect(kept, "map danger (HH-0783): a level 40-59 warrior or mage has the same 2ndmiddle spots open with the rule on and off (the HH-0772 gain kept)", old);
+	checks.expect(kept, "map danger (HH-0783): a level 40-59 warrior or mage has the same 2ndmiddle spots open with the melee rule on and off (the HH-0772 gain kept)", old);
 
 	// At the HP the live bots had (bothost.log 2026-12-08: level 40-49 warriors 215 min, 257 p25, 270 median; level 30-39 mages 151 median;
 	// level 10-29 warriors 129 and 148 median): every map whose open spots the rule changes, open on/off
@@ -5045,7 +5054,7 @@ static void check_map_danger(check_list& checks, const game_data& data, const bo
 	const std::vector<death_record> deaths{{"2ndmiddle", 125, 116, "npc.helhound.name", 45, 100.0, 14, 0}, {"2ndmiddle", 130, 150, "npc.troll.name", 45, 200.0, 17, 0}};
 	veteran.deaths = &deaths;
 	veteran.play_seconds = 300.0;
-	const std::vector<spot_rank> remembered = rank_spots(travel, data, all, veteran);
+	const std::vector<spot_rank> remembered = rank_spots(melee_only, data, all, veteran);   // the route deaths alone (the caster rule shuts 2ndmiddle's way)
 	const auto factor_on = [&](std::string_view map)
 	{
 		double worst = 1.0;
@@ -5067,6 +5076,140 @@ static void check_map_danger(check_list& checks, const game_data& data, const bo
 		"their spot_death_factor, which a slip tests, stays 1",
 		std::format("{} elvfarm spots open, x{:.3f} (expected x{:.3f}), arefarm x{:.3f}", open_on(remembered, "elvfarm"), factor_on("elvfarm"), expected,
 			factor_on("arefarm")));
+
+	// HH-0773 (live 03:18-03:28: 11 of 13 deaths were helhounds on 2ndmiddle, levels 27-48, 7 crossing the map to a spot and 4 in a flight
+	// after hunting): at the live HP the casters count, so 2ndmiddle closes by the map rule itself (not the nowhere-open fallback) and
+	// somewhere stays open. The trade (what stays open and its best estimate, rule on) is printed for the Coordinator; off by default, 2ndmiddle
+	// stays as it was
+	bool casters_close = true;
+	bool default_kept = true;
+	std::string trade;
+	for (const live_bot& bot : {live_bot{36, 151, true}, live_bot{38, 158, true}, live_bot{44, 257, false}, live_bot{46, 288, false}, live_bot{48, 296, false}})
+	{
+		travel_input input = sweep_input(data, config, "aresden", bot.level, bot.mage);
+		input.me.max_hp = input.me.hp = bot.max_hp;
+		input.me.caution = 0.5;
+		input.current_map = "aresden";
+		default_kept = default_kept && open_on(rank_spots(travel, data, all, input), "2ndmiddle") == open_on(rank_spots(melee_only, data, all, input), "2ndmiddle");
+		const std::vector<spot_rank> ranks = rank_spots(casters_on, data, all, input);
+		int shut_by_casters = 0;
+		std::map<std::string, std::pair<int, double>> open_maps;
+		for (const spot_rank& rank : ranks)
+		{
+			const hunting_spot& spot = all[rank.index];
+			if (spot.map == "2ndmiddle" && rank.why_not == why_not_map_out_hits) ++shut_by_casters;
+			if (!rank.eligible) continue;
+			auto& [count, best] = open_maps[spot.map];
+			++count;
+			best = std::max(best, rank.estimate);
+		}
+		casters_close = casters_close && open_on(ranks, "2ndmiddle") == 0 && shut_by_casters > 0 && any_open(ranks);
+		trade += std::format(" {}{} {} HP: 2ndmiddle share {:.3f} (melee {:.3f}), {} of its spots shut by the map rule; open:", bot.mage ? "m" : "w", bot.level,
+			bot.max_hp, share_on(input, "2ndmiddle", casters_on), share_on(input, "2ndmiddle", melee_only), shut_by_casters);
+		for (const auto& [map, open] : open_maps) trade += std::format(" {} {} ({:.0f}/h)", map, open.first, open.second);
+		trade += ";";
+	}
+	checks.expect(casters_close, "map danger (HH-0773): with map_caster_rule on, level 36-48 bots at the live HP count helhounds and cyclopes (casters "
+		"they would not fight), so 2ndmiddle's spots close by the map rule itself and some spot stays open", trade);
+	checks.expect(!travel.map_caster_rule && default_kept, "map danger (HH-0773): map_caster_rule is off by default and the default rule leaves those "
+		"bots' 2ndmiddle spots as the melee rule does");
+
+	// A kind that killed it counts on every map while the death weighs travel.map_killer_min_danger: a stone golem death on huntzone1 raises
+	// 2ndmiddle's share for a level 45 warrior; long after, it does not
+	travel_input golem_victim = sweep_input(data, config, "aresden", 45, false);
+	golem_victim.me.max_hp = golem_victim.me.hp = 288;
+	const double before_death = share_on(golem_victim, "2ndmiddle", travel);
+	const std::vector<death_record> one_golem_death{{"huntzone1", 104, 115, "npc.stone_golem.name", 45, 100.0, 13, 0}};
+	golem_victim.deaths = &one_golem_death;
+	golem_victim.play_seconds = 200.0;
+	const double one_death = share_on(golem_victim, "2ndmiddle", travel);
+	const std::vector<death_record> golem_death{{"huntzone1", 104, 115, "npc.stone_golem.name", 45, 100.0, 13, 0},
+		{"huntzone1", 110, 120, "npc.stone_golem.name", 45, 150.0, 13, 0}};
+	golem_victim.deaths = &golem_death;
+	const double fresh = share_on(golem_victim, "2ndmiddle", travel);
+	golem_victim.play_seconds = 100.0 + 8.0 * 3600.0;
+	const double faded = share_on(golem_victim, "2ndmiddle", travel);
+	travel_settings killer_off = travel;
+	killer_off.map_killer_min_danger = 0.0;
+	golem_victim.play_seconds = 200.0;
+	const double off_share = share_on(golem_victim, "2ndmiddle", killer_off);
+	checks.expect(travel.map_killer_min_danger == 0.6 && one_death == before_death && fresh > before_death && faded == before_death
+		&& off_share == before_death, "map danger (HH-0773): one stone golem death on huntzone1 does not count golems against 2ndmiddle; two "
+		"fresh ones do; 8 h of play later, or with map_killer_min_danger 0, they do not",
+		std::format("share {:.3f} before, {:.3f} after one death, {:.3f} after two, {:.3f} faded, {:.3f} off", before_death, one_death, fresh, faded, off_share));
+
+	// The killer rule's trade (review): what two recent deaths by a kind close, and what stays open, against the rule off
+	const auto open_maps_of = [&](const std::vector<spot_rank>& ranks)
+	{
+		std::map<std::string, std::pair<int, double>> maps;
+		for (const spot_rank& rank : ranks)
+		{
+			if (!rank.eligible) continue;
+			auto& [count, best] = maps[all[rank.index].map];
+			++count;
+			best = std::max(best, rank.estimate);
+		}
+		return maps;
+	};
+	std::string killer_trade;
+	struct killer_case
+	{
+		live_bot bot;
+		std::string_view kind;
+		int config_id = 0;
+		std::string_view map;
+	};
+	for (const killer_case& each : {killer_case{{46, 288, false}, "helhound", 14, "2ndmiddle"}, killer_case{{38, 158, true}, "helhound", 14, "2ndmiddle"},
+		killer_case{{44, 257, false}, "cyclops", 18, "aresdend1"}, killer_case{{30, 207, false}, "orc", 5, "2ndmiddle"}})
+	{
+		travel_input input = sweep_input(data, config, "aresden", each.bot.level, each.bot.mage);
+		input.me.max_hp = input.me.hp = each.bot.max_hp;
+		input.me.caution = 0.5;
+		input.current_map = "aresden";
+		const std::vector<death_record> two_deaths{{std::string(each.map), 120, 100, "x", each.bot.level, 100.0, each.config_id, 0},
+			{std::string(each.map), 125, 105, "x", each.bot.level, 150.0, each.config_id, 0}};
+		input.deaths = &two_deaths;
+		input.play_seconds = 200.0;
+		const auto with_rule = open_maps_of(rank_spots(travel, data, all, input));
+		const auto without = open_maps_of(rank_spots(killer_off, data, all, input));
+		killer_trade += std::format(" {}{} {} HP, 2 {} deaths: closes", each.bot.mage ? "m" : "w", each.bot.level, each.bot.max_hp, each.kind);
+		for (const auto& [map, open] : without)
+		{
+			const auto kept = with_rule.find(map);
+			const int left = kept != with_rule.end() ? kept->second.first : 0;
+			if (left != open.first) killer_trade += std::format(" {} {}/{}", map, left, open.first);
+		}
+		killer_trade += "; open:";
+		for (const auto& [map, open] : with_rule) killer_trade += std::format(" {} {} ({:.0f}/h)", map, open.first, open.second);
+		killer_trade += ";";
+	}
+	// A town is no map passed on the way (review): a level 30 with two orc deaths, out on middleland, still has arefarm open through
+	// aresden, whose outskirts' orcs the killer rule now counts
+	{
+		travel_input input = sweep_input(data, config, "aresden", 30, false);
+		input.me.max_hp = input.me.hp = 207;
+		input.me.caution = 0.5;
+		input.current_map = "middleland";
+		input.position.reset();
+		const std::vector<death_record> orc_deaths{{"2ndmiddle", 120, 100, "x", 30, 100.0, 5, 0}, {"2ndmiddle", 125, 105, "x", 30, 150.0, 5, 0}};
+		input.deaths = &orc_deaths;
+		input.play_seconds = 200.0;
+		const std::vector<spot_rank> ranks = rank_spots(travel, data, all, input);
+		const int farm_open = open_on(ranks, "arefarm");
+		checks.expect(farm_open > 0, "map danger (HH-0773 review): a level 30 warrior with two orc deaths, on middleland, still has arefarm "
+			"open through aresden (a town is no map passed on the way for the map and killer rules)",
+			std::format("arefarm {} open; aresden's own share {:.3f}", farm_open, share_on(input, "aresden", travel)));
+	}
+
+	// How long two deaths by a kind keep it over the bar, by play time since (default memory, level 46)
+	const std::vector<death_record> pair_of_deaths{{"huntzone1", 104, 115, "x", 46, 0.0, 13, 0}, {"huntzone1", 110, 120, "x", 46, 0.0, 13, 0}};
+	std::string fading;
+	for (const double hours : {0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0})
+	{
+		fading += std::format(" {:.1f} h {:.3f}", hours, kind_danger(pair_of_deaths, 13, hours * 3600.0, death_weighting_for(travel, 46)));
+	}
+	hb::logger::log("brain-check NOTE map danger (HH-0773): the killer rule's trade (open spots with/without, then what stays open):{} two "
+		"deaths' kind danger by play since:{}", killer_trade, fading);
 }
 
 /// <summary>HH-0772 (d-167): travel.stay_bonus_fade_level and shared.bad_end_confidence_seconds are written with their defaults, read when
@@ -6053,6 +6196,191 @@ static void check_region_doors(check_list& checks, const game_data& data, const 
 			dglv3_from_aresden, dglv3_from_elvine));
 }
 
+/// <summary>HH-0773 route dangers: on the real 2ndmiddle, a level 46 warrior's walk from the north door to the southern zombie spot goes
+/// round the middle (the cyclops and troll area it refuses, a helhound sighting, a helhound death), within the stretch; it walks the plain
+/// way when no way round exists, and walks through the zone it stands in.</summary>
+static void check_route_dangers(check_list& checks, const game_data& data, const bot_config& config, spot_catalogue& catalogue, map_cache& maps)
+{
+	const map_grid* grid = maps.get("2ndmiddle");
+	checks.expect(grid != nullptr, "route dangers (HH-0773): the 2ndmiddle map loads");
+	if (!grid) return;
+	const travel_settings travel;
+	const route_shun_rules rules{.expansions = static_cast<std::size_t>(travel.route_shun_expansions), .area_factor = travel.route_shun_area_factor,
+		.max_stretch = travel.route_shun_max_stretch, .slack_tiles = travel.route_shun_slack_tiles,
+		.fail_memory_ms = static_cast<bot_time>(travel.route_shun_fail_seconds) * 1000};
+	travel_input input = sweep_input(data, config, "aresden", 46, false);
+	input.me.max_hp = input.me.hp = 288;
+	const auto refused = [&](int config_id)
+	{
+		const npc_info* npc = data.npc(config_id);
+		return npc && refuses_fight(*npc, nullptr, input.me);
+	};
+	const auto walkable_near = [grid](tile_pos at) -> std::optional<tile_pos>
+	{
+		for (int r = 0; r < 6; ++r)
+		{
+			for (int dy = -r; dy <= r; ++dy)
+			{
+				for (int dx = -r; dx <= r; ++dx)
+				{
+					if (grid->walkable(at.x + dx, at.y + dy) && !grid->teleport_tile(at.x + dx, at.y + dy)) return tile_pos{at.x + dx, at.y + dy};
+				}
+			}
+		}
+		return std::nullopt;
+	};
+	const auto start = walkable_near({126, 27});   // a step in from the north door (126,24)
+	const auto goal = walkable_near({128, 195});   // the zombie spawn area at (126,193)
+	checks.expect(start && goal, "route dangers (HH-0773): walkable tiles by 2ndmiddle's north door and its southern zombie spot");
+	if (!start || !goal) return;
+	path_finder finder;
+	const tile_filter none;
+	const std::vector<tile_pos> goals{*goal};
+	const auto plain = finder.find(*grid, *start, goals, none);
+	checks.expect(plain && !plain->empty(), "route dangers (HH-0773): a plain path runs from the north door to the zombie spot");
+	if (!plain || plain->empty()) return;
+	const auto on = [](const std::vector<danger_zone>& zones, const std::vector<tile_pos>& steps)
+	{
+		return std::count_if(steps.begin(), steps.end(), [&](tile_pos tile) { return in_danger(zones, "2ndmiddle", tile); });
+	};
+
+	// The refused kinds' spawn areas: the middle's cyclops (18) and troll (17) area is one, the plain path crosses it, the way round does not
+	const std::vector<danger_zone> spawns = route_danger_zones(travel, data, "2ndmiddle", 46, refused, nullptr, 0.0, {});
+	const bool middle = std::any_of(spawns.begin(), spawns.end(), [](const danger_zone& zone) { return zone.npc_config_id == 18 || zone.npc_config_id == 17; });
+	const route_round round = plan_round(finder, *grid, "2ndmiddle", *start, goals, none, spawns, *plain, rules);
+	const double longest = static_cast<double>(plain->size()) * rules.max_stretch + rules.slack_tiles;
+	// How near the walk comes to the cyclops spawn area itself (a lightning reaches 9 tiles across)
+	const auto nearest_to_cyclopes = [&](const std::vector<tile_pos>& steps)
+	{
+		int nearest = 1000;
+		for (const spot_generator& spot : data.spot_generators())
+		{
+			if (spot.map != "2ndmiddle" || spot.npc_config_id != 18) continue;
+			for (const tile_pos tile : steps)
+			{
+				const int dx = std::max({spot.x - tile.x, 0, tile.x - (spot.x + spot.width - 1)});
+				const int dy = std::max({spot.y - tile.y, 0, tile.y - (spot.y + spot.height - 1)});
+				nearest = std::min(nearest, std::max(dx, dy));
+			}
+		}
+		return nearest;
+	};
+	const int round_gap = round.steps ? nearest_to_cyclopes(*round.steps) : -1;
+	const bool rounds_middle = middle && round.crossed && round.steps && on(spawns, *round.steps) == 0 && round.steps->back() == *goal
+		&& static_cast<double>(round.steps->size()) <= longest && round_gap > 9;
+	checks.expect(rounds_middle, "route dangers (HH-0773): a level 46 warrior at 288 HP walking 2ndmiddle's north door to its southern zombie "
+		"spot goes round the cyclops and troll area in the middle, beyond a lightning's 9 tiles of it, within 1.8 x the shortest way + 20 tiles",
+		std::format("{} zones (middle {}), plain {} steps with {} in them, {} tiles from the cyclopes; round {} steps with {}, {} tiles from them",
+			spawns.size(), middle, plain->size(), on(spawns, *plain), nearest_to_cyclopes(*plain), round.steps ? round.steps->size() : 0,
+			round.steps ? on(spawns, *round.steps) : -1, round_gap));
+
+	// A helhound seen on that way and a helhound death beside it: rounded too
+	const std::vector<tile_pos>& base = round.steps ? *round.steps : *plain;
+	const tile_pos seen_at = base[base.size() / 3];
+	const tile_pos died_at = base[base.size() * 2 / 3];
+	const std::vector<death_record> deaths{{"2ndmiddle", died_at.x, died_at.y, "npc.hellhound.name", 46, 100.0, 14, 0}};
+	const std::vector<danger_zone> all = route_danger_zones(travel, data, "2ndmiddle", 46, refused, &deaths, 200.0, {seen_at});
+	const route_round round_all = plan_round(finder, *grid, "2ndmiddle", *start, goals, none, all, *plain, rules);
+	const bool rounds_all = all.size() == spawns.size() + 2 && round_all.steps && on(all, *round_all.steps) == 0
+		&& static_cast<double>(round_all.steps->size()) <= longest;
+	travel_settings no_deaths = travel;
+	no_deaths.route_shun_killer_min_danger = 0.0;
+	travel_settings off = travel;
+	off.route_shun = false;
+	const bool keyed = route_danger_zones(no_deaths, data, "2ndmiddle", 46, refused, &deaths, 200.0, {}).size() == spawns.size()
+		&& route_danger_zones(off, data, "2ndmiddle", 46, refused, &deaths, 200.0, {seen_at}).empty();
+	checks.expect(rounds_all && keyed, "route dangers (HH-0773): a helhound sighting and a helhound death on that way are rounded as well; "
+		"route_shun_killer_min_danger 0 drops the death and route_shun off every zone",
+		std::format("{} zones, round {} steps with {} in them", all.size(), round_all.steps ? round_all.steps->size() : 0,
+			round_all.steps ? on(all, *round_all.steps) : -1));
+
+	// No way round: a band across the whole map walks plain; a zone the bot stands in is walked through (no stall either way)
+	const tile_pos mid = (*plain)[plain->size() / 2];
+	const std::vector<danger_zone> band{{"2ndmiddle", -1000, mid.y - 2, 10000, mid.y + 2, 0}};
+	const route_round blocked_round = plan_round(finder, *grid, "2ndmiddle", *start, goals, none, band, *plain, rules);
+	const std::vector<danger_zone> around_start{{"2ndmiddle", start->x - 30, start->y - 30, start->x + 30, start->y + 30, 0}};
+	const route_round inside = plan_round(finder, *grid, "2ndmiddle", *start, goals, none, around_start, *plain, rules);
+	route_shun_rules tight = rules;
+	tight.max_stretch = 1.0;
+	tight.slack_tiles = 0;
+	const route_round too_long = plan_round(finder, *grid, "2ndmiddle", *start, goals, none, spawns, *plain, tight);
+	checks.expect(blocked_round.crossed && !blocked_round.steps && !inside.crossed && too_long.crossed && !too_long.steps,
+		"route dangers (HH-0773): a band across the whole map leaves no way round (walk plain), the zone the bot stands in is walked through, "
+		"and a way round longer than the stretch allows is not taken",
+		std::format("band crossed {} steps {}, inside crossed {}, tight crossed {} steps {}", blocked_round.crossed, blocked_round.steps.has_value(),
+			inside.crossed, too_long.crossed, too_long.steps.has_value()));
+
+	// Cost (review): 400 walks from the door to that goal, each a new task planned once, with the band (no way round) set: the failure is
+	// remembered for the goal and the same areas, so they cost about what 400 plain walks cost. A way round is planned again round the
+	// same zones (one search), never plain then round
+	const navigation_world nav_world{maps, data.world(), finder, catalogue};
+	const auto make_nav = [&]()
+	{
+		return navigator(nav_world, navigator_settings{}, gait_chooser(config.movement, gait_profile{}, 1), "route-check",
+			[](const void*, std::size_t) {}, []() { return gait_body{}; });
+	};
+	const auto place = [](navigator& nav, tile_pos tile)
+	{
+		hb::net::PacketResponseInitDataHeader init{};
+		init.header.msg_id = net::MsgId::ResponseInitData;
+		init.pivot_x = static_cast<std::int16_t>(tile.x - hb::shared::view::PlayerPivotOffsetX);
+		init.pivot_y = static_cast<std::int16_t>(tile.y - hb::shared::view::PlayerPivotOffsetY);
+		const std::string_view name = "2ndmiddle";
+		std::copy(name.begin(), name.end(), init.map_name);
+		nav.on_init_data(reinterpret_cast<const char*>(&init), sizeof(init));
+	};
+	constexpr int walks = 400;
+	struct walk_run
+	{
+		double ms = 0.0;
+		std::size_t searches = 0;
+		int plans = 0;
+	};
+	route_shun_rules held = rules;   // the run's clock moves 2 s a walk: the failure is held over the whole of it
+	held.fail_memory_ms = static_cast<bot_time>(walks + 1) * 2000;
+	const auto run_walks = [&](const std::vector<danger_zone>& zones, int count)
+	{
+		navigator nav = make_nav();
+		walk_run run;
+		const bot_time base = now_ms();
+		const auto began = std::chrono::steady_clock::now();
+		for (int walk = 0; walk < count; ++walk)
+		{
+			place(nav, *start);   // a fresh stand each time, a step's time later: nothing in flight, so the walk plans at once
+			if (!zones.empty()) nav.set_route_dangers(zones, held);
+			if (nav.walk_to("2ndmiddle", goal->x, goal->y, travel_pace::travel)) nav.update(base + static_cast<bot_time>(walk + 1) * 2000);
+		}
+		run.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
+		run.searches = nav.round_searches();
+		run.plans = nav.total_stats().plans;
+		return run;
+	};
+	const walk_run plain_walks = run_walks({}, walks);
+	const walk_run failing_walks = run_walks(band, walks);
+	const walk_run rounding_walks = run_walks(spawns, walks / 10);
+	route_shun_rules forgetful = rules;
+	forgetful.fail_memory_ms = 0;
+	const auto single_failure = [&]()
+	{
+		const auto began = std::chrono::steady_clock::now();
+		const route_round once = plan_round(finder, *grid, "2ndmiddle", *start, goals, none, band, *plain, forgetful);
+		return std::pair{std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count(), once.crossed && !once.steps};
+	};
+	const auto [failure_ms, failed] = single_failure();
+	// Not every walk plans in its tick (the gait may hold the first step): the plain run's cost per plan is the yardstick
+	const double plain_per_plan = plain_walks.plans > 0 ? plain_walks.ms / plain_walks.plans : 0.0;
+	const bool cheap = plain_walks.plans > walks / 4 && failing_walks.plans > walks / 4 && failing_walks.searches == 1 && failed
+		&& failing_walks.ms <= plain_per_plan * failing_walks.plans * 1.5 + failure_ms + 100.0
+		&& rounding_walks.searches == static_cast<std::size_t>(rounding_walks.plans);
+	checks.expect(cheap, "route dangers (HH-0773 review): 400 walks to a goal with no way round search round the areas once (the failure is "
+		"remembered for that goal and those areas, across walks) and cost no more than 1.5 x as many plain plans + one failed search + 100 ms; "
+		"walks with a way round search round them once a plan",
+		std::format("plain {:.1f} ms ({} plans, {:.2f} ms each); failing {:.1f} ms ({} plans, {} searches round); rounding {:.1f} ms ({} plans, {} "
+			"searches round, {:.2f} ms a plan); one failed search {:.1f} ms", plain_walks.ms, plain_walks.plans, plain_per_plan, failing_walks.ms,
+			failing_walks.plans, failing_walks.searches, rounding_walks.ms, rounding_walks.plans, rounding_walks.searches,
+			rounding_walks.plans > 0 ? rounding_walks.ms / rounding_walks.plans : 0.0, failure_ms));
+}
+
 static void check_caster_sweep(check_list& checks, const game_data& data, const bot_config& config, spot_catalogue& catalogue)
 {
 	// HH-0687: a caster ranked by its spells (fists in hand) has a spot in its level band at every level it casts at; where it goes
@@ -6554,10 +6882,25 @@ static void check_spot_gate(check_list& checks, const game_data& data, const bot
 			const auto chosen = pick_spot(after, 0.0, draw);
 			if (chosen && *chosen == two->first) ++picked_back;
 		}
-		deaths_lose = picked_back == 0 && after[two->first].death_factor < 0.02;
-		deaths_detail = std::format("{} with 3 deaths: factor {:.4f}, picked {} of 40", usual.key(), after[two->first].death_factor, picked_back);
+		// The factor itself with HH-0773's killer rule off: on, the deaths' kind closes the spot's map outright (travel.map_killer_min_danger)
+		travel_settings factor_only = travel;
+		factor_only.map_killer_min_danger = 0.0;
+		const std::vector<spot_rank> factor_ranks = rank_spots(factor_only, data, spots, plain);
+		const spot_rank& factored = factor_ranks[two->first];
+		int picked_by_factor = 0;
+		for (std::uint32_t seed = 1; seed <= 40; ++seed)
+		{
+			std::mt19937 draw(seed);
+			const auto chosen = pick_spot(factor_ranks, 0.0, draw);
+			if (chosen && *chosen == two->first) ++picked_by_factor;
+		}
+		deaths_lose = picked_back == 0 && picked_by_factor == 0 && factored.death_factor < 0.02
+			&& (after[two->first].eligible || after[two->first].why_not == why_not_map_out_hits);
+		deaths_detail = std::format("{} with 3 deaths: factor {:.4f} and picked {} of 40 (killer rule off), {}, picked {} of 40", usual.key(),
+			factored.death_factor, picked_by_factor, after[two->first].eligible ? "open" : after[two->first].why_not, picked_back);
 	}
-	checks.expect(deaths_lose, "death memory: a spot with 3 recent deaths is never chosen over a safe spot", deaths_detail);
+	checks.expect(deaths_lose, "death memory: a spot with 3 recent deaths is never chosen over a safe spot (its death factor, or the killer rule "
+		"closing its map)", deaths_detail);
 
 	// A kind that killed it on 2ndmiddle weighs on its spots there wherever the death was, and on no other map
 	const hunting_spot* roamed = nullptr;
@@ -8378,6 +8721,31 @@ static void check_hunt_config(check_list& checks, const std::filesystem::path& c
 		&& shun_tuned->hunt.detour_shun_tiles == 0 && !shun_tuned->travel.route_flee_books_map && !load("{\"hunt\": {\"detour_shun_tiles\": 31}}")
 		&& !load("{\"hunt\": {\"detour_shun_tiles\": -1}}"), "hunt config (HH-0773): detour_shun_tiles defaults to 9 and route_flee_books_map to "
 		"true; 0 and false are read; a shun past 30 tiles or under 0 fails the load");
+	const auto casters_tuned = load("{\"travel\": {\"map_caster_rule\": true, \"map_killer_min_danger\": 0}}");
+	checks.expect(missing && !missing->travel.map_caster_rule && missing->travel.map_killer_min_danger == 0.6 && casters_tuned
+		&& casters_tuned->travel.map_caster_rule && casters_tuned->travel.map_killer_min_danger == 0.0
+		&& !load("{\"travel\": {\"map_killer_min_danger\": 2.1}}") && !load("{\"travel\": {\"map_killer_min_danger\": -0.1}}"),
+		"travel config (HH-0773): map_caster_rule defaults to false and map_killer_min_danger to 0.6; true and 0 are read; a killer danger "
+		"past 2 or under 0 fails the load");
+	const auto route_tuned = load("{\"travel\": {\"route_shun\": false, \"route_shun_spawn_margin\": 6, \"route_shun_death_tiles\": 12, "
+		"\"route_shun_killer_min_danger\": 0.5, \"route_shun_sight_tiles\": 0, \"route_shun_sight_seconds\": 30, \"route_shun_expansions\": 5000, "
+		"\"route_shun_max_stretch\": 2.5, \"route_shun_slack_tiles\": 0, \"route_shun_refresh_ms\": 500, \"route_shun_area_factor\": 2.0, \"route_shun_fail_seconds\": 0}}");
+	const bool route_defaults = missing && missing->travel.route_shun && missing->travel.route_shun_spawn_margin == 4
+		&& missing->travel.route_shun_death_tiles == 10 && missing->travel.route_shun_killer_min_danger == 0.25 && missing->travel.route_shun_sight_tiles == 9
+		&& missing->travel.route_shun_sight_seconds == 90 && missing->travel.route_shun_expansions == 20000 && missing->travel.route_shun_max_stretch == 1.8
+		&& missing->travel.route_shun_slack_tiles == 20 && missing->travel.route_shun_refresh_ms == 1000
+		&& missing->travel.route_shun_area_factor == 1.0 && missing->travel.route_shun_fail_seconds == 60;
+	const bool route_read = route_tuned && !route_tuned->travel.route_shun && route_tuned->travel.route_shun_spawn_margin == 6
+		&& route_tuned->travel.route_shun_death_tiles == 12 && route_tuned->travel.route_shun_killer_min_danger == 0.5
+		&& route_tuned->travel.route_shun_sight_tiles == 0 && route_tuned->travel.route_shun_sight_seconds == 30
+		&& route_tuned->travel.route_shun_expansions == 5000 && route_tuned->travel.route_shun_max_stretch == 2.5
+		&& route_tuned->travel.route_shun_slack_tiles == 0 && route_tuned->travel.route_shun_refresh_ms == 500
+		&& route_tuned->travel.route_shun_area_factor == 2.0 && route_tuned->travel.route_shun_fail_seconds == 0;
+	checks.expect(route_defaults && route_read && !load("{\"travel\": {\"route_shun_max_stretch\": 0.9}}")
+		&& !load("{\"travel\": {\"route_shun_expansions\": 999}}") && !load("{\"travel\": {\"route_shun_spawn_margin\": 31}}"),
+		"travel config (HH-0773): the route_shun keys default to on, margin 4, deaths 10 tiles at 0.25, sightings 9 tiles for 90 s, 20000 "
+		"expansions, a 1.8 stretch + 20 tiles, every 1000 ms, an area factor of 1, failures held 60 s; tuned ones are read; a stretch under 1, under 1000 expansions or a margin past 30 "
+		"fails the load");
 	// HH-0703: the hitter keys
 	const auto hitters_tuned = load("{\"hunt\": {\"defend_retreat_tiles\": 14, \"unbeatable_hitter_escape\": false, "
 		"\"unbeatable_hits_before_escape\": 3, \"unbeatable_hit_window_ms\": 30000, \"unbeatable_slip_max_hits\": 5}}");
@@ -9043,6 +9411,7 @@ int run_brain_check(const bot_config& config, const std::filesystem::path& confi
 		check_shared_ranking(checks, *data, config, catalogue);
 		check_venture_out(checks, *data, config, catalogue);
 		check_map_danger(checks, *data, config, catalogue);
+		check_route_dangers(checks, *data, config, catalogue, maps);
 		check_travel_learning(checks, *data, config, catalogue);
 		check_william(checks, *data);
 		check_social(checks, *data, config);

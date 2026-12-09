@@ -67,6 +67,10 @@ std::optional<std::string> route_change_note(const world_data& world, const trav
 /// <tags>routing, citizenship</tags>
 std::string_view enemy_town_of(std::string_view location);
 
+/// <summary>Whether map is one of the two towns (aresden, elvine), walked through inside its walls.</summary>
+/// <tags>routing, citizenship</tags>
+inline bool is_town(std::string_view map) { return map == "aresden" || map == "elvine"; }
+
 /// <summary>The map's doors onto itself that lead from one static region to another (region_door, bot_map.h), built once per map and kept
 /// on its grid. A source tile counts only when it can be walked on and every row on it lands on this map in the same region (a tile with
 /// several rows teleports to one at random, as door_tiles); a landing at the initial point (-1,-1), or one whose tile cannot be walked on

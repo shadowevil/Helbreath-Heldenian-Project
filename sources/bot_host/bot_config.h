@@ -527,7 +527,18 @@ struct travel_settings
 	                                       // of its max HP) (moved like max_danger_share for a slip; dropped before spot_strong_kind_share when
 	                                       // it leaves nowhere open; 0..1; 0 off). On 2ndmiddle the share is 0.095 for a 100-116 HP bot
 	                                       // (helhound 35, troll 40, cyclops 48), 0.054 at 117-133 (troll, cyclops), 0.027 at 134-159 (cyclops)
-	                                       // and 0 from 160 HP; golems (28) never count
+	                                       // and 0 from 160 HP; golems (28) count only once they have killed it (map_killer_min_danger)
+	bool map_caster_rule = false;          // HH-0773: the map rule also counts a caster (magic_level > 0: helhound, cyclops, rudolph) the bot
+	                                       // would not fight at full HP (out_casts, by its spells for a mage): their spells come from 9 tiles
+	                                       // and keep the recall lock up. Live 03:18-03:28: 11 of 13 deaths were helhounds on 2ndmiddle, which
+	                                       // the melee rule reads as 0% at 150-300 HP. Off by default: on, every level 20-60 bot loses 2ndmiddle,
+	                                       // dglv2, huntzone2, middled1x, middleland and its d1 map (out_casts refuses helhounds and cyclopes
+	                                       // even at level 60), which leaves farms, town and middled1n; the Coordinator's call (--brain-check
+	                                       // prints the trade)
+	double map_killer_min_danger = 0.6;    // HH-0773: a kind whose own deaths by it weigh this much (kind_danger: weight x killer_kind_share)
+	                                       // counts as out-hitting it on every map and on the maps a way passes, not only where it died (0..2;
+	                                       // 0 off). A fresh death is 0.5, so it takes two recent deaths by a kind: one fluke death to an orc
+	                                       // does not close every map orcs live on; two at once fall under 0.6 after about 1.5 h of play
 	int dummy_max_level = 10;              // d-197 "Low levels only": past this level a spot of training dummies (barracks dummy, attack_dummy) is not
 	                                       // hunted while any spot of real monsters is open (1..50, the barracks' upper level limit, d-184); default
 	                                       // spot_gate_min_level's, the level a bot is taken to hunt real monsters well from
@@ -562,6 +573,20 @@ struct travel_settings
 	bool route_flee_books_map = true;      // HH-0773: driven off the way to a spot books that fled visit on every spot of its map, not only that
 	                                       // one: 65 dglv2 plans in 1 h brought 3 arrivals, 30 flights and 13 deaths on the d1 floors, each new
 	                                       // plan a fresh dglv2 spot behind the same way
+	// HH-0773 route dangers: a walk on a map goes round where a monster it refuses spawns or was seen, and where a kind that killed it
+	// killed it (live 03:18-03:28: 7 of 11 helhound deaths on 2ndmiddle were bots crossing its middle from a door to a spot)
+	bool route_shun = true;                // off: walks plan the shortest way, through them
+	int route_shun_spawn_margin = 4;       // tiles round a refused kind's spawn area (refuses_fight, by its spells for a mage)
+	int route_shun_death_tiles = 10;       // tiles round where a kind killed it on this map, while its deaths by that kind weigh ...
+	double route_shun_killer_min_danger = 0.25;   // ... this much (kind_danger; a fresh death is 0.5; 0..2)
+	int route_shun_sight_tiles = 9;        // tiles round where a refused monster was seen (a lightning reaches 9 across, 7 down; 0 none) ...
+	int route_shun_sight_seconds = 90;     // ... for this long after it was last seen there
+	int route_shun_expansions = 20000;     // the search round them is cut off past this many tiles: the shortest way is walked instead ...
+	double route_shun_area_factor = 1.0;   // ... or past this x the longest way round it would take, squared (a short walk gives up soon)
+	int route_shun_fail_seconds = 60;      // a goal with no way round is walked the shortest way this long without a search, the areas unchanged
+	double route_shun_max_stretch = 1.8;   // and when the way round is longer than this x the shortest way ...
+	int route_shun_slack_tiles = 20;       // ... plus this many tiles (a short walk takes a wider loop)
+	int route_shun_refresh_ms = 1000;      // a hunt gives its navigator the areas afresh this often
 	// Deep maps: how far from its town a bot goes with what it carries, and when it turns back
 	int deep_free_doors = 1;               // spots up to this many doors from its town need no extra supplies
 	int deep_fight_potions = 4;            // health potions it needs past them to fight its way back out, recall or not

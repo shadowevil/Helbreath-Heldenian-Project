@@ -344,6 +344,61 @@ bool out_hits(const npc_info& npc, const fighter& me)
 	return me.level >= me.gate_min_level && me.max_hit_share > 0.0 && npc.max_damage > me.max_hit_share * max_hp;
 }
 
+bool out_casts(const npc_info& npc, const fighter& me, const std::function<const monster_stats*(int)>& monster, const spell_fit_fn& by_spell)
+{
+	if (npc.magic_level <= 0 || !is_prey(npc)) return false;
+	fighter rested = me;
+	rested.hp = std::max(me.max_hp, 1);
+	rested.max_hit_share = rested.max_kill_risk = rested.min_damage_over_regen = 0.0;
+	bool short_of_mana = false;
+	return !score_kind(npc, rested, monster, by_spell ? by_spell(npc) : std::nullopt, short_of_mana).eligible;
+}
+
+double map_out_hit_share(const travel_settings& settings, const game_data& data, std::string_view map, const travel_input& input)
+{
+	const death_weighting rules = death_weighting_for(settings, std::max(input.me.level, 1));
+	return population_danger_share(data, data.map_population(map), [&](const npc_info& npc)
+	{
+		if (out_hits(npc, input.me)) return true;
+		if (settings.map_caster_rule && out_casts(npc, input.me, input.monster, input.by_spell)) return true;
+		return settings.map_killer_min_danger > 0.0 && input.deaths
+			&& kind_danger(*input.deaths, npc.id, input.play_seconds, rules) >= settings.map_killer_min_danger;
+	});
+}
+
+std::vector<danger_zone> route_danger_zones(const travel_settings& settings, const game_data& data, std::string_view map, int level,
+	const std::function<bool(int config_id)>& refused, const std::vector<death_record>* deaths, double play_seconds,
+	const std::vector<tile_pos>& sightings)
+{
+	std::vector<danger_zone> zones;
+	if (!settings.route_shun) return zones;
+	const std::string on_map(map);
+	const auto around = [&](tile_pos tile, int tiles, int kind) { zones.push_back({on_map, tile.x - tiles, tile.y - tiles, tile.x + tiles, tile.y + tiles, kind}); };
+	const int margin = settings.route_shun_spawn_margin;
+	for (const spot_generator& spot : data.spot_generators())
+	{
+		if (spot.map != map || !refused(spot.npc_config_id)) continue;
+		zones.push_back({on_map, spot.x - margin, spot.y - margin, spot.x + spot.width - 1 + margin, spot.y + spot.height - 1 + margin, spot.npc_config_id});
+	}
+	if (deaths && settings.route_shun_killer_min_danger > 0.0)
+	{
+		const death_weighting rules = death_weighting_for(settings, std::max(level, 1));
+		for (const death_record& death : *deaths)
+		{
+			if (death.map != map || death.killer_config < 0) continue;
+			if (kind_danger(*deaths, death.killer_config, play_seconds, rules) >= settings.route_shun_killer_min_danger)
+			{
+				around({death.x, death.y}, settings.route_shun_death_tiles, death.killer_config);
+			}
+		}
+	}
+	if (settings.route_shun_sight_tiles > 0)
+	{
+		for (const tile_pos& seen : sightings) around(seen, settings.route_shun_sight_tiles, 0);
+	}
+	return zones;
+}
+
 double population_danger_share(const game_data& data, const std::vector<mix_entry>& population, const std::function<bool(const npc_info&)>& too_strong_of)
 {
 	double total = 0.0;
@@ -630,8 +685,7 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 	{
 		const auto known = map_shares.find(map);
 		if (known != map_shares.end()) return known->second;
-		const double share = population_danger_share(data, data.map_population(map), [&](const npc_info& npc) { return out_hits(npc, input.me); });
-		return map_shares.emplace(map, share).first->second;
+		return map_shares.emplace(map, map_out_hit_share(settings, data, map, input)).first->second;
 	};
 
 	// Routes, depths and danger zones per map: a catalogue has many spots on few maps
@@ -684,7 +738,8 @@ static std::vector<spot_rank> rank_spots_at(const travel_settings& settings, con
 		for (std::size_t step = 0; route && step + 1 < route->size(); ++step)
 		{
 			const std::string& passed = (*route)[step];
-			entry.passed_danger = std::max(entry.passed_danger, map_share_of(passed));
+			// A town is walked through inside its walls: its outskirts' monsters (aresden's orcs) never shut the maps beyond it (HH-0773)
+			if (!is_town(passed)) entry.passed_danger = std::max(entry.passed_danger, map_share_of(passed));
 			if (!input.deaths) continue;
 			for (const death_record& death : *input.deaths)
 			{

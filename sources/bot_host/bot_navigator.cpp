@@ -133,6 +133,121 @@ std::optional<tile_pos> detour_waypoint(const map_grid& grid, tile_pos from, til
 	return std::nullopt;
 }
 
+std::vector<danger_zone> zones_to_round(const std::vector<danger_zone>& zones, std::string_view map, tile_pos start, std::span<const tile_pos> goals)
+{
+	std::vector<danger_zone> kept;
+	for (const danger_zone& zone : zones)
+	{
+		if (zone.map != map || zone.contains(map, start)) continue;
+		if (std::any_of(goals.begin(), goals.end(), [&](tile_pos goal) { return zone.contains(map, goal); })) continue;
+		kept.push_back(zone);
+	}
+	return kept;
+}
+
+route_round plan_round(path_finder& finder, const map_grid& grid, std::string_view map, tile_pos start, std::span<const tile_pos> goals,
+	const tile_filter& blocked, const std::vector<danger_zone>& zones, const std::vector<tile_pos>& plain, const route_shun_rules& rules)
+{
+	route_round result;
+	result.zones = zones_to_round(zones, map, start, goals);
+	const std::vector<danger_zone>& round = result.zones;
+	result.crossed = std::any_of(plain.begin(), plain.end(), [&](tile_pos tile) { return in_danger(round, map, tile); });
+	if (!result.crossed) return result;
+	const tile_filter shunned = [&](int x, int y) { return (blocked && blocked(x, y)) || in_danger(round, map, {x, y}); };
+	const double longest = round_longest(plain.size(), rules);
+	auto steps = finder.find(grid, start, goals, shunned, round_cap(longest, rules));
+	if (steps && !steps->empty() && static_cast<double>(steps->size()) <= longest) result.steps = std::move(steps);
+	return result;
+}
+
+double round_longest(std::size_t plain_steps, const route_shun_rules& rules)
+{
+	return static_cast<double>(plain_steps) * rules.max_stretch + rules.slack_tiles;
+}
+
+std::size_t round_cap(double longest, const route_shun_rules& rules)
+{
+	return std::min(rules.expansions, static_cast<std::size_t>(std::max(rules.area_factor * longest * longest, 1.0)));
+}
+
+/// <summary>A fingerprint of a set of zones (FNV-1a over their maps and corners): the same areas set again, after a door that cleared them,
+/// keep the version a failure was remembered under. lasting_only leaves out the zones of no kind (npc_config_id 0: a hunt's sightings,
+/// which move every second), so a remembered failure outlasts them.</summary>
+static std::uint32_t zones_version(const std::vector<danger_zone>& zones, bool lasting_only)
+{
+	std::uint32_t hash = 2166136261u;
+	const auto mix = [&hash](std::uint32_t value)
+	{
+		for (int shift = 0; shift < 32; shift += 8)
+		{
+			hash ^= (value >> shift) & 0xffu;
+			hash *= 16777619u;
+		}
+	};
+	for (const danger_zone& zone : zones)
+	{
+		if (lasting_only && zone.npc_config_id == 0) continue;
+		for (const char letter : zone.map) mix(static_cast<unsigned char>(letter));
+		for (const int value : {zone.x0, zone.y0, zone.x1, zone.y1, zone.npc_config_id}) mix(static_cast<std::uint32_t>(value));
+	}
+	return hash;
+}
+
+void navigator::set_route_dangers(std::vector<danger_zone> zones, const route_shun_rules& rules)
+{
+	m_route_version = zones_version(zones, false);
+	m_failure_version = zones_version(zones, true);
+	m_route_dangers = std::move(zones);
+	m_route_rules = rules;
+}
+
+bool navigator::enters_round_zone(tile_pos next)
+{
+	if (m_round_failed || m_route_dangers.empty()) return false;
+	if (m_round_version != m_route_version)
+	{
+		m_round_zones = zones_to_round(m_route_dangers, m_map_name, m_pos, m_goals);
+		m_round_version = m_route_version;
+		m_path_rounded = false;   // planned round other zones
+	}
+	return in_danger(m_round_zones, m_map_name, next);
+}
+
+void navigator::round_route_dangers(std::optional<std::vector<tile_pos>>& steps, const tile_filter& blocked, bot_time now)
+{
+	m_path_rounded = false;
+	if (!steps || steps->empty() || m_route_dangers.empty() || m_round_failed) return;
+	std::erase_if(m_round_failures, [now](const round_failure& failure) { return reached(now, failure.until_ms); });
+	const tile_pos goal = m_goals.front();
+	const bool failed_lately = std::any_of(m_round_failures.begin(), m_round_failures.end(), [&](const round_failure& failure)
+	{
+		return failure.map == m_map_name && failure.goal == goal && failure.version == m_failure_version;
+	});
+	if (failed_lately)
+	{
+		m_round_failed = true;
+		return;
+	}
+	route_round round = plan_round(m_world.finder, *m_grid, m_map_name, m_pos, m_goals, blocked, m_route_dangers, *steps, m_route_rules);
+	if (round.crossed) ++m_round_searches;
+	m_round_zones = std::move(round.zones);
+	m_round_version = m_route_version;
+	if (round.steps)
+	{
+		m_round_plain_steps = steps->size();
+		m_round_steps_at = m_task_stats.steps_confirmed;
+		steps = std::move(round.steps);
+		m_path_rounded = true;
+	}
+	else if (round.crossed)
+	{
+		m_round_failed = true;
+		m_round_failures.push_back({m_map_name, goal, m_failure_version, now + m_route_rules.fail_memory_ms});
+		hb::logger::debug<hb::log_channel::sessions>("{}: no way round the route dangers from ({},{}) to ({},{}) within the rules; the shortest way",
+			m_owner, m_pos.x, m_pos.y, goal.x, goal.y);
+	}
+}
+
 gait_body navigator::body() const
 {
 	return m_body ? m_body() : gait_body{};
@@ -426,6 +541,10 @@ bool navigator::start_task(task_kind kind, travel_pace pace)
 	m_failure.clear();
 	m_goals.clear();
 	m_detour_avoid = nullptr;
+	m_round_failed = false;
+	m_round_zones.clear();
+	m_round_version.reset();
+	m_path_rounded = false;
 	m_quiet_unreachable = false;
 	m_quiet_failure = false;
 	m_dest_map.clear();
@@ -572,10 +691,12 @@ void navigator::step(bot_time now)
 		return;
 	}
 
-	// A path clear of the hostile units' zones is planned again when a unit moved onto its next step (HH-0695)
+	// A path clear of the hostile units' zones is planned again when a unit moved onto its next step (HH-0695), and one whose next step
+	// enters a route danger to round (HH-0773: set since it was planned, or left behind by a wrong turn)
 	const bool path_usable = m_path_next < m_path.size() && is_neighbour(m_pos, m_path[m_path_next])
 		&& !m_view.blocked(m_path[m_path_next].x, m_path[m_path_next].y, now)
-		&& !(m_path_shuns_hazards && in_hazard(m_hazards, m_path[m_path_next]));
+		&& !(m_path_shuns_hazards && in_hazard(m_hazards, m_path[m_path_next]))
+		&& !enters_round_zone(m_path[m_path_next]);
 	if (!path_usable && !plan(now)) return;
 	send_step(now, m_path[m_path_next]);
 }
@@ -589,13 +710,36 @@ bool navigator::plan(bot_time now)
 	// Round the hostile units' zones first (HH-0695), unless it starts in one (that walk is the way out) or every goal is in one; the
 	// plain way when no path round them is found
 	const bool shun = shuns_hazards(m_hazards, m_pos, m_goals);
+	const tile_filter shunned = [this, now](int x, int y) { return m_view.blocked(x, y, now) || in_hazard(m_hazards, {x, y}); };
 	std::optional<std::vector<tile_pos>> steps;
-	if (shun)
+	// A way round the route dangers planned before (HH-0773) is planned again round the same zones alone while they stand: one search,
+	// under the same cap and stretch, the shortest way taken as what is left of it then (never under the straight distance). One grown
+	// past the stretch is dropped: the full plan below weighs it afresh
+	if (m_path_rounded && m_round_version == m_route_version && !m_round_failed)
 	{
-		const tile_filter shunned = [this, now](int x, int y) { return m_view.blocked(x, y, now) || in_hazard(m_hazards, {x, y}); };
-		steps = m_world.finder.find(*m_grid, m_pos, m_goals, shunned, expansions);
+		const tile_filter& base = shun ? shunned : blocked;
+		const tile_filter rounded = [&](int x, int y) { return base(x, y) || in_danger(m_round_zones, m_map_name, {x, y}); };
+		const std::size_t walked = static_cast<std::size_t>(std::max(m_task_stats.steps_confirmed - m_round_steps_at, 0));
+		const tile_pos goal = m_goals.front();
+		const std::size_t straight = static_cast<std::size_t>(std::max(std::abs(goal.x - m_pos.x), std::abs(goal.y - m_pos.y)));
+		const double longest = round_longest(std::max(straight, m_round_plain_steps > walked ? m_round_plain_steps - walked : 0), m_route_rules);
+		steps = m_world.finder.find(*m_grid, m_pos, m_goals, rounded, std::min(expansions, round_cap(longest, m_route_rules)));
+		++m_round_searches;
+		if (steps && static_cast<double>(steps->size()) > longest) steps.reset();
 	}
-	if (!shun || !steps || steps->empty()) steps = m_world.finder.find(*m_grid, m_pos, m_goals, blocked, expansions);
+	if (!steps || steps->empty())
+	{
+		bool round_hazards = false;
+		if (shun)
+		{
+			steps = m_world.finder.find(*m_grid, m_pos, m_goals, shunned, expansions);
+			round_hazards = steps && !steps->empty();
+		}
+		if (!round_hazards) steps = m_world.finder.find(*m_grid, m_pos, m_goals, blocked, expansions);
+		// Round the route dangers too (HH-0773), the hazards still shunned when that way was found; the shortest way when no way round
+		// is within the rules, and then no more searches round them this task, nor for that goal a while
+		round_route_dangers(steps, round_hazards ? shunned : blocked, now);
+	}
 	// A path clear of the zones (round them, or planned before any unit was in view) is planned again when a unit steps onto it; one
 	// out of a zone or through one (no way round) is walked as it is
 	m_path_shuns_hazards = steps && std::none_of(steps->begin(), steps->end(), [this](tile_pos tile) { return in_hazard(m_hazards, tile); });
@@ -752,6 +896,7 @@ void navigator::on_init_data(const char* data, std::size_t size)
 	m_grid = m_world.maps.get(m_map_name);
 	m_view.reset(static_cast<std::uint16_t>(init->player_object_id), m_pos);
 	m_hazards.clear();   // the last map's units; the brain sets this map's
+	set_route_dangers({}, m_route_rules);   // the last map's areas; the task on this one sets its own
 	const tile_pos origin{init->pivot_x + hb::shared::view::MapDataBufferX, init->pivot_y + hb::shared::view::MapDataBufferY};
 	if (!m_view.apply_map_block(origin, data + sizeof(*init), size - sizeof(*init)))
 	{
