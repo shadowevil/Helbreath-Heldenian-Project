@@ -1,0 +1,126 @@
+{
+  "id": "HH-0779",
+  "summary": "HH-0757 P1e: safe-zone probes with a partner",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T03:32:53Z",
+  "updated": "2026-12-09T07:06:02Z",
+  "links": {
+    "commits": [
+      "46cfee57",
+      "9f3354ac"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocked_by": [
+      "HH-0785"
+    ]
+  },
+  "body": "HH-0757 exploit finders, plan step P1e (.claude/design/plans/hh-0757-exploit-finders/phasing.md): safe-zone probes with a partner: zone.attack_from_safe, zone.attack_into_safe per town (first two-bot pairing).\n\nOnly phase P1a (service.remote_teleport, items.amount_drop/sell/purchase, shop.remote_sell, shop.unstocked_buy) is built. Live 2026-12-08 20:50-21:30: about 820 probe runs, all refused or inconclusive; the one report is the HH-0472 positive control.\n\nRules: one editor, an Opus review (probes guard), build_slot (d-128), Windows and Linux (d-194), brain-check cases, every constant a bots.json key (d-167), probes fenced to the bot server (bots.allow_probes, d-200).\n\n**Done when:** every P1e probe has run on the bot server and is either refused in the journal or files a report with proof; reports are recreated on the main server before they become tickets (d-196).\n\nSource: user in chat 2026-12-08 (\"Do we need to give them more tools?\"); plan reviewed as d-199.\n\n**Live, 2026-12-08 23:33-23:48 (46cfee57):** the zone probes form pairs, but every meet so far failed on 2ndmiddle with 'an escape took over the task' (19 journalled, both variants); 2ndmiddle stops being planned after 3 failures per probe, as designed. No zone swing has been sent yet. To watch: whether middleland meets succeed; if not, the finders are too weak for 2ndmiddle and the allow-list default may need only middleland.\n\n**Correction, 23:50:** middleland fails too (9 of 19, 2ndmiddle 10), always 'an escape took over the task'. So no meet reaches a swing on either allowed map. Likely cause, unverified: finders on shared maps are attacked by monsters or other bots on the way and their survival escape ends the trip. Needs a follow-up: a meet tile inside or next to the no-attack area, or holding the escape while the pair stands on safe tiles.\n\n**Finding, 2026-12-09:** the zone probes cannot swing on shared maps. Each town's doors land in its own no-attack area at its own end of middleland and 2ndmiddle (200-480 tiles apart), so a pair can only meet at a safe-zone edge inside the enemy town, which strands the lead (HH-0785). The 75b34626 fix stops planning those long trips. The zone probes stay dormant until HH-0785 is settled; then exploit.zone_enemy_town can be turned on.\n",
+  "comments": [
+    {
+      "author": "tooling",
+      "at": "2026-12-09T04:26:21Z",
+      "body": "Editor: built on branch hh-0779-zone-probes (abc69787, bf2af0e8; cut from Development). Brain check 1170 of 1170 (measured, Windows Debug).\n\nFinding: same-side finders with PK count 0 in their own town never reach the safe-tile test. The server stops them first at combat_manager.cpp:2580 (is_same_side_town_protected); on the magic path 473 comes before 497. The probe mirrors that guard order: such a pair is journalled as \"precondition not met\", nothing is sent, and the planner caches the dead end. With today's finders the probes therefore send no swings. Options for the PM: a criminal (PK above 0) partner; same-side pairs on maps outside their own town's lands; or an enemy-side partner.\n\nNot verified: a live run, the Linux build, and the cast variant (not built)."
+    },
+    {
+      "author": "tooling",
+      "at": "2026-12-09T04:51:25Z",
+      "body": "Editor, after the PM decision: the zone probes now pair enemy sides. An aresden finder pairs with an elvine finder (travellers never), and they meet in the partner's town with the lead coming as the enemy, so the swing reaches the safe-tile test. Commits f1bdabec and 892308bd on hh-0779-zone-probes. Brain check 1172 of 1172 (measured, Windows Debug).\n\n- The pairing module takes a mode per planner: same_side (one role, one map; kept for P2) or enemy_side.\n- A lead on another map travels with the hunt trip's route rules, with no town shut out. That is my reading of \"existing cross-faction rules\": the bot-side rule (HH-0669, find_map_route) shuts out the enemy town entirely, the goal included.\n- A pair that had to travel and parts before its probe runs is journalled \"precondition not met\". Causes: a failed or timed-out trip, a death, an escape, a fight, or a recall off the map. After exploit.pair_trip_failures such failures, that probe and map stop.\n- A variant stops in a town after exploit.zone_max_refused refused runs.\n\nServer reading, not run live: an enemy citizen on the town map itself gets m_time_left_force_recall = 1 with m_is_inside_own_town = true (teleport_handler.cpp start_location_timers). connection_monitor.cpp:188-190 never counts that timer down, so it is never force-recalled. Its doors are refused (teleport_handler.cpp:656-670), and so are its recall scrolls (is_held_in_enemy_town). A lead may therefore be stranded in the enemy town after its run until it dies."
+    },
+    {
+      "author": "tooling",
+      "at": "2026-12-09T06:55:20Z",
+      "body": "Editor, escape diagnosis (checkpoint 75b34626, uncommitted): each town's doors land in its own no-attack area at its own end of the map (2ndmiddle: aresden (140,225) in area 1, elvine (126,24) in area 0; middleland: aresden (152,500)/(353,500), elvine (314,23)/(103,23)). The planner put no distance on a travelling bot and always picked area 0's edges, so one bot of every pair walked the whole map (about 200 tiles on 2ndmiddle, about 480 on middleland). The escapes were monsters mid-map: helhound spells at y 86-173 on 2ndmiddle, and threat 56-a-hit melee (an ogre, derived) around (420-443,205-234) on middleland. They were neither the partner nor enemy bots. The four timeouts were middleland crossings longer than the 120 s meet timeout.\n\nFix: zone_plan now measures a travelling bot's walk from its arrival tiles (zone_arrivals: the doors onto the map from its own town's maps), capped by exploit.pair_max_walk_tiles. When the arrivals alone shut out every edge, \"precondition not met\" is journalled once per probe and map, and no pair is sent. No new key. Brain check 1279 of 1279 (measured, Windows Debug).\n\nConsequence: on middleland and 2ndmiddle no pair of two travellers fits, so the zone probes still send no swing. That is now a clean refusal instead of 19 failed trips. A swing needs a PM decision: exploit.zone_enemy_town, a deliberate long crossing (a scaled timeout, the sturdier bot crossing), or stronger finders."
+    },
+    {
+      "author": "tooling",
+      "at": "2026-12-09T07:00:58Z",
+      "body": "Editor addendum: the enemy town's own doors now count as arrivals for a trip into the enemy town. With exploit.zone_enemy_town, aresden and elvine each give both variants a plan within pair_max_walk_tiles (area 2, north edge), measured by brain check against the real world data. That makes it the only allowed path to a swing today. Two travellers that are too far apart are skipped early after the first journal line. Brain check 1280 of 1280."
+    },
+    {
+      "author": "tooling",
+      "at": "2026-12-09T07:05:44Z",
+      "body": "Editor, review fixes: the planner no longer caps a traveller's walk in the partner's town (exploit.zone_enemy_town). There zone_arrivals finds building exits, not real landing tiles, so the town path plans as it did before HH-0779. This replaces my earlier addendum: its 'within reach in the towns' result is withdrawn. Brain check 1280 of 1280."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Editor builds the pairing and the two zone probes (branch hh-0779-zone-probes)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Read server guards: melee, magic, target resolution",
+          "status": "done",
+          "started": "2026-12-09T03:41:37Z",
+          "done": "2026-12-09T04:26:11Z"
+        },
+        {
+          "id": "S2",
+          "title": "bot_exploit_pairing.h/.cpp: pair, meet, hold, release",
+          "status": "done",
+          "started": "2026-12-09T04:26:11Z",
+          "done": "2026-12-09T04:26:11Z"
+        },
+        {
+          "id": "S3",
+          "title": "bot_exploit_probes_zone.cpp: oracle mirroring the server's guard order",
+          "status": "done",
+          "started": "2026-12-09T04:26:11Z",
+          "done": "2026-12-09T04:26:11Z"
+        },
+        {
+          "id": "S4",
+          "title": "bots.json keys, population hooks, build lists",
+          "status": "done",
+          "started": "2026-12-09T04:26:12Z",
+          "done": "2026-12-09T04:26:12Z"
+        },
+        {
+          "id": "S5",
+          "title": "Brain-check cases, build, commit",
+          "status": "done",
+          "started": "2026-12-09T04:26:12Z",
+          "done": "2026-12-09T04:26:12Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Editor: diagnose and fix the zone meets that always end in an escape",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Trace the escapes in bothost_2333.log",
+          "status": "done",
+          "started": "2026-12-09T06:47:38Z",
+          "done": "2026-12-09T06:47:38Z"
+        },
+        {
+          "id": "S2",
+          "title": "Arrival-aware zone planner, clean refusal",
+          "status": "done",
+          "started": "2026-12-09T06:47:38Z",
+          "done": "2026-12-09T06:55:05Z"
+        },
+        {
+          "id": "S3",
+          "title": "Brain checks, build, brain check",
+          "status": "done",
+          "started": "2026-12-09T06:55:05Z",
+          "done": "2026-12-09T06:55:05Z"
+        }
+      ]
+    }
+  ]
+}

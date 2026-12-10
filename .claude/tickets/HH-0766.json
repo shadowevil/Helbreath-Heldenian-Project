@@ -1,0 +1,42 @@
+{
+  "id": "HH-0766",
+  "summary": "Bots: kill estimate assumes an area spell the fight then cannot cast (falls back to magic_missile)",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-08T17:59:36Z",
+  "updated": "2026-12-08T21:44:18Z",
+  "links": {
+    "commits": [
+      "fbcd6218"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0763"
+    ]
+  },
+  "body": "The hunt pick estimates kill time with area spells allowed (for example fire_ball, 2 casts, 3.3 s), but in the fight the area spell is often ruled out (too close with the step-back cap spent, or another monster in the way) and the bot falls back to its best single-target spell, magic_missile (1d8, measured 3.8 per hit). Found by the HH-0763 editor, 2026-12-08, in fights 15688 (9 casts, 34 damage), 16909 (8, 40) and 17839 (5, 31) in the older run logs.\n\n**Done when:** the pick estimates with the spell the fight will actually cast at that range and crowd (or the fight's area-spell veto is part of the estimate); brain-check cases for a close target and a crowded target; every new constant a bots.json key (d-167).\n\nSource: HH-0763 editor report, 2026-12-08.\n\n**Committed, 2026-12-08:** fbcd6218. Sonnet review PASS with notes, accepted: the estimate treats a target inside the area reach as single-target even though the fight could step back first (deliberate: the overrun fights all spent their 4 step-backs); the group-spell override is not modelled; the spot-ranking estimate (spot_mine, bot_tasks_hunt.cpp:1263) still allows area spells unvetoed, as it has no target. Brain check 973/973 re-run by the Coordinator.\n\n**Live check, 2026-12-08 (side server, 200 bots, bothost.log 14:32-15:35, researcher sweep):** done-when is code and brain check (973/973); live, 3 'no area spell' pit lines. Mage kill time still about 2x the estimate, tracked on HH-0739. Closed.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Estimate with the castable spell",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Fix, brain check, review, commit",
+          "status": "done",
+          "started": "2026-12-08T18:04:26Z",
+          "done": "2026-12-08T18:04:26Z"
+        }
+      ]
+    }
+  ]
+}

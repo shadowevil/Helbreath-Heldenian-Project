@@ -1,0 +1,24 @@
+{
+  "id": "HH-0789",
+  "summary": "IQ 3: risk as expected value - exp/h minus death chance x cost; time-to-death from enemy damage rate",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T14:31:56Z",
+  "updated": "2026-12-09T14:31:56Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0786"
+    ]
+  },
+  "body": "Sub-task of HH-0786; see its body for the pillar and the measured baseline.\n\n**Done when:** built keyed (d-167), brain-check case passes, and a live before/after on the scorecard is appended.\n"
+}

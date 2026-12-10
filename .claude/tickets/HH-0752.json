@@ -1,0 +1,56 @@
+{
+  "id": "HH-0752",
+  "summary": "Bot host Release build: brain check stops on bad allocation (Debug passes)",
+  "status": "done",
+  "severity": "high",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-08T02:29:20Z",
+  "updated": "2026-12-08T02:40:49Z",
+  "links": {
+    "commits": [
+      "12e97b56"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0750"
+    ]
+  },
+  "body": "The bot host's Release build stops in the brain check with `Bot host stopped on an exception: bad allocation`; the Debug build of the same commit passes 815 of 815.\n\n| Build (head 8e080bc6, 2026-12-07 20:28) | Result (measured) |\n|---|---|\n| `bin/bot_host/Debug/BotHost.exe --brain-check` | 815 of 815 passed |\n| `bin/bot_host/Release/BotHost.exe --brain-check` | 107 checks pass, then `bad allocation` |\n\nThe last Release PASS line is \"death memory: giant ants are a danger zone at level 1, not at level 5\" (`bot_brain_check.cpp:1760`). The next function is `check_survival_parser` (`bot_brain_check.cpp:1763`), which builds notify packets with `notify<T>()` and feeds them to `character_parser::apply`. In Debug the next log line is \"poisoned at 0 HP\". Release also logs the checks in a different order (death memory after citizenship), so the check order itself may differ by build.\n\nNot known: whether the cause is the test (an uninitialised packet field or helper) or the parser (an allocation sized from a wire length field without a bound, which would let one malformed server message crash a live bot host). Live bot hosts run Debug today, so no live crash has been seen. Linux builds are optimised, so the Linux bot host is likely affected too (unverified).\n\nFound while preparing HH-0750 QW0 (a Release bot host speed test), which this blocks.\n\n**Done when:** the Release brain check passes the full count, the cause is named, and if the parser trusted a wire length it is bounded.\n\nSource: PM build and brain-check runs, 2026-12-07; logs `.claude/scratch/editor/h0736/release_check.log`, `debug_check.log`.\n\n**Done, 2026-12-07:** committed 12e97b56 after review PASS; Release and Debug brain checks 815/815 (measured); the parser paths read bound their message sizes (no wire-length allocation found); Release BotHost live on the side server since 20:39.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Release brain check passes",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Find the crashing check and the cause",
+          "status": "done",
+          "started": "2026-12-08T02:40:48Z",
+          "done": "2026-12-08T02:40:48Z"
+        },
+        {
+          "id": "S2",
+          "title": "Fix (bound any wire length the parser trusts)",
+          "status": "done",
+          "started": "2026-12-08T02:40:48Z",
+          "done": "2026-12-08T02:40:48Z"
+        },
+        {
+          "id": "S3",
+          "title": "Release and Debug brain checks pass; review",
+          "status": "done",
+          "started": "2026-12-08T02:40:48Z",
+          "done": "2026-12-08T02:40:48Z"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "id": "HH-0783",
+  "summary": "Bots of level 10-29 die on 2ndmiddle to trolls and helhounds (14 of 31 deaths in one 10-minute window)",
+  "status": "verified",
+  "severity": "low",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T03:48:51Z",
+  "updated": "2026-12-09T06:41:09Z",
+  "links": {
+    "commits": [
+      "d23c4b3a",
+      "1bf2e7c8",
+      "042e4b9b",
+      "5ff95377"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "After the HH-0772 leave-town change (1349eb9d, live on 163c0366), bot deaths at 400 bots rose to 63 per 10 minutes (21:37-21:47 2026-12-08; earlier windows 14-37). 36 of them were on 2ndmiddle, 15 of those at level 15-20 (measured, bothost.log), killed by trolls (npc config 17), helhounds (14) and clay golems (12). The earlier log (bothost_2050.log, 1349eb9d, about 30 minutes) has 19 deaths on 2ndmiddle in total.\n\nLikely cause, unverified: the HH-0772 stay-bonus fade and the bad-end evidence do not stop a low-level bot choosing 2ndmiddle, or its danger estimate for those monsters is too low. Deaths remembered rise per bot (some at 3), so the bot keeps returning.\n\n**Done when:** at 400 bots, level 0-29 deaths on 2ndmiddle fall to a few per 10 minutes, without losing the HH-0772 gain for level 40-59, measured on the bot server; the cause is named.\n\nSource: 10-minute feed review, 2026-12-08 21:47, .claude/scratch/pm/side/bothost.log. Relates to HH-0772.\n\n**Correction, 2026-12-08 21:58 (PM recount):** the 63 deaths and the 36 on 2ndmiddle in the summary were wrong. The digest's deaths figure is cumulative since the host start (21:14), and the earlier grep counted every line naming 2ndmiddle. Exact counts of 'died on' lines: 21:38-21:47 31 deaths, 18 on 2ndmiddle, 14 of those at level 10-29; 21:48-21:57 28 deaths, 9 on 2ndmiddle, 5 at level 10-29. The whole 1349eb9d log (about 30 min) had 36 deaths. So the total rate is about 1 per 10 minutes per 13 bots, roughly as before; the finding that stands is the low-level share on 2ndmiddle.\n\n**Live, 2026-12-08 22:51-23:32 (5ff95377, ramping to 400 bots):** 30 deaths in 41 minutes, 6 of them level 10-29 on 2ndmiddle. Before (163c0366, 400 bots): 49 deaths in 22:00-22:19 with 8 low-level on 2ndmiddle, 61 in 22:20-22:49 with 10. Deaths per minute fell by about two thirds, partly because of the ramp; re-read at a steady 400.\n\n**Live, 2026-12-08 23:32 - 2026-12-09 00:40 (46cfee57, mostly a steady 400 bots):** 50 deaths in 68 minutes (about 7 per 10 minutes), 10 of them level 10-29 on 2ndmiddle. Before HH-0783 (163c0366, 400 bots): about 20-25 per 10 minutes, 8-10 low-level on 2ndmiddle per 20-30 minutes. Total deaths fell to about a third; the low-level 2ndmiddle share fell less (about 1.5 per 10 minutes against 3-4).\n",
+  "comments": [
+    {
+      "author": "tooling",
+      "at": "2026-12-09T04:19:11Z",
+      "body": "Editor (tooling): committed d23c4b3a on branch hh-0783-bot-danger (off Development a6497118), local only.\n\nCause (bothost.log): the danger model only looked at a spot's own surroundings. Of 33 sub-30 deaths on 2ndmiddle, 23 happened at a 2ndmiddle destination and 10 on the way through it to elvfarm, elvine or arefarm. The kill-fast rule is two max hits against max HP, so helhounds (35), trolls (40) and cyclops (48) never count for a bot with about 100 HP. The spot danger share (bot-000389: 19% under a cap of 0.378) does not weigh the whole map or the walk across it. Death memory keys only on the destination's map, so bot-000357 died on 2ndmiddle four times on its way to elvfarm with elvfarm still at \"deaths 1.00\". HH-0772's stay-bonus fade took away what used to keep these bots home.\n\nFix: new travel.map_max_danger_share 0.04, for the share of a map's living monsters that out-hit the bot (over spot_max_hit_share of its max HP), on the destination and on every map the route passes. Also new travel.death_route_share 0.5, for own deaths on a passed map. Brain check: 1161/1161.\n\nUnverified: the 400-bot live result."
+    },
+    {
+      "author": "tooling",
+      "at": "2026-12-09T04:24:17Z",
+      "body": "Editor follow-up (1bf2e7c8): the brain check now notes which maps the rule changes at the HP live bots had (on/off). Level-15 warrior at 129 HP: 2ndmiddle 0/18. Level 25 at 148 HP, level-35 mage at 151 HP and level 44 at 215 HP: middled1x 0/9. Level 44 at 257 HP, level 47 at 270 and level 55 at 301: nothing changes. Middleland is unchanged at every live HP tried.\n\nCorrections to the first comment: bot-000357 died 3 times on 2ndmiddle in this log (4 remembered). HH-0772 as the trigger is unverified: no pre-change log was compared. The rule works by HP, not by level. A bot at 134-160 HP still reads 2ndmiddle at 0.027 and stays open (bot-000247 and bot-000214 died at 142 HP). A slip widens the cap enough to reopen the map at a small slack. The plan ranking debug line gained \"(map N%)\" after the danger factor."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Name the cause from the log and code",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Read died-on-2ndmiddle and plan ranking lines",
+          "status": "done",
+          "started": "2026-12-09T04:12:55Z",
+          "done": "2026-12-09T04:12:55Z"
+        },
+        {
+          "id": "S2",
+          "title": "Trace danger estimate and death memory",
+          "status": "done",
+          "started": "2026-12-09T04:12:55Z",
+          "done": "2026-12-09T04:12:55Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Fix: low-level bots avoid out-levelled maps, own deaths weigh off",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Edit planner/danger code with bots.json keys",
+          "status": "done",
+          "started": "2026-12-09T04:12:56Z",
+          "done": "2026-12-09T04:12:56Z"
+        },
+        {
+          "id": "S2",
+          "title": "Add brain checks",
+          "status": "done",
+          "started": "2026-12-09T04:12:56Z",
+          "done": "2026-12-09T04:12:56Z"
+        },
+        {
+          "id": "S3",
+          "title": "Build and run brain check",
+          "status": "done",
+          "started": "2026-12-09T04:12:56Z",
+          "done": "2026-12-09T04:18:56Z"
+        }
+      ]
+    }
+  ]
+}

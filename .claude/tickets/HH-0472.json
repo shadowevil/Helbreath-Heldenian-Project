@@ -1,7 +1,7 @@
 {
   "id": "HH-0472",
   "summary": "Charged teleport and city services need no NPC near",
-  "status": "open",
+  "status": "in_progress",
   "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,14 +11,100 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:57Z",
-  "updated": "2026-11-30T14:23:57Z",
+  "updated": "2026-12-09T00:01:17Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "104fdc61"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0432"
     ]
   },
-  "body": "Approved by the user, 2026-11-30 (d-100): authority A18 and L5. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n"
+  "body": "Approved by the user, 2026-11-30 (d-100): authority A18 and L5. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Live proof, 2026-12-08 17:31 (bot server, HH-0761 probe service.remote_teleport):** bot-000110, standing on the elvine street at (229,114) with no William near, sent RequestTeleportList naming William, then RequestChargedTeleport id 4. The server moved it to dglv2 (209,258) and took 3000 gold (3137 -> 137). Cause, read from the code: request_charged_teleport_handler (teleport_list_manager.cpp:256) checks only is_on_source, which compares the map's location name (any map in the town); there is no NPC-proximity check. Report file: game/bot_server/bots/reports/exploit-exploit_service-0ececa2f8eaec7b8.json. Recreation on the main server per d-196 is still to do.\n\n**Committed, 2026-12-08:** 104fdc61. Opus review PASS with fixes, fixes re-checked PASS. Server Debug builds (verified). Live check next: Release swap of the bot server and game/server, then the HH-0761 probe re-run from the street.\n\n**Live, 2026-12-08 18:00 (bot server and game/server swapped to 104fdc61 Debug; bot host 104fdc61 Release):** the probe from the street is now refused: 'bot-000001: probe service.remote_teleport refused (sent RequestTeleportList naming William on aresden (38,182); answer the list offered nothing)', and likewise for bot-000006 on elvine. Still to see: an honest bot buying a teleport from inside the city hall (william_task).\n",
+  "comments": [
+    {
+      "author": "server",
+      "at": "2026-12-08T23:46:58Z",
+      "body": "Editor 2026-12-08, checkpoint 03c17dba: A18 built (server Debug OK, 0 warnings). RequestTeleportList and RequestChargedTeleport now need a live cityhall officer (owner type 25, the client's \"William\") within view (packet_guard::within_view: 15 x 12 tiles each way) on the player's map; refused list = empty Reject, refused charged = silent drop, plus a capped security line. Charged is also refused 10 s after damage (Notify::NoRecall, the recall scroll's rule). 2.20 matched the source map name, 3.82 the location name; neither tests the NPC (read from local copies). The Heldenian list is already bound to the player's own command hall; left. Entries 1, 2, 5 (source \"lost\") have no map with that location: dead before and after.\n\nL5 left for its own cycle. City hall menu: civil right (player_progression.cpp:322), hero mantle (item_manager.cpp:3564), reward gold (ReqGetRewardMoney), also cancel quest and hunt mode. Command hall: angel (item_manager.cpp:6224), occupy flag (war_manager.cpp:2093). NPC still to identify: item upgrade (item_manager.cpp:5561), magic ability (magic_manager.cpp:2824). The new packet_guard::npc_type_in_view covers each in one line. Next: review, PM live check."
+    },
+    {
+      "author": "server",
+      "at": "2026-12-08T23:54:51Z",
+      "body": "Editor 2026-12-08, review fixes, checkpoint 31d67c7e (server Debug OK, 0 warnings). Rule now: a live NPC of the entry's type (William = cityhall officer) on the player's own map, not in view: the menu stays open anywhere on the map (HH-0271 precedent), and the hall door (58-60,42-43) is 13-15 tiles from William (45,43). The officer stands only in cityhall_1/2, so the street exploit stays closed. packet_guard::npc_type_on_map walks CEntityManager's active NPC list, not all 15000 slots. The 10 s lock is one constant, teleport_handler::damage_lock_ms, shared by the recall scroll and the charged teleport.\n\nLeft for follow-ups: the Heldenian teleport list and \"teleport now\" (war_manager.cpp:1626-1682, already bound to the own command hall, no NPC test); L5 (the other city services) still open, see G2."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "A18: charged teleport and its list need the teleporter NPC in view and no damage in 10 s",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Compare 2.20 and 3.82 (local copies)",
+          "status": "done",
+          "started": "2026-12-08T23:42:11Z",
+          "done": "2026-12-08T23:42:11Z"
+        },
+        {
+          "id": "S2",
+          "title": "NPC-by-type in-view helper in packet_guard",
+          "status": "done",
+          "started": "2026-12-08T23:42:11Z",
+          "done": "2026-12-08T23:44:14Z"
+        },
+        {
+          "id": "S3",
+          "title": "List and charged handlers refuse away from the NPC; charged has the 10 s damage lock",
+          "status": "done",
+          "started": "2026-12-08T23:44:15Z",
+          "done": "2026-12-08T23:44:15Z"
+        },
+        {
+          "id": "S4",
+          "title": "Server Debug build passes",
+          "status": "done",
+          "started": "2026-12-08T23:44:15Z",
+          "done": "2026-12-08T23:46:46Z"
+        },
+        {
+          "id": "S5",
+          "title": "PM live check: street refused, beside William works",
+          "status": "active",
+          "started": "2026-12-08T23:46:47Z",
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "L5: NPC test for the other city services",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Locate each L5 handler and the NPC that sends it",
+          "status": "done",
+          "started": "2026-12-08T23:46:46Z",
+          "done": "2026-12-08T23:46:46Z"
+        },
+        {
+          "id": "S2",
+          "title": "Cover or split off to its own cycle",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Identify the NPC for item upgrade (item_manager.cpp:5561) and magic ability (magic_manager.cpp:2824); reward gold is client_common_handler.cpp:739",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
 }

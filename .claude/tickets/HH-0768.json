@@ -1,0 +1,77 @@
+{
+  "id": "HH-0768",
+  "summary": "Bots: pick up free gold in view, not only the drops of their own kills",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T00:57:47Z",
+  "updated": "2026-12-09T01:58:15Z",
+  "links": {
+    "commits": [
+      "9e4d20d7"
+    ],
+    "files": [
+      "sources/bot_host/bot_planner.cpp",
+      "sources/bot_host/bot_tasks_hunt.cpp"
+    ],
+    "tickets": []
+  },
+  "body": "The user, watching the bot server on 2026-12-08: \"I noticed the bots usually don't pick up all gold they see. We might want to aim for that improvement.\"\n\nWhy, read from the code (as of 2026-12-08): the hunt loots only the tiles of its own kills (`hunt_task::next_loot_tile`, `bot_tasks_hunt.cpp:2794`), only when the top of the stack is its own drop (`own_drop`), and only within `loot_window_ms`. A monster that died to another bot or player is logged as \"died, not its kill (swings N); its drops are not taken\" (`on_target_died`, :2762), and its gold is never looked at again. Neither is gold whose killer has left, gold under another item, or gold past the loot window. Real players pick up free gold they walk past.\n\n| Measured (bot server, 18:31-18:56, 2026-12-08, going from 0 to about 200 of 400 bots) | Count |\n|---|---|\n| \"died, not its kill ... drops are not taken\" | 205 |\n| \"picks up gold\" (own kills) | 5318 |\n\nNot known: how much gold is left on the ground in all. The bot sees ground items (`view().items_at`), but nothing counts the gold it leaves.\n\nWanted: gold in view counts as free when no other active player stands within a keyed radius of it, or when it has lain longer than a keyed grace time. The bot takes free gold while hunting or roaming, when the detour is within a keyed number of tiles. It keeps the d-159 courtesy: gold beside a player who is still fighting or looting there is left. Every constant is a bots.json key with a default (d-167), for example under `errands.loot`.\n\n**Done when:**\n- brain checks show:\n  - free gold is taken;\n  - gold beside an active player within the grace time is left;\n  - a detour past the limit is skipped;\n- live: gold picked up per bot-hour rises, and no rise in courtesy complaints or player-engaged give-ups.\n\nSource: user in chat, 2026-12-08; side bot host log `.claude/scratch/pm/side/bothost.log`.\n\n**Live, 2026-12-08 19:41-19:58 (bot host 9e4d20d7, intelligence 1.0, bots ramping to 300):** 369 free-gold pickups beside 4192 own-kill gold pickups (+9%); 0 before (18:31-19:34). Not yet measured: courtesy complaints.\n",
+  "comments": [
+    {
+      "author": "tooling",
+      "at": "2026-12-09T01:11:01Z",
+      "body": "Editor, checkpoint 2a8cb1f4 (not committed). Free gold: `pick_free_gold` (bot_planner) picks the nearest gold pile within `errands.loot.free_gold_detour_tiles` (8, 0..12) with no active player (`player_contests`, hunt.contest_active_ms) within `free_gold_player_radius` (5, 0..12), or seen lying `free_gold_grace_seconds` (60, 0..3600). `hunt_task::go_for_free_gold` starts a loot run from roam/pause after a scan that took nothing; `next_loot_tile` falls back to free gold after its own kills. judge_item still applies; danger zones, hazards, walk bounds respected; an unreachable tile is remembered for left_memory_seconds. Top-of-stack gold only. New log lines: \"goes for free gold\", \"picks up free Gold\", \"leaves free gold\". Brain check 1108 of 1108 (measured). Live counts unverified."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Bots take free gold in view while hunting and roaming",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Read hunt loot code and HH-0767 activity stamp",
+          "status": "done",
+          "started": "2026-12-09T00:58:33Z",
+          "done": "2026-12-09T01:07:57Z"
+        },
+        {
+          "id": "S2",
+          "title": "Add errands.loot free-gold keys (default, range)",
+          "status": "done",
+          "started": "2026-12-09T01:07:57Z",
+          "done": "2026-12-09T01:07:57Z"
+        },
+        {
+          "id": "S3",
+          "title": "Free-gold pick in hunt (and roam) with courtesy and detour limit",
+          "status": "done",
+          "started": "2026-12-09T01:07:57Z",
+          "done": "2026-12-09T01:07:57Z"
+        },
+        {
+          "id": "S4",
+          "title": "Brain checks: taken, left beside active player, detour skipped",
+          "status": "done",
+          "started": "2026-12-09T01:07:58Z",
+          "done": "2026-12-09T01:07:58Z"
+        },
+        {
+          "id": "S5",
+          "title": "Build and brain check pass",
+          "status": "done",
+          "started": "2026-12-09T01:07:58Z",
+          "done": "2026-12-09T01:10:50Z"
+        }
+      ]
+    }
+  ]
+}

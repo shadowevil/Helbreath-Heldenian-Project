@@ -1,0 +1,53 @@
+{
+  "id": "HH-0775",
+  "summary": "Spectate: the This is a battle area warning pops up on the GM screen every time the watched player enters a fight zone",
+  "status": "verified",
+  "severity": "low",
+  "owner_area": "client",
+  "target_patch": "next",
+  "tags": [
+    1,
+    3
+  ],
+  "author": "pm",
+  "created": "2026-12-09T03:01:47Z",
+  "updated": "2026-12-09T03:04:11Z",
+  "links": {
+    "commits": [
+      "2db101b0"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "While a GM spectates, the client opens the `WarningBattleArea` dialog (`network_messages_map.cpp:443`, as of 2026-12-08) whenever the watched player's map change lands in a battle area. With auto-cycle on this repeats, covering the view. The user saw it on their Discord stream on 2026-12-08 and asked for it to be closed.\n\nThe warning is meant for the player's own safety; a spectating GM cannot be attacked.\n\n**Done when:** the battle-area warning does not open while the client is spectating (spectate_view active), and still opens for a normal player entering a battle area.\n\nSource: user in chat, 2026-12-08; stream client c1, spectating Wynorn in Aresden.",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Battle-area warning stays closed while spectating",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Skip opening it in the map-change handler",
+          "status": "done",
+          "started": "2026-12-09T03:03:27Z",
+          "done": "2026-12-09T03:03:27Z"
+        },
+        {
+          "id": "S2",
+          "title": "Close it when spectate begins",
+          "status": "done",
+          "started": "2026-12-09T03:03:27Z",
+          "done": "2026-12-09T03:03:27Z"
+        },
+        {
+          "id": "S3",
+          "title": "Build the client",
+          "status": "done",
+          "started": "2026-12-09T03:03:27Z",
+          "done": "2026-12-09T03:03:27Z"
+        }
+      ]
+    }
+  ]
+}

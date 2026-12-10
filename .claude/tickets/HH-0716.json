@@ -1,7 +1,7 @@
 {
   "id": "HH-0716",
   "summary": "Performance metrics: server tick time, bot request latency and time between bot decisions",
-  "status": "in_progress",
+  "status": "done",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -12,16 +12,19 @@
   ],
   "author": "pm",
   "created": "2026-12-07T20:18:53Z",
-  "updated": "2026-12-07T22:07:31Z",
+  "updated": "2026-12-08T21:29:27Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "c2524470",
+      "a86d8b60"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0714"
     ]
   },
-  "body": "The user asked on 2026-12-07: \"Measure performance of both the server and bots - measure the latency and the time between decisions\". Nothing measures these today (researcher survey, 2026-12-07, verified by reading):\n\n- **Server:** `run_game_loop` (`sources/server/wmain.cpp:428`) runs a 20 ms tick (`300 / GameTickMultiplier`, `global_def.h:8`). It has no tick timing, no overrun count and no perf log.\n- **Bot host:** the main loop (`sources/bot_host/main.cpp:263-274`) runs `population.update()` and then sleeps 20 ms, untimed. `navigator::note_sent` (`bot_navigator.cpp:338`) stores `m_pending_sent_ms`, but neither the confirm path (`MotionConfirm`, `on_move_confirm`) nor `on_motion_reject` (:774) computes the reply time. `bot_session::update` (`bot_session.cpp:189`) and `bot_brain::update` (`bot_brain.cpp:112`) are untimed.\n\nMeasured from outside on the side server with 200 bots (2026-12-07 14:16, 30 s sample):\n\n| process | CPU (one core) | working set |\n|---|---|---|\n| side server | 39% | 522 MB |\n| bot host | 52% | 90 MB |\n| game/server (idle) | 4% | 478 MB |\n\n**Steps:**\n1. Server: a rolling window of tick time (min, avg, p95, max), whole-pass time, the count of late ticks (gap over 2 periods), and split times for npc_process, msg_process and force_recall_process. Log one line every N seconds; N is a server.json key.\n2. Bot host latency: request-to-reply time for each sent move or step (confirm or reject), by kind, plus attack and magic replies where they have a pending state. Log host-wide rolling stats every N seconds.\n3. Bot host decisions: the time per `bot_brain::update` call and the gap between one bot's successive decisions (host-wide distribution), plus `population.update()` time against the 20 ms tick.\n4. Every interval and window size is a bots.json or server.json key with a default (d-167). No per-tick allocations.\n\n**Done when:** both logs carry the periodic lines, and a side-server run with 200 bots records the numbers here.\n\nSource: user request in chat, 2026-12-07; researcher survey the same day.\n\n**200-bot reading, 2026-12-07 16:04-16:07 (measured, side server, 200 in game):** server 1,807-1,906 ticks a minute (target 3,000; HH-0721), tick ms avg 3.4-5.6, p95 23.7-32.2, max 60.8-99.8; late ticks 40-141 a minute, longest gap 78-110 ms; npc_process p95 28.8-29.6 ms (most of the tick). Bot host: update avg 12.9 ms, p95 25.4, max 303.6, over the 20 ms tick 6.4% of passes, period avg 39.3 ms; step latency 27/43/67/327 ms (refused 11 of 6,789), swing 28/45/77/198, pickup 30/46/65/154, precast 28/42/64/198. Brain update cost rounds to 0.00 ms; gaps between decisions per bot median 110 s.\n",
+  "body": "The user asked on 2026-12-07: \"Measure performance of both the server and bots - measure the latency and the time between decisions\". Nothing measures these today (researcher survey, 2026-12-07, verified by reading):\n\n- **Server:** `run_game_loop` (`sources/server/wmain.cpp:428`) runs a 20 ms tick (`300 / GameTickMultiplier`, `global_def.h:8`). It has no tick timing, no overrun count and no perf log.\n- **Bot host:** the main loop (`sources/bot_host/main.cpp:263-274`) runs `population.update()` and then sleeps 20 ms, untimed. `navigator::note_sent` (`bot_navigator.cpp:338`) stores `m_pending_sent_ms`, but neither the confirm path (`MotionConfirm`, `on_move_confirm`) nor `on_motion_reject` (:774) computes the reply time. `bot_session::update` (`bot_session.cpp:189`) and `bot_brain::update` (`bot_brain.cpp:112`) are untimed.\n\nMeasured from outside on the side server with 200 bots (2026-12-07 14:16, 30 s sample):\n\n| process | CPU (one core) | working set |\n|---|---|---|\n| side server | 39% | 522 MB |\n| bot host | 52% | 90 MB |\n| game/server (idle) | 4% | 478 MB |\n\n**Steps:**\n1. Server: a rolling window of tick time (min, avg, p95, max), whole-pass time, the count of late ticks (gap over 2 periods), and split times for npc_process, msg_process and force_recall_process. Log one line every N seconds; N is a server.json key.\n2. Bot host latency: request-to-reply time for each sent move or step (confirm or reject), by kind, plus attack and magic replies where they have a pending state. Log host-wide rolling stats every N seconds.\n3. Bot host decisions: the time per `bot_brain::update` call and the gap between one bot's successive decisions (host-wide distribution), plus `population.update()` time against the 20 ms tick.\n4. Every interval and window size is a bots.json or server.json key with a default (d-167). No per-tick allocations.\n\n**Done when:** both logs carry the periodic lines, and a side-server run with 200 bots records the numbers here.\n\nSource: user request in chat, 2026-12-07; researcher survey the same day.\n\n**200-bot reading, 2026-12-07 16:04-16:07 (measured, side server, 200 in game):** server 1,807-1,906 ticks a minute (target 3,000; HH-0721), tick ms avg 3.4-5.6, p95 23.7-32.2, max 60.8-99.8; late ticks 40-141 a minute, longest gap 78-110 ms; npc_process p95 28.8-29.6 ms (most of the tick). Bot host: update avg 12.9 ms, p95 25.4, max 303.6, over the 20 ms tick 6.4% of passes, period avg 39.3 ms; step latency 27/43/67/327 ms (refused 11 of 6,789), swing 28/45/77/198, pickup 30/46/65/154, precast 28/42/64/198. Brain update cost rounds to 0.00 ms; gaps between decisions per bot median 110 s.\n\n**200-bot reading, 2026-12-08 15:27-15:29 (measured, side server, 200 bots, after HH-0741 slicing):** server 2,982-2,990 ticks a minute (target 3,000; was 1,807-1,906 on 12-07), tick ms avg 7.3-8.3, p95 14.8-16.3, max 98-112; 40 late ticks a minute (gap over 40 ms); npc_process avg 4.7-5.5 ms. Bot host: population update avg 6.2 ms, p95 11.5, max 41.7 against the 20 ms tick, 1.1% over the tick; step latency p50 10-19 ms, refused 0; 11 decisions in 30 s across 200 bots. Both logs carry the periodic lines, so the done-when is met. The late ticks (max about 110 ms) stay with HH-0721. Closed.\n",
   "goals": [
     {
       "id": "G1",
@@ -61,14 +64,14 @@
     {
       "id": "G3",
       "title": "Measured on the side server",
-      "status": "pending",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
           "title": "200-bot run numbers recorded",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-08T21:29:27Z",
+          "done": "2026-12-08T21:29:27Z"
         }
       ]
     }

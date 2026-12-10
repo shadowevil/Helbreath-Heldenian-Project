@@ -1,7 +1,7 @@
 {
   "id": "HH-0694",
   "summary": "Logging-out bot ignores ranged hits and stands under fire",
-  "status": "open",
+  "status": "verified",
   "severity": "low",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,14 +11,39 @@
   ],
   "author": "pm",
   "created": "2026-12-07T10:57:46Z",
-  "updated": "2026-12-07T10:57:46Z",
+  "updated": "2026-12-08T20:25:03Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "076770e3"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0693"
     ]
   },
-  "body": "A bot that is logging out answers a hit only when the attacker is adjacent (`logout_task::answers_hit`, `sources/bot_host/bot_tasks.h:210` as of 2026-12-07). HH-0693 taught escapes and the wander task about ranged attackers, such as YW-Aresden (npc config 93, attack range 3), but deliberately left the logout task alone. So a bot standing to log out under ranged fire still stands. This comes from code reading in the HH-0693 review and has not been seen live (unverified).\n\n**Done when:** a bot that is logging out and is hit by any NPC within `escape.attacker_memory_ms` stops the logout stand and hands over to the escape or defence path. A brain-check case covers it.\n\nSource: HH-0693 review, 2026-12-07.\n"
+  "body": "A bot that is logging out answers a hit only when the attacker is adjacent (`logout_task::answers_hit`, `sources/bot_host/bot_tasks.h:210` as of 2026-12-07). HH-0693 taught escapes and the wander task about ranged attackers, such as YW-Aresden (npc config 93, attack range 3), but deliberately left the logout task alone. So a bot standing to log out under ranged fire still stands. This comes from code reading in the HH-0693 review and has not been seen live (unverified).\n\n**Done when:** a bot that is logging out and is hit by any NPC within `escape.attacker_memory_ms` stops the logout stand and hands over to the escape or defence path. A brain-check case covers it.\n\nSource: HH-0693 review, 2026-12-07.\n\n**Committed, 2026-12-08:** 076770e3. logout_task::answers_hit uses npc_hits_me (adjacent swing or ranged hit within escape.attacker_memory_ms); the session's logout hurt mark stays pending for that window (logout_hurt_pending) so a split HP-drop/attack-entry tick is not lost; cleared by request_logout, resume_after_hurt (one-line Coordinator fix from the re-review) or lapse. Sonnet review PASS with fixes, twice. Brain check 1022/1022. Not covered by a brain check: the two-tick sequence (needs a live session); confirm live via 'logout put off' lines after ranged hits.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Logout stand answers ranged hits",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "answers_hit covers any recent attacker; brain check",
+          "status": "done",
+          "started": "2026-12-08T20:12:33Z",
+          "done": "2026-12-08T20:25:02Z"
+        },
+        {
+          "id": "S2",
+          "title": "Review, commit",
+          "status": "done",
+          "started": "2026-12-08T20:25:02Z",
+          "done": "2026-12-08T20:25:02Z"
+        }
+      ]
+    }
+  ]
 }

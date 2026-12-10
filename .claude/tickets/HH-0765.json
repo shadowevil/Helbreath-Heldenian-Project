@@ -1,0 +1,24 @@
+{
+  "id": "HH-0765",
+  "summary": "Server: a monster left at exactly 0 HP by a spell may be immune until regen (spells kill below 0, refuse at 0)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-08T17:04:49Z",
+  "updated": "2026-12-08T22:42:25Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0763"
+    ]
+  },
+  "body": "A monster left at exactly 0 HP by a spell may be immune to all damage until its next regen roll (up to 15 s). Found in code by the HH-0763 editor, 2026-12-08 (code read; not reproduced live):\n\n| site (as of 2026-12-08) | rule |\n|---|---|\n| sources/server/combat_manager.cpp:740, :1179 | spell damage kills only when HP falls below 0 |\n| sources/server/combat_manager.cpp:651, :1139 | spell damage is refused to a target at HP 0 or below |\n| sources/server/combat_manager.cpp:3389 | melee kills at HP 0 or below |\n\nSo a spell that leaves a monster at exactly 0 HP neither kills it nor lets later spells hit it; only melee or regen moves it on.\n\nNot known: whether the 2.20 sources do the same (the baseline, d-055) - check them first; whether it happens in play (d-196: recreate on the main server before treating it as real).\n\n**Done when:** the 2.20 behaviour is checked; if this is a regression or a port bug, spells kill at HP 0 or below as melee does; recreated on the main server before and after.\n\nSource: HH-0763 editor report, 2026-12-08.\n\n**Live, 2026-12-08 16:27-16:42 (bot host 2e26c449, HH-0763 trace on):** 'mana spent, no damage seen' 101 casts over 23 mages in about 15 min; target moved 27, already dead 2, refused 1. The no-damage cause is now the main no-effect class: the next step is to recreate one on the main server (d-196) and check 2.20 for resist rules.\n"
+}

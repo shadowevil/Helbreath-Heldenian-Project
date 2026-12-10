@@ -11,16 +11,18 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:49:27Z",
-  "updated": "2026-12-07T22:55:00Z",
+  "updated": "2026-12-08T22:23:43Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "2e26c449"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0697"
     ]
   },
-  "body": "bot-000019 logged 437 of 459 report candidates and 237 \"left ... it does not die\" thoughts in about 3 minutes, always at 0 swings: `[15:37:40.190] bot-000019: report candidate: attack_dummy (14601) at (26,71) not dead after 114 s (expected 11.4 s); left, not taken again for 10 min`, repeating about every 30 ms (measured). It was boxed in, 0 of 8 sides free at (25,71) (`bot_sessions.log` 15:34-15:37). Wider: 817 of 3,742 leaves were re-picked within 30 s (\"ring closing\" 148 of 254, \"pack aggroed\" 316 of 1,427, \"does not die\" 241 of 261).\n\nCause (derived from code, verified locations): the ignore check `bot_tasks_hunt.cpp:1057-1064` is skipped when boxed; the same target is re-picked with its stored `m_fought_ms` (`:1289-1297`), so `fight_overrun` fires on the next tick; `bot_planner.cpp:192`.\n\n**Steps:** skip a candidate whose overrun or leave entry is live unless nothing else is adjacent; reset the fight clock for a break-out pick; a boxed-for-N-s rule (recall, or swing at the weakest neighbour); a per-target leave cooldown, longer after ring-closing and pack-aggroed; bots.json keys (d-167); brain checks.\n\n**Done when:** no bot logs the same leave more than a few times a minute, and the re-pick-within-30-s share falls sharply.\n\nSource: researcher pass over the thought stream (37,647 lines), 256 questions and logs, side server 14:53-15:45, 2026-12-07 (`.claude/scratch/researcher/feeds/`); user asked to use the bots' live feeds to improve them (2026-12-07).\n\n**Review, 2026-12-07:** FAIL. The 30 ms loop is gone, but: the hold counts neighbours the scan then filters out (a boxed bot could take hits unanswered until the recall); the unkillable report repeats each overrun cycle; 15 s entries end before the 20 s/45 s cooldowns; the recall flag is set before the recall succeeds; the boxed clock goes stale across phase changes; and no check exercises the fight-clock erase. All six sent back to the editor.\n",
+  "body": "bot-000019 logged 437 of 459 report candidates and 237 \"left ... it does not die\" thoughts in about 3 minutes, always at 0 swings: `[15:37:40.190] bot-000019: report candidate: attack_dummy (14601) at (26,71) not dead after 114 s (expected 11.4 s); left, not taken again for 10 min`, repeating about every 30 ms (measured). It was boxed in, 0 of 8 sides free at (25,71) (`bot_sessions.log` 15:34-15:37). Wider: 817 of 3,742 leaves were re-picked within 30 s (\"ring closing\" 148 of 254, \"pack aggroed\" 316 of 1,427, \"does not die\" 241 of 261).\n\nCause (derived from code, verified locations): the ignore check `bot_tasks_hunt.cpp:1057-1064` is skipped when boxed; the same target is re-picked with its stored `m_fought_ms` (`:1289-1297`), so `fight_overrun` fires on the next tick; `bot_planner.cpp:192`.\n\n**Steps:** skip a candidate whose overrun or leave entry is live unless nothing else is adjacent; reset the fight clock for a break-out pick; a boxed-for-N-s rule (recall, or swing at the weakest neighbour); a per-target leave cooldown, longer after ring-closing and pack-aggroed; bots.json keys (d-167); brain checks.\n\n**Done when:** no bot logs the same leave more than a few times a minute, and the re-pick-within-30-s share falls sharply.\n\nSource: researcher pass over the thought stream (37,647 lines), 256 questions and logs, side server 14:53-15:45, 2026-12-07 (`.claude/scratch/researcher/feeds/`); user asked to use the bots' live feeds to improve them (2026-12-07).\n\n**Review, 2026-12-07:** FAIL. The 30 ms loop is gone, but: the hold counts neighbours the scan then filters out (a boxed bot could take hits unanswered until the recall); the unkillable report repeats each overrun cycle; 15 s entries end before the 20 s/45 s cooldowns; the recall flag is set before the recall succeeds; the boxed clock goes stale across phase changes; and no check exercises the fight-clock erase. All six sent back to the editor.\n\n**Main server recreation, 2026-12-07 (HH-0749):** a level 27 character with a dagger kills the elvbrk11 dummy in about 18 s and a slime in about 10 s in attack mode; in peace mode attack clicks do nothing. Lead: the unkillable reports may be bots attacking in peace mode (combat off). Check what mode a bot is in when it files an unkillable report.\n\n**Live check, 2026-12-08 (side server, 200 bots, bothost.log 14:32-15:35, researcher sweep):** FAILING criterion 1: re-pick within 30 s fell to 702 of 25,392 leaves (2.8%, was 22%), but the same leave repeats 147 times in one minute (bot-000112, giant_ant 14146, 15:01) and 68 times (bot-000066); 18 bot-minutes over 3. Reason 'a ring is closing round it' (518 lines). Back to open.\n\n**Fix, 2026-12-08 (Opus editor, uncommitted):** race cause measured (95% had another bot pick the same monster within 10 s; winners 5-8 tiles away), hunt.contest_tiles default 2 -> 6; ring walk-out hold (new key pack.ring_walk_hold_ms 8000), walked flights counted, shared stop rule for fight and step-back. Brain check 1059/1059; simulated ring loop 231 -> 1 leave a minute. In review.\n\n**Committed, 2026-12-08:** 2e26c449. Opus review passed twice; reviewer should-fixes applied (stall flag cleared on death or map change; a walk-out that ends with no step counts as stalled at once). Left: stall measured from the walk-out's start, not the last confirmed step (a walk-out that takes one step then sticks keeps the hold up to 8 s). Live recheck after the recycle.\n",
   "goals": [
     {
       "id": "G1",
@@ -75,6 +77,27 @@
           "status": "done",
           "started": "2026-12-07T22:55:00Z",
           "done": "2026-12-07T22:55:00Z"
+        }
+      ]
+    },
+    {
+      "id": "G4",
+      "title": "Fix churn found live at 200 bots (2026-12-08 sweep)",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Diagnose and fix; brain checks",
+          "status": "active",
+          "started": "2026-12-08T21:45:13Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Review, commit, live recheck",
+          "status": "pending",
+          "started": null,
+          "done": null
         }
       ]
     }

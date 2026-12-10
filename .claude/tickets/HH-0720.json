@@ -1,7 +1,7 @@
 {
   "id": "HH-0720",
   "summary": "Online list tooltip shows the map's internal name instead of its display name",
-  "status": "open",
+  "status": "done",
   "severity": "low",
   "owner_area": "client",
   "target_patch": "next",
@@ -11,11 +11,29 @@
   ],
   "author": "pm",
   "created": "2026-12-07T20:50:08Z",
-  "updated": "2026-12-07T20:50:08Z",
+  "updated": "2026-12-07T20:50:52Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "177f4565"
+    ],
     "files": [],
     "tickets": []
   },
-  "body": "The user reported on 2026-12-07: \"The online tool tip dialog shows the maps internal name and not the display name\". `DialogBox_OnlineList::draw_custom_hint` (`sources/client/dialog_box_online_list.cpp:388`) passed `player.map_name` straight into `ui.online.hint.location`. Every other dialog passes it through `hb::client::map_names::get_display_title` or `get_full_display_title`. The fix is to call `get_full_display_title` there.\n\n**Done when:** the tooltip shows, for example, \"Middleland\" and not \"middleland\".\n\nSource: user report in chat, 2026-12-07.\n"
+  "body": "The user reported on 2026-12-07: \"The online tool tip dialog shows the maps internal name and not the display name\". `DialogBox_OnlineList::draw_custom_hint` (`sources/client/dialog_box_online_list.cpp:388`) passed `player.map_name` straight into `ui.online.hint.location`. Every other dialog passes it through `hb::client::map_names::get_display_title` or `get_full_display_title`. The fix is to call `get_full_display_title` there.\n\n**Done when:** the tooltip shows, for example, \"Middleland\" and not \"middleland\".\n\nSource: user report in chat, 2026-12-07.\n\n**Fixed, 2026-12-07:** committed as 177f4565. A Haiku review passed and the Windows Debug client build has 0 errors. Not checked in a running client yet; the user will see it after the next client deploy.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Tooltip shows the display name",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Call get_full_display_title",
+          "status": "done",
+          "started": "2026-12-07T20:50:51Z",
+          "done": "2026-12-07T20:50:52Z"
+        }
+      ]
+    }
+  ]
 }

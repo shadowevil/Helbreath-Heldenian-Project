@@ -1,0 +1,24 @@
+{
+  "id": "HH-0797",
+  "summary": "Bots record drops per monster and spot; drop-rate metric (d-210)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T23:23:57Z",
+  "updated": "2026-12-09T23:24:24Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0786"
+    ]
+  },
+  "body": "User, 2026-12-09 (d-210): \"What I would also say is NPC's should also keep track of what drops at what mob/spot - ratio's which is something that we would love to see metric wise for drop rates\".\n\nNo live drop tracking exists in the bot host today (grep for a drop or loot ledger in sources/bot_host found nothing). The balance.loot_value probe (HH-0776) only computes expected loot from static npc data, not from what actually drops.\n\n**Change:**\n- Each bot records its kills and what dropped (item, count, gold) per monster kind and per spot (map and cell), using its kill credit (pvp/kill_credit-style attribution: its kill, its drop window) so it counts only drops from its own kills.\n- The host aggregates these into drop rates per monster kind and spot: kills, drops per item, the ratio, gold per kill, and a confidence interval.\n- Output is a periodic report file plus a digest.py subcommand (`digest.py drops`), so the user can see drop rates as a metric.\n- Bounded memory, and keys per d-167.\n- Compare against the server's configured drop tables to flag mismatches (which is a balance or bug finding in itself).\n\n**Done when:** after an hour of play, `digest.py drops` shows per-monster and per-spot drop ratios with sample sizes, and a spot check of one monster against its drop table agrees within the interval.\n\n**User, 2026-12-09:** \"Wait for reset\": this starts after the weekly usage reset (2026-12-13).\n"
+}

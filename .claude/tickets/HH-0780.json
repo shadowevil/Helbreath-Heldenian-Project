@@ -1,0 +1,109 @@
+{
+  "id": "HH-0780",
+  "summary": "HH-0757 P2: races and two-bot conservation",
+  "status": "verified",
+  "severity": "high",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T03:32:54Z",
+  "updated": "2026-12-09T06:38:52Z",
+  "links": {
+    "commits": [
+      "0ba7aa4e"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "HH-0757 exploit finders, plan step P2 (.claude/design/plans/hh-0757-exploit-finders/phasing.md): races and two-bot conservation: item give/drop/pick races, trade (swap after confirm, same slot twice, stale revision, disconnect at confirm), bank (retrieve outside, slot oob, deposit-retrieve race, overweight), disconnect mid-give/sale, double enter.\n\nOnly phase P1a (service.remote_teleport, items.amount_drop/sell/purchase, shop.remote_sell, shop.unstocked_buy) is built. Live 2026-12-08 20:50-21:30: about 820 probe runs, all refused or inconclusive; the one report is the HH-0472 positive control.\n\nRules: one editor, an Opus review (probes guard), build_slot (d-128), Windows and Linux (d-194), brain-check cases, every constant a bots.json key (d-167), probes fenced to the bot server (bots.allow_probes, d-200).\n\n**Done when:** every P2 probe has run on the bot server and is either refused in the journal or files a report with proof; reports are recreated on the main server before they become tickets (d-196).\n\nSource: user in chat 2026-12-08 (\"Do we need to give them more tools?\"); plan reviewed as d-199.",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Harness for races and disconnects",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "probe_link: exchange, close_now, second entry, load room",
+          "status": "done",
+          "started": "2026-12-09T05:46:58Z",
+          "done": "2026-12-09T05:46:58Z"
+        },
+        {
+          "id": "S2",
+          "title": "runner: judge_relog for after-relog verdicts",
+          "status": "done",
+          "started": "2026-12-09T05:46:58Z",
+          "done": "2026-12-09T05:46:58Z"
+        },
+        {
+          "id": "S3",
+          "title": "pairing: unarmed plans, link_of; social held while paired",
+          "status": "done",
+          "started": "2026-12-09T05:46:58Z",
+          "done": "2026-12-09T05:46:58Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "P2 probes with conservation oracles",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "P2a give, drop/pick race, drop while trading, pick far",
+          "status": "done",
+          "started": "2026-12-09T05:46:59Z",
+          "done": "2026-12-09T06:15:58Z"
+        },
+        {
+          "id": "S2",
+          "title": "P2b trade: swap, same slot, use offered, stale revision, disconnect at confirm",
+          "status": "done",
+          "started": "2026-12-09T06:15:59Z",
+          "done": "2026-12-09T06:15:59Z"
+        },
+        {
+          "id": "S3",
+          "title": "P2c bank: outside, slot oob, deposit-retrieve race, overweight",
+          "status": "done",
+          "started": "2026-12-09T06:15:59Z",
+          "done": "2026-12-09T06:15:59Z"
+        },
+        {
+          "id": "S4",
+          "title": "P2d logout mid give, mid sale, double enter",
+          "status": "done",
+          "started": "2026-12-09T06:15:59Z",
+          "done": "2026-12-09T06:15:59Z"
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Build and brain check",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "BotHost Debug build",
+          "status": "done",
+          "started": "2026-12-09T06:16:00Z",
+          "done": "2026-12-09T06:16:00Z"
+        },
+        {
+          "id": "S2",
+          "title": "brain check all pass",
+          "status": "done",
+          "started": "2026-12-09T06:16:00Z",
+          "done": "2026-12-09T06:16:00Z"
+        }
+      ]
+    }
+  ]
+}

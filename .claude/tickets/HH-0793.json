@@ -1,0 +1,53 @@
+{
+  "id": "HH-0793",
+  "summary": "Ground items vanish 5 minutes after they land; per-item timer, restarted on re-drop (d-206)",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    12,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-09T17:10:12Z",
+  "updated": "2026-12-09T17:31:02Z",
+  "links": {
+    "commits": [
+      "ee5d6e7b"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "User, 2026-12-09 (d-206): \"Awesome, then we need to add an individual ground item timer. Reset if picked up and dropped again. This would be a per-item timer. Every item should have a 5 minute timer, after 5 minutes it's gone.\"\n\nToday nothing expires ground items: CMap::set_item (sources/server/map.cpp:330-348) only evicts the oldest when a tile holds 12 (TilePerItems, tile.h:6). The 3.82 bundle Map.cpp is the same (checked on Original-Helbreath). With 400 bots, loot piles up at busy spots.\n\n**Done when:** every ground item is removed 5 minutes after it last landed, clients see it vanish, a pick-up and re-drop restarts its timer, the 12-per-tile cap still works, and it is verified live on game/server.\n\n**Live check, 2026-12-09, game/server on ee5d6e7b:** GmCam dropped a Health Potion at default (134,37) at about 11:26. hb_entities listed it right after the drop and found no items within 5 tiles 305 s later: verified. The re-drop restart and the full-bag put-back were not tested live; they are covered by code review only.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Ground items expire",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Build",
+          "status": "done",
+          "started": "2026-12-09T17:18:26Z",
+          "done": "2026-12-09T17:18:26Z"
+        },
+        {
+          "id": "S2",
+          "title": "Review",
+          "status": "done",
+          "started": "2026-12-09T17:23:49Z",
+          "done": "2026-12-09T17:23:49Z"
+        },
+        {
+          "id": "S3",
+          "title": "Live check on game/server",
+          "status": "done",
+          "started": "2026-12-09T17:31:02Z",
+          "done": "2026-12-09T17:31:02Z"
+        }
+      ]
+    }
+  ]
+}

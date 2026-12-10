@@ -1,7 +1,7 @@
 {
   "id": "HH-0711",
   "summary": "Most escaping bots have no recall scroll: carry scrolls by hunting danger and level, not only caution",
-  "status": "open",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-12-07T18:42:12Z",
-  "updated": "2026-12-07T18:42:12Z",
+  "updated": "2026-12-08T20:10:31Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "ad43d7e4"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
@@ -23,5 +25,28 @@
       "HH-0703"
     ]
   },
-  "body": "Most bots that escape have no recall scroll, so they have to flee on foot, and fast packs (helhounds, cyclops) run them down. A bot carries recall scrolls only when its caution is at least `escape.recall_min_caution` (0.3, `bot_config.h:197` as of 2026-12-07). Every death in the HH-0703 run came after an escape or a long chase with no scroll.\n\n| run (16 bots, 30 min) | escapes | with 0 recall scrolls | status |\n|---|---|---|---|\n| HH-0701 | 11 | 7 | measured (grep of `escapes on`) |\n| HH-0702 | 9 | 8 | measured |\n| HH-0703 | 5 | 4 | measured |\n| deaths that followed a no-scroll escape | most of them (HH-0703: both; HH-0702: the only one) | measured for those two runs; not counted for HH-0701 |\n\nThe server refuses a recall within 10 s of damage, so a scroll alone doesn't save a chased bot. But the bot stays alive longer, because once the chase gaps it can read the scroll instead of resting nearby.\n\n**Done when:**\n- Whether a bot buys and carries recall scrolls depends on the danger of where it hunts and on its level, not only on caution. For example, every bot hunting a map with monsters that cast or run fast carries at least `n` scrolls. All keys stay in bots.json (d-167), and personality still varies the count.\n- A low-intelligence bot may forget to restock, through the shared curve (d-182).\n- In a live run, most escapes have a scroll, and no more gold goes on scrolls than the bots can afford (check the shop spend in the log).\n\nSource: HH-0701, HH-0702 and HH-0703 live runs, 2026-12-07.\n"
+  "body": "Most bots that escape have no recall scroll, so they have to flee on foot, and fast packs (helhounds, cyclops) run them down. A bot carries recall scrolls only when its caution is at least `escape.recall_min_caution` (0.3, `bot_config.h:197` as of 2026-12-07). Every death in the HH-0703 run came after an escape or a long chase with no scroll.\n\n| run (16 bots, 30 min) | escapes | with 0 recall scrolls | status |\n|---|---|---|---|\n| HH-0701 | 11 | 7 | measured (grep of `escapes on`) |\n| HH-0702 | 9 | 8 | measured |\n| HH-0703 | 5 | 4 | measured |\n| deaths that followed a no-scroll escape | most of them (HH-0703: both; HH-0702: the only one) | measured for those two runs; not counted for HH-0701 |\n\nThe server refuses a recall within 10 s of damage, so a scroll alone doesn't save a chased bot. But the bot stays alive longer, because once the chase gaps it can read the scroll instead of resting nearby.\n\n**Done when:**\n- Whether a bot buys and carries recall scrolls depends on the danger of where it hunts and on its level, not only on caution. For example, every bot hunting a map with monsters that cast or run fast carries at least `n` scrolls. All keys stay in bots.json (d-167), and personality still varies the count.\n- A low-intelligence bot may forget to restock, through the shared curve (d-182).\n- In a live run, most escapes have a scroll, and no more gold goes on scrolls than the bots can afford (check the shop spend in the log).\n\nSource: HH-0701, HH-0702 and HH-0703 live runs, 2026-12-07.\n\n**Committed, 2026-12-08:** ad43d7e4. Sonnet review PASS with fixes then PASS: chat/trade targets use errand_targets with the hunt danger (no offering danger-bought scrolls, so no buy/sell loop); gold cap limits only purchases, keep threshold is the uncapped target; no scroll price -> cap 0; thought only when a purchase is planned. Brain check 1020/1020 re-run by the Coordinator. Known gap: fast runners not detected (npc_info has no speed). Live check after the next recycle: share of escapes with a scroll (grep 'escapes on' with recall count) and scroll spend in shop lines.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Bots carry recall scrolls by danger and level",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Scroll need from spot danger and level; restock slip; brain checks",
+          "status": "done",
+          "started": "2026-12-08T19:52:41Z",
+          "done": "2026-12-08T20:10:30Z"
+        },
+        {
+          "id": "S2",
+          "title": "Review, commit, live check",
+          "status": "active",
+          "started": "2026-12-08T20:10:30Z",
+          "done": null
+        }
+      ]
+    }
+  ]
 }

@@ -1,0 +1,56 @@
+{
+  "id": "HH-0787",
+  "summary": "IQ 1: scorecard - deaths per 100 bot-hours, escape rate, exp/h vs median, stuck time; computed by the digest",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T14:31:55Z",
+  "updated": "2026-12-09T14:38:30Z",
+  "links": {
+    "commits": [
+      "6064fb09"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0786"
+    ]
+  },
+  "body": "Sub-task of HH-0786; see its body for the pillar and the measured baseline.\n\n**Done when:** built keyed (d-167), brain-check case passes, and a live before/after on the scorecard is appended.\n\n**Built, 2026-12-09:** `digest.py score [--log] [--since HH:MM]`. Baseline for HH-0786 (79c1baa8, 400 bots): **5.6 / 10**. 11.2 deaths per 100 bot-hours (scores 3.9), escape success 83.2% (6.6), exp per bot-hour 7.6 against targets. Sonnet review: changes, then PASS. Known limits: no session-end line in the log, so bot-hours run to the log end; L11-20 shows 0 exp/bot-h, a data quirk still to check.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Built and measured",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Build",
+          "status": "done",
+          "started": "2026-12-09T14:38:30Z",
+          "done": "2026-12-09T14:38:30Z"
+        },
+        {
+          "id": "S2",
+          "title": "Check or review",
+          "status": "done",
+          "started": "2026-12-09T14:38:30Z",
+          "done": "2026-12-09T14:38:30Z"
+        },
+        {
+          "id": "S3",
+          "title": "Live before/after",
+          "status": "done",
+          "started": "2026-12-09T14:38:30Z",
+          "done": "2026-12-09T14:38:30Z"
+        }
+      ]
+    }
+  ]
+}

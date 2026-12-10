@@ -1,0 +1,83 @@
+{
+  "id": "HH-0786",
+  "summary": "Bot intelligence 6 to 8-9: scorecard, threat perception, risk as expected value, shared knowledge, exit discipline",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T14:31:55Z",
+  "updated": "2026-12-09T20:37:58Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0773"
+    ],
+    "blocked_by": [
+      "HH-0787",
+      "HH-0788",
+      "HH-0789",
+      "HH-0790",
+      "HH-0791",
+      "HH-0792"
+    ]
+  },
+  "body": "The user, 2026-12-09: \"Lets fix it. What would move them to a 8-9?\" This follows my rating of the bots at about 6 of 10 against a competent human: routine play is strong, danger sense is weak.\n\nMeasured tonight (79c1baa8, 400 bots):\n- Deaths run 5-12 per 10 minutes.\n- Helhounds on 2ndmiddle took 4 fix rounds, each a rule added after the deaths.\n- Every 2ndmiddle death came in the flight after a visit, mid-map.\n- The door escape fired 15 times in about 45 minutes.\n\nPillars, one sub-task each, in order:\n1. **Scorecard.** A measurable \"intelligence\" score, so 8-9 is a number and not an opinion. Deaths per 100 bot-hours by band, escape success rate, exp/h against the band median, stuck and idle time, and helhound/out-hitter deaths. Computed from the bot host log by the digest.\n2. **Threat perception at range.** Every seen monster is kept with its kind, tile, heading and last-seen time. The bot sees contact coming (an out-hitter closing within N tiles) and leaves before the first hit.\n3. **Risk as expected value.** Spot, route and stay-or-leave choices score exp/h minus (death chance x death cost), with time-to-death from the enemy's damage rate instead of HP%. This replaces the stack of hard rules where it can.\n4. **Shared knowledge.** Deaths, sightings and damage taken are pooled per map area and level band, and fade over time. They feed pillar 3 as a cost, not as a map close.\n5. **Exit discipline.** A visit ends while the bot is healthy and has a planned safe way out. It recalls before the damage lock can trap it.\n\nEvery constant is a bots.json key (d-167). Each pillar gets a brain-check case and a live before/after on the scorecard.\n\n**Done when:** the scorecard reads 8 or better on a 2-hour live run, with deaths per 100 bot-hours at most half of tonight's.\n\n**Design, 2026-12-09:** `.claude/design/plans/hh-0786-bot-intelligence.md` (Opus researcher). Build order IQ 2, IQ 5, IQ 4, IQ 3. Biggest win expected: IQ 2 + IQ 5, because a bot sees only 2-5 tiles past a helhound's 9-tile spell reach, so it has to remember threats and leave or recall while the lock is still down. No server change is needed; monster facing is already on the wire and the bot discards it. IQ 3 later removes the map-rule keys, including the HH-0773 helhound gate.\n\n**Score, 85cc852f (threat memory + gate fix), first 157 bot-hours:** 6.6 / 10, up from 5.6 at the baseline. Deaths 5.7 per 100 bot-hours (baseline 11.2), escape success 87.3% (83.2%), helhounds 1 of 9 deaths. Still an early window.\n\n**Full 85cc852f run (threat memory + gate fix), 244 bot-hours:** 5.9 / 10. Helhound deaths are nearly gone (1 of 20), but deaths are still 8.2 per 100 bot-hours (baseline 11.2) and escape success is 82%. The early 6.6 did not hold. Other killers now lead. IQ 5 (992d8276) is live from about 11:00.\n\n**IQ 5 (992d8276), first 84 bot-hours (11:01-11:23):** 8.6 / 10, with 0 deaths and 25 of 25 escapes survived. The window is short and included a login wave, so it can't be credited yet; it needs at least an hour of steady play.\n\n**IQ 5 (992d8276) over two runs, 196 bot-hours:** 8.6 / 10 both times, 0 deaths, and all 59 escapes survived. Exploration 6a-6c (0bb9c2a8) is live from about 11:52.\n\n**Score, b068c577 (exit discipline + exploration 6a-6c + PvP level gate), 12:10-12:47, 231 bot-hours of steady play:** 9.1 / 10. 1 death (0.43 per 100 bot-hours, baseline 11.2) and escape success 99.1%. Saved to score_b068c577.txt. This is the first window long enough to credit.\n\n**Long run, b068c577, 932 bot-hours (12:10-16:40):** 9.3 / 10, with 9 deaths (0.97 per 100 bot-hours) and escape success 97.8%. Saved to score_b068c577.txt.\n\n**Correction, 2026-12-09:** the long run above was 12:10-14:34, not 12:10-16:40. The numbers stand.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Bots score 8 or better on the scorecard",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Scorecard (IQ 1)",
+          "status": "done",
+          "started": "2026-12-09T14:38:31Z",
+          "done": "2026-12-09T14:38:31Z"
+        },
+        {
+          "id": "S2",
+          "title": "Threat perception (IQ 2)",
+          "status": "done",
+          "started": "2026-12-09T15:39:16Z",
+          "done": "2026-12-09T15:39:16Z"
+        },
+        {
+          "id": "S3",
+          "title": "Risk as expected value (IQ 3)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Shared knowledge (IQ 4)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S5",
+          "title": "Exit discipline (IQ 5)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S6",
+          "title": "2-hour live run reads 8+",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

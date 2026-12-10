@@ -1,0 +1,56 @@
+{
+  "id": "HH-0767",
+  "summary": "Bots give way to idle players: every visible player counts as a contestant within hunt.contest_tiles",
+  "status": "verified",
+  "severity": "low",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-08T22:10:23Z",
+  "updated": "2026-12-08T23:41:50Z",
+  "links": {
+    "commits": [
+      "f013ab08"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0740"
+    ]
+  },
+  "body": "The hunt scan puts every visible player into the contest list (`bot_tasks_hunt.cpp` scan, about line 1260, as of 2026-12-08), whether that player is hunting, idle, AFK, shopping or dead. HH-0740 raised `hunt.contest_tiles` from 2 to 6, so one idle player standing beside a spawn now makes a bot pass over every monster within 6 tiles of that player that is nearer to the player than to the bot. That is about 169 tiles, where it was 25 before.\n\nWhat is known (from the HH-0740 review, by reading code, not measured live):\n- It is not permanent starvation. A monster that hits the bot is exempt, and a skipped monster does not count as prey being waited on, so `no_prey_timeout_ms` should end the hunt. That timeout path has not been traced (`m_prey_seen_ms`), so this is unverified.\n- The bot does give up the spot to someone who is not hunting it.\n\n**Done when:** only players who moved or swung within a keyed window (a new `hunt.*` key with a default and range, d-167) count as contestants. A brain check shows an idle player beside a monster does not make the bot pass it over, and a moving one still does. Live: the \"no prey ... the hunt ends\" count does not rise after the change.\n\nSource: Opus review of the HH-0740/0736 change, 2026-12-08.\n\n**Live, 2026-12-08 16:42-16:52 (2e26c449, contest_tiles 6, back at 200 bots):** 'no prey ... the hunt ends' 26 in 10 min against 8 the window before (168 bots have it in the run). Early and partly the ramp-up; watch it before tuning contest_tiles or doing this ticket.\n\n**Committed, 2026-12-08:** f013ab08. Review PASS; should-fix (a world_view stamp check) added. Brain check 1100 of 1100 (verified). Live: the 'no prey ... the hunt ends' count is still to watch.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Only recently active players count as contestants",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Stamp a player's last move, swing and cast in the world view",
+          "status": "done",
+          "started": "2026-12-08T23:33:03Z",
+          "done": "2026-12-08T23:33:03Z"
+        },
+        {
+          "id": "S2",
+          "title": "Add hunt.contest_active_ms and the predicate; filter the scan's player list",
+          "status": "done",
+          "started": "2026-12-08T23:33:03Z",
+          "done": "2026-12-08T23:33:03Z"
+        },
+        {
+          "id": "S3",
+          "title": "Brain checks, build, run",
+          "status": "done",
+          "started": "2026-12-08T23:33:04Z",
+          "done": "2026-12-08T23:33:04Z"
+        }
+      ]
+    }
+  ]
+}

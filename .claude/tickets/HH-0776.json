@@ -1,0 +1,68 @@
+{
+  "id": "HH-0776",
+  "summary": "HH-0757 P1b: static balance probes",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T03:32:51Z",
+  "updated": "2026-12-09T04:51:13Z",
+  "links": {
+    "commits": [
+      "818a9ab4",
+      "5ff95377"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "HH-0757 exploit finders, plan step P1b (.claude/design/plans/hh-0757-exploit-finders/phasing.md): static balance probes: shop.price_loop, balance.loot_value, balance.hourly_exp (no packets; world.db read).\n\nOnly phase P1a (service.remote_teleport, items.amount_drop/sell/purchase, shop.remote_sell, shop.unstocked_buy) is built. Live 2026-12-08 20:50-21:30: about 820 probe runs, all refused or inconclusive; the one report is the HH-0472 positive control.\n\nRules: one editor, an Opus review (probes guard), build_slot (d-128), Windows and Linux (d-194), brain-check cases, every constant a bots.json key (d-167), probes fenced to the bot server (bots.allow_probes, d-200).\n\n**Done when:** every P1b probe has run on the bot server and is either refused in the journal or files a report with proof; reports are recreated on the main server before they become tickets (d-196).\n\nSource: user in chat 2026-12-08 (\"Do we need to give them more tools?\"); plan reviewed as d-199.\n\n**Review fixes, 2026-12-08:** 18a4be98 on hh-0776-balance-probes (Opus review PASS; fixes 1-4 and 6 applied). Brain check 1166 of 1166. Static results on the bot world.db: no shop loop in 184 stocked items (one cannot exist: shop items sell for at most half); loot outliers abaddon 13.4x and centaur 5.3x of 47 fitted monsters; 49 loot-without-exp monsters (crusade structures and summons, about 211 gold each). Waits for the merge after HH-0777 commits.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Build the three P1b balance probes (editor, branch hh-0776-balance-probes)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Pure scans: price loop, loot per kill vs tier fit, hourly exp windows",
+          "status": "done",
+          "started": "2026-12-09T03:47:10Z",
+          "done": "2026-12-09T03:59:25Z"
+        },
+        {
+          "id": "S2",
+          "title": "Probes, shared cadence, fence via runner, balance reports",
+          "status": "done",
+          "started": "2026-12-09T03:59:26Z",
+          "done": "2026-12-09T03:59:26Z"
+        },
+        {
+          "id": "S3",
+          "title": "Keys, hooks, build files",
+          "status": "done",
+          "started": "2026-12-09T03:59:26Z",
+          "done": "2026-12-09T03:59:26Z"
+        },
+        {
+          "id": "S4",
+          "title": "Build and brain check pass",
+          "status": "done",
+          "started": "2026-12-09T03:59:27Z",
+          "done": "2026-12-09T03:59:27Z"
+        },
+        {
+          "id": "S5",
+          "title": "Commit on worktree branch",
+          "status": "done",
+          "started": "2026-12-09T03:59:27Z",
+          "done": "2026-12-09T03:59:27Z"
+        }
+      ]
+    }
+  ]
+}

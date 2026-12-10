@@ -1,0 +1,26 @@
+{
+  "id": "HH-0792",
+  "summary": "IQ 6: exploration - bots cannot know what they don't know; unknown knowledge has value (d-205)",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T16:15:49Z",
+  "updated": "2026-12-09T17:49:04Z",
+  "links": {
+    "commits": [
+      "0bb9c2a8"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0786"
+    ]
+  },
+  "body": "Sub-task of HH-0786. User, 2026-12-09: \"We also want to give the bots a sense of exploration, as they cannot know what they don't know\" (d-205).\n\nToday a bot ranks spots from priors seeded from world data (log: \"exp/h 55184 (prior 55969, measured 0.01 h in 1 visits)\") plus a small curiosity bonus, so it effectively knows every map's monsters and value before it has been there.\n\nDesign first (researcher): what a bot knows at start against what it must discover (map layouts and doors, monster mixes, spot value, danger); an information-value term for unknown or stale knowledge in IQ 3's expected value; how pooled knowledge (IQ 4) spreads discoveries; and the open question for the user, whether bots drop the world-data priors entirely or keep coarse ones.\n\n**Done when:** bots visibly explore unknown maps and spots in proportion to what they could gain, a fresh bot does not head straight to the best spot it has never seen, and the scorecard does not fall.\n\n**User ruling, 2026-12-09:** \"Keep rough knowledge\" (d-205). Bots keep coarse world-data priors, and exploration is added on top: an information-value term for what the bot has not seen or measured itself. Build after IQ 5, before IQ 3, so IQ 3's expected value carries it.\n\n**User clarification, 2026-12-09 (d-205):** \"The idea is exploration isn't just about knowing - it's about what is there now - if they know the terrain and general pit area's what about the mobs that are wandering? What about potential PVP encounters? It creates organic thought patterns\".\n\nSo the design centres on present state, not map knowledge:\n- **Freshness.** Every belief about a place (who and what is there) has an age. Confidence fades with time since the bot, or a pooled report (IQ 4), last looked. Wandering monsters come from the IQ 2 threat memory.\n- **Scouting.** Before committing to a spot or a route, a bot can look first: approach to view range, peek through a door, or watch for a few seconds. It weighs what it might learn against the time it costs.\n- **Players.** Other players seen nearby are present-state too: their side, level, gear and behaviour, and whether this could become PvP. The bot reacts (avoid, wait, leave, or engage per its PvP choice, d-174).\n- **Expectation against surprise.** The bot predicts what it will find from its last look. When the present differs (hounds where there were none, a crowd at its spot, an enemy player), that is a thought event and it re-plans. The thought log should read as reasoning.\n- **Builds on:** IQ 2 (marks, already built), IQ 4 (pooled freshness), IQ 3 (information value in expected value).\n\n**User ruling, 2026-12-09 (d-207):** \"Yes, let it hunt\". Aggressive bots (d-168) may head toward areas where they remember enemy players, weighted by how fresh the memory is. Cautious bots use the same memory to avoid those areas. This settles step 6f. The door look (6g) is still open: is stepping through a door, looking and stepping back acceptable?\n\n**User rulings, 2026-12-09:**\n- **d-207 refined:** \"Aggression should be a slider that aims for a 25% floor and a 85% ceiling\". Asked what that bounds, the user chose the hunt pull. Bots keep the 5-95% aggression spread. The pull toward remembered players scales smoothly from 25% of full strength (least aggressive) to 85% (most aggressive). Both ends are keys. This is step 6f.\n- **d-208:** \"Yes door peeks are natural - so allowed\". This settles step 6g.\n\n**6a-6c committed, 2026-12-09.** Review lows left open: (1) the coverage gate uses the larger (player) weight, so partly seen cells can keep stale monster counts longer; gate them separately; (2) the prune can rescan every look when it ends just under the cap; trim to 7/8 there too; (3) rename cooling(map) to cooling(key).\n"
+}

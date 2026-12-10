@@ -1,7 +1,7 @@
 {
   "id": "HH-0706",
   "summary": "HH-0699 P2: bots write visits, deaths, hazards, box-ins and legs to the shared pool",
-  "status": "open",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-12-07T18:38:09Z",
-  "updated": "2026-12-07T20:31:11Z",
+  "updated": "2026-12-08T20:34:13Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "1a1ee812"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
@@ -26,5 +28,28 @@
       "HH-0714"
     ]
   },
-  "body": "Phase P2 of HH-0699; plan `.claude/design/plans/hh-0699-shared-learning.md`, section 2. Feed the pool from `note_spot_visit`, `book_route_flee`, `record_death`, `note_box_in`, `update_hazards` (first sight), `route_walker::update` (leg times) and `william_task`; occupancy on pick, vacate on visit end, abandon and logout. Thought lines per section 7.\n\n**Done when:** every event lands in its record (brain-check where pure); an 8-bot 15-min live run shows visits, deaths and hazards from several bots in the faction file.\n\nSource: HH-0699 plan, 2026-12-07."
+  "body": "Phase P2 of HH-0699; plan `.claude/design/plans/hh-0699-shared-learning.md`, section 2. Feed the pool from `note_spot_visit`, `book_route_flee`, `record_death`, `note_box_in`, `update_hazards` (first sight), `route_walker::update` (leg times) and `william_task`; occupancy on pick, vacate on visit end, abandon and logout. Thought lines per section 7.\n\n**Done when:** every event lands in its record (brain-check where pure); an 8-bot 15-min live run shows visits, deaths and hazards from several bots in the faction file.\n\nSource: HH-0699 plan, 2026-12-07.\n\n**Committed, 2026-12-08:** 1a1ee812 (13 files). Sonnet review PASS with fixes, applied (occupancy released at next_task and drop_task; flights only for fled visits and route flees; route flee adds no visit; re-occupy at visit open; William leg timed from purchase; map names lowercased). Brain check 981/981 re-run by the Coordinator. Live check after the next recycle: game/bot_server/bots/shared/aresden.json and elvine.json show spots with several reporters, deaths, hazards and legs.\n\n**Live check, 2026-12-08 14:32 (after an hour live):** the pools persisted across the 14:32 restart (stale lock from the stopped process taken over). aresden.json: 218 spot records, 35 deaths, 51 box-ins, 32 legs; elvine.json: 157 spot records, 22 deaths, 42 box-ins, 30 legs. Hazards 0 in both: hazards are written only on first sight of a hostile unit (bot_brain.cpp hazard read: guards and enemy-side units) and fade after hazard_memory_minutes 20, so 0 at save time is plausible but not yet shown to work live; every 'shared: avoids' line so far reads 0.0 hazards. Open: confirm one hazard record live (a bot near an enemy town or a guard) before done.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Bots feed the shared pool",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Wire visits, deaths, hazards, box-ins and legs into the pool",
+          "status": "done",
+          "started": "2026-12-08T18:41:26Z",
+          "done": "2026-12-08T18:41:26Z"
+        },
+        {
+          "id": "S2",
+          "title": "Brain check, review, commit",
+          "status": "done",
+          "started": "2026-12-08T18:46:57Z",
+          "done": "2026-12-08T18:46:57Z"
+        }
+      ]
+    }
+  ]
 }

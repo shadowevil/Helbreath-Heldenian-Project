@@ -1,8 +1,8 @@
 {
   "id": "HH-0469",
   "summary": "Smaller burst allowance for spell release",
-  "status": "open",
-  "severity": "low",
+  "status": "done",
+  "severity": "medium",
   "owner_area": "server",
   "target_patch": "next",
   "tags": [
@@ -11,14 +11,53 @@
   ],
   "author": "pm",
   "created": "2026-11-30T14:23:56Z",
-  "updated": "2026-11-30T14:23:56Z",
+  "updated": "2026-12-09T20:47:58Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "dcb5bdec"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0432"
     ]
   },
-  "body": "Approved by the user, 2026-11-30 (d-100): authority A10: after measuring real latency. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n"
+  "body": "Approved by the user, 2026-11-30 (d-100): authority A10: after measuring real latency. Detail in .claude/design/plans/hh-0432-combined.md and the plan it names (authority: hh-0432-authority/, caps: hh-0432-caps-cache/, base data: hh-0432-base-data/). Found by reading; line numbers are of HEAD b2ad1acd.\n\n**Done when:** the fault is gone or the feature works as the plan says, 2.20 and 3.82 compared where they have it, built on both platforms, reviewed (Opus where it denies or guards), seen live.\n\n**Live proof, 2026-12-08 23:21 (bot server, probe speed.spell_burst, HH-0778):** bot-000061 released spell 1 437 ms after its precast confirm, while the cast's frames take 1408 ms; the server took it (Mp 128 -> 113), 3 runs in a row. So a release about 1 s early is accepted; this is the gap this ticket describes, now reproduced by a probe. Per d-196 it is to be recreated on the main server before the fix.\n\n**Live again, 2026-12-09 01:46 (bot host 0ba7aa4e):** speed.spell_burst proven a second time, by bot-000147. Spell 1 was released 437 ms after the precast's confirm, but the cast's frames take 1408 ms, so the release came about 970 ms early. The server accepted it (Mp 195 -> 180), in 3 runs in a row. The same probe gave 21 inconclusive results. This is the same finding as before, and it reproduces.\n\n**Recreated on game/server, 2026-12-09 (d-196): verified.** Mg0135 (level 180 mage) sent precasts and releases with hb_send_packet. Releases 450, 366 and 367 ms after the precast confirm were all accepted, at 12 MP each. A control release at 1517 ms was also accepted. The cast's frames take about 1408 ms.\n\n**Live check, 2026-12-09 ~14:45 (both servers on dcb5bdec):** the bot probe speed.spell_burst now reports **refused**. bot-000180 and bot-000147 each released 437 ms after the precast confirm, and saw no MP fall and no fizzle. One more run was inconclusive (the bot was hit). Before the fix the same probe was proven 3 times in a row: verified.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Close the early spell release",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Recreate on game/server (d-196)",
+          "status": "done",
+          "started": "2026-12-09T20:27:01Z",
+          "done": "2026-12-09T20:27:01Z"
+        },
+        {
+          "id": "S2",
+          "title": "Fix: smaller Magic release burst, server setting",
+          "status": "done",
+          "started": "2026-12-09T20:30:09Z",
+          "done": "2026-12-09T20:30:09Z"
+        },
+        {
+          "id": "S3",
+          "title": "Opus review",
+          "status": "done",
+          "started": "2026-12-09T20:33:00Z",
+          "done": "2026-12-09T20:33:00Z"
+        },
+        {
+          "id": "S4",
+          "title": "Swap and re-run the probe live",
+          "status": "done",
+          "started": "2026-12-09T20:47:58Z",
+          "done": "2026-12-09T20:47:58Z"
+        }
+      ]
+    }
+  ]
 }

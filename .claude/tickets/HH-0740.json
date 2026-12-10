@@ -11,16 +11,18 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:49:29Z",
-  "updated": "2026-12-07T23:53:07Z",
+  "updated": "2026-12-08T22:23:42Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "2e26c449"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0706"
     ]
   },
-  "body": "3,465 leaves against 7,954 kills; 2,377 leaves (69%) at 0 swings: pack aggroed 1,334, retreat 502, player has it 496, out of sight 455; 31 of 145 bots had 6 or more 0-swing leaves in 30 s (measured). Of 9 \"lost targets out of sight\" questions, 4 were over 40 tiles from the spot (45, 47, 52, 88), e.g. `bot-000041 ... the last at (172,74), 47 tiles from the spot arefarm 206,56`.\n\n**Steps:** do not pick a monster whose pack score already says aggroed; re-check the pack before the approach; skip monsters another player is fighting; a leash of spot radius plus `hunt.leash_tiles`, and back to the spot centre after repeated out-of-sight leaves; keys in bots.json (d-167); brain checks.\n\n**Done when:** the 0-swing leave share and far chases both fall in a side-server run.\n\nSource: researcher pass over the thought stream (37,647 lines), 256 questions and logs, side server 14:53-15:45, 2026-12-07 (`.claude/scratch/researcher/feeds/`); user asked to use the bots' live feeds to improve them (2026-12-07).\n\n**Live, 2026-12-07 16:57 (121 bots):** courtesy leaves are rising with the population: \"left <mob> after 0 swings: a player has it (signs since never ... a player next to it: yes)\" 505 times in 10 min (72 the window before), across 189 bots. The bots crowd the same spots and give way to each other before a single swing.\n",
+  "body": "3,465 leaves against 7,954 kills; 2,377 leaves (69%) at 0 swings: pack aggroed 1,334, retreat 502, player has it 496, out of sight 455; 31 of 145 bots had 6 or more 0-swing leaves in 30 s (measured). Of 9 \"lost targets out of sight\" questions, 4 were over 40 tiles from the spot (45, 47, 52, 88), e.g. `bot-000041 ... the last at (172,74), 47 tiles from the spot arefarm 206,56`.\n\n**Steps:** do not pick a monster whose pack score already says aggroed; re-check the pack before the approach; skip monsters another player is fighting; a leash of spot radius plus `hunt.leash_tiles`, and back to the spot centre after repeated out-of-sight leaves; keys in bots.json (d-167); brain checks.\n\n**Done when:** the 0-swing leave share and far chases both fall in a side-server run.\n\nSource: researcher pass over the thought stream (37,647 lines), 256 questions and logs, side server 14:53-15:45, 2026-12-07 (`.claude/scratch/researcher/feeds/`); user asked to use the bots' live feeds to improve them (2026-12-07).\n\n**Live, 2026-12-07 16:57 (121 bots):** courtesy leaves are rising with the population: \"left <mob> after 0 swings: a player has it (signs since never ... a player next to it: yes)\" 505 times in 10 min (72 the window before), across 189 bots. The bots crowd the same spots and give way to each other before a single swing.\n\n**Live check, 2026-12-08 (side server, 200 bots, bothost.log 14:32-15:35, researcher sweep):** FAILING: 0-swing leaves 25,286 of 25,973 (97%, was 69%); 'a player has it' is 21,442 of them (about 420 a minute over 199 bots); without those 84.8%. Looks like crowding at 200 bots: bots pick targets other bots already hold. Back to open.\n\n**Fix, 2026-12-08 (Opus editor, uncommitted):** race cause measured (95% had another bot pick the same monster within 10 s; winners 5-8 tiles away), hunt.contest_tiles default 2 -> 6; ring walk-out hold (new key pack.ring_walk_hold_ms 8000), walked flights counted, shared stop rule for fight and step-back. Brain check 1059/1059; simulated ring loop 231 -> 1 leave a minute. In review.\n\n**Committed, 2026-12-08:** 2e26c449. Opus review passed twice; reviewer should-fixes applied (stall flag cleared on death or map change; a walk-out that ends with no step counts as stalled at once). Left: stall measured from the walk-out's start, not the last confirmed step (a walk-out that takes one step then sticks keeps the hold up to 8 s). Live recheck after the recycle.\n",
   "goals": [
     {
       "id": "G1",
@@ -58,6 +60,27 @@
         {
           "id": "S5",
           "title": "Live check after the next recycle",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Fix churn found live at 200 bots (2026-12-08 sweep)",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Diagnose and fix; brain checks",
+          "status": "active",
+          "started": "2026-12-08T21:45:11Z",
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Review, commit, live recheck",
           "status": "pending",
           "started": null,
           "done": null

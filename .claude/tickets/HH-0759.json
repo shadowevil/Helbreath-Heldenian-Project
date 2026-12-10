@@ -1,0 +1,53 @@
+{
+  "id": "HH-0759",
+  "summary": "Bots: dglv2 spots unreachable from the arrival at (464,460) are picked and booked as 900 s with no exp",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-08T12:08:17Z",
+  "updated": "2026-12-08T21:44:18Z",
+  "links": {
+    "commits": [
+      "27b27ed0"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Bots arriving on dglv2 at (464,460) find hunting spots they cannot reach and book each as a 900 s visit with no exp: 'report candidate: spot dglv2 144,384 cannot be reached from (464,460); booked as 900 s with no exp' (also 33,178 and 21,270). 12 such lines in game/bot_server/bots/logs (measured 2026-12-08 06:08), from bot-000013, -000031, -000041, -000045 and others; digest patterns 48729b8 and c6f7425 (question: should the catalogue drop this spot?).\n\nNot known: whether (464,460) is a separate region of dglv2 (a door or teleport the navigator does not know), or the spots sit on blocked tiles; whether the catalogue should drop them or the navigator should learn the connection.\n\n**Done when:** no bot books an unreachable dglv2 spot; either the catalogue drops spots unreachable from every dglv2 arrival point or the route is known, checked with the bot host's path check.\n\nSource: bot digest 2026-12-08 06:07.\n\n**Digest, 2026-12-08 08:10:** a second origin: spot dglv2 120,270 cannot be reached from (35,38) (bot-000034), so it is not only the (464,460) arrival point. Total 13 reports from 6 bots.\n\n**Digest, 2026-12-08 09:17:** a third origin, (62,75), to dglv2 33,178; spots seen unreachable now 144,384, 120,270, 21,270, 33,178 from (464,460), (35,38) and (62,75). Looks map-wide for dglv2, not one spot. 20 reports, 9 bots.\n\n**Digest, 2026-12-08 09:37:** rising: 18 reports in one 10-minute window (prev 5), total 43 from 11 bots; new spot 220,320. Each costs a bot 900 s booked with no exp, so more bots are levelling into dglv2 and losing time there.\n\n**Committed, 2026-12-08:** 27b27ed0. Sonnet review PASS WITH FIXES (William (-1,-1) landings were dropped; position now optional), fixed; brain check 933/933 (re-run by the Coordinator). Live check after the next recycle: no new 'cannot be reached' lines on dglv2.\n\n**Live check, 2026-12-08 (side server, 200 bots, bothost.log 14:32-15:35, researcher sweep):** 0 'cannot be reached'; 10 dglv2 visits. Closed.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Find why dglv2 spots are unreachable",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Path check the reported spots from each origin",
+          "status": "done",
+          "started": "2026-12-08T15:47:20Z",
+          "done": "2026-12-08T15:47:20Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Fix: no bot books an unreachable spot",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Fix, brain check, review, commit",
+          "status": "done",
+          "started": "2026-12-08T16:04:11Z",
+          "done": "2026-12-08T16:04:11Z"
+        }
+      ]
+    }
+  ]
+}

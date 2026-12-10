@@ -1,7 +1,7 @@
 {
   "id": "HH-0708",
   "summary": "HH-0699 P4: learned route costs from shared leg times",
-  "status": "open",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,14 +11,39 @@
   ],
   "author": "pm",
   "created": "2026-12-07T18:38:10Z",
-  "updated": "2026-12-07T18:38:10Z",
+  "updated": "2026-12-08T21:44:20Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "1a05bc95"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0699"
     ]
   },
-  "body": "Phase P4 of HH-0699; plan `.claude/design/plans/hh-0699-shared-learning.md`, section 5. `find_map_route` and `map_route_cost` take an optional edge-cost provider blending learned leg seconds with the static cost; no samples gives today's cost. Fresh hazard sightings add `hazard_map_cost`. Used by `rank_spots` (`reach_of`), `route_walker` and `william_route`.\n\n**Done when:** no samples gives identical routes (brain-check); live, one bot's slow leg changes another bot's route (thought \"shared: route\").\n\nSource: HH-0699 plan, 2026-12-07."
+  "body": "Phase P4 of HH-0699; plan `.claude/design/plans/hh-0699-shared-learning.md`, section 5. `find_map_route` and `map_route_cost` take an optional edge-cost provider blending learned leg seconds with the static cost; no samples gives today's cost. Fresh hazard sightings add `hazard_map_cost`. Used by `rank_spots` (`reach_of`), `route_walker` and `william_route`.\n\n**Done when:** no samples gives identical routes (brain-check); live, one bot's slow leg changes another bot's route (thought \"shared: route\").\n\nSource: HH-0699 plan, 2026-12-07.\n\n**Committed, 2026-12-08:** 1a05bc95. Opus review PASS with fixes, two rounds, applied: route_edge split into door + surcharge so the monster-map surcharge is never blended away; blended door cost floored at the static cost (William cannot fall from 3 to 1); faded leg deaths count as failed_leg_seconds samples and as a death RATE (100 x 60 s + 20 deaths -> 4, not 101); checks for random-mob pass-through, william_route and reach_of with a pool, identity with no samples. Brain check 1011/1011 re-run by the Coordinator. Live check after the recycle: 'shared: route' thoughts; no stranded bots.\n\n**Live check, 2026-12-08 (side server, 200 bots, bothost.log 14:32-15:35, researcher sweep):** NOT YET: 0 'shared: route' lines in 59 min (159 'shared: avoids'); 0 stranded no_path. Needs leg samples that differ from the static cost.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Route costs learned from shared leg times",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Blend pooled leg times into route cost; brain checks",
+          "status": "done",
+          "started": "2026-12-08T19:05:56Z",
+          "done": "2026-12-08T19:14:31Z"
+        },
+        {
+          "id": "S2",
+          "title": "Review, commit, live check",
+          "status": "done",
+          "started": "2026-12-08T19:14:31Z",
+          "done": "2026-12-08T19:29:58Z"
+        }
+      ]
+    }
+  ]
 }

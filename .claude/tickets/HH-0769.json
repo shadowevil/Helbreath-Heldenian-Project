@@ -1,0 +1,77 @@
+{
+  "id": "HH-0769",
+  "summary": "Bots: an errand buys an upgrade, leaves out of supplies, then farms town rabbits until the errand cooldown ends",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T00:57:47Z",
+  "updated": "2026-12-09T01:58:16Z",
+  "links": {
+    "commits": [
+      "9e4d20d7"
+    ],
+    "files": [
+      "sources/bot_host/bot_errands.cpp",
+      "sources/bot_host/bot_brain.cpp"
+    ],
+    "tickets": []
+  },
+  "body": "The user asked on 2026-12-08 whether Corwyn (bot-000006, a level 40 mage) was stuck. He was not, but he spent about 18 minutes far below his best. The trace below is measured, from the side bot host log.\n\n| Time | What happened |\n|---|---|\n| 18:31:26 | Errand (out of supplies). Plan: supplies ~95 gold, upgrade magic_wand_ms10 ~2500 gold; 1693 gold carried, 12370 banked |\n| 18:33:02 | Takes 1417 gold from the bank |\n| 18:33:31 | Buys magic_wand_ms10 for 2500 gold; gold left 771 |\n| 18:34:44 | Plans a hunt at dglv2 stone golems (66442 exp/h prior) |\n| 18:35:47 | A cyclops on elvined1 hits it; escape. 1 recall scroll, then 0 |\n| 18:37:10 | \"errand 0.70 waits (out of supplies)\" |\n| 18:38:34 | Hunts elvine rabbits at 9312 exp/h, \"68 of 615 spots open\", errand still waiting |\n| 18:56:34 | The errand finally starts |\n\nAcross the run so far, 165 plan lines from 81 bots show \"errand 0.70 waits (out of supplies)\".\n\nTwo faults are likely. Both are inferred, not yet traced in code:\n1. The errand spends on the upgrade before its supplies (recall scrolls in particular). It withdraws only enough for the upgrade, so it leaves already out of supplies. The \"supplies ~95 gold\" estimate also looks too low for what `assess_errand` later counts as \"out of supplies\".\n2. `errand_may_start` (`bot_brain.cpp:1113`) holds a non-urgent \"out of supplies\" errand behind the errand cooldown. The bot then hunts a safe low-value spot for that whole time, instead of going back for the supplies it lacks.\n\n**Done when:**\n- an errand budgets supplies first and withdraws enough for both supplies and the upgrade, or skips the upgrade;\n- an errand that ends short of supplies is retried soon, or the cooldown does not apply to \"out of supplies\" right after a short errand;\n- both are shown by brain checks;\n- live: the \"errand waits (out of supplies)\" count falls.\n\nSource: side bot host log `.claude/scratch/pm/side/bothost.log`, 2026-12-08 18:31-18:56; user in chat.\n\n**Live, 2026-12-08 19:41-19:58 (9e4d20d7):** 'errand waits (out of supplies)' fell from 757 in 63 min (about 350 bots) to 15 in 17 min (about 200 bots on average while ramping), roughly 6x fewer per bot-minute. Out-of-supplies errands now run (21 in the window, rising as designed). Watch errands per bot-hour once the population is full.\n",
+  "comments": [
+    {
+      "author": "tooling",
+      "at": "2026-12-09T01:17:57Z",
+      "body": "Editor, checkpoint ab9162d2 (on top of 2a8cb1f4; not committed). Cause (measured, side log): Corwyn's errand bought every supply it planned (3 revitalizing, 6 mana, 1 baguette = 95 gold) after the wand; his recall target is 1 (recall_count, level 40) and he held 1, so none was bought. An escape read that scroll at 18:35:58, 74 s after the errand; at 0 scrolls `no_recall` makes him \"out of supplies\", and `errand_may_start` held the non-urgent call for spacing_minutes (15). Non-urgent errands are only offered at plan time, so the 18-minute rabbit hunt chosen at 18:38:34 ran its full term. Sampled ~40 \"waits\" bots: most used a supply after a full errand; the rest ended short at once, nearly all from the HH-0688 forget slip. The inferred \"upgrade before supplies\" fault was not present (the weapon budget and the smith already kept the supply estimate); the one hole was supply_keep_gold (20), which the shop's second pass keeps but the withdrawal, smith and tower did not.\nFix: `supply_reserve` / `smith_budget` (bot_errands) used by the plan, smith, tower and spell check; `errand_call.supplies`; `errand_may_start` gives out of supplies `errands.supplies_spacing_minutes` (2, 0..1440) until `errands.supplies_short_limit` (1, 0..10) errands in a row ended still out of supplies (counted in note_errand). Brain check 1113 of 1113 (measured). Live counts unverified."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Errand budgets supplies first and an out-of-supplies errand is not held by the full spacing",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Trace the plan, withdrawal and errand_may_start against the Corwyn log",
+          "status": "done",
+          "started": "2026-12-09T01:11:02Z",
+          "done": "2026-12-09T01:17:55Z"
+        },
+        {
+          "id": "S2",
+          "title": "Budget arithmetic in one free function (supply keep gold held back)",
+          "status": "done",
+          "started": "2026-12-09T01:17:56Z",
+          "done": "2026-12-09T01:17:56Z"
+        },
+        {
+          "id": "S3",
+          "title": "Supplies spacing key and consecutive-short fallback",
+          "status": "done",
+          "started": "2026-12-09T01:17:56Z",
+          "done": "2026-12-09T01:17:56Z"
+        },
+        {
+          "id": "S4",
+          "title": "Brain checks call production functions",
+          "status": "done",
+          "started": "2026-12-09T01:17:56Z",
+          "done": "2026-12-09T01:17:56Z"
+        },
+        {
+          "id": "S5",
+          "title": "Build and brain check pass",
+          "status": "done",
+          "started": "2026-12-09T01:17:57Z",
+          "done": "2026-12-09T01:17:57Z"
+        }
+      ]
+    }
+  ]
+}

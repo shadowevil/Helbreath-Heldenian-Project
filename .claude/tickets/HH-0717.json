@@ -1,7 +1,7 @@
 {
   "id": "HH-0717",
   "summary": "Bot host: staggered batch logins (N bots every M minutes) in bots.json",
-  "status": "open",
+  "status": "done",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,14 +11,39 @@
   ],
   "author": "pm",
   "created": "2026-12-07T20:31:47Z",
-  "updated": "2026-12-07T20:31:47Z",
+  "updated": "2026-12-08T05:01:45Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "d9a52236"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0714"
     ]
   },
-  "body": "The user wants bot logins to come in staggered batches (2026-12-07): \"Do 3 logins every 5 minutes\", then \"I want the bots to be able to stagger\". Today `population.logins_per_minute` is an int, at least 1, that spaces single logins evenly (`bot_config.h:42`; `bot_population.cpp:608, 629`). It cannot express 3 logins every 5 minutes, which is 0.6 a minute.\n\nWhy: 200 level-1 bots let in at 30 a minute piled onto the same 4 beginner slime spots (160 of 199 bots, 13,650 cancelled walks; HH-0714, measured). Slower batches let each group level up and spread out before the next arrives. The side server runs at 1 a minute until this lands.\n\n**Steps:**\n1. Add a staggered batch login to `population` in bots.json, with defaults that keep today's behaviour. For example `login_batch_size` (int, default 0 = off, which keeps `logins_per_minute`) and `login_batch_minutes` (double, minutes between batches). Logins within a batch are spaced by a few seconds; the spacing is a key too (d-167).\n2. Apply it to the ramp up to the wave target and to refills after a logout, with `relogin_cooldown_seconds` unchanged.\n3. Brain-check the schedule if it is a pure function: 3 every 5 minutes gives logins at t = 0, 0+s, 0+2s, 5:00, ...\n4. Set the side server to 3 every 5 minutes (HH-0714).\n\n**Done when:** with `login_batch_size` 3 and `login_batch_minutes` 5, the bot host log shows 3 logins and then a 5-minute gap, measured on the side server; with the keys absent, behaviour is unchanged.\n\nSource: user, in chat, 2026-12-07.\n"
+  "body": "The user wants bot logins to come in staggered batches (2026-12-07): \"Do 3 logins every 5 minutes\", then \"I want the bots to be able to stagger\". Today `population.logins_per_minute` is an int, at least 1, that spaces single logins evenly (`bot_config.h:42`; `bot_population.cpp:608, 629`). It cannot express 3 logins every 5 minutes, which is 0.6 a minute.\n\nWhy: 200 level-1 bots let in at 30 a minute piled onto the same 4 beginner slime spots (160 of 199 bots, 13,650 cancelled walks; HH-0714, measured). Slower batches let each group level up and spread out before the next arrives. The side server runs at 1 a minute until this lands.\n\n**Steps:**\n1. Add a staggered batch login to `population` in bots.json, with defaults that keep today's behaviour. For example `login_batch_size` (int, default 0 = off, which keeps `logins_per_minute`) and `login_batch_minutes` (double, minutes between batches). Logins within a batch are spaced by a few seconds; the spacing is a key too (d-167).\n2. Apply it to the ramp up to the wave target and to refills after a logout, with `relogin_cooldown_seconds` unchanged.\n3. Brain-check the schedule if it is a pure function: 3 every 5 minutes gives logins at t = 0, 0+s, 0+2s, 5:00, ...\n4. Set the side server to 3 every 5 minutes (HH-0714).\n\n**Done when:** with `login_batch_size` 3 and `login_batch_minutes` 5, the bot host log shows 3 logins and then a 5-minute gap, measured on the side server; with the keys absent, behaviour is unchanged.\n\nSource: user, in chat, 2026-12-07.\n\n**User, 2026-12-07:** \"Let them stagger 3 every 1 minute once we do another restart on the host\". The side server's bots.json now has `logins_per_minute` 3, which takes effect at the next bot host restart. Until this ticket lands that means 3 a minute spaced 20 s apart; with batches it becomes `login_batch_size` 3 and `login_batch_minutes` 1.\n\n**Live, 2026-12-07 23:00:** committed d9a52236 (review PASS, 884/884). Side server set to 3 every 1 minute, 3 s apart; the host logs 'Population: ... 3 logins every 1 min, 3 s apart'. Measuring the login times next.\n\n**Measured, 2026-12-07 23:00-23:01 (side server, 3 every 1 min, 3 s apart):** in game at 23:00:28.0, 23:00:31.4, 23:00:33.1, then 23:01:28.0, 23:01:30.8, 23:01:33.0. Three logins about 2.5 s apart (jittered), then a 55 s gap; batch starts exactly 60.0 s apart. Done-when met for the 3-per-batch shape (the ticket asked 3 every 5 min as the example; the user set 1 min).\n\nClosed on the live measurement above.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Staggered batch logins",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Batch keys in population (default off), ramp and refills, brain check of the schedule, build, review",
+          "status": "done",
+          "started": "2026-12-08T04:58:32Z",
+          "done": "2026-12-08T04:58:32Z"
+        },
+        {
+          "id": "S2",
+          "title": "Side server: login_batch_size 3, login_batch_minutes 1; measure the log",
+          "status": "done",
+          "started": "2026-12-08T05:01:45Z",
+          "done": "2026-12-08T05:01:45Z"
+        }
+      ]
+    }
+  ]
 }

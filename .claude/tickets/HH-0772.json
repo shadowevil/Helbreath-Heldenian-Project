@@ -1,0 +1,102 @@
+{
+  "id": "HH-0772",
+  "summary": "Bots: higher levels still hunt town and farm maps; they should venture out to dungeons and the wider world",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T01:05:42Z",
+  "updated": "2026-12-09T03:14:25Z",
+  "links": {
+    "commits": [
+      "1349eb9d"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The user, watching the bot server on 2026-12-08: bots should \"venture outside of the towns, go into dungeons etc..\"\n\nMeasured: hunt plans in the side bot host log, 18:31-19:05 on 2026-12-08. Town and farm maps here are aresden, elvine, default, arefarm and elvfarm.\n\n| Level band | Town/farm | Outside | Share outside |\n|---|---|---|---|\n| 0-19 | 264 | 57 | 18% |\n| 20-39 | 168 | 32 | 16% |\n| 40-59 | 169 | 88 | 34% |\n\nCorwyn (level 40) is the example in HH-0769. His best spot was dglv2 stone golems at 66442 exp/h. After one escape, and with low supplies, he hunted elvine rabbits at 9312 exp/h instead (\"68 of 615 spots open\").\n\nNot known yet:\n- how much of this is the spot filter (danger, supplies, recall scrolls, bad ends), how much is route cost, and how much is the shared death memory steering bots away;\n- whether the 40-59 bots are right to stay, by the exp/h figures.\n\nThis relates to HH-0769 (supplies limit which spots are open) and to the spot scoring and shared learning (HH-0699 family).\n\n**Done when:**\n- the cause is named from the spot scores, measured by which filter closes which spots for a level 40-60 bot;\n- bots above a keyed level hunt where their exp/h is best, dungeons included, unless a measured danger says otherwise;\n- live: the share of hunts outside town and farm maps rises with level (target to be set from the measurements);\n- new constants are bots.json keys (d-167).\n\nSource: user in chat, 2026-12-08; side bot host log.\n\n**Research, 2026-12-08 19:10 (read-only, Sonnet researcher):**\n\nThe spot filters are not the cause. Level 40-59 bots had a mean of 197 open spots (median 201, about 32% of 615) and still hunted town or farm maps in 64% of their 272 plans (measured).\n\n**Likely causes**, ranked. These are guesses, because the log never shows the spots a bot passed over:\n\n1. **The stay-put bonuses multiply up** in `rank_spots_at` (`bot_spots.cpp:739-756`):\n   - `current_map_bonus` 1.5, `home_farm_bonus` 1.25 and `last_spot_bonus` 1.25 stack.\n   - Bots come back to town to resupply, so they start every pick on a town map.\n   - dglv2 is divided by about 2.5 for its route (cost about 30 x `door_penalty` 0.05; `monster_map_cost` 10 per map passed).\n2. **Thin pooled data outweighs the measured exp/h.**\n   - 2ndmiddle, middleland and dglv2 have only 1-2 hours of pooled data, against more than 100 hours for town.\n   - Measured bad ends per hour: aresden 2ndmiddle 15.4, middleland 12.4, dglv2 5.6. Deaths per hour: 3.3, 2.2, 2.9.\n   - That data scales 2ndmiddle by x0.21 (\"shared: avoids\" 186 times, 72 of them 2ndmiddle).\n   - Yet 2ndmiddle's estimate is 69,377 exp/h, against aresden's 16,463.\n3. **dglv2's route cost**, plus the lethal entry legs: elvined1->dglv2 had 16.6 deaths in 27.4 samples.\n\n**Measured estimated exp/h for level 40-59:**\n\n| Map | Est. exp/h | Route |\n|---|---|---|\n| 2ndmiddle | 69,377 | 7.7 |\n| middleland | 44,187 | 6.9 |\n| dglv2 | 36,880 | 29.7 |\n| elvfarm | 25,818 | 0.8 |\n| arefarm | 21,113 | 0.8 |\n| elvine | 17,923 | 1.3 |\n| aresden | 16,463 | 0.6 |\n\nSome of the danger is real. 2ndmiddle's death rate is measured, so the fix should not simply ignore it.\n\n**Fix plan** (new `travel.*` keys, d-167). bots.json has no `travel` section yet, so every value is a code default.\n\n1. Make the three stay-put bonuses fade with level, for example with a key `stay_bonus_max_level`.\n2. Weight pooled danger and bad ends by the hours of data behind them (`read_shared_spot`, `bot_shared.cpp:1491-1492`, using `min_shared_seconds` and `min_support`), so a 2-hour sample counts for less than 100 hours.\n3. Check whether `door_penalty` should apply to `monster_map_cost`.\n4. Add a debug line to the plan: closed-spot counts by `why_not`, and the top three alternatives with their score parts. The reason strings already exist (`bot_spots.cpp:657-782`).\n\n**Early live read, 2026-12-08 20:50-20:58 (1349eb9d, 120 bots back):** level 40-59 hunts outside town and farm maps 28 of 48 (58%), against 34% before; level 20-39 24% (was 16%); level 0-19 0 of 17. The sample is small; re-read at full population.\n\n**Live, 2026-12-08 20:50-21:20 (1349eb9d, up to 400 bots, intelligence 1.0), hunts outside town and farm maps:** level 0-19 14% (34 of 248; before 18%), level 20-39 49% (124 of 254; before 16%), level 40-59 72% (179 of 250; before 34%). Deaths in the same window are in the digest: 14-24 per 10 min at 320-400 bots, in line with before.\n",
+  "comments": [
+    {
+      "author": "tooling",
+      "at": "2026-12-09T02:36:37Z",
+      "body": "Editor, 2026-12-08 (checkpoint f1be8bdb):\n\n- A `plan ranking` debug line now follows each hunt plan. It counts the closed spots by why_not, then lists the chosen spot and the top 3 others with each part of their score.\n- `travel.stay_bonus_fade_level` is 40. The stay-put bonuses count in full at level 1 and fall to nothing at level 40.\n- `shared.bad_end_confidence_seconds` is 7200. Pooled bad ends are multiplied by S/(S+7200), where S is the pooled seconds on the spot's whole map. Deaths are not shrunk.\n- Route cost is unchanged. The `monster_map_cost` surcharge (about 300 s) sits on top of measured legs of 20-130 s, but it also steers routing, and 2ndmiddle's route divisor is only about 1.39.\n- Live pool read for level 45 (derived): 2ndmiddle's pooled factor goes from 0.44 to 0.55, middleland's from 0.55 to 0.66. Town is unchanged.\n- Brain check: 1142 of 1142 pass.\n- G1 S2 waits for a deploy: read the new debug line then."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Name the cause from the spot scores",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Plan debug line: closed-spot counts by why_not and top three with score parts",
+          "status": "done",
+          "started": "2026-12-09T02:36:14Z",
+          "done": "2026-12-09T02:36:14Z"
+        },
+        {
+          "id": "S2",
+          "title": "Measure the score parts for a level 45 warrior from the live pool",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Retune the score (bots.json keys, d-167)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Fade the stay-put bonuses with level",
+          "status": "done",
+          "started": "2026-12-09T02:36:14Z",
+          "done": "2026-12-09T02:36:14Z"
+        },
+        {
+          "id": "S2",
+          "title": "Shrink pooled bad ends by the map's pooled seconds",
+          "status": "done",
+          "started": "2026-12-09T02:36:14Z",
+          "done": "2026-12-09T02:36:14Z"
+        },
+        {
+          "id": "S3",
+          "title": "Route cost: measure, adjust only with reason",
+          "status": "done",
+          "started": "2026-12-09T02:36:15Z",
+          "done": "2026-12-09T02:36:15Z"
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Brain checks and build",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Brain checks: level 50 leaves town, level 5 stays, thin vs thick, keys",
+          "status": "done",
+          "started": "2026-12-09T02:36:15Z",
+          "done": "2026-12-09T02:36:15Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build BotHost and pass every brain check",
+          "status": "done",
+          "started": "2026-12-09T02:36:15Z",
+          "done": "2026-12-09T02:36:15Z"
+        }
+      ]
+    }
+  ]
+}

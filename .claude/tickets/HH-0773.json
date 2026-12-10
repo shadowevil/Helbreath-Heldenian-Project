@@ -1,0 +1,87 @@
+{
+  "id": "HH-0773",
+  "summary": "Bot tuning passes: every bot at intelligence 1.0, then 0.5, then 0.0 (d-203)",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T01:16:20Z",
+  "updated": "2026-12-09T16:11:55Z",
+  "links": {
+    "commits": [
+      "3141fe98",
+      "984aa366",
+      "567f9e08",
+      "ab68f71f",
+      "79c1baa8",
+      "c3dd7374",
+      "85cc852f"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The user, 2026-12-08 (d-203): \"Keep working through the bot tickets - and keep improving them. I would say set every bot to 1.0, tweak everything then set everyone to 0.5 tweak as needed. then 0.0 and tweak as needed - that way we always have a high intelligence version, mid and noob\".\n\nHow it works (read from the code as of 2026-12-08):\n- `personality::from_seed` (`bot_knowledge.cpp:129`) draws every trait from the bots.json ranges at each start.\n- The brain file only writes traits, it does not read them back. So setting `brain.personality.intelligence` to [x, x] in `game/bot_server/bots/bots.json` puts every bot at x from the next bot host start.\n- The code default stays 0.3..0.9 (d-182).\n\nPlan:\n1. **Pass 1, intelligence 1.0:** work the open bot tickets (HH-0768, HH-0769, HH-0770, HH-0771, HH-0772 and what the feed files). Measure per pass: exp/h by level band, deaths per bot-hour, escapes, the share of hunts outside town, gold per hour, idle time. A pass is done when the 10-minute feed shows no new real faults for a full 2-hour recycle and the numbers have stopped improving.\n2. **Pass 2, intelligence 0.5:** the same measures. Tune what plays badly, for example mistakes that kill or stall a bot rather than slow it.\n3. **Pass 3, intelligence 0.0:** play like a new player, and still work: no stuck loops, no death spirals.\n\nEvery tweak is a bots.json key (d-167). A later pass must not undo an earlier one; brain checks guard each fix.\n\n**Done when:** all three passes are run, measured and recorded here, and the 1.0, 0.5 and 0.0 bots each play without the feed's real-fault patterns.\n\nSource: user in chat, 2026-12-08.\n\n**User, 2026-12-08:** \"Your recommendation is fine\". After the 1.0 pass, the bot server runs fixed thirds (1.0, 0.5, 0.0) together instead of switching everyone; G2 and G3 become one mixed pass measured per third. Needs a way to assign intelligence by thirds (a bots.json key, d-167), filed when pass 1 ends.\n\n**Pass 1 started, 2026-12-08 19:34:** bot host 9e4d20d7 Release (HH-0768/0769 in), every bot at intelligence 1.0 (verified: the first 39 trait lines all read 1.00), 20 logins a minute. Old log kept as .claude/scratch/pm/side/bothost_1831.log for before/after numbers. One 'character locked' (reason 7) on bot-000045 at relogin, retried with backoff.\n\n**Live, 2026-12-09 01:48-02:08 (0ba7aa4e, 400 bots):** deaths doubled to 14 per 10 minutes, two windows in a row, up from about 7. The population has levelled up, and 23 of the 28 deaths are level 40-49 bots: 9 to helhounds (mostly 2ndmiddle), 7 to cyclopes (dungeon floors and middleland), 3 to frogs, and 2 to skeletons. The level-40s are choosing spots past their means. This is a tuning case for the level-40 spot and threat judgment.\n\n**Live, 3141fe98, 2026-12-09 02:35-04:28 (400 bots):** 73 deaths, about 6.4 per 10 minutes, against about 14 per 10 minutes in the hour before it. The shun fired 1391 times. Per 10 minutes: 4, 5, 7, 8, 16, 6, 6, 2, 9, 6, 4. The 03:20 spike was helhound crossings on 2ndmiddle, which 984aa366 addresses (route shun). Next: measure 984aa366's run.\n\n**Live, 984aa366, 2026-12-09 04:29-05:18 (400 bots from about 04:50):** about 25 deaths, 2, 10 and 10 per 10-minute window once full. Helhounds are still the main killer: 9 on 2ndmiddle (levels 20-49) and 2 on elvined1. Two clay golems on 2ndmiddle (level 20s). The route shun fires (about 210 detours by 05:00), but helhounds spawn randomly, so only sightings and death spots cover them, and survival flee legs don't avoid the chaser (the editor's open gap).\n\n**Live, 984aa366 (04:29-05:44):** 46 deaths, 21 to helhounds, about 8 per 10 minutes at 400 bots. 567f9e08 adds the tiered detours, live from 05:45. Still open: the 5 flight deaths (a door teleport may ignore the recall lock; untested), elvined1 has no fixed areas, and the far-spot ranking rule needs a trade report.\n\n**Live, 567f9e08 (05:45-06:17, short):** 14 deaths, 6 to helhounds; 8 and 5 per 10 minutes once full. Too short to judge. ab68f71f adds the door escape, live from 06:17.\n\n**Live, ab68f71f (06:17-06:48, 400 bots from about 06:40):** 12 deaths; 9 helhounds on 2ndmiddle (levels 20-49), 2 rudolphs on huntzone2, 1 demon on middleland. The door escape fired only twice (to elvine and to elvined1): 2ndmiddle's doors sit at the map edges (south 135-145,228; north 121-131,21), and the deaths happen mid-map. Helhounds on 2ndmiddle stay the main killer after four cycles.\n\n**Live, ab68f71f (06:17-07:23):** 50 deaths, 27 to helhounds; about 9 per 10 minutes at 400 bots (per 10 minutes: 2, 6, 9, 11, 6, 11, 5). The door escape fired 15 times. 79c1baa8 adds the level-40 helhound gate, live from 07:24. Next: measure whether helhound deaths fall.\n\n**Live, 79c1baa8 (07:24-08:08, 400 bots from about 07:45):** 19 deaths, 8 to helhounds, every one at level 40 or above (40, 43, 47, 48, 50, 51, 52, 52). None under 40 since the gate went live (the ab68f71f run had 7 of 12 under 40). The helhound problem has moved to levels 40-55.\n\n**Live, 79c1baa8 (07:24-08:54):** scored 5.7 / 10; 50 deaths, 11.0 per 100 bot-hours; helhounds 17 (34%), only 2 of them under level 40. c3dd7374 (gate at 60) live from about 08:55.\n\n**Live, c3dd7374 (08:41-09:18), the gate leaks:** 8 of 18 deaths were helhounds, 7 of them on 2ndmiddle at levels 31-50, all under the level-60 gate. The bots picked 2ndmiddle spots themselves. Their caution was 0.25, 0.39 and 0.43; the sweep only tests 0, 0.5 and 1. The rule adds helhounds to the out-hit share (about 4.1% on 2ndmiddle), and the map limit scales with caution (0.06 at caution 0, 0.04 at 0.5). So any bot below about caution 0.48 keeps 2ndmiddle open, which is most of the population. Fix queued: a refused kind present at or above a small share closes the map for the band whatever the caution (new key), and the sweep covers caution 0.25 and 0.4. Scorecard for this window: 5.0 / 10 (10.5 deaths per 100 bot-hours, escape success 81.6%).\n",
+  "comments": [
+    {
+      "author": "tooling",
+      "at": "2026-12-09T08:24:20Z",
+      "body": "**Editor, 2026-12-09: level-40 death diagnosis and fix (checkpoints 05c810cd and f032c1e0, uncommitted, brain check 1284 of 1284).**\n\nMeasured from bothost.log, 01:48-02:08: 28 deaths. 18 died on their spot's map but more than 15 tiles from the spot, after taking prey on the way. 13 of these were level 40-49, and 8 were helhounds in 2ndmiddle's belt (y 60-120). 7 died on a map their route passed through (6 were level 40-49, 5 to cyclopes on aresdend1 or elvined1). Only 2 died at the spot.\n- Cause B, the larger group: on its spot's map but short of the spot, the detour rule takes any prey worth 0.6 of the spot's prey. In 2ndmiddle that means zombies standing next to helhounds the bot will not fight (risk 1.32).\n- Cause A: in 1 hour there were 65 dglv2 plans, 3 arrivals, 30 bots driven off the way and 13 deaths on the d1 floors. `book_route_flee` booked only the one spot, so the next plan took a fresh dglv2 spot behind the same way.\n- The map rule (HH-0783, `out_hits`) reads 0% on every ranked map, because it counts melee max_damage and not spells.\n\nThe fix, keyed:\n- `hunt.detour_shun_tiles` = 9: no detour prey while a monster it would not fight (`refuses_fight`) is closer than 9 tiles to the bot or to the prey.\n- `travel.route_flee_books_map` = true: a flight on the way books every spot on that map.\n\nNot verified: the live death rate and exp/h."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Pass 1: intelligence 1.0",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Set every bot to 1.0 at the next swap",
+          "status": "done",
+          "started": "2026-12-09T01:36:08Z",
+          "done": "2026-12-09T01:36:08Z"
+        },
+        {
+          "id": "S2",
+          "title": "Work the bot tickets; measure per pass",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Pass 2: intelligence 0.5",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Set 0.5, measure and tune",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Pass 3: intelligence 0.0",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Set 0.0, measure and tune",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

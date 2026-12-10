@@ -1,0 +1,24 @@
+{
+  "id": "HH-0795",
+  "summary": "Magic Missile charges 12 MP while the Magic dialog shows 6",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-09T20:27:01Z",
+  "updated": "2026-12-09T20:27:01Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0469"
+    ]
+  },
+  "body": "Seen while recreating HH-0469 on game/server, 2026-12-09: Magic Missile (spell 1) cast by Mg0135, a level 180 mage, cost 12 MP per cast (656 -> 644, measured 4 times with hb_get_state), while the Magic dialog shows 6.\n\nUnknown: whether the server charges double (a gear, stat or mastery rule, or a bug) or the client shows the wrong cost. Compare against the 2.20 mana cost formula.\n\n**Done when:** the dialog cost and the charged cost agree, matching 2.20, or the difference is explained by a 2.20 rule.\n"
+}

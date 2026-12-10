@@ -1,0 +1,56 @@
+{
+  "id": "HH-0794",
+  "summary": "Bots start PvP only from level 80, ramping to max level; levelling first (d-209)",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T17:22:54Z",
+  "updated": "2026-12-09T18:01:05Z",
+  "links": {
+    "commits": [
+      "b068c577"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0792"
+    ]
+  },
+  "body": "User, 2026-12-09 (d-209): \"But also, PVP should only really happen when above level 80, closer to max level. Their main focus is to level up\".\n\nToday pvp_settings (sources/bot_host/bot_config.h:997-1030 as of 2026-12-09) has no level gate. Any bot at or above min_aggression 0.25 may start a fight at any level (may_start_fight, bot_pvp.cpp:64; start_line in bot_brain.cpp:896). Max level is 180 (staged/server/server.json max_level).\n\n**Change:**\n- New keys pvp.start_min_level (80) and pvp.start_full_level (180), with ranges.\n- Below start_min_level a bot starts no fight and gets no hunt pull toward remembered players (IQ 6 step 6f, d-207).\n- Between the two levels, readiness ramps up smoothly.\n- Answering an attack and running are unchanged at every level.\n- Pure function plus brain-check cases at levels 40, 80, 130 and 180. The thought log names the level gate.\n\n**Done when:** the brain check passes, a live run shows no bot-started PvP under level 80, and levelling is unaffected.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "PvP level gate",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Build",
+          "status": "done",
+          "started": "2026-12-09T17:58:03Z",
+          "done": "2026-12-09T17:58:03Z"
+        },
+        {
+          "id": "S2",
+          "title": "Review",
+          "status": "done",
+          "started": "2026-12-09T18:01:04Z",
+          "done": "2026-12-09T18:01:04Z"
+        },
+        {
+          "id": "S3",
+          "title": "Live check",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

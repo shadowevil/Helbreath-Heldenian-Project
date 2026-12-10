@@ -1,7 +1,7 @@
 {
   "id": "HH-0678",
   "summary": "Bot support for /online and the protocol 21 chat relay (d-175)",
-  "status": "open",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,14 +11,39 @@
   ],
   "author": "pm",
   "created": "2026-12-06T19:12:37Z",
-  "updated": "2026-12-06T19:12:37Z",
+  "updated": "2026-12-08T21:26:41Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "5c9a0209"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0676"
     ]
   },
-  "body": "Bot support for `/online` (HH-0676), as d-175 requires. Bots should read the new OnlineList message (protocol 21) and may use `/online` as a player would: occasionally, and before looking for a party or a trade partner (B8, HH-0670), to see who is on and on which side. How often they use it is tunable in bots.json (d-167). The bot host must also accept the protocol 21 chat relay (the GM-tag flag) without misreading chat.\n\n**Done when:** in a live run, bots parse chat correctly on protocol 21, and some bots use `/online` with no refusals.\n\nSource: d-175, 2026-12-06.\n"
+  "body": "Bot support for `/online` (HH-0676), as d-175 requires. Bots should read the new OnlineList message (protocol 21) and may use `/online` as a player would: occasionally, and before looking for a party or a trade partner (B8, HH-0670), to see who is on and on which side. How often they use it is tunable in bots.json (d-167). The bot host must also accept the protocol 21 chat relay (the GM-tag flag) without misreading chat.\n\n**Done when:** in a live run, bots parse chat correctly on protocol 21, and some bots use `/online` with no refusals.\n\nSource: d-175, 2026-12-06.\n\n**Committed, 2026-12-08:** 5c9a0209 (14 files incl. new bot_online.h/.cpp and BotHost build files). Sonnet review PASS with fixes, applied: refresh_ms clamped (online.max_refresh_seconds 3600), undefined delta ops ignored, pending list capped (online.max_list_entries 20000), first random look jittered after login, look_before only with a candidate or an ad. Parse safety verified against server online_list.cpp and the client handler. Brain check 1052/1052 re-run by the Coordinator. Live check after the next recycle: '/online' sends with lists answered and no 'online: no list within' lines; chat parsed normally.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Bots read OnlineList and use /online; chat relay parsed on protocol 21",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Parse OnlineList and the chat relay flag; tunable /online use before party/trade; brain checks",
+          "status": "done",
+          "started": "2026-12-08T21:03:08Z",
+          "done": "2026-12-08T21:26:40Z"
+        },
+        {
+          "id": "S2",
+          "title": "Review, commit, live check",
+          "status": "active",
+          "started": "2026-12-08T21:26:41Z",
+          "done": null
+        }
+      ]
+    }
+  ]
 }

@@ -1,0 +1,110 @@
+{
+  "id": "HH-0777",
+  "summary": "HH-0757 P1c: tamper probes",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T03:32:52Z",
+  "updated": "2026-12-09T04:51:14Z",
+  "links": {
+    "commits": [
+      "51ea6ddc",
+      "5ff95377"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "HH-0757 exploit finders, plan step P1c (.claude/design/plans/hh-0757-exploit-finders/phasing.md): tamper probes: stats.level_up_tamper, stats.majestic_tamper, packet.index_oob, packet.dest_item, packet.object_id, packet.unknown_subtype.\n\nOnly phase P1a (service.remote_teleport, items.amount_drop/sell/purchase, shop.remote_sell, shop.unstocked_buy) is built. Live 2026-12-08 20:50-21:30: about 820 probe runs, all refused or inconclusive; the one report is the HH-0472 positive control.\n\nRules: one editor, an Opus review (probes guard), build_slot (d-128), Windows and Linux (d-194), brain-check cases, every constant a bots.json key (d-167), probes fenced to the bot server (bots.allow_probes, d-200).\n\n**Done when:** every P1c probe has run on the bot server and is either refused in the journal or files a report with proof; reports are recreated on the main server before they become tickets (d-196).\n\nSource: user in chat 2026-12-08 (\"Do we need to give them more tools?\"); plan reviewed as d-199.",
+  "comments": [
+    {
+      "author": "tooling",
+      "at": "2026-12-09T04:27:09Z",
+      "body": "Review CHANGES fixed in checkpoint 32b096aa (plus a495f1d7 for bot_session.h): past-cap aimed within the pool, or journalled 'cap check not reachable (pool N < M)'; base_stat_value key dropped, base and creation points read from ServerConfigUpdate through probe_link (levelup_stat_gain stays a key: the server never sends it); majestic answers name the stopping check (106/126/141/157/163-169), bounds counted only when reached; purchase quiet guard; stat_spending_allowed brain check; send kinds namespace-wrapped, index_oob one std::array table; table_current checks all 44 named ids. Build OK, brain check 1189/1189."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Build the six P1c tamper probes with oracles, keys and brain-check cases",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Guard files (bak.py)",
+          "status": "done",
+          "started": "2026-12-09T03:43:46Z",
+          "done": "2026-12-09T03:43:51Z"
+        },
+        {
+          "id": "S2",
+          "title": "Harness: unmet-precondition journal, kick trait, packet rate key, start gate vs stat requests",
+          "status": "done",
+          "started": "2026-12-09T03:43:51Z",
+          "done": "2026-12-09T03:45:56Z"
+        },
+        {
+          "id": "S3",
+          "title": "Probes: stats.level_up_tamper, stats.majestic_tamper",
+          "status": "done",
+          "started": "2026-12-09T03:45:56Z",
+          "done": "2026-12-09T03:49:28Z"
+        },
+        {
+          "id": "S4",
+          "title": "Probes: packet.index_oob, packet.dest_item, packet.object_id, packet.unknown_subtype",
+          "status": "done",
+          "started": "2026-12-09T03:49:28Z",
+          "done": "2026-12-09T03:49:28Z"
+        },
+        {
+          "id": "S5",
+          "title": "Keys in exploit section with ranges",
+          "status": "done",
+          "started": "2026-12-09T03:49:28Z",
+          "done": "2026-12-09T03:49:28Z"
+        },
+        {
+          "id": "S6",
+          "title": "Brain-check cases",
+          "status": "done",
+          "started": "2026-12-09T03:49:29Z",
+          "done": "2026-12-09T03:52:50Z"
+        },
+        {
+          "id": "S7",
+          "title": "Build and brain check pass",
+          "status": "done",
+          "started": "2026-12-09T03:52:50Z",
+          "done": "2026-12-09T04:09:21Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Live run on the bot server: every P1c probe refused in the journal or a report with proof (Coordinator)",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Deploy to bot server and run finders (Coordinator)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Read journal and summary; triage reports (d-196)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

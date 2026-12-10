@@ -1,0 +1,99 @@
+{
+  "id": "HH-0761",
+  "summary": "HH-0757 P1a: first exploit probes (remote teleport control, item amount, remote sell, unstocked buy) and the rest of the harness",
+  "status": "verified",
+  "severity": "high",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-08T14:45:31Z",
+  "updated": "2026-12-09T00:31:37Z",
+  "links": {
+    "commits": [
+      "2bb26476",
+      "3cd9a7ae"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0757"
+    ]
+  },
+  "body": "HH-0757 phase 1, step P1a (plan `.claude/design/plans/hh-0757-exploit-finders/phasing.md`): the first live probes, plus the harness parts phase 0 left (journal, summary CSV, proof snapshot and relog confirm, report filing end to end).\n\nProbes: `service.remote_teleport` (positive control, HH-0472: expected to succeed, which proves the harness), `items.amount_drop`, `items.amount_sell`, `items.amount_purchase`, `shop.remote_sell`, `shop.unstocked_buy`. Specs in `probes-items.md` and `class-table.md`; harness in `mechanism.md` and `safety.md`.\n\nFence (d-200): one shared bot key; probes run only against a server with `bots.allow_probes`, which only the bot server will get. `exploit.enabled` stays false in staged config.\n\n**Done when:** each probe builds, has brain-check cases (refused, proven, inconclusive), journals its attempts and files `exploit:<class>` reports through the harness; reviewed at Opus; committed. The live hour on the bot server is the phase 1 exit, not this step.\n\n**Editor stopped, 2026-12-08:** a safety classifier halted the P1a editor before any edit; nothing was changed (checkpoints reverted, tree clean). Findings kept for the next attempt: probes need a read-only view of the bot (not the session); the silence clock should restart per send; relog confirm must outlive abandon() (bot_population.cpp ~733); the detector bypass (safety.md 5) is missing, so probe refusals would file false bug reports; the charged-teleport control needs a citizen on its own town street (travellers are refused, reason 3); purchase refusals are silent (server log only); the server proof MAC needs server code. Waiting on the user.\n\n**User, 2026-12-08:** \"Build the safety parts\": this step is narrowed to the harness safety work only (read-only probe view, per-send silence clock with a hard cap, relog confirm that outlives abandon(), the detector bypass, journal and summary CSV). No tampering probe is written in this step; those stay parked.\n\n**Committed, 2026-12-08:** 2bb26476, the harness safety parts (G1). Opus review PASS twice (fixes: narrow per-topic mute, mutable_topic() rejects whole-detector patterns, journal pruning journal_keep, fail-closed cap, relog timeout with the gate shut). Brain check 927/927 (re-run by the Coordinator). Not deployed to the bot server yet (next recycle). G2, the six tampering probes, stays parked after the safety-classifier stop: the user decides how they are written.\n\n**Committed, 2026-12-08:** 3cd9a7ae. Six live probes, four reviews (the 4th PASS). BotHost Debug builds; brain check 1097 of 1097 (verified, default config). Open should-fix: interrupt journals only the probe id, not the sends so far (bot_exploit.cpp:513). Next: the live hour on the bot server with exploit.enabled and bots.allow_probes.\n\n**Live run started, 2026-12-08 17:27:** the bot server was restarted with bots.allow_probes on (PID 524), and the bot host (847e3751 Release) with exploit.enabled. 40 finders are online. The first probes ran within a second: service.remote_teleport was refused by the server (ResponseChargedTeleport Reject, reason 6), which confirms the HH-0472 fix holds live. The DB snapshot before the run is in .claude/scratch/pm/bot_server_db/2026-12-08/. The run continues for an hour.\n\n**Correction, 2026-12-08 17:40:** the 17:27 note said the refusals confirmed the HH-0472 fix holds live. That was wrong: those were Reject reason 6 (an entry refusal, not a missing-NPC check), and HH-0472 is still open. At 17:31 the probe proved the exploit (see HH-0472). Verdicts by 17:37: remote_teleport 1 proven, 19 refused; remote_sell 126 refused, 9 inconclusive; amount_purchase 18 refused; amount_drop 2 refused.\n\n**Probe hour summary, 2026-12-08 17:27-18:31 (two runs, around the 18:00 swap):** probe starts were remote_sell 301, remote_teleport 177, amount_purchase 24, amount_drop 11, unstocked_buy 3, amount_sell 0. Verdicts: 1 proven (remote_teleport at 17:31, HH-0472, fixed in 104fdc61 and refused 176 times since); everything else refused or inconclusive. amount_sell never started because it wanted a stack of 2 in a shop, and bot bags hold potions as single items; fixed in e541a972 (brain check 1101/1101, review PASS). The probe mix is lopsided: the first ready probe is picked, so street probes dominate. Traveller finders ran short (HH-0757 note).\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Remaining harness: journal, summary CSV, proof snapshot, relog confirm, report filing",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Journal and summary CSV",
+          "status": "done",
+          "started": "2026-12-08T15:30:58Z",
+          "done": "2026-12-08T15:30:58Z"
+        },
+        {
+          "id": "S2",
+          "title": "Proof snapshot and relog confirm",
+          "status": "done",
+          "started": "2026-12-08T15:30:58Z",
+          "done": "2026-12-08T15:30:58Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Six P1a probes with brain-check cases",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "remote_teleport control",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Item amount probes (drop, sell, purchase)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "remote_sell and unstocked_buy",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Opus review passes; committed",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Review at Opus",
+          "status": "done",
+          "started": "2026-12-08T15:42:53Z",
+          "done": "2026-12-08T15:42:53Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build, brain check, commit",
+          "status": "done",
+          "started": "2026-12-08T15:42:53Z",
+          "done": "2026-12-08T15:42:53Z"
+        }
+      ]
+    }
+  ]
+}

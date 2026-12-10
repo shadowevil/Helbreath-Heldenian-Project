@@ -1,0 +1,56 @@
+{
+  "id": "HH-0791",
+  "summary": "IQ 5: exit discipline - leave healthy with a planned way out; recall before the damage lock",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T14:31:57Z",
+  "updated": "2026-12-09T18:38:10Z",
+  "links": {
+    "commits": [
+      "992d8276"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0786"
+    ]
+  },
+  "body": "Sub-task of HH-0786; see its body for the pillar and the measured baseline.\n\n**Done when:** built keyed (d-167), brain-check case passes, and a live before/after on the scorecard is appended.\n\n**Review lows left open, 2026-12-09:** (1) a same-map door (HH-0762) does not reset the drop wait, so marks near the new spot can be dropped before the view fills; (2) when every open spot is on a cooled map, make_hunt returns nothing and raises a false no_spot report, which should name the cool-off; (3) the lethal-map case models the rule rather than the hunt code.\n\n**Live, 2026-12-09 12:05-12:38 (b068c577, 400 bots):** 181 exit leaves (contact coming or exit unsafe), 176 recall reads, and 0 deaths. Recall reads leaving middled1n rose to 21 in 10 minutes. That is about 0.75 recalls per bot-hour: scroll use is up but bounded, and it is paid for in deaths avoided. Watching whether the bots' scroll stocks hold.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Built and measured",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Build",
+          "status": "done",
+          "started": "2026-12-09T16:58:47Z",
+          "done": "2026-12-09T16:58:47Z"
+        },
+        {
+          "id": "S2",
+          "title": "Check or review",
+          "status": "done",
+          "started": "2026-12-09T16:58:47Z",
+          "done": "2026-12-09T16:58:47Z"
+        },
+        {
+          "id": "S3",
+          "title": "Live before/after",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "id": "HH-0760",
+  "summary": "Bot host: a target dropped for no cast tile outside a no-attack area is re-picked every update (2358 drops in 100 s)",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-08T13:17:50Z",
+  "updated": "2026-12-08T21:44:18Z",
+  "links": {
+    "commits": [
+      "5ea8e935"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0745"
+    ]
+  },
+  "body": "A hunting bot dropped the same target every 40 ms for about 100 s: bot-000150 logged \"left giant_ant (11830) after 0 swings: no tile to cast from outside a no-attack area\" 2358 times on elvfarm, 07:10:59 to 07:12:40 (2026-12-08). Every exit goes through `drop_target(..., ignore_gave_up_ms, give_up::lost, ...)` at bot_tasks_hunt.cpp:2308 (as of 2026-12-08), which should keep the target out of the pick for the ignore window, yet the same monster id was picked again on the next update each time.\n\n| fact | value |\n|---|---|\n| lines, this bot (measured, bothost.log) | 2358 in 101 s, one every 40 ms (the update period) |\n| other bots with the message this run (measured) | 2 bots, 1 line each |\n| digest pattern | 50afc10, w=501 in one 10-minute window (RISING) |\n| swings before each exit | 0 |\n| ended by | the loop stopped by itself at 07:12:40; not known why (the ant moved or died) |\n\nNot known: which pick path brings the ignored target back (an attacker or retaliation pick that skips the ignore list is the first guess, unverified), and whether the walk_away branch ran at all. Related: HH-0745 (the server refuses a cast from a no-attack tile silently), HH-0739.\n\n**Done when:** a target dropped with \"no tile to cast from outside a no-attack area\" is not picked again within its ignore window (brain check case), and a live run shows no bot logging the message more than a few times for one target id.\n\nSource: side bot server run 2026-12-08, `.claude/scratch/pm/side/bothost.log`, digest 07:17.\n\n**Committed, 2026-12-08:** 5ea8e935. Cause: the drop used give_up::lost, an attacker override, so the adjacent ant hitting the bot came straight back through the pick. New give_up::no_cast_tile holds hard. Sonnet review PASS (escape still reacts to HP loss via wants_escape and on_hit_idle). Brain check 935/935 (re-run by the Coordinator). Live check after the next recycle.\n\n**Live check, 2026-12-08 (side server, 200 bots, bothost.log 14:32-15:35, researcher sweep):** 4 no-cast-tile messages for 4 different targets (was 2358 in 100 s). Closed.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Stop the re-pick loop",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Find the pick path that skips the ignore list",
+          "status": "done",
+          "started": "2026-12-08T16:07:22Z",
+          "done": "2026-12-08T16:07:22Z"
+        },
+        {
+          "id": "S2",
+          "title": "Fix, brain check case, review, commit",
+          "status": "done",
+          "started": "2026-12-08T16:10:35Z",
+          "done": "2026-12-08T16:10:35Z"
+        }
+      ]
+    }
+  ]
+}

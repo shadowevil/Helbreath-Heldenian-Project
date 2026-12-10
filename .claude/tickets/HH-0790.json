@@ -1,0 +1,24 @@
+{
+  "id": "HH-0790",
+  "summary": "IQ 4: shared knowledge - pooled deaths, sightings and damage per area and band, fading, as a cost",
+  "status": "open",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T14:31:57Z",
+  "updated": "2026-12-09T23:23:58Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0786"
+    ]
+  },
+  "body": "Sub-task of HH-0786; see its body for the pillar and the measured baseline.\n\n**Done when:** built keyed (d-167), brain-check case passes, and a live before/after on the scorecard is appended.\n\n**User ruling, 2026-12-09 (d-210):** \"Knowledge share isn't as big because most cases the players only hear general stuff not npc related. So largely not a thing\". Pooled monster knowledge drops down the order and shrinks to general talk at most. Drop tracking (HH-0797) takes its place in the plan.\n"
+}

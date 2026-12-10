@@ -1,0 +1,46 @@
+{
+  "id": "HH-0764",
+  "summary": "Bots never wear attributed gear (exp bonus and other affixes are banked, never worn)",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-08T16:52:51Z",
+  "updated": "2026-12-08T21:44:21Z",
+  "links": {
+    "commits": [
+      "04b4e038"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Bots never wear attributed gear, so they never get exp boosters or other affix bonuses. The only exp booster in the game data is the secondary affix ExperienceBonus (attribute_secondary_types id 11, values 1..2 x multiplier 10, so +10% or +20%; sources/database/gamedata/attribute_secondary_types.data.sql). The bot host reads prefix and secondary attributes (bot_character.cpp:45-46) but:\n\n| where (as of 2026-12-08) | what it does |\n|---|---|\n| bot_errands.cpp:429, gear_upgrade_slot | skips any bag item with prefix_type or secondary_type set, so an attributed item is never chosen to wear |\n| bot_errands.cpp:464, bag sorting | sends every attributed item to the bank (\"attributed\") |\n\nResult (derived from the code; not measured live): an ExperienceBonus ring or weapon a bot loots goes to its warehouse and is never worn; the same for prefix attributes (damage, defence, hit) and other secondaries.\n\nThe user asked (2026-12-08) that bots use special gear \"such as exp boosters and other things like that\".\n\n**Done when:** bots score attributed gear by its attributes (exp bonus valued for hunting, combat prefixes for fights) and wear an attributed item when it beats what they wear; banking keeps only what they do not wear; every weight a bots.json key (d-167); brain-check cases; a live check shows bots wearing attributed items.\n\nSource: code read, 2026-12-08.\n\n**Committed, 2026-12-08:** 04b4e038. Sonnet review PASS with minor fixes (applied). Brain check 963/963 re-run by the Coordinator. Server rolls attributes only on Attack and Defense items, so no exp-bonus jewellery exists. Live check after the next recycle: bots wearing attributed items.\n\n**Live check, 2026-12-08 (side server, 200 bots, bothost.log 14:32-15:35, researcher sweep):** NOT YET: 362 'banks X (attributed)' lines, but no log line shows an attributed item being worn.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Bots wear attributed gear that beats what they wear",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Score attributes (exp bonus, combat prefixes) as bots.json weights",
+          "status": "done",
+          "started": "2026-12-08T17:17:10Z",
+          "done": "2026-12-08T17:17:10Z"
+        },
+        {
+          "id": "S2",
+          "title": "Equip and bank logic, brain check, review, commit",
+          "status": "done",
+          "started": "2026-12-08T17:23:46Z",
+          "done": "2026-12-08T17:23:46Z"
+        }
+      ]
+    }
+  ]
+}

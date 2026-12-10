@@ -1,7 +1,7 @@
 {
   "id": "HH-0731",
   "summary": "Bots: repair weapons before they break instead of fighting bare-handed and rebuying",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,18 +11,20 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:37:41Z",
-  "updated": "2026-12-08T01:17:03Z",
+  "updated": "2026-12-08T21:44:52Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "5c28fd95"
+    ],
     "files": [],
     "tickets": []
   },
-  "body": "33 \"item broke\" and 25 \"no usable weapon; hunts bare-handed\" lines in 40 min; `repaired 0` in all 149 `errand done` lines (measured). Bare-handed stretches last 45-90 s (bot-000001 15:11:33-15:12:18), then the bot rebuys (bot-000020 bastad_sword, 300 gold). A player repairs at the blacksmith before the weapon breaks.\n\nFix: a repair stop when durability falls below `errands.repair_below_durability` (bots.json, d-167). Code: `bot_errands.cpp`, `bot_tasks_errand.cpp` (located).\n\n**Done when:** errands show repairs and broken-weapon lines fall to near zero in a side-server run.\n\nSource: researcher scan of the side server bot logs 14:53-15:33, 2026-12-07 (`.claude/scratch/researcher/side/*.f.log`); user rulings in chat the same day.\n\n**Feed evidence, 2026-12-07 (researcher):** 36 bare-handed warnings and 42 \"weapon broken, urgent\" errand plans in the run.\n\n**Review, 2026-12-07 19:17:** passed after one fix round (one affordability rule for trigger and counter; opportunistic repair at 0.5 kept). Repair already existed end to end (server item_manager.cpp:2819-2942, NPC type 24); the gap was the trigger. Known gap, pre-existing: the trigger counts banked gold, the counter only carried gold. Brain checks 780/780.\n",
+  "body": "33 \"item broke\" and 25 \"no usable weapon; hunts bare-handed\" lines in 40 min; `repaired 0` in all 149 `errand done` lines (measured). Bare-handed stretches last 45-90 s (bot-000001 15:11:33-15:12:18), then the bot rebuys (bot-000020 bastad_sword, 300 gold). A player repairs at the blacksmith before the weapon breaks.\n\nFix: a repair stop when durability falls below `errands.repair_below_durability` (bots.json, d-167). Code: `bot_errands.cpp`, `bot_tasks_errand.cpp` (located).\n\n**Done when:** errands show repairs and broken-weapon lines fall to near zero in a side-server run.\n\nSource: researcher scan of the side server bot logs 14:53-15:33, 2026-12-07 (`.claude/scratch/researcher/side/*.f.log`); user rulings in chat the same day.\n\n**Feed evidence, 2026-12-07 (researcher):** 36 bare-handed warnings and 42 \"weapon broken, urgent\" errand plans in the run.\n\n**Review, 2026-12-07 19:17:** passed after one fix round (one affordability rule for trigger and counter; opportunistic repair at 0.5 kept). Repair already existed end to end (server item_manager.cpp:2819-2942, NPC type 24); the gap was the trigger. Known gap, pre-existing: the trigger counts banked gold, the counter only carried gold. Brain checks 780/780.\n\n**Live check, 2026-12-08 (side server, 200 bots, bothost.log 14:32-15:35, researcher sweep):** 126 repair errands; weapon-broken / no-usable-weapon about 8 an hour (was 25 per 40 min). Closed.\n",
   "goals": [
     {
       "id": "G1",
       "title": "Bots repair weapons and armour at the blacksmith before they break",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -48,16 +50,16 @@
         {
           "id": "S4",
           "title": "Commit and swap in",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-08T21:44:51Z",
+          "done": "2026-12-08T21:44:51Z"
         },
         {
           "id": "S5",
           "title": "Live check: repairs in errand lines, broken-weapon lines near zero",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-08T21:44:51Z",
+          "done": "2026-12-08T21:44:52Z"
         }
       ]
     }

@@ -1,0 +1,49 @@
+{
+  "id": "HH-0754",
+  "summary": "Bot slip sizes are code literals, not bots.json keys (d-167)",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    2,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-08T04:12:09Z",
+  "updated": "2026-12-08T04:53:13Z",
+  "links": {
+    "commits": [
+      "3f6beadb"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0748"
+    ]
+  },
+  "body": "Several bot \"mistake\" (intelligence slip) sizes are code literals, not bots.json keys, against d-167 (\"Every part of the bots behavior should be tunable\"). Found by the HH-0748 step 8 editor, 2026-12-07 (located, as of head b7d43efb):\n\n| Place | Slip | Literal |\n|---|---|---|\n| `bot_tasks_hunt.cpp:731` | chaser | `grow(0.5, 2.0)` |\n| `bot_tasks_hunt.cpp:1960` | back-off | `grow(0.5, 2.0)` |\n| `bot_tasks_hunt.cpp:2030` | box-in | `grow(0.5, 2.0)` |\n| `bot_tasks_hunt.cpp:2511` | dawdle | `grow(0.5, 2.0)`, `1000, 5000` ms |\n| `bot_brain.cpp:546` | - | `grow(0.75, 0.0)` |\n| `bot_magic.cpp:372` | - | `grow(1.0, 3.0)` |\n| `bot_survival.cpp:658` | - | `grow(1.0, 3.0)` |\n| `bot_navigator.cpp:623` | - | `grow(1.0, 2.0)` |\n| `bot_planner.cpp:638` | - | `grow(1.0, ...)` |\n| `bot_tasks_errand.cpp:817` | - | `grow(0.0, 0.5)` |\n\nLine numbers move with later commits; search for `grow(` in `sources/bot_host/`. The HH-0748 pit slips already use keys (`magic.pit_slip_*`), which is the pattern to follow.\n\n**Done when:** every slip size above is a bots.json key with a code default and a range, covered by the config brain check, with behaviour unchanged at the defaults.\n\nSource: HH-0748 step 8 editor report, 2026-12-07.\n\n**Done, 2026-12-07:** committed 3f6beadb. Review PASS with fixes (formatting, comments, line length), all fixed; brain check 876/876 Debug. Defaults equal the old literals at every site (reviewer checked each).\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Every slip size is a bots.json key (d-167)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Move each grow( literal to a key with default and range; config check; behaviour unchanged at defaults",
+          "status": "done",
+          "started": "2026-12-08T04:49:57Z",
+          "done": "2026-12-08T04:49:57Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build, brain check, review",
+          "status": "done",
+          "started": "2026-12-08T04:49:57Z",
+          "done": "2026-12-08T04:53:12Z"
+        }
+      ]
+    }
+  ]
+}

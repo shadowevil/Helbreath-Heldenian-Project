@@ -1,0 +1,120 @@
+{
+  "id": "HH-0755",
+  "summary": "Bots: unkillable reports are mostly spell fights that run out the 30 s clock (peace mode ruled out)",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-08T04:27:42Z",
+  "updated": "2026-12-08T21:45:00Z",
+  "links": {
+    "commits": [
+      "cd580e3a"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0736"
+    ]
+  },
+  "body": "Bots file \"unkillable\" report candidates (pattern 38f4b56: 362 in total from 70 bots, still about 1 per 10 minutes after HH-0736, e.g. 22:19:46 bot-000137 rabbit (13527) at (165,76) not dead after 30 s, expected 1.8 s). On the main server (HH-0749 recreation, 2026-12-07) attack clicks in peace mode do nothing, while the same character kills a dummy in about 18 s in attack mode. Lead: the bots filing these reports may be in peace mode (combat off), or have their attacks refused for another reason the host does not see.\n\nNot known: what mode a bot is in when it files the report; whether the server answers a peace-mode attack at all.\n\n**Done when:** the host knows a bot's combat mode, switches to attack mode before a fight, and logs the server's refusal reason if attacks still land nothing; unkillable report candidates fall sharply on the bot server.\n\nSource: HH-0749 main-server recreation and the bot digest 2026-12-07 22:27.\n\n**Result, 2026-12-07 22:55:** peace mode ruled out (measured over the day's bot logs): all 840 unkillable reports had attack mode on (last mode echo before each report), 834 were spell fights, which the server does not gate on mode (magic_manager.cpp:690 -> combat_manager.cpp:346); only melee checks it (combat_manager.cpp:1845). The host already switches to attack mode before every swing or cast (bot_tasks_hunt.cpp:1791, :2293, bot_tasks_hunt_pit.cpp:369). Committed 48ab1fa1 (logging only, review PASS, 875/875): the report line now carries mode, fight kind and the fight since the pick. Open: why paid casts do not kill in 30 s (step-backs, cut-off casts, resists or the dry limit; unverified). Next: read the new lines live after the swap.\n\n**First live report tail, 2026-12-07 23:14:51:** bot-000019 giant_scorpion (11991): mode on, by spell, 7 swings, 7 casts (6 landed, 1 fizzled, 8 cut off), 8 hits for 29 damage, 5 dry of 8, 4 steps back, 0 motions refused; expected kill 3.0 s, not dead at 30 s. Reading: attacks land (mode and refusals ruled out again) but deal little, and the cast is cut off 8 times; the kill-time estimate (3.0 s) looks far too low for this bot against this kind. Next: compare the estimate's damage input with the measured damage per landed hit.\n\n**Second live tail, 2026-12-08 00:0x:** giant_ant (17828), expected 2.1 s, not dead at 34 s: by spell, 2 swings, 2 casts (2 landed, 0 fizzled, 5 cut off), 4 hits for 8 damage, 4 dry of 10, 4 steps back. With the first (6 landed, 8 cut off), the shape repeats: casts are cut off more often than they land, and the bot steps back about 4 times, so the 30 s clock runs out while it barely attacks. Lead for the fix: the kill-time estimate ignores interruptions and step-backs (compare HH-0739, 54% of casts lost).\n\n**Committed, 2026-12-08:** cd580e3a, the report gate (Sonnet review PASS; brain check 944/944 re-run by the Coordinator). G2 (attack mode) was already ruled out: 840 of 840 reports had mode on. G3 is superseded: the estimate is right for 99% of fights (82-87% one-cast kills); the overruns are bad fights, now HH-0763. Live check after the 10:3x recycle: unkillable reports per hour (about 10/h before).\n\n**Live check, 2026-12-08 (side server, 200 bots, bothost.log 14:32-15:35, researcher sweep):** 0 unkillable reports since the 10:35 swap (last file 10:32:43; about 10 an hour before). Closed.\n",
+  "comments": [
+    {
+      "author": "tooling",
+      "at": "2026-12-08T04:37:11Z",
+      "body": "Peace-mode lead refuted (editor, 2026-12-07). Measured on game/bot_server/bots/logs (whole day, 840 reports): 834 were spell fights and 6 melee; for all 840 the bot's last combat-mode echo before the report was \"on\". The host already switches to attack mode before melee (bot_tasks_hunt.cpp:1755), spell (:2256) and pit (bot_tasks_hunt_pit.cpp:369) fights, tracking the server's own echo (bot_world_view.cpp:207 -> bot_session.cpp:629). Server: a melee swing in peace mode plays but does nothing (combat_manager.cpp:1845 swing_admitted, action_handlers.cpp:500), which the host catches as max_dry_swings (12) and re-toggles (bot_tasks_hunt.cpp:2159); spell damage never checks war mode (magic_manager.cpp:690 -> combat_manager.cpp:346).\n\nThe traces point elsewhere: spell fights whose 30 s clock runs through step-backs, back-offs and interrupted casts (bot-000137: 3 casts), or paid casts that never kill (bot-000086: 7 landed magic missiles on a rabbit, combat mode on), with dry_cast_limit too high to give up first; one melee case fought bare-handed after its weapon broke (bot-000050). G2 S1's switch already exists.\n\nDone: the unkillable report line now ends with \"; fight: mode .., by spell|by weapon|bare-handed, N swings, N casts (landed, fizzled, cut off, unanswered), N hits for N damage, N dry of N, N steps back, N too fast\" (since the pick). The digest pattern id for unkillable will change once. Checkpoint 7aff223d."
+    },
+    {
+      "author": "tooling",
+      "at": "2026-12-08T04:42:29Z",
+      "body": "Corrections to the previous comment (editor, 2026-12-07):\n- Measured: the digest pattern id does NOT change. digest.py normalize() cuts the key at 110 characters, before the new tail, so old and new lines (mode on or off) are both 38f4b56. The host's own report key (normalize_report_fact, 240 chars) does take the tail, so report files split by mode and way of fighting (by spell / by weapon / bare-handed). Only the numbers vary inside one of those, so it stays one finding each.\n- Measured: of 101 melee \"swings without damage\" give-ups, the toggle right after shows the server was in peace mode in 3. In 97 it was already in attack mode: 66 went straight to \"off\" because the fight was over, and 31 drew no echo. 1 had no toggle after it. Peace-mode fights do happen, but they end at the dry-swing give-up (12 swings) and are toggled back. They are not the unkillable reports.\n- Unverified: why paid casts do not kill (resist, aim, or a dry_cast_limit too high to give up first). dry_cast_hits and the landing chance were not read.\n- Current line numbers after the edit: bot_tasks_hunt.cpp:1791 (melee switch), :2293 (spell switch), :2194 (distrust after dry swings).\n- The tail now reads \"; fight since the pick: mode on, by spell, N swings, N casts (N landed, N fizzled, N cut off, N unanswered), N hits for N damage, N dry of N, N steps back, N no-attack exits, N motions refused\". Brain check 875/875."
+    },
+    {
+      "author": "tooling",
+      "at": "2026-12-08T16:24:26Z",
+      "body": "Cause found (editor, 2026-12-08; side log .claude/scratch/pm/side/bothost.log, 06:44-10:13, measured):\n- The \"about 10x\" comes from the threshold, not the estimate: fight_overrun's bound is max(30 s, 10 x expected), so every report reads 30 s (expected under 3 s) or exactly 10x.\n- The one-cast estimate is right for the bulk: of spell kills expected under 2 s, 82-87% die to 1 cast (mean 1.18-1.30 casts, per kind). Melee actual/expected p50 1.00.\n- Spell kill time p50 2.9 s, p90 6.1 s, p99 13.2 s (timed from the pick, approach walk included, so these are upper bounds).\n- The overruns are the bot fighting badly: 33 in 172k kills (24 picked by spell of 25,300, 9 melee of 146,739). The 17 by-spell tails total 90 landed, 14 fizzled and 122 cut off, a 54% cut-off share against 7% across the log. That is 4.0 damage a landed cast, and 68 step-backs (4 each, the cap, in every one). The bare-handed ones deal about 0.3 damage/s against about 0.4 HP/s of regen.\n- Not one of the 33 dealt the monster's most HP plus the most it can heal in that time (6-46 damage against 34-57 needed).\n\nFix (checkpoint 6092ca75, not committed): the overrun give-up is unchanged, but the unkillable report is filed only when the damage since the pick reaches hunt.unkillable_damage_share (new key, default 1, 0..10, 0 = old behaviour) times hp_max plus one most heal (1..(hp_max-hp_min)/2+5) per 15 s server roll, plus one for the roll under way. Short of it, a brain debug line keeps the tail. Brain check 941/941 (6 new).\n\nNot changed: the estimate (raising weak-mob estimates would be wrong for the 99% that die normally). G3 does not move the report rate.\n\nSeparate fight fixes proposed: cut-off casts after the 4 step-backs run out; bare-handed fights below the mob's regen."
+    },
+    {
+      "author": "tooling",
+      "at": "2026-12-08T16:31:19Z",
+      "body": "Correction and addition (editor, 2026-12-08):\n- Range fix: across all 33 overruns, damage was 6 to 69 against 34 to 108 needed. The earlier \"6-46 against 34-57\" only covered the 30 s fights.\n- New: a monster that takes no damage still reports. The dry give-ups (bot_tasks_hunt.cpp, about :2189 and :2196) file no report, so with the damage gate alone an invulnerable monster would go silent whenever the overrun fires first. hunt.unkillable_zero_damage_attacks (default 5, 0..100, 0 off): an overrun with 0 damage after that many landed casts and swings is reported. The decision lives in bot_planner unkillable_finding. Brain check 944/944.\n- Main unexplained number: 4.0 damage per paid cast in the overruns, against one-cast kills in 82-87% of normal spell fights. Cut-offs and step-backs only waste time; why paid casts do not hurt (resisted, or aimed at a tile the monster had left) is unverified. It is the first fight fix to look at."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Find why unkillable fights land nothing",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Trace the host's combat mode and the server's handling of an attack in peace mode",
+          "status": "done",
+          "started": "2026-12-08T04:36:55Z",
+          "done": "2026-12-08T04:36:55Z"
+        },
+        {
+          "id": "S2",
+          "title": "Log mode and refusal reason in the report candidate",
+          "status": "done",
+          "started": "2026-12-08T04:36:55Z",
+          "done": "2026-12-08T04:36:55Z"
+        },
+        {
+          "id": "S3",
+          "title": "Find where expected kill time is computed and what it ignores",
+          "status": "done",
+          "started": "2026-12-08T16:24:11Z",
+          "done": "2026-12-08T16:24:11Z"
+        },
+        {
+          "id": "S4",
+          "title": "Fix, brain check, review, commit",
+          "status": "done",
+          "started": "2026-12-08T16:33:54Z",
+          "done": "2026-12-08T16:33:54Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Bots fight in attack mode",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Switch to attack mode before a fight; bots.json key if any constant (d-167); brain check; build; review",
+          "status": "done",
+          "started": "2026-12-08T21:44:59Z",
+          "done": "2026-12-08T21:44:59Z"
+        },
+        {
+          "id": "S2",
+          "title": "Live check: unkillable candidates per hour on the bot server",
+          "status": "done",
+          "started": "2026-12-08T21:44:59Z",
+          "done": "2026-12-08T21:45:00Z"
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Kill-time estimate counts interruptions and step-backs",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Superseded by the report gate; fight quality is HH-0763",
+          "status": "done",
+          "started": "2026-12-08T16:35:39Z",
+          "done": "2026-12-08T16:35:39Z"
+        }
+      ]
+    }
+  ]
+}

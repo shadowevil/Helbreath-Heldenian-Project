@@ -1,0 +1,61 @@
+{
+  "id": "HH-0778",
+  "summary": "HH-0757 P1d: speed and movement probes",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T03:32:52Z",
+  "updated": "2026-12-09T04:51:14Z",
+  "links": {
+    "commits": [
+      "4ea3712e",
+      "5ff95377"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "HH-0757 exploit finders, plan step P1d (.claude/design/plans/hh-0757-exploit-finders/phasing.md): speed and movement probes: speed.*_burst, speed.cast_no_precast, move.teleport_step, move.diagonal_corner, move.into_blocked, teleport.no_auth and the rest of the P1d row.\n\nOnly phase P1a (service.remote_teleport, items.amount_drop/sell/purchase, shop.remote_sell, shop.unstocked_buy) is built. Live 2026-12-08 20:50-21:30: about 820 probe runs, all refused or inconclusive; the one report is the HH-0472 positive control.\n\nRules: one editor, an Opus review (probes guard), build_slot (d-128), Windows and Linux (d-194), brain-check cases, every constant a bots.json key (d-167), probes fenced to the bot server (bots.allow_probes, d-200).\n\n**Done when:** every P1d probe has run on the bot server and is either refused in the journal or files a report with proof; reports are recreated on the main server before they become tickets (d-196).\n\nSource: user in chat 2026-12-08 (\"Do we need to give them more tools?\"); plan reviewed as d-199.\n\n**Review fixes, 2026-12-08:** 9846daff on hh-0778-speed-probes (Opus review CHANGES: a fizzle now counts as claimed; kicks report instead of counting as refusals; teleport.no_auth waits out the 4000 ms approval; the pacer uses the runner clock; the swing floor is the server's 496 ms through speed_swing_floor_ms). Brain check 1175 of 1175. Known gaps: a release dropped silently with a weapon held, or within 1 s of a swing, reads as refused; a survival potion could skew speed.item_use_burst. Merge notes: duplicate kick_is_refusal() declaration with HH-0777, and HH-0777's kick check needs loosening.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Build the P1d speed and movement probes (editor, worktree branch hh-0778-speed-probes)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Read plan, harness and server validation lines",
+          "status": "done",
+          "started": "2026-12-09T03:36:41Z",
+          "done": "2026-12-09T03:47:38Z"
+        },
+        {
+          "id": "S2",
+          "title": "Write bot_exploit_probes_speed.cpp, bots.json keys, brain checks",
+          "status": "done",
+          "started": "2026-12-09T03:47:38Z",
+          "done": "2026-12-09T04:06:51Z"
+        },
+        {
+          "id": "S3",
+          "title": "Build BotHost and pass brain check",
+          "status": "done",
+          "started": "2026-12-09T04:06:51Z",
+          "done": "2026-12-09T04:06:51Z"
+        },
+        {
+          "id": "S4",
+          "title": "Commit on worktree branch and report",
+          "status": "done",
+          "started": "2026-12-09T04:06:52Z",
+          "done": "2026-12-09T04:06:52Z"
+        }
+      ]
+    }
+  ]
+}

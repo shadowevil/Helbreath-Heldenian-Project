@@ -1,7 +1,7 @@
 {
   "id": "HH-0687",
   "summary": "Mage bots look like warriors: keep hands empty or carry a wand/staff, rank weapons and spots by spell power",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,9 +11,11 @@
   ],
   "author": "pm",
   "created": "2026-12-07T02:57:35Z",
-  "updated": "2026-12-07T07:08:42Z",
+  "updated": "2026-12-08T21:44:45Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "7f138cf1"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
@@ -23,12 +25,12 @@
       "HH-0668"
     ]
   },
-  "body": "The user, 2026-12-06, watching bots through /spectate: \"I just didn't see any active spell casting - none of them had a staff or hands only equipped\". The mage bots cast (B7 rerun log .claude/scratch/pm/hh0669/b7_live2.log: bot-000007 344 casts, bot-000013 150, bot-000004 101 in 30 min, measured) but look like warriors: bot-000004 holds a gradius, bot-000007 re-equips a dagger (\"equips bag slot 10 (item 1 ...)\" repeatedly), only bot-000013 shows fists. HH-0668 frees their hands to cast (the server refuses casts with a weapon or shield held) and then re-arms.\n\nPlayers who play mages keep their hands empty or carry a wand or staff that allows casting, and fight by spell; they do not swap a dagger in and out between casts. Make mage bots look and play like that: an empty-handed or wand/staff loadout as their normal state once they cast, melee weapon only as a fallback when out of mana and potions, and weapon choice/score for casters by casting value, not melee value (the B7 note: casters are ranked by their weapon and stay in town until about level 103). Check what 2.20 / 3.82 allow (which wands and staves permit casting). All constants in bots.json (d-167).\n\n**Done when:** in a live run, spectating a mage bot shows it empty-handed or with a wand/staff while casting, it swaps weapons rarely, and casters' spot choice uses their spell damage.\n\nSource: user observation via /spectate, 2026-12-06.\n\n**Scope note, 2026-12-06 (d-182):** how well this is done scales with the bot's intelligence trait (HH-0688): perfect at 1.0, plausible mistakes below, new-player habits near 0.\n\n**Combined live run, 2026-12-07** (same log): mages take out a melee weapon only out of mana in a fight (\"hands: takes out gradius (a melee weapon: out of mana in a fight) at 7/148 MP\", 16 times; 8 put away again), 30 out-of-mana waits. No B7 mage is level 30 yet, so the wand path is not exercised live.\n",
+  "body": "The user, 2026-12-06, watching bots through /spectate: \"I just didn't see any active spell casting - none of them had a staff or hands only equipped\". The mage bots cast (B7 rerun log .claude/scratch/pm/hh0669/b7_live2.log: bot-000007 344 casts, bot-000013 150, bot-000004 101 in 30 min, measured) but look like warriors: bot-000004 holds a gradius, bot-000007 re-equips a dagger (\"equips bag slot 10 (item 1 ...)\" repeatedly), only bot-000013 shows fists. HH-0668 frees their hands to cast (the server refuses casts with a weapon or shield held) and then re-arms.\n\nPlayers who play mages keep their hands empty or carry a wand or staff that allows casting, and fight by spell; they do not swap a dagger in and out between casts. Make mage bots look and play like that: an empty-handed or wand/staff loadout as their normal state once they cast, melee weapon only as a fallback when out of mana and potions, and weapon choice/score for casters by casting value, not melee value (the B7 note: casters are ranked by their weapon and stay in town until about level 103). Check what 2.20 / 3.82 allow (which wands and staves permit casting). All constants in bots.json (d-167).\n\n**Done when:** in a live run, spectating a mage bot shows it empty-handed or with a wand/staff while casting, it swaps weapons rarely, and casters' spot choice uses their spell damage.\n\nSource: user observation via /spectate, 2026-12-06.\n\n**Scope note, 2026-12-06 (d-182):** how well this is done scales with the bot's intelligence trait (HH-0688): perfect at 1.0, plausible mistakes below, new-player habits near 0.\n\n**Combined live run, 2026-12-07** (same log): mages take out a melee weapon only out of mana in a fight (\"hands: takes out gradius (a melee weapon: out of mana in a fight) at 7/148 MP\", 16 times; 8 put away again), 30 out-of-mana waits. No B7 mage is level 30 yet, so the wand path is not exercised live.\n\n**Live check, 2026-12-08 (side server, 200 bots, bothost.log 14:32-15:35, researcher sweep):** wand and bare-handed casting logged (3 wand take-outs, 19 bare-handed); 92% of casts landed; melee only out of mana (39 take-outs). Note: 3 bots swap about 20 times an hour (bot-000066, -000145, -000187). Closed.\n",
   "goals": [
     {
       "id": "G1",
       "title": "Mage bots fight by spell with empty hands or a wand/staff",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -47,9 +49,9 @@
         {
           "id": "S3",
           "title": "Live run: mages empty-handed or wand while casting, few swaps",
-          "status": "active",
+          "status": "done",
           "started": "2026-12-07T05:05:04Z",
-          "done": null
+          "done": "2026-12-08T21:44:45Z"
         }
       ]
     }

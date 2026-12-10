@@ -1,0 +1,60 @@
+{
+  "id": "HH-0781",
+  "summary": "HH-0757 P3: factions, travellers, areas, known gaps",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T03:32:54Z",
+  "updated": "2026-12-09T09:06:59Z",
+  "links": {
+    "commits": [
+      "21f8da57"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "HH-0757 exploit finders, plan step P3 (.claude/design/plans/hh-0757-exploit-finders/phasing.md): factions, travellers, areas, known gaps: cross-faction shop/bank/cityhall, traveller edges, area edges, the open-gap regression probes (HH-0464, HH-0467, HH-0470, HH-0471, HH-0493).\n\nOnly phase P1a (service.remote_teleport, items.amount_drop/sell/purchase, shop.remote_sell, shop.unstocked_buy) is built. Live 2026-12-08 20:50-21:30: about 820 probe runs, all refused or inconclusive; the one report is the HH-0472 positive control.\n\nRules: one editor, an Opus review (probes guard), build_slot (d-128), Windows and Linux (d-194), brain-check cases, every constant a bots.json key (d-167), probes fenced to the bot server (bots.allow_probes, d-200).\n\n**Done when:** every P3 probe has run on the bot server and is either refused in the journal or files a report with proof; reports are recreated on the main server before they become tickets (d-196).\n\nSource: user in chat 2026-12-08 (\"Do we need to give them more tools?\"); plan reviewed as d-199.\n\n**Committed, 2026-12-09:** the single-bot P3 probes are in. Still open: the paired P3 probes (enemy_town_pk, ek_farm, pvp_edges, the area and party probes, trade.forced_window HH-0471, combat.back_attack_dir HH-0464, party.exp_slots HH-0493), which need a planner hook in bot_exploit_pairing.cpp; a players view for citizen_shield; and craft.no_tool HH-0470, since no finder carries the materials. The enemy-town probes wait on HH-0785.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "P3 single-bot probes built and brain-checked",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Read plan, gap recreations, harness",
+          "status": "done",
+          "started": "2026-12-09T08:53:52Z",
+          "done": "2026-12-09T08:53:52Z"
+        },
+        {
+          "id": "S2",
+          "title": "Faction family file, keys, registration",
+          "status": "done",
+          "started": "2026-12-09T08:53:52Z",
+          "done": "2026-12-09T08:53:52Z"
+        },
+        {
+          "id": "S3",
+          "title": "Brain checks pass",
+          "status": "done",
+          "started": "2026-12-09T08:53:52Z",
+          "done": "2026-12-09T08:53:52Z"
+        },
+        {
+          "id": "S4",
+          "title": "Live run on the bot server (Coordinator)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

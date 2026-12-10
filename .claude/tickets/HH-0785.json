@@ -1,0 +1,56 @@
+{
+  "id": "HH-0785",
+  "summary": "An enemy citizen inside the enemy town is never force-recalled and cannot leave (from code; to recreate)",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-09T04:59:09Z",
+  "updated": "2026-12-09T15:55:19Z",
+  "links": {
+    "commits": [
+      "d5495a37"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0779"
+    ]
+  },
+  "body": "Found by the HH-0779 editor and confirmed by the Opus reviewer, reading the code at 892308bd (2026-12-08); not yet seen live. On entering the enemy town the server sets `m_time_left_force_recall = 1` and `m_is_inside_own_town = true` (`teleport_handler.cpp:329-330`, `init_data.cpp:436-437`). The countdown only runs while `m_is_inside_own_town == false` (`connection_monitor.cpp:191`), so it stays at 1. With the timer above 0, gate exits are refused (`teleport_handler.cpp:657-670`) and recall scrolls are refused (`is_held_in_enemy_town`, :228-236); a relog re-applies the state. The only exits are death or a crusade.\n\nIn 2.20 an enemy citizen in town was force-recalled after a timer (unverified here; check the Original-Helbreath 2.20 sources, d-055).\n\n**Done when:** recreated on the main server (d-196) with a test character walking into the enemy town, compared with 2.20, and either fixed so the visitor is recalled as in 2.20, or closed as wont_do if it does not reproduce.\n\nSource: HH-0779 review, 2026-12-08.\n\n**Research, 2026-12-09:** The bug is real per the code. Ours matches 3.82, not 2.20: 2.20 counts the visitor down, and 3.82 inverted that gate. Not recreated live.\n\n**Ours (working tree):**\n- On entering a map, `teleport_handler.cpp:320-333` and `init_data.cpp:428-441` run for a citizen whose side differs from the enemy town map side (side <= 2). They set `m_is_war_location = true`, `m_time_left_force_recall = 1`, `m_is_inside_own_town = true`.\n- Countdown: `connection_monitor.cpp:189-201`, for a war-location, enemy-zone, non-GM player. The decrement is `if (!crusade) if (m_is_inside_own_town == false) --` (:190-192). The recall fires at <= 0 (:194-200).\n- The visitor has the flag true, so outside a crusade the timer stays at 1. In a crusade it is never decremented.\n- While the timer is above 0: `teleport_handler.cpp:657-671` refuses gate exits outside a crusade, and `is_held_in_enemy_town` (:228-236) refuses recall scrolls.\n- `m_is_inside_own_town` is written at `client.cpp:289`, `teleport_handler.cpp:323` and `:330`, `init_data.cpp:431` and `:438`. It is read at `connection_monitor.cpp:191` and `action_handlers.cpp:436` (attack gate).\n- `m_time_left_force_recall` is also set in `force_recall.cpp`, the jail branches (`init_data.cpp:400-405`, `teleport_handler.cpp:340-343`), `player_persistence.cpp:304` (DB restore) and `war_manager.cpp:469` (crusade start clears it).\n\n**2.20 (`.claude/scratch/pm/hg220/Game.cpp`):**\n- The flag is `m_bIsInBuilding`, set TRUE with `m_iTimeLeft_ForceRecall = 1` on entering an enemy town for a non-neutral, non-admin player (:2126-2144). It is reset to FALSE at :2131.\n- Countdown at :3998-4013: `if (!crusade || m_bIsInBuilding) m_iTimeLeft_ForceRecall--`. At <= 0 it sends TOBERECALLED and runs `RequestTeleportHandler(i, \"0   \")`.\n- So in 2.20 the visitor is recalled on the next tick, crusade or not. The flag forces the countdown; it does not suppress it.\n\n**3.82 (`.claude/scratch/researcher/hh0695/game382.cpp:1946-1953, 3744-3746`):** the flag is renamed `m_bIsInsideOwnTown` and the gate is `if (!crusade) if (m_bIsInsideOwnTown == false) --`. Same inverted logic as ours. Our code is a faithful 3.82 port, so the quirk comes from 3.82.\n\n**Deviation and smallest fix:** ours deviates from 2.20. To match it, change `connection_monitor.cpp:190-192` to `if (!crusade || m_is_inside_own_town) --`. Per d-055, 3.82 updated this mechanism, so the user decides whether to keep 3.82 or revert to 2.20 here.\n\n**Login:** yes. `init_data.cpp:431-441` re-applies the state on every login, and the timer is restored from the DB (`player_persistence.cpp:304`), so a relog does not clear it.\n\n**Needs the user, 2026-12-09:** 2.20 recalls an enemy citizen out of the town on the next tick; 3.82 (and ours) inverted the countdown test, so the visitor is never recalled and cannot leave. d-055 says 3.82 wins where it updates a 2.20 mechanism, but this looks like a 3.82 bug rather than a design change. Asked the user: restore 2.20's recall (one line, connection_monitor.cpp:190-192) or keep 3.82.\n\n**User ruling, 2026-12-09:** \"Restore 2.20\" (d-204). A server editor is restoring 2.20's condition in connection_monitor.cpp: the timer runs unless a crusade is on, or always inside a building.\n\n**Deployed, 2026-12-09 ~09:53:** d5495a37 is live on game/server and game/bot_server. Not yet recreated live (old build: never recalled; new build: recalled within about one 3 s tick). Next: a live check, then enable the HH-0779 enemy-town zone probes.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Enemy-town visitor behaviour settled",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Research against 2.20 and 3.82",
+          "status": "done",
+          "started": "2026-12-09T07:07:24Z",
+          "done": "2026-12-09T07:07:24Z"
+        },
+        {
+          "id": "S2",
+          "title": "User rules 2.20 recall or 3.82",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S3",
+          "title": "Apply and recreate on the main server",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "id": "HH-0757",
+  "summary": "Bots as exploit finders: probe known abuse classes and file proven exploit reports (before 400 bots)",
+  "status": "in_progress",
+  "severity": "high",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-08T05:51:03Z",
+  "updated": "2026-12-09T03:35:33Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0750",
+      "HH-0677"
+    ],
+    "blocked_by": [
+      "HH-0761"
+    ]
+  },
+  "body": "User, 2026-12-07: \"Lets try 400 - but we should first code in exploit finders.\" Before the bot server goes from 200 to 400 bots, bots should actively look for exploits: try the kinds of abuse real players attempt against the server and file what works as `exploit` reports (the report writer already has the kind: bot_reports.h:32, topic prefix \"exploit:\", bot_reports.cpp:66; no probe files one today). Reports are then confirmed on the main server before they become real tickets (d-196).\n\nNot known yet: which exploit classes are worth probing (2.20/3.82 known abuses, current server validation gaps), how a probe proves an exploit (a server state change it should have refused), and how to keep probes from damaging the bot server's world (they run only on the bot server, never game/server).\n\n**Steps:** research plan (exploit classes, probe per class, proof rule, safety, bots.json keys d-167, Windows/Linux parity d-194); user reviews the plan; build probes as sub-tasks; then raise the side server to 400 bots (HH-0750).\n\n**Done when:** a set of probe bots runs on the bot server, each class either files an exploit report with proof or logs a refused attempt, and the population is raised to 400.\n\nSource: user, in chat, 2026-12-07.\n\n**User, 2026-12-07:** \"Of the 400, 40 of them should be exploit finders between Aresden, Traveler and Elvine. Try every way to break the game\". This updates d-174 (10 Aresden + 10 Elvine, HH-0677): 40 exploit bots across Aresden, Traveler and Elvine, recorded as d-198. HH-0757 is the build of HH-0677's feature at the new size; d-174's rules still hold (regular bots with probing on top, play and probe, balance exploits, off by default, opt-in through bots.json).\n\n**Plan reviewed, 2026-12-08:** plan at .claude/design/plans/hh-0757-exploit-finders.md (+10 sidecars). User answers recorded as d-199: 16 Aresden / 16 Elvine / 8 Traveler, all 40 always online, frame probes on the bot server (a crash is a finding), colluding enemy-kill farming is an exploit. PM defaults for the other open questions (user may overrule): d-174 environments stand (opt-in, off by default); no login probes (they would lock every bot out of the shared allowance); no tester menu; a shot through a wall is a bug; HH-0472 may serve as the harness check; crusade probes wait for a later phase. Safety finding (verified by the researcher): game/server and game/bot_server share bot_secret.key and game/server has bots enabled - phase 0 separates them before any probe runs.\n\n**Phase 0 committed and live, 2026-12-08 06:44:** 88a02124 (review PASS at Opus; fixes: held finders counted only with a live session, kick-limit comment, warning wording; rogue-listener note and bot_protocol_version 1 -> 2 left for phase 1 and the user, in safety.md). Deployed to the bot server: bots log in on the 23-byte challenge. exploit.enabled stays off and bots.allow_probes is not set, so no finder role is active yet. Open before phase 1: the separate bot secret (procedure in the phase 0 report: rotate one server's key with it stopped; existing bot accounts on that server need a new account range or rehash) - user decision. Next: phase 1 probes.\n\n**User, 2026-12-08 (d-200):** \"No new key - same key\": the shared bot secret stays; the separate-key step is dropped. The fence is bots.allow_probes (bot server only) plus the host's refusal to probe without it. Then \"And yes\" to starting phase 1 now, inside this week's 50% usage stop.\n\n**Live, 2026-12-08 17:47 (bot server, first probe hour):** the traveller finders fall to 0 or 1 of the 8 configured: 'a aresden character cannot be a traveller finder; no account is left to take the role; finders now 16 aresden, 16 elvine, 0 traveller' (5 lines aresden, 3 elvine, 17:47:22-17:47:24). Earlier, 57 lines show traveller roles passed from bot to bot. Cause, inferred and not traced: every character in the 300-account pool has taken a citizenship, so no traveller is left. Traveller-only probe paths go untested until the pool keeps traveller characters, either reserved accounts or new characters. This matters for the 400 run as well.\n\n**Parallel build, 2026-12-08 ~21:40 (user: \"work on those tickets and work on the probes in parallel\"):** HH-0777 (tamper) in the main tree; HH-0776 (balance), HH-0778 (speed), HH-0779 (zone + reusable pairing) each in its own git worktree with its own probe file, merged by the Coordinator after an Opus review each. HH-0780 (P2 dupes) follows once the pairing from HH-0779 lands. Shared brief: .claude/scratch/pm/side/probe_brief.md.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "A reviewed plan for exploit finders",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Researcher: exploit classes, probe per class, proof rule, safety, keys",
+          "status": "done",
+          "started": "2026-12-08T12:07:14Z",
+          "done": "2026-12-08T12:07:14Z"
+        },
+        {
+          "id": "S2",
+          "title": "User reviews the plan",
+          "status": "done",
+          "started": "2026-12-08T12:07:14Z",
+          "done": "2026-12-08T12:07:14Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Probes built and live on the bot server",
+      "status": "pending",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Build probes as sub-tasks, review each",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S2",
+          "title": "Raise the side server to 400 bots and measure",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

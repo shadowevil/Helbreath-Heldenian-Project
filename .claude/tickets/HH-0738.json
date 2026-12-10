@@ -11,16 +11,18 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:49:28Z",
-  "updated": "2026-12-07T23:37:03Z",
+  "updated": "2026-12-08T23:23:51Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "847e3751"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0728"
     ]
   },
-  "body": "309 escapes: 261 rested, 41 died (measured); mean 45 s, p90 90 s. `escape: no recall scroll; rests where it fled to ... rests on elvfarm (149,188) from 21/124 HP`, then re-engaged a scorpion at 99 HP. 7 escapes ended at 1-7 HP after 78-157 s. The \"died during escape\" question blames hunger (\"regeneration stops at 0\") though hunger was 53-98: the text is wrong (poison is likelier, HH-0727).\n\n**Steps:** with no recall, walk toward the town or map exit and away from monsters before resting (distance key); never stand and defend below a bots.json HP share while resting; fix the question text to name the real causes; brain checks.\n\n**Done when:** deaths during escape fall in a side-server run.\n\nSource: researcher pass over the thought stream (37,647 lines), 256 questions and logs, side server 14:53-15:45, 2026-12-07 (`.claude/scratch/researcher/feeds/`); user asked to use the bots' live feeds to improve them (2026-12-07).",
+  "body": "309 escapes: 261 rested, 41 died (measured); mean 45 s, p90 90 s. `escape: no recall scroll; rests where it fled to ... rests on elvfarm (149,188) from 21/124 HP`, then re-engaged a scorpion at 99 HP. 7 escapes ended at 1-7 HP after 78-157 s. The \"died during escape\" question blames hunger (\"regeneration stops at 0\") though hunger was 53-98: the text is wrong (poison is likelier, HH-0727).\n\n**Steps:** with no recall, walk toward the town or map exit and away from monsters before resting (distance key); never stand and defend below a bots.json HP share while resting; fix the question text to name the real causes; brain checks.\n\n**Done when:** deaths during escape fall in a side-server run.\n\nSource: researcher pass over the thought stream (37,647 lines), 256 questions and logs, side server 14:53-15:45, 2026-12-07 (`.claude/scratch/researcher/feeds/`); user asked to use the bots' live feeds to improve them (2026-12-07).\n\n**Live check, 2026-12-08 (side server, 200 bots, bothost.log 14:32-15:35, researcher sweep):** FAILING: escapes ending in death 34 of 139 (24%; digest 21% since 14:32) against the ticket baseline 13%. Population and maps changed since, so the comparison is soft, but the share did not fall. Back to open.\n\n**Committed, 2026-12-08:** 847e3751. Two Opus reviews (the 2nd PASS WITH FIXES, should-fixes applied); brain check 1097 of 1097 (verified). Not yet seen live: the shun and the cornered fight; the death-share drop is an estimate until the live recheck.\n",
   "goals": [
     {
       "id": "G1",

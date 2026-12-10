@@ -1,0 +1,56 @@
+{
+  "id": "HH-0753",
+  "summary": "Stamina spells (23, 28) push SP above max and the server then closes the caster's connection",
+  "status": "done",
+  "severity": "high",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-08T02:30:37Z",
+  "updated": "2026-12-08T21:47:53Z",
+  "links": {
+    "commits": [
+      "8ab8363e"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0718"
+    ]
+  },
+  "body": "On the side bot server, every Great Staminar Recovery (spell 28) a bot cast on itself was followed by the server closing that bot's game connection, about 0.1-0.2 s after the cast landed.\n\n| Measured, side bot host log 2026-12-07 20:10-20:30 | Count |\n|---|---|\n| Great Staminar Recovery (28) self-casts landed | 2 |\n| ... followed by \"game connection lost while in game: the server closed the connection\" | 2 (bot-000009 at 20:20:19.150, bot-000059 at 20:27:12.150) |\n| Staminar Recovery (23) self-casts landed | 22, no disconnects |\n\nBoth casts were at SP 0 with full MP, on the way between doors (aresden). The bot server's `server.log` shows no kick reason at those times. The self-casts are new since HH-0718 (committed 0b49cefb, live 20:10), so this is the first time bots cast 28.\n\nNot known: whether the server drops the player (a game bug any player could hit, or an exploit check firing) or the bot sends something malformed right after the cast (a bot bug). Per d-196 it must be recreated on the main server with a test client (a mage that knows 28, cast on itself at low SP) before it is worked as a game bug.\n\n**Done when:** recreated or disproved on the main server; the cause named; the fix in the server or the bot host, with spell 28 cast live without a disconnect.\n\nSource: `.claude/scratch/pm/side/bothost.log`, `game/bot_server/gamelogs/server.log`, 2026-12-07; bot digest pattern e793a47.\n\n**Recreated on the main server, 2026-12-07 20:31 (HH-0749 round 2, d-196): CONFIRMED, and wider than spell 28.** Mg0135 (level 180, SP max 399, SP full) on game/server:\n\n| Cast on self | MP | SP after | Result |\n|---|---|---|---|\n| Great Staminar Recovery (28) | 656 -> 620 | 399 -> 438 (above max) | \"Game server closed the connection\" at 20:31:49.374, within about 1 s |\n| Staminar Recovery (23) | 620 -> 604 | 399 -> 431 (above max) | connection lost by 20:32:14.359 (checked after 5 s) |\n\nLead (derived, not proven): the stamina spells add SP without clamping to the maximum, and something then disconnects the player (an SP-over-max check, or an exception). On the bot server the 22 harmless 23 casts were at SP 0 with max 57-63, so they likely never overflowed; the two 28 casts did. Any player who casts a stamina spell near full SP is disconnected. Screenshot `.claude/scratch/tester/hh0749/shots2/58_conn_lost.jpg`; client log times above for matching the game/server log.\n\n**Fix built, 2026-12-07 (checkpoint bb31864a):** cause 1 combat_manager.cpp:1366 effect_sp_up_spot capped with a hardcoded 2*(str+angelic_str)+2*level (438 for Mg0135) instead of get_max_sp (399); cause 2 check_character_data (player_persistence.cpp:898, every tick from connection_monitor.cpp:113) disconnects on SP over max (audit_events rows 29819, 29820; error -127 is SocketClosed). Fix: heal spells use get_max_sp/get_max_hp; over-max vitals are lowered and warned instead of kicking. The second dropped client was from an earlier day. Open question for the user: stats.json max SP is str+2*level while 3.82 uses 2*str+2*level. Opus review dispatched.\n\n**Committed 8ab8363e, 2026-12-07:** Opus review PASS (no client path writes HP/MP/SP, verified by trace); nits fixed (security-channel warning with IP, comments). Server.exe staged as game/bot_server/Server.exe.new for the next bot server recycle; live check there: bots' spell 28 self-casts with no disconnect. Main server (game/server) not swapped: the user's world, swap when the user next restarts it or asks. Open: the user's call on the stats.json max SP formula (str+2*level vs 3.82's 2*str+2*level).\n\n**Live on the bot server, 2026-12-07 20:49 (measured):** bot-000002 cast Great Staminar Recovery (28) on itself at 20:49:24.986 and stayed connected (door teleport at 20:49:26); 0 disconnects in the log since the 20:47 swap. Remaining: the main server (game/server) runs the old exe until it is restarted; step S3 closes after a check there.\n\n**Main server, 2026-12-08 15:05:** the user reports the disconnect still happens on the main server. Cause confirmed: game/server/Server.exe is the 2026-12-07 16:26 build, older than the fix 8ab8363e (20:42); it has not been swapped since. The current Debug build (88a02124, 06:42; also running on the bot server all day) is staged as game/server/Server.exe.new, waiting for the user's go-ahead to swap (it also carries HH-0741 NPC pass slicing and HH-0757 phase 0, whose probes are off by default).\n\n**Main server swapped, 2026-12-08 15:08 (user's go-ahead):** stopped 15:08:34, 'Game server activated' 15:08:40 (about 6 s). game/server now runs the 88a02124 Debug build with the fix; old exe kept as Server_prev_1207.exe. Ruling d-201: the main server is always kept on the newest server build. Live check: cast Staminar Recovery (23) and Great Staminar Recovery (28) at full SP on the main server with no disconnect.\n\n**Live check, 2026-12-08 (user, main server, build 88a02124 swapped 15:08):** the user cast the stamina spells on game/server: no disconnect. Closed.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "No disconnect from stamina spells",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Find what closes the connection (game/server log at 20:31:49 and 20:32:14)",
+          "status": "done",
+          "started": "2026-12-08T02:40:49Z",
+          "done": "2026-12-08T02:40:49Z"
+        },
+        {
+          "id": "S2",
+          "title": "Clamp SP to max and fix the disconnect cause",
+          "status": "done",
+          "started": "2026-12-08T02:42:57Z",
+          "done": "2026-12-08T02:42:57Z"
+        },
+        {
+          "id": "S3",
+          "title": "Recreate on the main server: no disconnect, SP never above max",
+          "status": "done",
+          "started": "2026-12-08T21:47:52Z",
+          "done": "2026-12-08T21:47:53Z"
+        }
+      ]
+    }
+  ]
+}

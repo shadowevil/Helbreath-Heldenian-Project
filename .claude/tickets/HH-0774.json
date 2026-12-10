@@ -1,0 +1,60 @@
+{
+  "id": "HH-0774",
+  "summary": "Bots: loot walks with no safe path log a WARN walk failure (arefarm) instead of a quiet no-path skip",
+  "status": "verified",
+  "severity": "low",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T02:48:10Z",
+  "updated": "2026-12-09T03:19:47Z",
+  "links": {
+    "commits": [
+      "a6497118"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "Since 35a6ac5e / 9e4d20d7, loot walks avoid danger zones and hazards (HH-0768 review fix). When no safe path exists, walk_to fails at once with `[WARN] walk: failed (no goal can be reached from (x,y) over the terrain) in 0.0 s, steps sent 0`, then the brain logs `no path to loot at (x,y); left`.\n\nMeasured 20:37-20:47 on 2026-12-08: 6 bots, all on arefarm (145-159, 42-56). There were 0 in the 19:41-20:19 log, before the filter was on loot walks for own drops. Example: bot-000121 killed a giant_ant at (150,51) with a fire_ball and could not reach its loot at (151,49).\n\nNot known: whether a real danger zone or hazard blocks those tiles, or whether the filter is too wide (for example, it counts the bot standing tile or the loot tile next to a zone).\n\nThe impact is small: the loot is skipped and the bot hunts on. But the WARN floods the feed and hides real walk failures, and own-kill loot beside a zone is never taken.\n\n**Done when:** a filtered loot walk with no safe path logs at debug level, not as a walk failure, and a check confirms the filter does not block the bot standing tile or a loot tile merely next to a zone (or the ticket explains why those tiles are dangerous).\n\nSource: side bot host log, 2026-12-08 20:42; digest pattern 7da0192.\n\n**Cause, 2026-12-08 (editor):** the avoid filter is not involved. `check_reachable` (`bot_navigator.cpp`) fails because the loot tile (151,49) on arefarm is walkable but cut off from where the bots stand: a terrain pocket (derived from the log; the map was not loaded). Fix: loot walks ask for a quiet unreachable result, which is logged at debug level; other walk failures still warn. Pocket drops are still never taken.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Quiet unreachable loot walk",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Add quiet_unreachable option to walk_to",
+          "status": "done",
+          "started": "2026-12-09T03:19:00Z",
+          "done": "2026-12-09T03:19:00Z"
+        },
+        {
+          "id": "S2",
+          "title": "Loot walk asks for it",
+          "status": "done",
+          "started": "2026-12-09T03:19:00Z",
+          "done": "2026-12-09T03:19:00Z"
+        },
+        {
+          "id": "S3",
+          "title": "Brain check",
+          "status": "done",
+          "started": "2026-12-09T03:19:01Z",
+          "done": "2026-12-09T03:19:01Z"
+        },
+        {
+          "id": "S4",
+          "title": "Build and run checks",
+          "status": "done",
+          "started": "2026-12-09T03:19:01Z",
+          "done": "2026-12-09T03:19:01Z"
+        }
+      ]
+    }
+  ]
+}

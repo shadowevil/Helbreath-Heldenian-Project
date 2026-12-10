@@ -1,7 +1,7 @@
 {
   "id": "HH-0707",
   "summary": "HH-0699 P3: spot choice reads shared knowledge, weighed by personality and intelligence",
-  "status": "open",
+  "status": "done",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,14 +11,46 @@
   ],
   "author": "pm",
   "created": "2026-12-07T18:38:10Z",
-  "updated": "2026-12-07T21:49:29Z",
+  "updated": "2026-12-08T19:47:50Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "9a15d2c7"
+    ],
     "files": [],
     "tickets": [],
     "blocks": [
       "HH-0699"
     ]
   },
-  "body": "Phase P3 of HH-0699; plan `.claude/design/plans/hh-0699-shared-learning.md`, sections 3 and 4. `rank_spots` blends the shared exp rate as a prior under the bot's own record, applies a mild shared danger factor and a crowd penalty; curiosity and caution weight trust. One extra `wits::slips` per choice yields the four shared mistakes (wrong band, lucky report, warning ignored, crowd follow); intelligence 1.0 draws nothing (d-182).\n\n**Done when:** brain-check shows own over shared, no double count, support, crowd, the four slips and no draw at 1.0; live, a danger seeded by one bot makes other bots of its faction rank that spot down before dying there (thought \"shared: avoids\").\n\nSource: HH-0699 plan, 2026-12-07.\n\n**Side-server evidence, 2026-12-07 (researcher, measured over 40 min):** scorpion spots rated 44-54k exp/h by the prior earn 18-25k measured (`aresden` 18.5k, `elvine` 20.6k, `arefarm` 21.3k, `elvfarm` 25.1k), while dummy spots earn about 50k (`arebrk21`, `elvbrk22` 50.5k). For `elvfarm` 60 of 72 hunt plans had no own visits and the estimate stayed within 1% of the prior (43.7k vs 43.9k). `default` (slimes) earned 7.5k against a 15k prior and was still picked 17 times. Blending pooled measured exp/h into the estimate, weighted by pooled hours, is the fix this ticket owns.\n\n**Feed evidence, 2026-12-07 (researcher):** prior vs median measured exp/h (visits of 1 min or more): arefarm 137,203 63,092 vs 19,196 (x0.30, 36 visits); elvine 120,27 52,715 vs 16,936 (x0.32); elvfarm 198,90 48,745 vs 20,793 (x0.43); arebrk22 57,32 30,291 vs 39,798 (x1.31); elvine 42,205 13,661 vs 24,452 (x1.79). 189 of 256 questions are \"two spot options within N%: is the farther one worth the walk?\" (37 within 0.1%, route cost 0 vs 0 49 times; clones such as arebrk11/12/21/22 at 57,32). Rule: within 3% take the lower route cost; equal cost or clones: the spot with fewer bots, else random - never ask. Visit rates need a minimum measured time before they count (2 kills in 1.2 min extrapolated to 40k/h on 2ndmiddle).\n"
+  "body": "Phase P3 of HH-0699; plan `.claude/design/plans/hh-0699-shared-learning.md`, sections 3 and 4. `rank_spots` blends the shared exp rate as a prior under the bot's own record, applies a mild shared danger factor and a crowd penalty; curiosity and caution weight trust. One extra `wits::slips` per choice yields the four shared mistakes (wrong band, lucky report, warning ignored, crowd follow); intelligence 1.0 draws nothing (d-182).\n\n**Done when:** brain-check shows own over shared, no double count, support, crowd, the four slips and no draw at 1.0; live, a danger seeded by one bot makes other bots of its faction rank that spot down before dying there (thought \"shared: avoids\").\n\nSource: HH-0699 plan, 2026-12-07.\n\n**Side-server evidence, 2026-12-07 (researcher, measured over 40 min):** scorpion spots rated 44-54k exp/h by the prior earn 18-25k measured (`aresden` 18.5k, `elvine` 20.6k, `arefarm` 21.3k, `elvfarm` 25.1k), while dummy spots earn about 50k (`arebrk21`, `elvbrk22` 50.5k). For `elvfarm` 60 of 72 hunt plans had no own visits and the estimate stayed within 1% of the prior (43.7k vs 43.9k). `default` (slimes) earned 7.5k against a 15k prior and was still picked 17 times. Blending pooled measured exp/h into the estimate, weighted by pooled hours, is the fix this ticket owns.\n\n**Feed evidence, 2026-12-07 (researcher):** prior vs median measured exp/h (visits of 1 min or more): arefarm 137,203 63,092 vs 19,196 (x0.30, 36 visits); elvine 120,27 52,715 vs 16,936 (x0.32); elvfarm 198,90 48,745 vs 20,793 (x0.43); arebrk22 57,32 30,291 vs 39,798 (x1.31); elvine 42,205 13,661 vs 24,452 (x1.79). 189 of 256 questions are \"two spot options within N%: is the farther one worth the walk?\" (37 within 0.1%, route cost 0 vs 0 49 times; clones such as arebrk11/12/21/22 at 57,32). Rule: within 3% take the lower route cost; equal cost or clones: the spot with fewer bots, else random - never ask. Visit rates need a minimum measured time before they count (2 kills in 1.2 min extrapolated to 40k/h on 2ndmiddle).\n\n**Committed, 2026-12-08:** 9a15d2c7 (9 files). Sonnet review PASS with fixes, applied: the 'shared: avoids' thought fires only when removing the danger factor flips the choice (spot_avoided_by_pool, skipped after a slip); checks for no tie question and the avoids condition; doc notes on the accepted approximations (own flights not excludable, deaths feed both danger and pooled bad ends by plan design, folded own entries). Brain check 998/998 re-run by the Coordinator. Live check after the next recycle: 'shared: avoids' and 'shared: spot' thoughts in the feed; no spot-tie questions.\n\n**Live check, 2026-12-08 13:47 (bot server, 15 min after the 13:32 swap):** 'shared: avoids' fired 10 times on 8 bots, all on 2ndmiddle spots (120,20 / 70,20 / 109,63), after deaths reported by other bots; the four shared slips all appear (crowd follow, lone report, wrong band above and below, ignores deaths). Done-when met: a danger seeded by other bots makes faction mates rank that spot down. Observation for HH-0709 tuning: one shared death cuts a spot to x0.36-0.42 and two to x0.22 (plan defaults shared_death_scale 2.0, caution_danger_base/weight 0.5/0.5, so d*scale is about 1.5 per death); the plan calls the factor 'mild'. It fades with leg memory; watch for 2ndmiddle being emptied. Measured from bothost.log.\n\n**Closed, 2026-12-08:** brain check 998/998 at commit, and the live check above meets the done-when.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Spot choice reads shared knowledge",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Blend shared exp rate, danger and crowd into rank_spots; tie rule",
+          "status": "done",
+          "started": "2026-12-08T18:48:52Z",
+          "done": "2026-12-08T18:59:55Z"
+        },
+        {
+          "id": "S2",
+          "title": "Four shared slips via wits; brain checks",
+          "status": "done",
+          "started": "2026-12-08T18:59:56Z",
+          "done": "2026-12-08T18:59:56Z"
+        },
+        {
+          "id": "S3",
+          "title": "Review, commit, live check",
+          "status": "done",
+          "started": "2026-12-08T18:59:56Z",
+          "done": "2026-12-08T19:05:44Z"
+        }
+      ]
+    }
+  ]
 }

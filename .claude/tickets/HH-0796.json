@@ -1,0 +1,24 @@
+{
+  "id": "HH-0796",
+  "summary": "speed.spell_burst probe: test the new 200 ms release allowance edge",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T20:33:01Z",
+  "updated": "2026-12-09T20:33:01Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0469"
+    ]
+  },
+  "body": "Follow-up from the HH-0469 review, 2026-12-09: the probe speed.spell_burst (sources/bot_host/bot_exploit_probes_speed.cpp:617-700) still calls itself \"known open HH-0469\", and it uses speed_allowance_ms = 1000 (bot_config.h:1388). After the fix it will report refused, but it no longer tests the edge of the new 200 ms release allowance.\n\n**Done when:** the probe has its own release-allowance key (default 200, matching timing.spell_release_allowance_ms), its text is updated, and it probes just inside and just outside the allowance.\n"
+}

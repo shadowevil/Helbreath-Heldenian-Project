@@ -1,0 +1,24 @@
+{
+  "id": "HH-0751",
+  "summary": "Potion used at full MP is silently kept: no message to the player",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-08T02:16:17Z",
+  "updated": "2026-12-08T02:33:25Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0749"
+    ]
+  },
+  "body": "A mana potion used at full MP is silently kept: the server refuses the use and answers only with an item-count resync, so the player sees nothing happen and gets no reason. Recreated on the main server under HH-0749 (d-196).\n\n| Step | Seen (measured, 2026-12-07, game/server, character Bd5686) |\n|---|---|\n| Use a mana potion at MP 129/129 | client sends item use (msg 2577, 0x0A11) |\n| Server reply | item-count resync only (0x0B25, `set_item_count`); no notify text |\n| Result | potion stays in the bag; chat shows nothing |\n\nNot known: whether a health potion at full HP behaves the same (the test character was starving, so HP was moving; inconclusive), and what 2.20 did here (check the Original-Helbreath sources before choosing a message). The bots already handle this refusal (d-131, report kind `use_refused`, 9 bots).\n\n**Done when:** a refused potion use tells the player why (or the 2.20 behaviour is matched and recorded), checked with a client on the main server.\n\nSource: HH-0749 tester round 1, `.claude/scratch/tester/hh0749/shots/23_mp_potion.png`; bot reports `use_refused`.\n\n**Main server, 2026-12-07 (HH-0749 round 2):** a health potion at full HP (89/89) is also kept with no message. Both potion kinds affected.\n"
+}

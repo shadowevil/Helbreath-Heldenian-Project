@@ -1,7 +1,7 @@
 {
   "id": "HH-0727",
   "summary": "Bots: poisoned bots cure and drink health potions and keep fighting instead of running away (d-192)",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,16 +11,18 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:27:57Z",
-  "updated": "2026-12-07T21:49:30Z",
+  "updated": "2026-12-08T21:44:46Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "1e8c765b"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0718"
     ]
   },
-  "body": "The user, watching a spectated bot on the side server on 2026-12-07: \"Seems like the trend for when getting poisoned is to run away and wait. However we should prioritize getting back in the fight as quick as possible as fighting scorpions and such will come with poison. Reduces overall productivity if they just perpetually run away. Also they should be using poison curing potions and health potions regularly\" (d-192).\n\nMeasured in `game/bot_server/bots/logs/bot_brain.log` (side server run from 14:53, 2026-12-07):\n- 158 escapes, 40 of them while poisoned. 16 of those 40 escaped while still carrying at least 1 health potion.\n- Example: `bot-000025: escapes on aresden (181,238) at 42/104 HP, poisoned: HP 42/104 less a burst of 40 foreseen = 2 under 28%, 3 health potions, 0 recall scrolls`. It ran with 3 health potions instead of drinking one.\n\nWhere (located, 2026-12-07): `bot_brain::wants_escape` (`sources/bot_host/bot_brain.cpp:462-486`) and `should_escape`; poison state in `bot_character.cpp:583-613`; item choice `next_item_use` (cure = revitalizing potion; checks in `bot_brain_check.cpp:1137-1218`); `hurt_for_logout` makes a poisoned bot wait before logout.\n\n**Steps:**\n1. A poisoned bot with a cure potion drinks it at once (not after the fight), then resumes the hunt.\n2. With health potions in the bag, the escape check drinks first; escape only when potions are out or the foreseen burst still kills after a potion.\n3. After an escape or a cure, return to the hunt as soon as HP is back above the fight threshold, not a long rest.\n4. Restock: bots keep a minimum of cure and health potions (errand buys), sized for poisoning spots (scorpions, etc).\n5. Every threshold and count in bots.json with defaults (d-167). Brain checks for each rule.\n\n**Done when:** on the side server, poisoned escapes with potions in the bag fall to near zero, and bots fighting scorpions stay at the spot (measured from bot_brain.log before and after).\n\nSource: user report in chat with screenshot, 2026-12-07; counts from bot_brain.log the same day.\n\n**Feed evidence after commit, 2026-12-07 (researcher, pre-deploy data):** 25 of 35 escape deaths had no potions and no scroll; 290 of 390 escape triggers (74%) were \"burst foreseen\", 152 of those at 50% HP or more - the burst forecast may be too pessimistic; watch after deploy.\n",
+  "body": "The user, watching a spectated bot on the side server on 2026-12-07: \"Seems like the trend for when getting poisoned is to run away and wait. However we should prioritize getting back in the fight as quick as possible as fighting scorpions and such will come with poison. Reduces overall productivity if they just perpetually run away. Also they should be using poison curing potions and health potions regularly\" (d-192).\n\nMeasured in `game/bot_server/bots/logs/bot_brain.log` (side server run from 14:53, 2026-12-07):\n- 158 escapes, 40 of them while poisoned. 16 of those 40 escaped while still carrying at least 1 health potion.\n- Example: `bot-000025: escapes on aresden (181,238) at 42/104 HP, poisoned: HP 42/104 less a burst of 40 foreseen = 2 under 28%, 3 health potions, 0 recall scrolls`. It ran with 3 health potions instead of drinking one.\n\nWhere (located, 2026-12-07): `bot_brain::wants_escape` (`sources/bot_host/bot_brain.cpp:462-486`) and `should_escape`; poison state in `bot_character.cpp:583-613`; item choice `next_item_use` (cure = revitalizing potion; checks in `bot_brain_check.cpp:1137-1218`); `hurt_for_logout` makes a poisoned bot wait before logout.\n\n**Steps:**\n1. A poisoned bot with a cure potion drinks it at once (not after the fight), then resumes the hunt.\n2. With health potions in the bag, the escape check drinks first; escape only when potions are out or the foreseen burst still kills after a potion.\n3. After an escape or a cure, return to the hunt as soon as HP is back above the fight threshold, not a long rest.\n4. Restock: bots keep a minimum of cure and health potions (errand buys), sized for poisoning spots (scorpions, etc).\n5. Every threshold and count in bots.json with defaults (d-167). Brain checks for each rule.\n\n**Done when:** on the side server, poisoned escapes with potions in the bag fall to near zero, and bots fighting scorpions stay at the spot (measured from bot_brain.log before and after).\n\nSource: user report in chat with screenshot, 2026-12-07; counts from bot_brain.log the same day.\n\n**Feed evidence after commit, 2026-12-07 (researcher, pre-deploy data):** 25 of 35 escape deaths had no potions and no scroll; 290 of 390 escape triggers (74%) were \"burst foreseen\", 152 of those at 50% HP or more - the burst forecast may be too pessimistic; watch after deploy.\n\n**Live check, 2026-12-08 (side server, 200 bots, bothost.log 14:32-15:35, researcher sweep):** 423 poisonings, 418 cured, 270 potion uses while poisoned; poisoned escapes with potions in the bag 5 of 137. Closed.\n",
   "goals": [
     {
       "id": "G1",

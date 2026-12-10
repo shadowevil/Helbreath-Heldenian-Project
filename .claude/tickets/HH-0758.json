@@ -1,0 +1,49 @@
+{
+  "id": "HH-0758",
+  "summary": "Bot host: login and task backoff constants as bots.json keys; locked-character refusal logged as a warning",
+  "status": "done",
+  "severity": "low",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-08T05:58:14Z",
+  "updated": "2026-12-08T06:02:39Z",
+  "links": {
+    "commits": [
+      "26a50d74"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0714"
+    ]
+  },
+  "body": "The bot host's session backoff constants are code literals, not bots.json keys, against d-167 (\"Every part of the bots behavior should be tunable\"): failure_cooldown_ms 30000, task_retry_ms 5000, max_task_failures 5 (bot_population.cpp:27-31, as of 2026-12-07, located). Seen when 3 bots were refused at enter game right after a bot host restart (their characters still stood after the forced logout; server replies server_error, reason 7, from refuse_locked_character, login_server.cpp:1147); the host logs that as an ERROR and waits 30 s x failures in a row.\n\n**Done when:** the three constants (and any other literal backoff in bot_population.cpp) are population keys with defaults equal to today's values, ranges, load checks and config brain-check coverage; a refusal for a locked character logs as a warning with the reason named.\n\nSource: bot digest 2026-12-07 23:57 (pattern cdc810d), HH-0714.\n\n**Done, 2026-12-08:** committed 26a50d74. Review PASS (one nit: task_retry_max_ms is not cross-checked against task_retry_ms; harmless, the min clamps). Brain check 888/888 Debug. Ships with the next bot host swap.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Backoff tunable and refusals logged honestly",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Keys with defaults, ranges, load and config checks; warning for a locked-character refusal",
+          "status": "done",
+          "started": "2026-12-08T06:01:34Z",
+          "done": "2026-12-08T06:01:34Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build, brain check, review",
+          "status": "done",
+          "started": "2026-12-08T06:02:39Z",
+          "done": "2026-12-08T06:02:39Z"
+        }
+      ]
+    }
+  ]
+}

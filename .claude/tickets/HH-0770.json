@@ -1,0 +1,102 @@
+{
+  "id": "HH-0770",
+  "summary": "Bots: no bot wears special (attributed) gear; drops are banked and never used, and useless armour stays in the bag",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T01:00:28Z",
+  "updated": "2026-12-09T02:28:14Z",
+  "links": {
+    "commits": [
+      "35a6ac5e"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The user, watching the bot server on 2026-12-08:\n- \"I also don't see any bot with special gear or weapons when the drop system should give them at least 1.\"\n- About Haranyn's bag: \"Haranyn also appears to keep hold of useless items in their inventory, unless they have a good explanation for it we might want to investigate warehouse usage and selling unnecessary items.\"\n\n**Measured (side bot host log, 18:31-18:59, 2026-12-08, 0 to 270 of 400 bots):**\n\n| What | Count |\n|---|---|\n| \"errand: banks X (attributed)\" | 135 |\n| main_gauche, long_sword, dagger (19 each); tomahoc, short_sword (15 each); wood_shield 14; targe_shield 9; light_axe 5; sabre 1; esterk 1 | of the 135 |\n| attributed items equipped | 0 |\n\nThe rule, read from the code (as of 2026-12-08): `judge_bag` (`bot_errands.cpp` about :588) keeps attributed gear only when `is_gear_upgrade` says it beats what the bot wears, counting `attribute_bonus`. Everything else attributed is banked. Nothing found so far ever reads the bank back, to equip or to sell, so attributed gear piles up in the bank unused.\n\nHaranyn is bot-000045, a level 47 warrior. At login its bag held bodice_w, knee_trousers_w (starter clothes) and scale_mail_w (defence 20, while it wears chain_mail_w at 30), plus ant_leg and main_gauche, none of them worn. Its 18:58 errand sold 8 items and banked a wood_shield (attributed). Whether the starter clothes and the weaker mail were sold then is unknown, because nothing logs the bag after an errand.\n\nNot known:\n- Whether any attributed drop at these levels could beat what the bots wear (most banked items are low-tier weapons).\n- Whether the server's drop rates give attributed or rare gear as often as the user expects.\n- Why the starter clothes and inferior armour are kept.\n\n**Done when:**\n- causes are named (research step);\n- bots equip attributed gear that suits them, and fall back to it when it beats what they wear after a level or stat change;\n- the bank's attributed items are reviewed: worn, kept if worth keeping, else sold;\n- armour worse than what is worn in the same place is sold;\n- all are shown by brain checks, and live: some bots wear attributed gear;\n- every constant is a bots.json key (d-167).\n\nSource: user in chat with a bag screenshot, 2026-12-08; side bot host log.\n\n**Correction, 2026-12-08 19:01:** the user then saw Oranric (bot-000088, a mage) holding a special dagger, which it takes out when out of mana. So 'attributed items equipped: 0' only means no log line says so: equip lines (\"equips bag slot N (item 1 ...)\") do not name attributes. The 135 banked attributed items and the never-read bank still stand. Whether bots that could use attributed gear do wear it is unmeasured; the research step needs an equip log that names the attribute.\n\n**User ruling, 2026-12-08 (d-202):** \"We would want to prioritize rares in a way that makes sense. Special items in the beginning are nice to have. But not necessary to keep. We would want to aim for higher level rares, great swords, war axes, flameburges and up - those we would keep - and those of similar value\". So: early attributed items are worn while they beat the bot's gear and are then sold, not banked. Attributed gear from the great sword, war axe and flameberge tier up (or of similar value) is kept. The tier line is a bots.json key (d-167).\n\n**Research, 2026-12-08 19:05 (read-only, Sonnet researcher):**\n\nCauses found:\n1. **Sharp and Ancient are undervalued.**\n   - On the server they add flat damage, value x 1 (`item_manager.cpp:3350-3356`).\n   - `attribute_bonus` weighs them at 0.03 a point (`bot_config.h:211-212`).\n   - So a +7 Sharp long sword, which really does 12 against the bastad sword's 9, is valued at 6.05, and no early attributed weapon ever passes `is_gear_upgrade` (`bot_errands.cpp:499-541`, margin 1.2).\n   - The Special prefix (wand mana save) has no weight at all (`prefix_weights[10]`). 18 magic_wand_ms0 were banked.\n   - bots.json has no `loot` section, so none of these weights can be tuned from the file.\n2. **The bank is never read back.** Only gold is withdrawn (`bot_errands.cpp:792-815`). Bank item slots are parsed (`bot_character.cpp:236-239`) but never judged.\n3. **Starter clothes and weaker mail stay because they are broken** (derived, not measured).\n   - The only branch that keeps them is \"broken: cannot be sold\" (`bot_errands.cpp:631`).\n   - Nothing repairs or discards broken armour.\n   - When the bank is full, bank verdicts also stay in the bag.\n4. **Drops.** On the server, every weapon or armour drop carries a prefix, and 40% also a secondary (`item_manager.cpp:4446`). So almost every gear drop is \"attributed\".\n   - Weak monsters' drop tables hold long sword, short sword and main gauche; great swords appear only in later tables.\n   - Log 18:31-19:01 (measured): 152 attributed items banked; 149 equip lines, which do not name attributes.\n\n**d-202 floor proposal: `items.sell_price >= 500`.** level_requirement is 0 for all of these items, so it cannot be the line.\n\n| | Items (sell price) |\n|---|---|\n| Passes | great_sword 500, flameberge 700, war_axe 700, claymore_s_c 600, great_sword_s_c 700, double_axe 560, battle_axe 3500 |\n| Fails | dagger 25, short_sword 50, main_gauche 50, sabre 150, long_sword 180, tomahoc 180, scimitar 200, esterk 200, saxon_axe 200, falchion 250, broad_sword 250, rapier 300, bastad_sword 300, claymore 400 |\n| Oddities | pick_axe and hoe (tools; need a skill filter); templar_sword 1000 (a weak one-hander a price floor would over-keep) |\n\nArmour is not yet checked against the floor.\n\n**Fix plan:**\n1. Value flat-damage attributes as a share of the weapon's own average damage, add a Special weight for casters, and make the loot weights tunable in bots.json.\n2. Apply the d-202 tier rule in `judge_bag`, with the floor as a key (`errands.loot.keep_rare_min_price`, default 500):\n   - below the floor, an attributed item is worn while it beats the bot's gear, then sold, never banked;\n   - at or above the floor, it is kept.\n3. Add `judge_bank` and a withdraw-item step: wear what beats the gear; sell below-floor items already in the bank.\n4. Fix broken armour (repair or drop it), and sell bank verdicts when the bank is full.\n5. Name the item's attributes in the equip and pickup log lines, and log bag durability in the errand-done line.\n\n**Live, 2026-12-08 20:19-20:28 (35a6ac5e, 140 bots logged back in):** 311 bank withdrawals (early attributed items taken out to sell, wands with Special taken out by casters), about 160 broken spares dropped. Most were starter clothes, plus spare bastad swords, daggers and hauberks; worn gear was never dropped. 0 refused drops. Example: bot-000097 sold 17 items for 8577 gold, took back 3, dropped 4 broken spares and repaired 1.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Fix: loot weights, d-202 tier rule, bank read-back, broken items, logging",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Weight Sharp/Ancient by weapon damage, Special for casters, bots.json loot section",
+          "status": "done",
+          "started": "2026-12-09T01:36:49Z",
+          "done": "2026-12-09T01:51:59Z"
+        },
+        {
+          "id": "S2",
+          "title": "d-202 tier rule in judge_bag (keep_rare_min_price)",
+          "status": "done",
+          "started": "2026-12-09T01:51:59Z",
+          "done": "2026-12-09T01:51:59Z"
+        },
+        {
+          "id": "S3",
+          "title": "judge_bank + withdraw-item errand step",
+          "status": "done",
+          "started": "2026-12-09T01:51:59Z",
+          "done": "2026-12-09T02:01:59Z"
+        },
+        {
+          "id": "S4",
+          "title": "Broken armour repair/drop; sell bank verdicts when bank full",
+          "status": "done",
+          "started": "2026-12-09T02:01:59Z",
+          "done": "2026-12-09T02:01:59Z"
+        },
+        {
+          "id": "S5",
+          "title": "Logging: equip/pickup attributes, errand-done bag durability",
+          "status": "done",
+          "started": "2026-12-09T02:01:59Z",
+          "done": "2026-12-09T02:07:02Z"
+        },
+        {
+          "id": "S6",
+          "title": "Brain checks pass",
+          "status": "done",
+          "started": "2026-12-09T02:07:02Z",
+          "done": "2026-12-09T02:07:02Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Review fixes: refused-equip and refused-drop memories, quest/unsellable before broken, repair cost in the plan, no attribute_bonus default",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Fixes 1-4 and 6 applied (5 left as is)",
+          "status": "done",
+          "started": "2026-12-09T02:17:02Z",
+          "done": "2026-12-09T02:17:02Z"
+        },
+        {
+          "id": "S2",
+          "title": "Brain checks for caps, quest bank-full, Ancient, trade, memories, repair cost",
+          "status": "done",
+          "started": "2026-12-09T02:17:02Z",
+          "done": "2026-12-09T02:17:02Z"
+        },
+        {
+          "id": "S3",
+          "title": "Debug build clean, brain check 1137 of 1137",
+          "status": "done",
+          "started": "2026-12-09T02:17:02Z",
+          "done": "2026-12-09T02:17:02Z"
+        }
+      ]
+    }
+  ]
+}

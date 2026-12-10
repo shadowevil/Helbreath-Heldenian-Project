@@ -1,0 +1,56 @@
+{
+  "id": "HH-0788",
+  "summary": "IQ 2: threat perception at range - remembered sightings, see contact coming, leave before the first hit",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T14:31:56Z",
+  "updated": "2026-12-09T16:14:17Z",
+  "links": {
+    "commits": [
+      "c3a72f2a"
+    ],
+    "files": [],
+    "tickets": [],
+    "blocks": [
+      "HH-0786"
+    ]
+  },
+  "body": "Sub-task of HH-0786; see its body for the pillar and the measured baseline.\n\n**Done when:** built keyed (d-167), brain-check case passes, and a live before/after on the scorecard is appended.\n\n**Live from 09:39:** c3a72f2a. Before: c3dd7374 scored 5.8 / 10 (9.6 deaths per 100 bot-hours, escape success 83.1%). The after score is pending a run of an hour or more.\n\n**Live, c3a72f2a (09:54-10:15, short and filling up, 65 bot-hours):** 6.3 / 10; 4.6 deaths per 100 bot-hours (about half the earlier rate), no helhound deaths. Too short to credit to threat memory. 85cc852f (with the gate fix) is live from 10:16.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Built and measured",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Build",
+          "status": "done",
+          "started": "2026-12-09T15:36:33Z",
+          "done": "2026-12-09T15:36:33Z"
+        },
+        {
+          "id": "S2",
+          "title": "Check or review",
+          "status": "done",
+          "started": "2026-12-09T15:36:33Z",
+          "done": "2026-12-09T15:36:33Z"
+        },
+        {
+          "id": "S3",
+          "title": "Live before/after",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

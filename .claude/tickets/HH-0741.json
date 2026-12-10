@@ -1,7 +1,7 @@
 {
   "id": "HH-0741",
   "summary": "Server: the 300 ms NPC pass overruns the 20 ms tick at 200 bots (npc_process p95 ~29 ms)",
-  "status": "open",
+  "status": "done",
   "severity": "high",
   "owner_area": "server",
   "target_patch": "next",
@@ -11,14 +11,46 @@
   ],
   "author": "pm",
   "created": "2026-12-07T22:16:21Z",
-  "updated": "2026-12-07T22:16:21Z",
+  "updated": "2026-12-08T12:06:33Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "95ab9037"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0721"
     ]
   },
-  "body": "At 200 bots on the side server (2026-12-07, measured) `npc_process` takes 28.8-29.6 ms at p95, more than the whole 20 ms tick; it runs every 15th tick (the 300 ms NPC pass), so its cost lands as long ticks and late-tick gaps up to 110 ms.\n\nSuspect (HH-0721 editor, by reading, unverified): inside the NPC pass `CEntityManager::process_entities` (`sources/server/entity_manager.cpp:1082`) calls `PollAllSockets()` every 10th NPC, which drains the accept and error queues and polls login clients, all counted inside `npc_process`. Longer fix: spread the NPC pass across ticks (a slice each tick) instead of one 300 ms batch. Also noted: the deadline pattern in `npc_process` and `game_timer.cpp` could reuse `tick_pacer` (HH-0721).\n\n**Steps:** profile one NPC pass at 200 bots (split socket polling from NPC work); move socket polling out of the NPC pass or bound it; if still over budget, slice the NPC pass across ticks; measure p95 before and after from the Perf lines.\n\n**Done when:** npc_process p95 is under 10 ms at 200 bots and late ticks fall, measured from the side server Perf lines.\n\nSource: HH-0716 perf lines and the HH-0721 editor report, 2026-12-07.\n"
+  "body": "At 200 bots on the side server (2026-12-07, measured) `npc_process` takes 28.8-29.6 ms at p95, more than the whole 20 ms tick; it runs every 15th tick (the 300 ms NPC pass), so its cost lands as long ticks and late-tick gaps up to 110 ms.\n\nSuspect (HH-0721 editor, by reading, unverified): inside the NPC pass `CEntityManager::process_entities` (`sources/server/entity_manager.cpp:1082`) calls `PollAllSockets()` every 10th NPC, which drains the accept and error queues and polls login clients, all counted inside `npc_process`. Longer fix: spread the NPC pass across ticks (a slice each tick) instead of one 300 ms batch. Also noted: the deadline pattern in `npc_process` and `game_timer.cpp` could reuse `tick_pacer` (HH-0721).\n\n**Steps:** profile one NPC pass at 200 bots (split socket polling from NPC work); move socket polling out of the NPC pass or bound it; if still over budget, slice the NPC pass across ticks; measure p95 before and after from the Perf lines.\n\n**Done when:** npc_process p95 is under 10 ms at 200 bots and late ticks fall, measured from the side server Perf lines.\n\nSource: HH-0716 perf lines and the HH-0721 editor report, 2026-12-07.\n\n**Committed and live, 2026-12-07 23:21:** 95ab9037 (review PASS, two comment nits: no socket poll inside a catch-up whole pass; visits/s uses an end-of-interval live count). Baseline on the side server at 63 bots, old exe (measured, server.log 23:19:26 and 23:20:26): npc_process ms min/avg/p95/max 0.00/1.12/11.25/38.38 and 0.00/0.80/10.46/18.57; tick p95 11.57 and 10.78; late ticks 1 and 0. New exe from 23:21; compare at the same bot count (logins 3 a minute) and again near 200. Note: npc_process is now per slice, so compare averages x15 against the old per-pass cost.\n\n**First reads, new exe, 2026-12-07 23:25-23:26 (measured, about 15 bots logged in, server.log):** npc_process ms per slice 0.00/0.47/0.72/2.71 and 0.24/0.51/0.75/2.56 (min/avg/p95/max); tick p95 0.97 and 1.04 ms, max 5.3 and 7.0; late ticks 0; socket_poll avg 0.01 ms, p95 0.02; npcs 9874 and 10367 live, 32094 and 33749 visits/s (expected live x 1000/300 = 32913 and 34557, so 97.5% and 97.7%; the gap fits spawns during the interval). Avg x15 = 7.1-7.7 ms of NPC work per 300 ms (derived). Bot count is lower than the 63-bot baseline, so the like-for-like comparison waits for the refill.\n\n**Like-for-like, 2026-12-07 23:46 (measured, 75-78 bots vs the old exe at 63):** tick ms p95 1.58 (old 10.78-11.57), max 8.10 (old 18.84-39.33); late ticks 0 (old 0-1); npc_process per slice p95 1.10, max 4.02 (old per tick p95 10.46-11.25, max 18.57-38.38); npc avg 0.75 x15 = 11.3 ms NPC work per 300 ms (derived); socket_poll p95 0.02 ms; 10660 live NPCs, 35488 visits/s (99.9% of live x 1000/300). The overrun is gone at this load, with more bots than the baseline. Left: confirm near 200 bots (refill at 3 a minute reaches it about 01:30).\n\n**At 200 bots, 2026-12-08 06:03-06:06 (measured, server.log):** npc_process per slice p95 1.61, 2.10, 4.33 ms (max 5.1, 7.0, 11.2); tick p95 2.52, 3.38, 5.73 ms; late ticks 0, 0, 2; visits/s 35589 for 10673 live (100.0% of live x 1000/300). The third minute overlaps a Release BotHost build on the same machine (06:05-06:06), which explains its 60 ms gap and 2 late ticks. Before (HH-0716, old exe, 200 bots): npc_process p95 28.8-29.6 ms. Done-when met: npc_process p95 under 10 ms at 200 bots and late ticks down.\n\nClosed on the 200-bot measurement above.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "npc_process p95 under 10 ms at 200 bots",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Profile one NPC pass: socket polling vs NPC work (timers, log)",
+          "status": "done",
+          "started": "2026-12-08T05:15:27Z",
+          "done": "2026-12-08T05:15:27Z"
+        },
+        {
+          "id": "S2",
+          "title": "Move socket polling out of the NPC pass or bound it; slice the pass across ticks if still over",
+          "status": "done",
+          "started": "2026-12-08T05:15:27Z",
+          "done": "2026-12-08T05:15:27Z"
+        },
+        {
+          "id": "S3",
+          "title": "Build, review; PM measures p95 on the side server",
+          "status": "done",
+          "started": "2026-12-08T12:06:32Z",
+          "done": "2026-12-08T12:06:32Z"
+        }
+      ]
+    }
+  ]
 }

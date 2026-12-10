@@ -1,0 +1,85 @@
+{
+  "id": "HH-0763",
+  "summary": "Bots: bad fights behind overruns (landed casts deal ~4 damage, 54% casts cut off, unwinnable bare-handed fights)",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-08T16:31:59Z",
+  "updated": "2026-12-08T21:00:40Z",
+  "links": {
+    "commits": [
+      "e76f44de",
+      "bf79860f"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0755"
+    ]
+  },
+  "body": "The fights behind the HH-0755 \"unkillable\" reports are bad fights, not tough monsters. Measured by the HH-0755 editor on `.claude/scratch/pm/side/bothost.log` (06:44-10:13, 2026-12-08), across the 17 report tails marked \"by spell\":\n\n| fact | value |\n|---|---|\n| casts | 90 landed, 14 fizzled, 122 cut off (54% cut off, against 7% across the whole log) |\n| damage per landed cast | 4.0, on monsters a single cast usually kills (82-87% one-cast kills normally) |\n| step-backs | 68, every fight at the cap of 4 |\n| bare-handed fights | about 0.3 damage/s against about 0.4 HP/s regen: cannot be won |\n| overruns overall | 33 of about 172k kills (24 of 25,300 spell picks, 9 of 146,739 melee) |\n\nThree changes, each small:\n1. Find why landed casts deal about 4 damage in these fights: resisted, or aimed at a tile the monster had left (unverified). This is the main question.\n2. Stop casting into cut-offs once the step-back cap is used up (switch to weapon or leave).\n3. Do not take, or leave sooner, a bare-handed fight slower than the monster's regen.\n\n**Done when:** the low-damage cause is shown with evidence; cut-off share in overrun fights is near the log-wide share; no bare-handed fight runs to the give-up; brain-check cases for 2 and 3.\n\nSource: HH-0755 editor report, 2026-12-08.\n\n**Committed, 2026-12-08:** e76f44de (items 2 and 3). Sonnet review PASS with fixes (a monster hitting the bot is fought on; own cut-off count not reset by the kite; test margins). Brain check 956/956 re-run by the Coordinator. Still open from item 1: (A) the pick plans the kill around fire_ball but the fight falls back to magic_missile (about 3.8 per hit) - estimate with the spell the fight can cast; (B) casts that cost mana but hit nothing, unexplained, needs a per-object damage trace. Server side is HH-0765. Live check after the next recycle.\n\n**Committed, 2026-12-08:** bf79860f (trace only, item B). Sonnet review PASS with fixes, applied: pit area casts now traced (decision read before note_pit_cast clears the flag); ground casts use has_target/target_watched so no-damage reads mana_no_damage; stale and task-ownership handling (owner token, unanswered casts from an ended task dropped); out_of_range reworded (server clamps, does not refuse); aim_id removed; checks for ground cast, gone, id reuse, stale/capacity, ownership, pit ordering. Brain check 1033/1033 re-run by the Coordinator. Next: after the next recycle, read the 'had no effect' lines and summaries; 'mana spent, no damage' with the target's HP shown tests the HH-0765 0-HP hypothesis.\n",
+  "comments": [
+    {
+      "author": "tooling",
+      "at": "2026-12-08T17:04:05Z",
+      "body": "Editor, G1 trace (evidence: the 9 older spell overrun fights in bothost_run_2300/2321/2353_tail/0606; the 17-tail set is no longer on disk, and the 0644 tail and live log hold no overruns).\n\n- \"Landed\" is the MP fall (bot_magic.cpp spell_caster: mp_falls), and the server pays mana for any processed cast (player_magic_finish), so landed also counts casts that hit nothing.\n- Group A, hits about equal to landed with low damage (15688: 9 landed, 9 hits, 34 dmg; 16909: 8/8, 40; 17839): most casts were magic_missile (1d8, 3.8 a hit measured). The pick's kill-time estimate uses the best spell with area spells allowed (spell_fighter, area_ok = magic.area_spells, fire_ball for 3.3 s); in the fight the area spell was ruled out (too close with the step-backs spent, or vetoed) and choose_attack_spell(false) fell back to magic_missile. Wrong spell for the estimate, not a resist (scorpion resist 30, the bot's ratio caps).\n- Group B, landed far above hits (slime 12322: 12 landed, 2 hits; 18918: 5 landed, 3 hits for 5; snake 19141: 12 landed, 3 hits): STILL UNEXPLAINED. Ruled out: resist (slime resist 5, snake 20: the ratio sits at the cap), the cast range (4 tiles), the immune path (damage spells never take it). A server gap is real but cannot explain 19 s of silence on its own: spell damage kills only at HP < 0 (combat_manager.cpp 740, 1179) yet refuses a target at HP <= 0 (651, 1139), while melee kills at <= 0 (3389); a monster left at exactly 0 is immune until its next 15 s regen roll. The slime showing 15 damage against 10 max HP suggests the id/damage counters are not reliable here (ids recycle).\n- Remaining pattern: giant_ant 14796, 1 cast in 30 s, 4 step-backs then 12 s with no cast; neither new trigger covers it."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Find why landed casts deal ~4 damage",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Trace damage of landed casts in overrun fights",
+          "status": "done",
+          "started": "2026-12-08T16:57:22Z",
+          "done": "2026-12-08T16:57:22Z"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Stop hopeless fights (cut-off casting, bare-handed vs regen)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Fix, brain check cases, review, commit",
+          "status": "done",
+          "started": "2026-12-08T16:57:22Z",
+          "done": "2026-12-08T20:34:27Z"
+        }
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Explain casts that cost mana but hit nothing (item B)",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Per-cast outcome trace: target, spell, mana, damage seen; feed line",
+          "status": "done",
+          "started": "2026-12-08T20:34:22Z",
+          "done": "2026-12-08T21:00:40Z"
+        },
+        {
+          "id": "S2",
+          "title": "Review, commit, read the trace live",
+          "status": "active",
+          "started": "2026-12-08T21:00:40Z",
+          "done": null
+        }
+      ]
+    }
+  ]
+}

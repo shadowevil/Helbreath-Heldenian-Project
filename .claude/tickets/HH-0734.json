@@ -1,7 +1,7 @@
 {
   "id": "HH-0734",
   "summary": "Bots leave sellable or equippable loot on the ground (fixed gold-per-stone bar; no upgrade check)",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,21 +11,23 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:38:44Z",
-  "updated": "2026-12-08T00:12:13Z",
+  "updated": "2026-12-08T21:44:56Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "dc30e3cb"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0731"
     ]
   },
-  "body": "The user, spectating on 2026-12-07: \"I also noticed the bots didn't pick up items to sell to shops for gold - they left a special axe on the ground which could have benefited them in some way such as gold or equip\".\n\nMeasured in `game/bot_server/bots/logs/bot_brain.log` (side server, from 14:53): 107 \"leaves ... not worth its weight\" lines. Most left: short_sword 21, wood_shield 15, main_gauche 12, an_ancient_piece_of_stone_lr 11 (plus _ur 8, _ul 6), slime_jelly 8, tomahoc 6, scorpion_pincers 5, long_sword 5, light_axe 4, scorpion_sting 2. The same bot re-judges the same drop every few seconds (bot-000005 left light_axe x1 at (99,164) at 15:09:56, 15:10:02 and 15:10:07). For comparison, 3,846 pickups (mostly gold and potions) and 530 sell lines.\n\nCause (verified, `bot_planner.cpp:378-406` `judge_item`):\n- Items are judged only as gold per stone against a bar of `(1 - greed) * 20`, a constant in code (d-167). A low-greed bot leaves anything under 20 gold per stone, which is most weapons and shields at low level.\n- No check whether the item is an upgrade the bot could equip (weapon or armour better than its own, usable at its level and stats).\n- No notion of special or quest items (the ancient stone pieces), nor of items worth collecting for a sale even when heavy, if the bag has room and a shop trip is due.\n\n**Steps:**\n1. Keep an item the bot can equip that beats what it wears or wields (damage, defence), and equip it.\n2. Value for selling against the bag room and load actually free, not a fixed bar: with room and load to spare, carry sellable loot back to the shop. The bar, greed scale and room reserve go to bots.json (d-167).\n3. Keep special/quest items per a bots.json list (stone pieces etc) or by item type.\n4. Remember a left drop so it is not re-judged and logged every few seconds.\n5. Brain checks for each rule.\n\n**Done when:** in a side-server run, bots pick up and sell (or equip) weapons, armour and monster parts when they have room; \"not worth its weight\" lines fall sharply; equipping an upgrade shows in the log.\n\nSource: user report in chat, 2026-12-07; counts from bot_brain.log the same day.\n",
+  "body": "The user, spectating on 2026-12-07: \"I also noticed the bots didn't pick up items to sell to shops for gold - they left a special axe on the ground which could have benefited them in some way such as gold or equip\".\n\nMeasured in `game/bot_server/bots/logs/bot_brain.log` (side server, from 14:53): 107 \"leaves ... not worth its weight\" lines. Most left: short_sword 21, wood_shield 15, main_gauche 12, an_ancient_piece_of_stone_lr 11 (plus _ur 8, _ul 6), slime_jelly 8, tomahoc 6, scorpion_pincers 5, long_sword 5, light_axe 4, scorpion_sting 2. The same bot re-judges the same drop every few seconds (bot-000005 left light_axe x1 at (99,164) at 15:09:56, 15:10:02 and 15:10:07). For comparison, 3,846 pickups (mostly gold and potions) and 530 sell lines.\n\nCause (verified, `bot_planner.cpp:378-406` `judge_item`):\n- Items are judged only as gold per stone against a bar of `(1 - greed) * 20`, a constant in code (d-167). A low-greed bot leaves anything under 20 gold per stone, which is most weapons and shields at low level.\n- No check whether the item is an upgrade the bot could equip (weapon or armour better than its own, usable at its level and stats).\n- No notion of special or quest items (the ancient stone pieces), nor of items worth collecting for a sale even when heavy, if the bag has room and a shop trip is due.\n\n**Steps:**\n1. Keep an item the bot can equip that beats what it wears or wields (damage, defence), and equip it.\n2. Value for selling against the bag room and load actually free, not a fixed bar: with room and load to spare, carry sellable loot back to the shop. The bar, greed scale and room reserve go to bots.json (d-167).\n3. Keep special/quest items per a bots.json list (stone pieces etc) or by item type.\n4. Remember a left drop so it is not re-judged and logged every few seconds.\n5. Brain checks for each rule.\n\n**Done when:** in a side-server run, bots pick up and sell (or equip) weapons, armour and monster parts when they have room; \"not worth its weight\" lines fall sharply; equipping an upgrade shows in the log.\n\nSource: user report in chat, 2026-12-07; counts from bot_brain.log the same day.\n\n**Live check, 2026-12-08 (side server, 200 bots, bothost.log 14:32-15:35, researcher sweep):** 'not worth its weight' 9 (was 107); 5 'better than what it wears' equips plus 62 errand equips; 1522 items sold. Closed.\n",
   "goals": [
     {
       "id": "G1",
       "title": "Bots pick up and use or sell valuable loot instead of leaving it",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -51,9 +53,9 @@
         {
           "id": "S4",
           "title": "Live check after the next recycle",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-08T21:44:56Z",
+          "done": "2026-12-08T21:44:56Z"
         }
       ]
     }

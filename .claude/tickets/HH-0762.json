@@ -1,0 +1,49 @@
+{
+  "id": "HH-0762",
+  "summary": "Bot host: route planner and navigator should use same-map doors (dglv2 regions; dglv3 through dglv2)",
+  "status": "done",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    1,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-08T15:58:51Z",
+  "updated": "2026-12-08T21:44:18Z",
+  "links": {
+    "commits": [
+      "6af86e53"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0759"
+    ]
+  },
+  "body": "dglv2 is several walkable regions joined only by teleports from dglv2 to dglv2 (map_teleport_locations rows 7-35, for example 157,85 -> 41,34), and the bot route planner works map to map, so it never takes them. Since HH-0759 the ranking refuses spots outside the arrival region instead, which costs hunting ground.\n\n| fact | value |\n|---|---|\n| dglv2 regions (measured by the HH-0759 editor, label_regions) | 9; largest 37,258 / 23,222 / 7,862 / 1,421 tiles |\n| outside door landings | aresdend1 -> (464,460) region 1; elvined1 -> (35,38) region 2; dglv3 -> (226,258) region 6; none into region 4 |\n| spots kept after HH-0759 (measured) | aresden 54 of 100, elvine 14 of 100; region 4 closed to all |\n| same-map teleport on the navigator | bot_navigator.h:124-127 (as of 2026-12-08) treats landing on the same map as a refused teleport |\n\nNot known: how the server handles a same-map teleport for a client (unverified); whether trips to dglv3 through dglv2 fail the same way (its only door is in region 6, which no outside door reaches; unverified).\n\n**Done when:** the route planner and navigator take same-map doors; aresden and elvine bots can reach every dglv2 region that a door connects; brain check shows the spot counts rise; a live run shows no \"cannot be reached\" lines on dglv2 or dglv3.\n\nSource: HH-0759 editor report, 2026-12-08.\n\n**Committed, 2026-12-08:** 6af86e53 (11 files: one change across planner, navigator, spots and hunt). Opus review PASS twice. Brain check 971/971 re-run by the Coordinator. dglv2 spots reachable 100/100 from both towns (was 54 and 14). Region 4 is reachable only by same-map doors (corrects 'none into region 4'). Low, left: no trip-wide door limit now that failures reset per door; a goal-tile trip resumed after a hit loses its booking; hazard-failed trips book as unreachable. Live check after the next recycle.\n\n**Live check, 2026-12-08 (side server, 200 bots, bothost.log 14:32-15:35, researcher sweep):** 0 'cannot be reached'; 53 same-map door trips (region 4: 33, region 6: 11, region 2: 9); a dglv2 region 4 visit made 11 kills. dglv3 not yet visited by any bot. Closed.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Route planner and navigator take same-map doors",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Check server same-map teleport; plan the route change",
+          "status": "done",
+          "started": "2026-12-08T17:29:07Z",
+          "done": "2026-12-08T17:29:07Z"
+        },
+        {
+          "id": "S2",
+          "title": "Build, brain check, review, commit",
+          "status": "done",
+          "started": "2026-12-08T17:29:07Z",
+          "done": "2026-12-08T17:59:11Z"
+        }
+      ]
+    }
+  ]
+}

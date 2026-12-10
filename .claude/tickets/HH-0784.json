@@ -1,0 +1,21 @@
+{
+  "id": "HH-0784",
+  "summary": "Balance probe: abaddon and centaur loot far above their tier; 49 no-exp monsters drop loot",
+  "status": "open",
+  "severity": "low",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    11
+  ],
+  "author": "pm",
+  "created": "2026-12-09T04:58:13Z",
+  "updated": "2026-12-09T04:58:13Z",
+  "links": {
+    "commits": [],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The HH-0776 balance probe (live on the bot server since 2026-12-08 22:52, bot host 5ff95377) filed three static reports from the bot server world.db (derived from the server drop maths, drop rates taken as 1):\n\n| Finding | Number |\n|---|---|\n| abaddon loot per kill against its tier (log-log fit of loot on HP x damage over 47 monsters) | 13.4x |\n| centaur loot per kill against its tier | 5.3x |\n| monsters that give no exp but drop loot (crusade structures and summons) | 49, about 211 gold each |\n\nBoth outliers come from the monsters gold range. Not known: whether 2.20 or 3.82 had the same values (d-055: 2.20 is the baseline), and whether the no-exp drops can be farmed (summons a player makes, structures in crusade). Kind: balance, which may be by design.\n\nReports: game/bot_server/bots/reports/balance-balance_loot_value-*.json, balance-balance_loot_no_exp-*.json.\n\n**Done when:** each value is compared with the 2.20 data (Original-Helbreath sources), and the user rules on any that differ or are farmable; values that match 2.20 are recorded as by design.\n\nSource: 10-minute feed review, 2026-12-08 22:57."
+}

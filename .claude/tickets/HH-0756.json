@@ -1,0 +1,63 @@
+{
+  "id": "HH-0756",
+  "summary": "Max SP formula counts strength once; use the 3.82/2.20 baseline (2*str)",
+  "status": "in_progress",
+  "severity": "medium",
+  "owner_area": "server",
+  "target_patch": "next",
+  "tags": [
+    1,
+    9
+  ],
+  "author": "pm",
+  "created": "2026-12-08T04:49:54Z",
+  "updated": "2026-12-08T04:52:43Z",
+  "links": {
+    "commits": [
+      "10526382"
+    ],
+    "files": [],
+    "tickets": [],
+    "relates_to": [
+      "HH-0753"
+    ]
+  },
+  "body": "Max SP in staged/server/formulas/stats.json is (str + angelic_str) + level * 2. Both originals double strength: 2.20 iMaxSP = 2*str + 2*level (game220.cpp:20386), 3.82 iGetMaxSP = 2*(str + angelic_str) + 2*level (game382.cpp:43325). Ours gives a strength build about 30% less stamina: Valdois (str 59, level 42) has 143, the originals 202 (measured from the bot log, derived). 3.82 updates the 2.20 mechanism with angelic strength, so it is the one to use (d-055). User approved 2026-12-07: \"Sounds good do it\".\n\nEvery consumer reads the formula: server player_stats.cpp:431 get_max_sp, login_server.cpp:622; client receives the formula set from the server (config_sync.cpp:41) for the character dialog, HUD and character creation; the bot host evaluates the formulas folder (bot_character.cpp:706).\n\n**Done when:** stats.json max_sp is 2 * (str + angelic_str) + level * 2 in staged and on the bot server, and a live character's max SP reads the new value.\n\nSource: HH-0753 follow-up, user question 2026-12-07.\n\n**Shipped to the bot server, 2026-12-07 22:51:** commit 10526382 (review PASS: parser precedence, every consumer through the formula, nothing capped at the old value). game/bot_server/formulas/stats.json replaced (old copy .claude/scratch/pm/side/stats_bot_pre_hh0756.json), server restarted 22:51:25 ('14 formulas (validated, 0 warnings)'). Bot host reads the new maximum (measured): bot-000001 level 35 str 52 max SP 174 (old 122), bot-000002 88 (old 73), bot-000003 176 (old 122). Server side not yet seen above an old maximum; check once bots regenerate. Main server (game/server) unchanged: it gets the formula at its next deploy and restart.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Max SP matches the 3.82 baseline",
+      "status": "active",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Edit staged stats.json max_sp",
+          "status": "done",
+          "started": "2026-12-08T04:52:42Z",
+          "done": "2026-12-08T04:52:42Z"
+        },
+        {
+          "id": "S2",
+          "title": "Review",
+          "status": "done",
+          "started": "2026-12-08T04:52:42Z",
+          "done": "2026-12-08T04:52:42Z"
+        },
+        {
+          "id": "S3",
+          "title": "Ship to the bot server and read a live max SP",
+          "status": "pending",
+          "started": null,
+          "done": null
+        },
+        {
+          "id": "S4",
+          "title": "Main server picks it up at its next deploy and restart (user)",
+          "status": "pending",
+          "started": null,
+          "done": null
+        }
+      ]
+    }
+  ]
+}

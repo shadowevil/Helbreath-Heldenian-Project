@@ -1,7 +1,7 @@
 {
   "id": "HH-0710",
   "summary": "Bot constants still in code: death memory, door cost, monster map cost (d-167)",
-  "status": "open",
+  "status": "verified",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,14 +11,39 @@
   ],
   "author": "pm",
   "created": "2026-12-07T18:38:11Z",
-  "updated": "2026-12-07T18:38:11Z",
+  "updated": "2026-12-08T19:50:16Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "f2fca1e1"
+    ],
     "files": [],
     "tickets": [],
     "relates_to": [
       "HH-0699"
     ]
   },
-  "body": "The HH-0699 design found constants that d-167 says belong in bots.json: `death_memory_seconds` (`bot_survival.cpp`, `death_weight`), `door_cost` 1 and `monster_map_cost` 10 (`bot_routes.cpp`), as of 2026-12-07 (located by the design agent, not re-verified). Move each to a bots.json key with its current value as the default and a range.\n\n**Done when:** each is a keyed constant with an unchanged default, brain-check passes, and a grep finds no other hard-coded bot behaviour constant in those files.\n\nSource: HH-0699 design, 2026-12-07."
+  "body": "The HH-0699 design found constants that d-167 says belong in bots.json: `death_memory_seconds` (`bot_survival.cpp`, `death_weight`), `door_cost` 1 and `monster_map_cost` 10 (`bot_routes.cpp`), as of 2026-12-07 (located by the design agent, not re-verified). Move each to a bots.json key with its current value as the default and a range.\n\n**Done when:** each is a keyed constant with an unchanged default, brain-check passes, and a grep finds no other hard-coded bot behaviour constant in those files.\n\nSource: HH-0699 design, 2026-12-07.\n\n**Committed, 2026-12-08:** f2fca1e1 (17 files). 43 constants keyed with unchanged defaults (travel.* route costs incl. max_route_failures and route_retry_ms, death memory; escape.* HP/mana/stamina/hunger lines, reaction and pause timings, refusal back-off, escape cooldowns). Sonnet review PASS with fixes, applied (HP lines clamped to 1.0, route retry keys, out-of-range check, comments). Brain check 1013/1013 re-run by the Coordinator. Left fixed by design: refusal_log_ms (logging), after_answer_ms (client timing, d-076), structural ids. Defaults unchanged, so behaviour is unchanged; the live bots.json gains the keys on next load.\n",
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Remaining bot constants become bots.json keys",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Key death memory, door cost, monster map cost; grep the files for others",
+          "status": "done",
+          "started": "2026-12-08T19:33:08Z",
+          "done": "2026-12-08T19:44:12Z"
+        },
+        {
+          "id": "S2",
+          "title": "Review, commit",
+          "status": "done",
+          "started": "2026-12-08T19:44:12Z",
+          "done": "2026-12-08T19:50:15Z"
+        }
+      ]
+    }
+  ]
 }

@@ -1,0 +1,74 @@
+{
+  "id": "HH-0771",
+  "summary": "Bots: use critical strikes (super attacks) on hard-to-kill monsters once a weapon skill is at 100%",
+  "status": "verified",
+  "severity": "medium",
+  "owner_area": "tooling",
+  "target_patch": "next",
+  "tags": [
+    12,
+    8
+  ],
+  "author": "pm",
+  "created": "2026-12-09T01:05:41Z",
+  "updated": "2026-12-09T03:11:43Z",
+  "links": {
+    "commits": [
+      "163c0366"
+    ],
+    "files": [],
+    "tickets": []
+  },
+  "body": "The user, watching the bot server on 2026-12-08: \"I also noticed some bots have 100% skill - we should make sure they use the critical strikes on harder to kill mobs later down the line\".\n\nThe bot host has no critical-strike code at all: no `super_attack`, `SuperAttackLeft` or crit handling under `sources/bot_host` (grep, 2026-12-08).\n\nOn the server (read from the code as of 2026-12-08):\n- `m_super_attack_left` gains 100 on a level-up (`client_common_handler.cpp:242`) and is sent to the client as `Notify::SuperAttackLeft` (`net_messages.h:222`).\n- A crit needs the weapon's skill at 100 or more and a charge left (`combat_manager.cpp:1748`).\n- It is sent as an attack with `attack_mode >= 20` (`combat_manager.cpp:2461`, :2899).\n\nWanted:\n- The bot tracks its crit charges from the notify.\n- It spends them on monsters that are hard to kill: a target whose expected time to kill or HP is above a keyed threshold, or a dangerous one (bosses, high-risk targets).\n- It keeps a keyed reserve for emergencies, and never wastes charges on prey it kills in a few swings anyway.\n- Every constant is a bots.json key (d-167).\n- Compare 2.20 and 3.82 for how the client sends a crit (the Original-Helbreath sources, d-055).\n\n**Done when:**\n- brain checks show a hard target gets crits, easy prey does not, and the reserve is kept;\n- live: bots at 100% skill log crit swings on hard monsters, and the charge count falls and refills with level-ups.\n\nSource: user in chat, 2026-12-08.\n\n**Correction, 2026-12-08 (editor trace):** `client_common_handler.cpp:242` is the Tester menu's 'add 100 crits', not a level-up. Real refills: about 1 charge per 13 s (`connection_monitor.cpp:319-326`), plus on hits and kills (`combat_manager.cpp:623`, :3265), capped at level / 10. A level-up only re-sends the count.\n",
+  "comments": [
+    {
+      "author": "tooling",
+      "at": "2026-12-09T03:05:33Z",
+      "body": "Editor (checkpoint 60371ac0): hunt swings now use the weapon's critical (attack_type 20-27, 30 for the StormBringer) on hard targets. Added 7 `hunt.critical_*` keys. Brain check passed 1152 of 1152.\n\nCorrection to the brief: `client_common_handler.cpp:242` is the Tester menu's +100. The real refills are one charge about every 13 s (`connection_monitor.cpp:319-326`, on a 1 s timer) plus refills on hits and kills, all capped at level / 10. A level-up only re-sends the count (`player_progression.cpp:80`).\n\nNot verified live. Break-out and pvp swings stay plain."
+    }
+  ],
+  "goals": [
+    {
+      "id": "G1",
+      "title": "Bots spend critical strikes on hard monsters (bot host, checkpoint 60371ac0)",
+      "status": "done",
+      "steps": [
+        {
+          "id": "S1",
+          "title": "Trace the protocol: attack_type 20-27/30, SuperAttackLeft notify, contents count",
+          "status": "done",
+          "started": "2026-12-09T02:58:05Z",
+          "done": "2026-12-09T02:58:05Z"
+        },
+        {
+          "id": "S2",
+          "title": "Track charges and the weapon's 100 mastery in bot_character",
+          "status": "done",
+          "started": "2026-12-09T02:58:06Z",
+          "done": "2026-12-09T03:01:12Z"
+        },
+        {
+          "id": "S3",
+          "title": "Crit decision (hard/boss/risky/emergency, reserve, easy prey, one slip a target) and crit swings in the hunt",
+          "status": "done",
+          "started": "2026-12-09T03:01:12Z",
+          "done": "2026-12-09T03:01:12Z"
+        },
+        {
+          "id": "S4",
+          "title": "bots.json keys with defaults and ranges",
+          "status": "done",
+          "started": "2026-12-09T03:01:12Z",
+          "done": "2026-12-09T03:01:12Z"
+        },
+        {
+          "id": "S5",
+          "title": "Brain checks pass",
+          "status": "done",
+          "started": "2026-12-09T03:01:13Z",
+          "done": "2026-12-09T03:05:24Z"
+        }
+      ]
+    }
+  ]
+}

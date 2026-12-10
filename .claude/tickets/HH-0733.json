@@ -1,7 +1,7 @@
 {
   "id": "HH-0733",
   "summary": "Bots: level-up stat points left unspent",
-  "status": "verified",
+  "status": "done",
   "severity": "medium",
   "owner_area": "tooling",
   "target_patch": "next",
@@ -11,18 +11,20 @@
   ],
   "author": "pm",
   "created": "2026-12-07T21:37:41Z",
-  "updated": "2026-12-08T01:26:21Z",
+  "updated": "2026-12-08T21:44:55Z",
   "links": {
-    "commits": [],
+    "commits": [
+      "49330496"
+    ],
     "files": [],
     "tickets": []
   },
-  "body": "At the 15:24 progress snapshot, 14 of 82 bots had unspent stat points (63 in total, up to 9 on one bot; measured from `progress_*.csv`). Points should be spent at level-up by the build plan.\n\n**Done when:** no bot keeps unspent points longer than a bots.json grace period in a side-server run.\n\nSource: researcher scan of the side server bot logs 14:53-15:33, 2026-12-07 (`.claude/scratch/researcher/side/*.f.log`); user rulings in chat the same day.\n\n**Review, 2026-12-07 19:4x:** passed after one fix round. Root cause: a busy hold (fighting, dead, hit in 8 s) kept points up to 6 min, plus a session lockout after 3 refusals and after an all-capped state. Server rule player_progression.cpp:205-304 (no batch size). Left as minor: the refusal count is not reset by a success. Brain checks 791/791.\n",
+  "body": "At the 15:24 progress snapshot, 14 of 82 bots had unspent stat points (63 in total, up to 9 on one bot; measured from `progress_*.csv`). Points should be spent at level-up by the build plan.\n\n**Done when:** no bot keeps unspent points longer than a bots.json grace period in a side-server run.\n\nSource: researcher scan of the side server bot logs 14:53-15:33, 2026-12-07 (`.claude/scratch/researcher/side/*.f.log`); user rulings in chat the same day.\n\n**Review, 2026-12-07 19:4x:** passed after one fix round. Root cause: a busy hold (fighting, dead, hit in 8 s) kept points up to 6 min, plus a session lockout after 3 refusals and after an all-capped state. Server rule player_progression.cpp:205-304 (no batch size). Left as minor: the refusal count is not reset by a success. Brain checks 791/791.\n\n**Live check, 2026-12-08 (side server, 200 bots, bothost.log 14:32-15:35, researcher sweep):** 92 level-ups, 92 full spends of 3 points, 0 points left each time. Closed.\n",
   "goals": [
     {
       "id": "G1",
       "title": "Bots spend level-up stat points within a grace period",
-      "status": "active",
+      "status": "done",
       "steps": [
         {
           "id": "S1",
@@ -48,16 +50,16 @@
         {
           "id": "S4",
           "title": "Commit and swap in",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-08T21:44:54Z",
+          "done": "2026-12-08T21:44:54Z"
         },
         {
           "id": "S5",
           "title": "Live check: no bot keeps points past the grace period",
-          "status": "pending",
-          "started": null,
-          "done": null
+          "status": "done",
+          "started": "2026-12-08T21:44:55Z",
+          "done": "2026-12-08T21:44:55Z"
         }
       ]
     }
