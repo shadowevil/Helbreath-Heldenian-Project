@@ -575,6 +575,11 @@
     <ClInclude Include="war_manager.h" />
     <ClInclude Include="teleport_list_manager.h" />
     <ClInclude Include="status_effect_manager.h" />
+    <ClInclude Include="game_cmd_save_all.h" />
+    <ClInclude Include="cmd_save_all.h" />
+    <ClInclude Include="cmd_shutdown.h" />
+    <ClInclude Include="..\dependencies\shared\util\hmac.h" />
+    <ClInclude Include="..\dependencies\shared\version.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="db\player_store.cpp">
@@ -838,9 +843,17 @@
     <ClCompile Include="war_manager.cpp" />
     <ClCompile Include="teleport_list_manager.cpp" />
     <ClCompile Include="status_effect_manager.cpp" />
+    <ClCompile Include="game_cmd_save_all.cpp" />
+    <ClCompile Include="cmd_save_all.cpp" />
+    <ClCompile Include="cmd_shutdown.cpp" />
+    <ClCompile Include="..\dependencies\shared\util\hmac.cpp" />
     <ClCompile Include="..\dependencies\shared\util\sleep_until_precise.cpp" />
+    <ClCompile Include="..\dependencies\shared\version.cpp" />
   </ItemGroup>
   <ItemGroup>
     <Image Include="logo.bmp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="server.rc" />
   </ItemGroup>
 </Project>

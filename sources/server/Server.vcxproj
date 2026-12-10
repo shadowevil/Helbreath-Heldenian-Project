@@ -22,12 +22,12 @@
   <Import Project="$(MSBuildThisFileDirectory)..\build_tools\layout.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <UseOfMfc>false</UseOfMfc>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <UseOfMfc>false</UseOfMfc>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
@@ -157,10 +157,12 @@
        fresh-source flag (see gen_build_id.py; an XML comment cannot hold its double hyphen). -->
   <PropertyGroup>
     <HbEnvironment Condition="'$(HbEnvironment)'==''">DEV</HbEnvironment>
-    <HbFreshSourceSwitch Condition="'$(HbFreshSourceSwitch)'==''"></HbFreshSourceSwitch>
+    <HbFreshSourceSwitch Condition="'$(HbFreshSourceSwitch)'==''">
+    </HbFreshSourceSwitch>
     <!-- build.ps1 / build_release.ps1 set this after checking the whole tree once, before the build
          writes anything; a bare MSBuild run leaves it empty and the generator checks itself. -->
-    <HbCleanVerifiedSwitch Condition="'$(HbCleanVerifiedSwitch)'==''"></HbCleanVerifiedSwitch>
+    <HbCleanVerifiedSwitch Condition="'$(HbCleanVerifiedSwitch)'==''">
+    </HbCleanVerifiedSwitch>
     <!-- The Build ID comes from git state, which MSBuild cannot see as an input: without this the IDE's
          fast up-to-date check would skip the generator and run a binary with a stale Build ID. -->
     <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
